@@ -1,5 +1,24 @@
 # NA-50 · Check people in and wrap up
 
+**Changes requested at `8ab58c1`.** The inbox now restores a verified member’s editable task and covers it for a replacement. The independent code review identified two regressions in the new destination handling. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/8ab58c1e1e1e96b610d4fe0243c8cd385a69bb80)
+
+| Criterion | Review |
+| --- | --- |
+| Crew check-in | AC1 taps the confirmed attendee and verifies the tick and count after reload. [Browser test](../../e2e/na-50.spec.ts#L26) |
+| Owner’s wrap-up | AC2 saves the attendance count and both lessons, then reopens the report. [Browser test](../../e2e/na-50.spec.ts#L64) |
+| Publication and XP | AC3 checks one award for two crew roles and follows the new feed entry to the published lessons. [Browser test](../../e2e/na-50.spec.ts#L88) |
+| Q90 and crew loading | The completed inbox-to-task journey covers the original edit, restores its selection for the verified member, and shows recovery for the replacement. Additional tests check that only the public crew module loads while chapter verification is held and that a delayed module renders. [Inbox tests](../../e2e/notification-destination.spec.ts) · [Crew tests](../../e2e/crew-layout.spec.ts) |
+
+**Must fix · Returning to an already opened inbox destination.** A completed redirect retains a key to session storage. If that receipt is cleared or storage was unavailable, reloading the resolved destination issues another acknowledgement. A newer group comment can become read, or withdrawal of the last cheer can replace a valid record with an expiry screen. Retain the resolved destination kind and ID in the history entry. Reverify the recipient and let the record authorize its own data on return, without a second acknowledgement. An explicit first open of a genuinely expired notice should still lead to inbox recovery. Both the code and privacy reviewers traced this behavior. The privacy reviewer rated it low, affecting the member’s own read state. [Replacement history](https://github.com/themariodiego/nucleate.app/blob/8ab58c1e1e1e96b610d4fe0243c8cd385a69bb80/apps/web/src/notifications/open-notification.tsx#L129) · [Receipt lookup](../../apps/web/src/notifications/notification-entry.ts#L40)
+
+**Must fix · Pending crew writes under the notification cover.** Opening a published wrap-up from the inbox wraps the crew screen in a component that disconnects effects while hidden. Its member check stops and retires the ticket for an in-flight budget save. If the save fails across the tab switch, the verified owner loses the error and Retry action. Keep the crew check active while its private view is detached and retain the original member’s pending result. Cover a refused write and a committed write whose reply is lost, including a replacement-account return through the completed inbox navigation. [Record visibility](../../apps/web/src/notifications/record-destination.tsx#L110) · [Crew check](../../apps/web/src/events/crew-access.ts#L51)
+
+**Design.** Approved. The designer used the 390×844 and 1440×900 layouts. The verified original member could continue typing at their restored selection. The replacement saw no private fields and could tab from the recovery heading to Reload page. The designer checked touch check-in, the saved wrap-up, one 15 XP award, the feed link, delayed crew loading, retry and expiry. The designer recorded one copy nit because “Opening notification…” also appears when returning to an already open editor.
+
+**Verification.** Independent clean setup, app doctor, typecheck and lint passed. Verification stopped on the code-review findings before the five-check gate completed. The builder already passed all seven factory stages on `76abc8c`, including 820 browser cases, 1,237 unit and Worker tests and 220 isolation cases. The builder’s five cold HTTP/2 crew measurements ranged from 1.788 to 1.958 seconds, with a median of 1.856 seconds and zero layout shift. The independent privacy reviewer confirmed that the preload fetches only public code and that the store authorizes named attendance. [Builder handoff](https://github.com/themariodiego/nucleate.app/commit/8ab58c1e1e1e96b610d4fe0243c8cd385a69bb80)
+
+## Previous reviews
+
 **Approved for QA at `890646e`.** Independent code and design reviewers found no must-fix in the recorder change from `cfbfbfe`. The complete check-in criterion stays on screen at phone width, and the recording shows both the tap and the saved result. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/890646e158dec5e9bdb6abe6e48da25e3451b763)
 
 | Criterion | Independent evidence |
