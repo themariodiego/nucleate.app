@@ -41,6 +41,24 @@ export function useChapterRecovery(available = true, card = false) {
     );
 }
 
+/** The notice can stay refused when the shell verifies successfully. Keep its focused
+ * heading and action as the same native nodes while they move back into the route. */
+export function ChapterNotice({ children }: { children: ReactNode }) {
+  const slot = useContext(Recovery);
+  const [notice] = useState(() => document.createElement('div'));
+  const inline = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    (slot?.host ?? inline.current)?.append(notice);
+    return slot?.claim();
+  }, [notice, slot]);
+  return (
+    <>
+      <div className="contents" ref={inline} />
+      {createPortal(children, notice)}
+    </>
+  );
+}
+
 export function PrivateRecord({ children }: { children: ReactNode }) {
   return <Recovery value={null}>{children}</Recovery>;
 }
