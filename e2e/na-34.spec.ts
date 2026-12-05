@@ -157,9 +157,12 @@ test('AC1: two days before the due date and on the day, I get a notification', a
     // Nora has been told these two things and nothing else: the list is what the film moves in on.
     await expect(await seen(page.getByRole('list', { name: 'Notifications' }))).toBeVisible();
     await expect(due).toContainText([dueToday, dueSoon]);
+    const notice = (await toldTo(gamma)).find(({ kind }) => kind === 'due-today');
+    expect(notice).toBeDefined();
+    const recipient = await memberIdOf(gamma, names.nora);
     await expect(due.first().getByRole('link', { name: hall })).toHaveAttribute(
       'href',
-      `/${gamma.slug}/task/${id}`,
+      `/${gamma.slug}/task/${id}#notice=${notice?.id}&recipient=${recipient}`,
     );
     await expectNoAccessibilityViolations(page);
   });
@@ -246,9 +249,12 @@ test('AC2: a quiet task asks me whether I am still on it, and goes back to Open 
     const row = notifications(page).filter({ hasText: 'still on' });
     await expect(await seen(row)).toContainText([asked]);
     await expect(row).toContainText('No longer asked');
+    const notice = (await toldTo(gamma)).find(({ kind }) => kind === 'quiet');
+    expect(notice).toBeDefined();
+    const recipient = await memberIdOf(gamma, names.nora);
     await expect(row.getByRole('link', { name: newsletter })).toHaveAttribute(
       'href',
-      `/${gamma.slug}/task/${id}`,
+      `/${gamma.slug}/task/${id}#notice=${notice?.id}&recipient=${recipient}`,
     );
     await expectNoAccessibilityViolations(page);
   });
