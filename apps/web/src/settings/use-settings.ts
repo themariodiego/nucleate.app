@@ -75,6 +75,7 @@ export function useSettings(chapter: string, member: string, beforeCover: () => 
           toast({ message: changed?.changed.length ? words.saved : words.nothingChanged });
       }, true);
     } catch (error) {
+      ticket.report(error);
       const refusal = refusalOf(error);
       if (memberChanged(error) || refusal === 'signed-out' || refusal === 'not-found') {
         if (ticket.current()) guard.check();

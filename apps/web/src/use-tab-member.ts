@@ -7,8 +7,8 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ChapterLive } from './api';
-import { denyRecipient } from './notifications/recipient-check';
+import { ChapterCovered, ChapterLive } from './api';
+import { reportMemberRefusal } from './notifications/recipient-check';
 import { sessionChannel } from './session-change';
 import { createTabMember, type ReadMember } from './tab-member';
 
@@ -18,8 +18,7 @@ export function useTabMember<T>(
   member: string,
   read: ReadMember<T>,
   beforeCover?: () => void,
-  onRefusal?: (error: unknown) => boolean,
-  shareMismatch = false,
+  collection = false,
 ) {
   const chapterVisit = useContext(ChapterLive);
   const capture = useRef(beforeCover);
@@ -33,15 +32,20 @@ export function useTabMember<T>(
         member,
         read,
         () => capture.current?.(),
-        onRefusal,
-        shareMismatch
-          ? (error) => {
-              denyRecipient(chapter, member, error);
-            }
-          : undefined,
+        (error, current, object) => {
+          reportMemberRefusal(chapter, member, error, current, collection && !object);
+        },
       ),
-    [chapter, member, read, onRefusal, shareMismatch],
+    [chapter, member, read, collection],
   );
+  const covered = useContext(ChapterCovered);
+  const wasCovered = useRef(covered);
+  useLayoutEffect(() => {
+    const returned = wasCovered.current && !covered;
+    wasCovered.current = covered;
+    const { kind } = guard.snapshot();
+    if (returned && (kind === 'ready' || kind === 'checking')) guard.check();
+  }, [covered, guard]);
   useLayoutEffect(() => {
     const retry = () => {
       const { kind } = guard.snapshot();

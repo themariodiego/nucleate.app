@@ -2,8 +2,8 @@ import type { Onboarding } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { Check, Circle } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { denyRecipient } from './notifications/recipient-check';
-import { api, memberChanged, type useAnswer } from './api';
+import { reportMemberRefusal } from './notifications/recipient-check';
+import { api, type useAnswer } from './api';
 import { useMe } from './shell/chapter';
 import { text } from './text';
 import { Card } from './ui/card';
@@ -130,7 +130,7 @@ export function OnboardingCard({
       await api.tickCustom(chapter.slug, id, member.id);
       show('saved');
     } catch (error) {
-      if (current() && memberChanged(error)) denyRecipient(chapter.slug, member.id, error);
+      reportMemberRefusal(chapter.slug, member.id, error, current);
       show('failed');
     }
     refresh();

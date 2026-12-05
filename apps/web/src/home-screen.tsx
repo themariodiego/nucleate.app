@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { denyRecipient } from './notifications/recipient-check';
-import { api, memberChanged, useAnswer } from './api';
+import { reportMemberRefusal } from './notifications/recipient-check';
+import { api, useAnswer } from './api';
 import { useRecipient } from './notifications/use-recipient';
 import { OnboardingCard } from './onboarding-card';
 import { FeedCard } from './feed/feed-card';
@@ -162,8 +162,13 @@ export function HomeScreen() {
     try {
       return await api.onboarding(chapter.slug, member.id);
     } catch (error) {
-      if (request === latest.current && current() && memberChanged(error))
-        denyRecipient(chapter.slug, member.id, error);
+      reportMemberRefusal(
+        chapter.slug,
+        member.id,
+        error,
+        () => request === latest.current && current(),
+        true,
+      );
       throw error;
     }
   });

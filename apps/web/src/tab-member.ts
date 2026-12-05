@@ -21,8 +21,7 @@ export function createTabMember<T>(
   member: string,
   read: ReadMember<T>,
   beforeCover?: () => void,
-  onRefusal?: (error: unknown) => boolean,
-  onMismatch?: (error: unknown) => void,
+  report?: (error: unknown, current: () => boolean, object?: boolean) => void,
 ) {
   let state: State<T> = { kind: 'checking' };
   let foreground = false;
@@ -52,10 +51,10 @@ export function createTabMember<T>(
     owner++;
     sameVisit = visitWitness();
     publish({ kind: 'changed' });
-    onMismatch?.(differentMember);
+    report?.(differentMember, sameVisit);
     return false;
   }
-  function deny(error: unknown) {
+  function withdraw(error: unknown) {
     visit++;
     // A definitive refusal retires the member’s in-flight writes as well as earlier reads.
     const changed = memberChanged(error);
@@ -64,14 +63,18 @@ export function createTabMember<T>(
       sameVisit = visitWitness();
     }
     publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
-    if (changed) onMismatch?.(error);
+  }
+  function deny(error: unknown) {
+    withdraw(error);
+    const at = visit;
+    report?.(error, () => foreground && visit === at);
   }
   async function verify(at: number, current: () => boolean) {
     try {
       const answer = await read(chapter, member, current);
       if (at === visit) accept(answer);
     } catch (error) {
-      if (at === visit && !onRefusal?.(error)) deny(error);
+      if (at === visit) deny(error);
     }
   }
   function start(current = sameVisit) {
@@ -97,6 +100,9 @@ export function createTabMember<T>(
     const current = () => issued === visit && owner === identity && state.kind === 'ready';
     return {
       current,
+      report(error: unknown) {
+        if (current()) report?.(error, current, true);
+      },
       update: (answer: MemberAnswer<T>) => current() && accept(answer),
       /** Deliver an outcome in the verified view. A crossed write may need a post-commit read. */
       resume(deliver: (sameVisit: boolean, data: T) => void, refreshOnReturn = false) {
@@ -149,6 +155,7 @@ export function createTabMember<T>(
       start(() => current());
     },
     deny,
+    withdraw,
     ticket,
     enter() {
       foreground = true;

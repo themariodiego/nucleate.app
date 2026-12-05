@@ -49,7 +49,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     },
     [id],
   );
-  const { state, guard } = useTabMember(chapter, member, read, rememberPlace, undefined, true);
+  const { state, guard } = useTabMember(chapter, member, read, rememberPlace);
   const crew = state.kind === 'ready' ? state.data : undefined;
   useLive(chapter, {
     onFirstOpen: guard.check,

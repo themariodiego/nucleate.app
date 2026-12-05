@@ -197,6 +197,7 @@ export function ProposalForm() {
           setFailure({ id, kind: 'member-changed' });
         else setFailure({ id, kind: 'failed' });
       });
+      ticket.report(reason);
     } finally {
       if (activeWrite.current === attempt) setBusy(false);
     }

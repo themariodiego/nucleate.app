@@ -60,7 +60,8 @@ export function AwaitingName({
         toast({ message: words.membershipRemoved });
         guard.check();
       });
-    } catch {
+    } catch (error) {
+      ticket.report(error);
       await ticket.resume(() => {
         setFailed(reference);
         // If another tab already removed or replaced this registration, the verified list wins.

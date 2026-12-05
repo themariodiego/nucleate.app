@@ -58,7 +58,7 @@ async function readProposals(chapter: string) {
 
 export function useProposalList(beforeCover?: () => void) {
   const { chapter, member } = useMe();
-  return useTabMember(chapter.slug, member.id, readProposals, beforeCover);
+  return useTabMember(chapter.slug, member.id, readProposals, beforeCover, true);
 }
 
 export function ProposalIndex({

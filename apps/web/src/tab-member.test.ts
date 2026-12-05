@@ -30,7 +30,7 @@ function tab(chapter = 'alpha', mismatch?: (error: unknown) => void) {
     reads.push(next);
     return next.promise;
   });
-  const guard = createTabMember(chapter, 'ada', read, undefined, undefined, mismatch);
+  const guard = createTabMember(chapter, 'ada', read, undefined, mismatch);
   return { guard, read, reads };
 }
 
@@ -188,7 +188,7 @@ it('reports a verification refusal only for the current visit', async () => {
   expect(report).not.toHaveBeenCalled();
   second.reject(error);
   await second.promise.catch(() => undefined);
-  expect(report).toHaveBeenCalledExactlyOnceWith(error);
+  expect(report).toHaveBeenCalledExactlyOnceWith(error, expect.any(Function));
 });
 
 it('shares the physical visit during immediate effect replay and retires it on session checks or leaving', async () => {

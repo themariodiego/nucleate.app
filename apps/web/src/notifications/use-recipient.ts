@@ -17,8 +17,11 @@ export function useRecipient<T>(
     (error: unknown) => denyRecipient(chapter, member, error),
     [chapter, member],
   );
-  const { state, guard } = useTabMember(chapter, member, read, beforeCover, report);
-  useLayoutEffect(() => onRecipientDenial(chapter, member, guard.deny), [chapter, member, guard]);
+  const { state, guard } = useTabMember(chapter, member, read, beforeCover, true);
+  useLayoutEffect(
+    () => onRecipientDenial(chapter, member, guard.withdraw),
+    [chapter, member, guard],
+  );
   const latest = useRef(0);
   const refresh = useCallback(() => {
     const ticket = guard.ticket();
