@@ -914,3 +914,72 @@ test('a seeded chapter removal releases the hand-in after its bound verification
     await actor.close();
   }
 });
+
+test('a second ambiguous write needs a newer member check @phone', async ({ page }) => {
+  const { comment, check } = await taskFromHome(page);
+  const { note } = await handIn(page);
+  await comment.fill(commentText);
+  const post = await holdMemberResponse(page, '**/tasks/*/comments', 'POST', {
+    refuseBeforeCommit: 404,
+  });
+  const submit = await holdMemberResponse(page, '**/tasks/*/submit', 'POST', {
+    refuseBeforeCommit: 403,
+  });
+  const earlier = await holdMemberResponse(page, check, 'GET');
+  let later: typeof earlier | undefined;
+  try {
+    await page.getByRole('button', { name: 'Add comment' }).press('Enter');
+    await post.held;
+    await page.getByRole('button', { name: 'Send for review' }).press('Enter');
+    await submit.held;
+    post.release();
+    expect(await earlier.held).toBe(200);
+    await covered(page);
+    earlier.letNewThrough();
+    later = await holdMemberResponse(page, check, 'GET');
+    const request = page.waitForRequest(check, { timeout: 5000 }).catch(() => undefined);
+    submit.release();
+    expect(await request).toBeDefined();
+    expect(await later.held).toBe(200);
+    earlier.release();
+    await earlier.delivered;
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await covered(page);
+    await expect(page.getByText('That comment is gone.')).toHaveCount(0);
+    later.release();
+    await expect(note).toHaveValue(noteText);
+    await expect(page.getByText('It changed meanwhile. Check it.')).toBeVisible();
+    await expect(page.getByText('That comment is gone.')).toBeVisible();
+  } finally {
+    await post.remove();
+    await submit.remove();
+    await earlier.remove();
+    await later?.remove();
+  }
+});
+
+test('an ambiguous refusal verifies the chapter even without its browser receipt @phone', async ({
+  page,
+}) => {
+  const { comment, check } = await taskFromHome(page);
+  await comment.fill(commentText);
+  await page.evaluate(() => {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('notification-read:')) sessionStorage.removeItem(key);
+    }
+  });
+  await page.route('**/tasks/*/comments', (route) => route.fulfill({ status: 404 }));
+  const verify = await holdMemberResponse(page, check, 'GET');
+  try {
+    const request = page.waitForRequest(check, { timeout: 5000 }).catch(() => undefined);
+    await page.getByRole('button', { name: 'Add comment' }).press('Enter');
+    expect(await request).toBeDefined();
+    await verify.held;
+    await expect(comment).toHaveCount(0);
+    verify.release();
+    await expect(comment).toHaveValue(commentText);
+    await expect(page.getByText('That comment is gone.')).toBeVisible();
+  } finally {
+    await verify.remove();
+  }
+});
