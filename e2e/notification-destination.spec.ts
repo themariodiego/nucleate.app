@@ -97,7 +97,9 @@ for (const member of ['original recipient', 'replacement account'] as const) {
     await expect(page).toHaveURL(/\/task\/[^/]+$/);
     const { note, links } = await handIn(page);
     await note.focus();
-    await note.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(2, 10, 'backward'));
+    await note.evaluate((field: HTMLTextAreaElement) => {
+      field.setSelectionRange(2, 10, 'backward');
+    });
     const titleOnPage = page.getByRole('heading', { name: title, exact: true });
     const coverRecord = async () => {
       await expect(titleOnPage).toHaveCount(0);
