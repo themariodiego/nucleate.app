@@ -1,5 +1,13 @@
 # Epic 6 · Design review
 
+**Approved at `68820b1`.** The independent designer examined all six Events journeys at 390 × 844 and 1440 × 900 alongside Board, Home, XP and Notifications. At each width, the 17 acceptance journeys and 27 supplementary cases passed. The designer inspected 242 original screenshots, including event discovery, approval, waiting lists, crew tasks and budgets, check-in, publication and notification recovery. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/68820b18b9f80e6c3f694526ab2450bbb4962239)
+
+The 242 screenshot states and 48 additional keyboard and touch states passed whole-page axe scans at WCAG 2.2 A/AA, with zero violations or incomplete results. Each reduced-motion walkthrough reached 115 distinct keyboard stops. The phone check-in target measured 318 × 52 pixels. Tapping the attendee on the phone and pressing Space on desktop persisted the check-in. There was no horizontal overflow. The calendar download was parsed as iCalendar. The design reference images were unavailable, so the reviewer used their written descriptions.
+
+**Nit · Published report.** The owner of a past event can still see “Prepare the room and welcome attendees” when there is no saved checklist. Past-event wording would better explain the action. The designer reported no must-fix or should-fix. [Crew screen](../../apps/web/src/events/crew-screen.tsx#L412)
+
+## Previous whole-epic review
+
 **Approved at `dceebb1`.** The independent designer reviewed all six Events journeys next to Board, Home, XP and Notifications. The fresh walkthrough passed 32 cases at each of 390×844 and 1440×900 and produced 95 original screenshots at each size. Keyboard and touch checks covered validation, retry, draft restoration and a phone check-in that persisted after reload. The reviewer found no must-fix or nit. [Integrated walkthrough and private screenshots](https://github.com/themariodiego/nucleate.app/actions/runs/47475549371)
 
 | Priority | Screen | Finding |
