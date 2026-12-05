@@ -166,3 +166,41 @@ test('a missing resend checks the lead immediately and reconciles a later cancel
     await read.remove();
   }
 });
+
+test('a background feed recheck preserves the reader’s focused retry action @phone', async ({
+  page,
+}) => {
+  const chapter = await gammaWith(page);
+  const url = chapter.at + '/feed';
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket('**/live*', (socket) => {
+    sockets.push(socket);
+  });
+  await page.route(url, (route) => route.fulfill({ status: 503 }));
+  await page.goto('/' + chapter.slug + '/home#feed');
+  const feed = page.getByRole('heading', { name: 'Feed', exact: true });
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  await feed.focus();
+  await page.keyboard.press('Tab');
+  await expect(retry).toBeFocused();
+  const check = await holdMemberResponse(page, url, 'GET', { refuseBeforeCommit: 503 });
+  try {
+    for (const socket of sockets) socket.send(liveEvents.eventProgress);
+    await check.held;
+    await expect(retry).toBeFocused();
+    check.release();
+    await check.delivered;
+    await expect(retry).toBeFocused();
+  } finally {
+    await check.remove();
+  }
+  await page.unroute(url);
+  const fresh = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === url && response.ok(),
+  );
+  await retry.press('Enter');
+  await fresh;
+  await expect(retry).toHaveCount(0);
+  await expect(feed).toBeFocused();
+});
