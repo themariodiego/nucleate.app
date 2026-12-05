@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T23:28",
-      "updates": 124,
+      "updated": "2026-12-05T23:30",
+      "updates": 125,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8699,6 +8699,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Verify the open People sheet, reconcile cross-visit self-demotion and New Team creation, restore directory and dialog keyboard position, and preserve the returning lead’s eligible coordinator choice."
+        },
+        {
+          "at": "2026-12-05T23:30",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from b7b95a3. Verifying directory actions, team creation and member-local focus and choices on both Teams routes."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
