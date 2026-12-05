@@ -1,4 +1,4 @@
-import { liveEvents, pendingInvitationsSchema } from '@nucleate/shared';
+import { liveEvents, meSchema, pendingInvitationsSchema } from '@nucleate/shared';
 import { expect, type WebSocketRoute } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith, names } from './support/gamma';
@@ -52,18 +52,42 @@ for (const screen of ['crew', 'event'] as const) {
     await refresh();
     await expect(bell).toHaveAccessibleName(/unread/);
     const url = screen === 'crew' ? chapter.url : chapter.at + '/events/sample-workshop';
+    const { member } = meSchema.parse(await (await chapter.send('GET', chapter.at + '/me')).json());
+    const access = async (active: boolean) => {
+      if (screen === 'crew') {
+        await chapter.signInAs('greta');
+        await chapter.send('PATCH', chapter.at + '/people/' + member.id, {
+          status: active ? 'active' : 'paused',
+        });
+      }
+      await chapter.signInAs(active || screen === 'crew' ? 'nora' : 'carl');
+    };
+    const status = screen === 'crew' ? 404 : 412;
     const bound = await holdMemberResponse(page, url, 'GET', { beforeCommit: true });
     try {
-      await chapter.signInAs('carl');
+      await access(false);
+      const refused = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === count && response.status() === status,
+      );
       await refresh();
+      expect((await refused).request().headers()['x-expected-member']).toBe(member.id);
       await expect(roster).toHaveCount(0);
       await expect(budget).toHaveCount(0);
       await expect(more).toHaveCount(0);
       await bound.held;
-      await chapter.signInAs('nora');
+      const checked = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === url && !response.ok(),
+      );
       bound.release();
+      expect((await checked).request().headers()['x-expected-member']).toBe(member.id);
+      await bound.delivered;
+      await expect(roster).toHaveCount(0);
+      await access(true);
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
       await expect(roster).toBeVisible();
       if (screen === 'crew') await expect(budget).toBeVisible();
+      await expect(more).toBeVisible();
     } finally {
       await bound.remove();
     }
