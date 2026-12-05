@@ -7723,7 +7723,7 @@
       "criteria": 3,
       "created": "2026-11-19T15:00",
       "updated": "2026-12-05T02:30",
-      "updates": 68,
+      "updates": 69,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8198,6 +8198,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Progress. AC1 failed visual QA. At 0–4 s the opening card shows the logotype and NA-50 with the entire criterion title below the frame. Preserve the real phone tap and reload. Show the complete opening title and captions at native size and 390 pixels wide and verify the persistent check-in proof. AC2 and AC3 passed. Each original film is linked on this ticket."
+        },
+        {
+          "at": "2026-12-05T02:30",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from cfbfbfe."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
