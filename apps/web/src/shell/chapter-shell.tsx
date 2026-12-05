@@ -1,8 +1,18 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ChapterLive, requiresAccessCheck, useAnswer } from '../api';
+import { onRecipientDenial } from '../notifications/recipient-check';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
 import { WaitingForOnboarding } from '../onboarding-card';
@@ -63,10 +73,26 @@ function focusRecovery(card: HTMLDivElement | null) {
  * has no box of its own: the rail, the screen and the bar are laid out as if it were not there.
  */
 export function ChapterShell({ chapter }: { chapter: string }) {
-  const profile = useProfileVisit(chapter);
-  const expected = useRef<{ member: string; first: boolean; onBell: boolean }>(undefined);
+  const [kept, setKept] = useState<Partial<OwnProfile>>({});
+  const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
+  const [withheld, setWithheld] = useState(false);
+  const restoreIdentity = useCallback((confirmed: Me) => {
+    setKept(confirmed.member);
+    setKeptOfChapter(confirmed.chapter);
+    setWithheld(false);
+  }, []);
+  const profile = useProfileVisit(chapter, restoreIdentity);
+  const expected = useRef<{ member: string; first: boolean }>(undefined);
   const me = useAnswer(() => profile.load(expected.current?.member));
   const memberId = me.state === 'ready' ? me.data.member.id : undefined;
+  const bellFocused = useRef(false);
+  const trackBell = useCallback((node: HTMLAnchorElement | null) => {
+    if (!node) return;
+    if (bellFocused.current && keyboardIsOnPage()) node.focus();
+    return () => {
+      bellFocused.current = document.activeElement === node;
+    };
+  }, []);
   const retry = me.retry;
   const pathname = useLocation({ select: (location) => location.pathname });
   const pressed = useLocation({ select: ({ state }) => state.pressed ?? false });
@@ -81,8 +107,6 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         ? 'max-w-reading'
         : 'max-w-form';
   // What the member saved since the chapter answered, and where the name step was saved.
-  const [kept, setKept] = useState<Partial<OwnProfile>>({});
-  const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
   const [namedAt, setNamedAt] = useState<string>();
   const live = useMemo(() => {
     if (!memberId) return;
@@ -94,11 +118,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       revoke() {
         if (retired) return;
         retired = true;
-        const bell = document.querySelector('[data-chapter-bell]');
         expected.current = {
           member: memberId,
-          first: !bell,
-          onBell: !!bell && document.activeElement === bell,
+          first: !document.querySelector('[data-chapter-bell]'),
         };
         profile.forget();
         // Invalidate each in-flight restricted read before retiring the whole shell.
@@ -109,6 +131,15 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       },
     };
   }, [memberId, profile, retry]);
+  useLayoutEffect(() => {
+    if (!live) return;
+    return onRecipientDenial(chapter, live.member, () => {
+      // Keep the current route and its keyboard recovery while withdrawing the shell identity.
+      setWithheld(true);
+      profile.deny(live.member);
+      for (const check of live.restricted) check();
+    });
+  }, [chapter, live, profile]);
   const keep = useCallback(
     (saved: Partial<OwnProfile>) => {
       profile.keep(saved);
@@ -171,9 +202,10 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   }
   const chapterNow = me.state === 'ready' && { ...me.data.chapter, ...keptOfChapter };
   const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
+  const navigation = withheld ? undefined : ready;
   const shell = (
-    <div data-accent={ready?.chapter.accent} className="contents">
-      <Rail me={ready} />
+    <div data-accent={navigation?.chapter.accent} className="contents">
+      <Rail me={navigation} />
       <div className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32">
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
         <header className="chapter-header relative flex w-full max-w-form flex-col items-center sm:h-control sm:flex-row sm:justify-end">
@@ -181,9 +213,14 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             <Logo />
           </div>
           {ready ? (
-            <NotificationBell key={ready.member.id} chapter={chapter} member={ready.member.id} />
+            <NotificationBell
+              key={ready.member.id}
+              chapter={chapter}
+              member={ready.member.id}
+              bellRef={trackBell}
+            />
           ) : expected.current ? (
-            <BellLink chapter={chapter} restoreFocus={expected.current.onBell} />
+            <BellLink chapter={chapter} bellRef={trackBell} />
           ) : (
             <span aria-hidden className="h-control-dense sm:hidden" />
           )}
@@ -215,8 +252,8 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           )}
         </main>
       </div>
-      <Bar me={ready} />
-      {ready && <MoreSheet me={ready} />}
+      <Bar me={navigation} />
+      {navigation && <MoreSheet me={navigation} />}
     </div>
   );
   return <ChapterLive value={live}>{shell}</ChapterLive>;

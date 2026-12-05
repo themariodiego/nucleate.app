@@ -62,7 +62,7 @@ function ProfileAccess({
     profile.forget,
   );
   const waiting = first ? (
-    <FirstSignInWaiting chapter={me.chapter} />
+    <FirstSignInWaiting />
   ) : (
     <Card aria-busy>
       <p role="status">{text.load.waiting}</p>
@@ -81,7 +81,7 @@ function ProfileAccess({
   const fallback = recovery ? (
     first ? (
       <Page>
-        <FormCard title={words.welcome(me.chapter.name)} form={recovery} />
+        <FormCard title={words.welcome()} form={recovery} />
       </Page>
     ) : (
       <FormCard title={words.title} form={recovery} />

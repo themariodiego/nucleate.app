@@ -1,11 +1,11 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useRecipient } from '../notifications/use-recipient';
-import { recipientDenied } from '../notifications/recipient-check';
+import { denyRecipient, recipientDenied } from '../notifications/recipient-check';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { VerifiedPanel, useVerifiedTickets } from '../ui/verified-panel';
-import { api, refusalOf, requiresAccessCheck } from '../api';
+import { api, memberChanged, refusalOf, requiresAccessCheck } from '../api';
 import { ClosedHere, NoEmailHere } from '../demo-door/demo-link';
 import { Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -22,7 +22,7 @@ type Pending = PendingInvitations['invitations'];
 const words = text.invitations;
 
 /** The screen's first card: its title, one line that `says` what it is for, and what follows them. */
-function TitleCard({ says, children }: { says: ReactNode; children?: ReactNode }) {
+function TitleCard({ says, children }: { says?: ReactNode; children?: ReactNode }) {
   const title = useTitleTakesKeyboard();
   return (
     <Card className="grid grid-cols-1 gap-24">
@@ -30,7 +30,7 @@ function TitleCard({ says, children }: { says: ReactNode; children?: ReactNode }
         <h1 {...title} className="text-title sm:text-title-lg">
           {words.title}
         </h1>
-        <p className="text-body-sm text-ink-soft">{says}</p>
+        {says && <p className="text-body-sm text-ink-soft">{says}</p>}
       </div>
       {children}
     </Card>
@@ -117,6 +117,8 @@ function Invitations({
   // door's code: the first card says so, each time anew. Never in a production build.
   const [closed, setClosed] = useState(0);
   const getTicket = useVerifiedTickets();
+  // The form's error callback belongs to the verified render from which it sent.
+  const formTicket = getTicket();
   /**
    * Takes a 401 to inviting or sending again, in a build that has the demo page. Two things
    * answer so there: the session has ended, as everybody's does at each deploy of the preview,
@@ -141,8 +143,9 @@ function Invitations({
 
   // A write may establish a lost role or session. A 404 might instead mean this invitation
   // was opened. In either case, cover until a new member-bound lead read answers.
-  const coverRefusal = (error: unknown) => {
+  const coverRefusal = (error: unknown, ticket: ReturnType<typeof getTicket>) => {
     if (!requiresAccessCheck(error)) return false;
+    if (ticket?.current() && memberChanged(error)) denyRecipient(chapter.slug, member.id, error);
     check();
     return true;
   };
@@ -174,7 +177,9 @@ function Invitations({
         },
         (error: unknown) => {
           onTheList(undo);
-          if (!coverRefusal(error)) asked.current.refused = true;
+          // An immediate read can still include another invitation whose cancellation is in flight.
+          if (!coverRefusal(error, ticket) || asked.current.underWay > 1)
+            asked.current.refused = true;
           if (saysWhy(error, ticket)) return;
           showToast({ message: refusalOf(error) === 'not-found' ? words.gone : words.notChanged });
         },
@@ -226,9 +231,8 @@ function Invitations({
           }}
           onUnsure={reload}
           saysWhy={(error) => {
-            const ticket = getTicket();
-            const covered = coverRefusal(error);
-            if (closedToThisBrowser(error, ticket)) return true;
+            const covered = coverRefusal(error, formTicket);
+            if (closedToThisBrowser(error, formTicket)) return true;
             if (covered) showToast({ message: words.notSent });
             return covered;
           }}
@@ -295,9 +299,7 @@ function LeadInvitations({ me }: { me: Me }) {
     state.kind === 'refused' && refusalOf(state.error) === 'not-allowed' ? (
       recovery
     ) : (
-      <TitleCard says={words.whatFor(me.chapter.name)}>
-        {recovery ?? <p role="status">{text.load.waiting}</p>}
-      </TitleCard>
+      <TitleCard>{recovery ?? <p role="status">{text.load.waiting}</p>}</TitleCard>
     );
   return (
     <VerifiedPanel

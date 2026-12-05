@@ -1,7 +1,6 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { createContext, useLayoutEffect, useMemo } from 'react';
 import { api } from '../api';
-import { onRecipientDenial } from '../notifications/recipient-check';
 import { sessionChannel } from '../session-change';
 import type { ReadMember } from '../tab-member';
 
@@ -14,16 +13,14 @@ export const ShellProfile = createContext<{ read: ReadMember<Me>; forget?: () =>
 });
 
 /** Share the chapter's own-profile answer and its successful edits within one foreground visit. */
-export function useProfileVisit(chapter: string) {
+export function useProfileVisit(chapter: string, restoreIdentity: (me: Me) => void) {
   const visit = useMemo(() => {
     let cached: Me | undefined;
     let revision = 0;
-    let stopWatching: (() => void) | undefined;
+    let deniedMember: string | undefined;
     const forget = () => {
       revision++;
       cached = undefined;
-      stopWatching?.();
-      stopWatching = undefined;
     };
     const load = async (expected?: string) => {
       if (cached && cached.member.id === expected) return cached;
@@ -31,10 +28,16 @@ export function useProfileVisit(chapter: string) {
       const data = await api.me(chapter, expected);
       if (revision === request && !document.hidden && document.hasFocus()) {
         cached = data;
-        stopWatching?.();
-        stopWatching = onRecipientDenial(chapter, data.member.id, forget);
+        if (deniedMember && expected === deniedMember && data.member.id === expected) {
+          deniedMember = undefined;
+          restoreIdentity(data);
+        }
       }
       return data;
+    };
+    const recover = () => {
+      if (deniedMember && !document.hidden && document.hasFocus())
+        void load(deniedMember).catch(() => undefined);
     };
     const read: ReadMember<Me> = async (slug, member) => {
       if (slug !== chapter) return readProfile(slug, member);
@@ -45,6 +48,13 @@ export function useProfileVisit(chapter: string) {
       load,
       read,
       forget,
+      recover,
+      deny(member: string) {
+        forget();
+        deniedMember = member;
+        // All panels discard their old receipts before the fresh chapter read starts.
+        queueMicrotask(recover);
+      },
       keep(saved: Partial<OwnProfile>) {
         revision++;
         if (cached) cached = { ...cached, member: { ...cached.member, ...saved } };
@@ -54,18 +64,25 @@ export function useProfileVisit(chapter: string) {
         if (cached) cached = { ...cached, chapter: { ...cached.chapter, ...saved } };
       },
     };
-  }, [chapter]);
+  }, [chapter, restoreIdentity]);
   useLayoutEffect(() => {
     const hidden = () => {
       if (document.hidden) visit.forget();
+      else visit.recover();
+    };
+    const changed = () => {
+      visit.forget();
+      visit.recover();
     };
     const changes = sessionChannel();
-    changes?.addEventListener('message', visit.forget);
+    changes?.addEventListener('message', changed);
+    window.addEventListener('focus', visit.recover);
     window.addEventListener('blur', visit.forget);
     window.addEventListener('pagehide', visit.forget);
     document.addEventListener('visibilitychange', hidden);
     return () => {
       changes?.close();
+      window.removeEventListener('focus', visit.recover);
       window.removeEventListener('blur', visit.forget);
       window.removeEventListener('pagehide', visit.forget);
       document.removeEventListener('visibilitychange', hidden);
