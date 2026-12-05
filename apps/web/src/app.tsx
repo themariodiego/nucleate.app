@@ -34,7 +34,6 @@ import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
-import { BoardScreen } from './tasks/board-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
 import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
@@ -44,6 +43,9 @@ import { TeamsScreen } from './teams/teams-screen';
 
 const loadCrewScreen = () => import('./events/crew-screen');
 const CrewScreen = lazy(loadCrewScreen);
+const BoardScreen = lazy(async () => ({
+  default: (await import('./tasks/board-screen')).BoardScreen,
+}));
 const TaskDetail = lazy(async () => ({
   default: (await import('./tasks/task-screen')).TaskScreen,
 }));
@@ -167,7 +169,12 @@ function Place(): ReactNode {
   if (!isPlace(name)) return <NoPageHere />;
   if (name === 'events') return <EventsScreen />;
   if (name === 'playbooks') return <PlaybookScreen />;
-  if (name === 'board') return <BoardScreen />;
+  if (name === 'board')
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <BoardScreen />
+      </Suspense>
+    );
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
 }
 function Task(): ReactNode {
