@@ -79,6 +79,63 @@ test('Home restores hand-in fields and continued comment typing after member ver
   await expect(links).toHaveValue(evidence.replace('https:', 'httpsX:'));
 });
 
+for (const member of ['original recipient', 'replacement account'] as const) {
+  test(`the bell’s task editor on a tab return for the ${member} @phone`, async ({ page }) => {
+    const { chapter, list, url } = await inbox(page);
+    await page.goto('/' + chapter.slug + '/home');
+    await page
+      .getByRole('banner')
+      .getByRole('link', { name: /^Notifications/ })
+      .press('Enter');
+    await expect(page).toHaveURL(url);
+    let reads = 0;
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/read')) reads++;
+    });
+    const title = 'Prepare the welcome table';
+    await list.getByRole('link').filter({ hasText: title }).press('Enter');
+    await expect(page).toHaveURL(/\/task\/[^/]+$/);
+    const { note, links } = await handIn(page);
+    await note.focus();
+    await note.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(2, 10, 'backward'));
+    const titleOnPage = page.getByRole('heading', { name: title, exact: true });
+    const coverRecord = async () => {
+      await expect(titleOnPage).toHaveCount(0);
+      await covered(page);
+    };
+    await returnToMemberTab(page, {
+      url: chapter.at + '/notifications/preferences',
+      covered: coverRecord,
+      ...(member === 'replacement account' && {
+        switchAccount: async (other) => {
+          await chapter.signInAs('greta');
+          await other.goto('/' + chapter.slug + '/home');
+        },
+      }),
+      afterRelease: async () => {
+        if (member === 'replacement account') {
+          await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+          await coverRecord();
+        } else {
+          await expect(note).toHaveValue(noteText);
+          await expect(links).toHaveValue(evidence);
+          await expect(note).toBeFocused();
+          expect(
+            await note.evaluate((field: HTMLTextAreaElement) => [
+              field.selectionStart,
+              field.selectionEnd,
+              field.selectionDirection,
+            ]),
+          ).toEqual([2, 10, 'backward']);
+          await page.keyboard.type('painted');
+          await expect(note).toHaveValue('I painted the welcome signs.');
+        }
+      },
+    });
+    expect(reads).toBe(1);
+  });
+}
+
 test('a direct task address preserves the selected comment across a tab return @phone', async ({
   page,
 }) => {
