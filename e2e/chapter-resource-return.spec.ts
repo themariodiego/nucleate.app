@@ -1,3 +1,4 @@
+import { meSchema, tasksSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { gammaWith } from './support/gamma';
 import { test } from './support/evidence';
@@ -8,7 +9,7 @@ test.beforeEach(async ({ page }, info) => {
   if (info.project.name === 'verify') await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test('Board restores rows only after a new member-bound task read @phone', async ({ page, as }) => {
+test('Board restores rows only after a new member-bound task read @phone', async ({ page }) => {
   const chapter = await gammaWith(page, { nora: 'member' });
   const draft = await chapter.task({ title: 'Lead workshop outline', state: 'draft' });
   const address = '/' + chapter.slug + '/board';
@@ -17,13 +18,18 @@ test('Board restores rows only after a new member-bound task read @phone', async
   const privateRow = page.getByRole('link', { name: draft.title });
   await expect(privateRow).toBeVisible();
   await chapter.signInAs('nora');
-  const first = page.waitForRequest(chapter.at + '/tasks');
+  const { member } = meSchema.parse(await (await chapter.send('GET', chapter.at + '/me')).json());
+  const first = page.waitForResponse(chapter.at + '/tasks');
   await page.goto(address);
   const rows = page
     .getByRole('main')
     .getByRole('link', { name: 'Write a welcome post for new members' });
   await expect(rows).toBeVisible();
-  expect((await first).headers()['x-expected-member']).toBeTruthy();
+  const authorized = await first;
+  expect(authorized.request().headers()['x-expected-member']).toBe(member.id);
+  expect(tasksSchema.parse(await authorized.json()).tasks.map((row) => row.id)).not.toContain(
+    draft.id,
+  );
   const tasks = await holdMemberResponse(page, chapter.at + '/tasks', 'GET');
   try {
     await page.route(
