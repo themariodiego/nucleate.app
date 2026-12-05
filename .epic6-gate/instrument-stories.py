@@ -64,3 +64,11 @@ add_scans('planning-recovery', [
     ("await expect(name).toHaveValue('Private meeting plans');",'page','Verified settings draft'),
     ("await expect(currency).toHaveValue('DKK');",'page','Replacement member settings'),
 ])
+
+add_scans('notification-destination', [
+    ('await verify.held;\n        await expect(feedback).toHaveCount(0);','page','Private draft covered while verifying a write refusal'),
+    ('await covered(page);\n          await expect(feedback).toHaveCount(0);','page','Verification unavailable with safe retry'),
+    ('await expect(feedback).toBeVisible();','page','Local task feedback restored to the verified member'),
+    ("expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);",'page','Visible keyboard focus after account-change recovery'),
+    ("await expect(page.getByRole('link', { name: 'View chapter access' })).toBeVisible();",'page','Removed member receives chapter access recovery'),
+])
