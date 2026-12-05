@@ -31,6 +31,7 @@ export function ProposalLink({ chapter, to }: { chapter: string; to: 'events' | 
   if (to === 'list')
     return (
       <Link
+        data-proposal-list
         to="/$chapter/events/proposals"
         params={{ chapter }}
         state={pressed}

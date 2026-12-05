@@ -126,11 +126,8 @@ export function ChapterRoute({
     const control = returned
       ? document.querySelector<HTMLElement>('main [data-chapter-recovery-focus]')
       : denial &&
-        host
-          .closest('main')
-          ?.querySelector<HTMLElement>(
-            '[data-chapter-recovery-focus], [data-member-focus], button, a[href]',
-          );
+        (host.querySelector<HTMLElement>('[data-chapter-recovery-focus]') ??
+          host.closest('main')?.querySelector<HTMLElement>('[data-member-focus], button, a[href]'));
     control?.focus({ focusVisible: true });
   }, [claimed, denial, host]);
   return (

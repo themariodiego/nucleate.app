@@ -215,7 +215,7 @@ function MemberEvent({ id }: { id: string }) {
   if (result.state === 'refused')
     return recovery(
       <Card className="grid gap-16">
-        <h1 {...(!recover.current && titleRef)} className="text-title">
+        <h1 {...(!calendar.signedOut && !recover.current && titleRef)} className="text-title">
           {result.refusal === 'not-found' ? words.missing : text.places.events.name}
         </h1>
         {calendar.signedOut ? (
@@ -265,7 +265,7 @@ function MemberEvent({ id }: { id: string }) {
   // The signup controls keep their keyboard position while the guard replaces the facts.
   const event = result.data;
   const rosterHeading = event.signupOpen ? words.attendees : words.signedUp;
-  const roster = attendees ?? (checking ? event.attendees : undefined);
+  const roster = attendees;
   return recovery(
     <Card className="grid grid-cols-1 justify-items-start gap-24">
       <div
@@ -361,6 +361,17 @@ function MemberEvent({ id }: { id: string }) {
         </section>
       )}
     </Card>,
-    null,
+    <Card className="grid justify-items-start gap-16">
+      <h1 className="text-title sm:text-title-lg">{text.places.events.name}</h1>
+      <Button
+        loading
+        variant="secondary"
+        style={{ width: coveredWidth.current }}
+        aria-label={words.checkingSignup}
+      >
+        {words.join}
+      </Button>
+      {back}
+    </Card>,
   );
 }

@@ -1,8 +1,9 @@
 import { useChapterRecovery } from '../shell/chapter-route';
 import { Link } from '@tanstack/react-router';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { memberChanged, refusalOf } from '../api';
+import { ChapterCovered, memberChanged, refusalOf } from '../api';
+import { ShellProfile } from '../shell/profile-visit';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { crewWords as w, text } from '../text';
 import { Button } from '../ui/button';
@@ -132,6 +133,9 @@ function Workspace({
 }) {
   const { chapter, member } = useMe();
   const { crew, guard } = access;
+  const covered = useContext(ChapterCovered);
+  const profile = useContext(ShellProfile);
+  const recovery = useChapterRecovery(true, true);
   const [active, setActive] = useState<Action>();
   const busy = Boolean(active);
   const scope = JSON.stringify([chapter.slug, member.id, id]);
@@ -231,7 +235,6 @@ function Workspace({
         }
         return;
       }
-      ticket.report(error);
       const refusal = refusalOf(error);
       const reasons = {
         'signed-out': 'signedOut',
@@ -268,6 +271,7 @@ function Workspace({
         },
         Boolean(conflict) && !currentConflict,
       );
+      ticket.report(error);
     } finally {
       if (held.current === entry) {
         held.current = undefined;
@@ -275,10 +279,24 @@ function Workspace({
       }
     }
   };
-  if (!crew) return null;
+
+  async function retry() {
+    const entry = pending.current;
+    if (!entry) return;
+    if (covered || !guard.ticket()) {
+      try {
+        await profile.read(chapter.slug, member.id, () => true);
+      } catch {
+        return;
+      }
+      if (!(await guard.verifyNow())) return;
+      if (document.activeElement === document.body) notice.current?.focus();
+    }
+    void submit(entry.change, entry.control, entry.success);
+  }
 
   const blocked = busy || Boolean(pending.current);
-  const resumed = problem === 'signedOut' && !refusedVisit.current?.();
+  const resumed = problem === 'signedOut' && crew && !covered && !refusedVisit.current?.();
   const hidden =
     (problem === 'signedOut' && !resumed) || problem === 'denied' || problem === 'missing';
   const display = (el: HTMLElement | null, id: string) => {
@@ -290,7 +308,13 @@ function Workspace({
     actionNotice === 'attendance' ? 'attendee-' : actionNotice === 'wrap' ? 'wrap-' : '';
   const issue = problem && (
     <div className="grid justify-items-start gap-8">
-      <p data-crew-focus={noticePrefix + 'notice'} role="alert" ref={notice} tabIndex={-1}>
+      <p
+        data-chapter-recovery-focus={hidden || undefined}
+        data-crew-focus={noticePrefix + 'notice'}
+        role="alert"
+        ref={notice}
+        tabIndex={-1}
+      >
         {resumed ? w.resumed : problem === 'missing' ? text.events.missing : w[problem]}
       </p>
       {problem === 'signedOut' && !resumed && <SignIn />}
@@ -299,10 +323,7 @@ function Workspace({
           variant="secondary"
           data-crew-focus={noticePrefix + 'retry'}
           loading={busy}
-          onClick={() => {
-            const entry = pending.current;
-            if (entry) void submit(entry.change, entry.control, entry.success);
-          }}
+          onClick={() => void retry()}
         >
           {text.load.retry}
         </Button>
@@ -314,12 +335,18 @@ function Workspace({
     </div>
   );
   if (hidden)
-    return (
+    return recovery(
       <div ref={root} className="grid justify-items-start gap-12">
         {issue}
         <AllEvents />
-      </div>
+      </div>,
+      <div className="grid gap-16">
+        <h1 className="text-title sm:text-title-lg">{text.events.crew}</h1>
+        {issue}
+        <AllEvents />
+      </div>,
     );
+  if (!crew) return null;
   return (
     <div ref={root} className="grid grid-cols-1 gap-24">
       <Link

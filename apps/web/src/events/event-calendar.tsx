@@ -17,12 +17,16 @@ export function useEventCalendar(
   recoverFocus: (node: HTMLElement | null) => void,
 ) {
   const [receipt, setReceipt] = useState<{ current: () => boolean; failed: boolean }>();
-  const expired = useRef<unknown>(null);
+  const expired = useRef(false);
   const state = guard.snapshot();
-  const signedOut = state.kind === 'refused' && state.error === expired.current;
+  const signedOut =
+    expired.current &&
+    (state.kind === 'checking' ||
+      (state.kind === 'refused' && refusalOf(state.error) === 'signed-out'));
   async function download(button: HTMLButtonElement) {
     const ticket = guard.ticket();
     if (!ticket) return;
+    expired.current = false;
     setReceipt({ current: ticket.current, failed: false });
     try {
       const file = await scheduledEvents.calendar(chapter, id, member);
@@ -40,7 +44,7 @@ export function useEventCalendar(
     } catch (error) {
       if (!ticket.current() || !button.isConnected) return;
       if (memberChanged(error) || refusalOf(error) !== 'failed') {
-        if (refusalOf(error) === 'signed-out') expired.current = error;
+        if (refusalOf(error) === 'signed-out') expired.current = true;
         guard.deny(error);
       } else setReceipt({ current: ticket.current, failed: true });
     }
@@ -53,6 +57,7 @@ export function useEventCalendar(
         <Button
           variant="secondary"
           ref={signedOut ? recoverFocus : undefined}
+          data-chapter-recovery-focus={signedOut || undefined}
           loading={current !== undefined && !current.failed}
           aria-disabled={state.kind !== 'ready'}
           onClick={(event) => void download(event.currentTarget)}

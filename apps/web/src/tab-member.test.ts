@@ -260,3 +260,18 @@ it('keeps retry available until a current background verification answers', asyn
   await reads[2]?.promise;
   expect(guard.snapshot()).toEqual({ kind: 'ready', data: 'current response' });
 });
+
+it('an explicit retry may use a newer read in the same tab visit but never a later visit', async () => {
+  const { guard, reads } = tab();
+  guard.enter();
+  const same = guard.verifyNow();
+  guard.check();
+  reads[2]?.resolve(owned('verified after refresh'));
+  await expect(same).resolves.toBe(true);
+
+  const crossed = guard.verifyNow();
+  guard.leave();
+  guard.enter();
+  reads[4]?.resolve(owned('a later visit'));
+  await expect(crossed).resolves.toBe(false);
+});

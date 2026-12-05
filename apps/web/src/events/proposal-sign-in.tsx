@@ -7,10 +7,17 @@ import { keyboardIsOnPage } from '../ui/keyboard';
 import { titleLink } from '../ui/title-link';
 import { keepProposalReturn } from './proposal-return';
 
-export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
+export function ProposalMemberChanged({
+  focus = false,
+  listFocused = false,
+}: {
+  focus?: boolean;
+  listFocused?: boolean;
+}) {
+  const { chapter } = useMe();
   const recovery = useChapterRecovery(true, true);
   const explanation = useId();
-  return recovery(
+  const notice = (
     <div className="grid justify-items-start gap-16">
       <p id={explanation} role="alert" className="text-body-sm text-ink-soft">
         {text.proposals.memberChanged}
@@ -27,7 +34,22 @@ export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
       >
         {text.proposals.reload}
       </Button>
-    </div>,
+    </div>
+  );
+  return recovery(
+    notice,
+    <>
+      {notice}
+      {listFocused && (
+        <a
+          className={titleLink}
+          data-chapter-recovery-focus
+          href={'/' + chapter.slug + '/events/proposals'}
+        >
+          {text.proposals.mine}
+        </a>
+      )}
+    </>,
   );
 }
 

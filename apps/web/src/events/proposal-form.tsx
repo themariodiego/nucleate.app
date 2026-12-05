@@ -89,6 +89,7 @@ export function ProposalForm() {
   const budgetMinor = changedCurrency ? undefined : parseBudget(draft.budget, currency);
   const [invalid, setInvalid] = useState<FieldName[]>([]);
   const [recoverFocus, setRecoverFocus] = useState(false);
+  const [listFocused, setListFocused] = useState(false);
   const [submitted, setSubmitted] = useState<{ id: string; title: string; keepEditing: boolean }>();
   const field = (name: FieldName) => ({
     name,
@@ -178,6 +179,7 @@ export function ProposalForm() {
         const recover =
           form.contains(document.activeElement) || document.activeElement === document.body;
         setRecoverFocus(recover);
+        setListFocused(document.activeElement?.matches('[data-proposal-list]') === true);
         const refusal = refusalOf(reason);
         if (currencyChanged) {
           const focusEstimate = sameVisit
@@ -204,7 +206,8 @@ export function ProposalForm() {
   }
   function content() {
     if (error === 'signed-out') return <ProposalSignIn item="new" editing focus={recoverFocus} />;
-    if (error === 'member-changed') return <ProposalMemberChanged focus={recoverFocus} />;
+    if (error === 'member-changed')
+      return <ProposalMemberChanged focus={recoverFocus} listFocused={listFocused} />;
     const receipt = submitted && (
       <div className="grid gap-8">
         <p role="status" className="wrap-anywhere">

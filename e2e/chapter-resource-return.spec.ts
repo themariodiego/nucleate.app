@@ -47,6 +47,35 @@ test('Board restores rows only after a new member-bound task read @phone', async
   } finally {
     await tasks.remove();
   }
+
+  // This existing member's tab must never render the lead's unpublished work when the
+  // browser session changes. Inspect the actual resource receipt in that same visit.
+  const covered = async () => {
+    await expect(rows).toHaveCount(0);
+    await expect(privateRow).toHaveCount(0);
+  };
+  const refused = page.waitForResponse(
+    (reply) => new URL(reply.url()).pathname === chapter.at + '/tasks' && reply.status() === 412,
+  );
+  await returnToMemberTab(page, {
+    url: chapter.at + '/tasks',
+    switchAccount: () => chapter.signInAs('greta'),
+    covered,
+    afterRelease: async () => {
+      expect((await refused).request().headers()['x-expected-member']).toBe(member.id);
+      await expect(page.getByRole('main').getByRole('link', { name: 'Reload page' })).toBeVisible();
+      await covered();
+    },
+  });
+  await returnToMemberTab(page, {
+    url: chapter.at + '/tasks',
+    switchAccount: () => chapter.signInAs('nora'),
+    covered,
+    afterRelease: async () => {
+      await expect(rows).toBeVisible();
+      await expect(privateRow).toHaveCount(0);
+    },
+  });
 });
 
 test('an interrupted Board download keeps chapter navigation and can be reopened @phone', async ({

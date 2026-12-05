@@ -37,10 +37,11 @@ export function createTabMember<T>(
   const waiting = new Set<() => void>();
 
   function publish(next: State<T>) {
-    if (next.kind === 'checking' && state.kind === 'checking') return;
-    if (state.kind !== 'checking' && next.kind !== 'ready') beforeCover?.();
-    state = next;
-    for (const listener of listeners) listener();
+    if (next.kind !== 'checking' || state.kind !== 'checking') {
+      if (state.kind !== 'checking' && next.kind !== 'ready') beforeCover?.();
+      state = next;
+      for (const listener of listeners) listener();
+    }
     for (const waiter of [...waiting]) waiter();
   }
   function accept(answer: MemberAnswer<T>) {
@@ -132,6 +133,22 @@ export function createTabMember<T>(
     };
   }
   return {
+    // A live refresh can supersede the explicit retry's first read. Await the latest
+    // authorization in this visit before allowing the retry to submit a saved change.
+    async verifyNow() {
+      if (!foreground) return false;
+      const original = owner;
+      check();
+      return new Promise<boolean>((resolve) => {
+        const finish = () => {
+          if (foreground && original === owner && state.kind === 'checking') return;
+          waiting.delete(finish);
+          resolve(foreground && original === owner && state.kind === 'ready');
+        };
+        waiting.add(finish);
+        finish();
+      });
+    },
     snapshot: () => state,
     currentVisit: () => sameVisit,
     subscribe(listener: () => void) {
