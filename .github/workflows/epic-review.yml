@@ -1,4 +1,4 @@
-name: Check covered task edits and access recovery
+name: Verify the integrated walkthrough screenshot files
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    name: Verify the screen probes at ${{ matrix.width }} pixels
+    name: Visit integrated Events screens at ${{ matrix.width }} pixels
     strategy:
       fail-fast: false
       matrix:
@@ -60,22 +60,38 @@ jobs:
           path: verification
           sparse-checkout: .epic6-gate
           persist-credentials: false
-      - name: Inspect private, retry, verified and denied write outcomes
+      - name: Capture event discovery and account-recovery focus
         env:
           EPIC6_GATE_WIDTH: ${{ matrix.width }}
-          E2E_OUTPUT: preflight-write-recovery
+          E2E_OUTPUT: design-epic-results
         run: |
           python verification/.epic6-gate/instrument-stories.py
+          cp verification/.epic6-gate/recipient-screens.spec.ts e2e/epic6-gate-recipient.spec.ts
+          python - <<'PY'
+          from pathlib import Path
+          for path in Path('e2e').glob('epic6-gate-*.spec.ts'):
+              source=path.read_text()
+              anchor='await gateAxe(page);' if 'await gateAxe(page);' in source else 'await expectNoAccessibilityViolations(page);'
+              assert anchor in source, path
+              capture="""await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+            const fs=await import('node:fs/promises');
+            const folder='test-results/design/epic-6/'+process.env.EPIC6_GATE_WIDTH;
+            await fs.mkdir(folder,{recursive:true});
+            const seq=String((await fs.readdir(folder)).length+1).padStart(3,'0');
+            const stem=label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+            await page.screenshot({path:folder+'/'+seq+'-'+stem+'.png'});"""
+              path.write_text(source.replace(anchor,capture + chr(10) + '  ' + anchor,1))
+          PY
           pnpm seed
-          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-gate-notification-destination.spec.ts --grep "an ambiguous .* refusal waits|keyboard refusal respects|a seeded chapter removal releases"
+          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-gate-*.spec.ts --grep 'AC1: upcoming events in date order|keyboard refusal respects recovery'
       - name: Preserve the screen observations
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: write-recovery-${{ matrix.width }}
+          name: screenshot-preflight-${{ matrix.width }}
           path: |
-            preflight-write-recovery/results.json
-            preflight-write-recovery/**/error-context.md
-            preflight-write-recovery/**/test-failed-*.png
+            test-results/design/epic-6/
+            design-epic-results/results.json
+            design-epic-results/**/error-context.md
           if-no-files-found: error
           retention-days: 7
