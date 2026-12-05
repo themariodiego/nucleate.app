@@ -596,9 +596,17 @@ test('a late inline save preserves the newer edit @phone', async ({ page }) => {
     await write.delivered;
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
     await expect(editor).toHaveValue('Second revision.');
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Your newer changes are unsaved.' }),
-    ).toBeVisible();
+    const receipt = page.getByRole('status').getByText(/earlier.*saved.*unsaved/i);
+    await expect(receipt).toBeVisible();
+    expect(
+      await receipt.evaluate((label) => {
+        const words = document.createRange();
+        words.selectNodeContents(label);
+        const line = words.getBoundingClientRect();
+        const box = label.getBoundingClientRect();
+        return line.left >= box.left - 1 && line.right <= Math.min(box.right, innerWidth) + 1;
+      }),
+    ).toBe(true);
   } finally {
     await write.remove();
   }
@@ -762,4 +770,134 @@ test('the verified write recognizes a signed-out member on a current refusal @ph
   await page.getByRole('button', { name: 'Add comment' }).press('Enter');
   await expect(page.getByRole('link', { name: 'Sign in again' })).toBeVisible();
   await covered(page);
+});
+
+for (const action of ['comment', 'hand-in'] as const) {
+  test('an ambiguous ' + action + ' refusal waits for verified local feedback @phone', async ({
+    page,
+  }) => {
+    const { check, comment, member } = await taskFromHome(page);
+    const { note, links } = await handIn(page);
+    await comment.fill(commentText);
+    const isComment = action === 'comment';
+    const path = isComment ? '**/tasks/*/comments' : '**/tasks/*/submit';
+    const write = await holdMemberResponse(page, path, 'POST', {
+      refuseBeforeCommit: isComment ? 404 : 403,
+    });
+    const verify = await holdMemberResponse(page, check, 'GET', isComment ? { status: 503 } : {});
+    const feedback = page.getByText(isComment ? 'That comment is gone.' : 'It changed meanwhile. Check it.', {
+      exact: true,
+    });
+    try {
+      await page.getByRole('button', { name: isComment ? 'Add comment' : 'Send for review' }).press('Enter');
+      await write.held;
+      const request = page.waitForRequest(check).catch(() => undefined);
+      write.release();
+      await write.delivered;
+      await covered(page);
+      expect(await (await request)?.headerValue('x-expected-member')).toBe(member.id);
+      await verify.held;
+      await expect(feedback).toHaveCount(0);
+      verify.release();
+      if (isComment) {
+        const retry = page.getByRole('button', { name: 'Try again' });
+        await expect(retry).toBeVisible();
+        await covered(page);
+        await expect(feedback).toHaveCount(0);
+        await retry.press('Enter');
+      }
+      await expect(feedback).toBeVisible();
+      await expect(note).toHaveValue(noteText);
+      await expect(links).toHaveValue(evidence);
+      await expect(comment).toHaveValue(commentText);
+    } finally {
+      await write.remove();
+      await verify.remove();
+    }
+  });
+}
+
+for (const elsewhere of [false, true]) {
+  test('keyboard refusal respects ' + (elsewhere ? 'the bell' : 'recovery') + ' @phone', async ({
+    page,
+  }) => {
+    const { editor } = await openCommentEditor(page);
+    await editor.fill(commentText);
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+    const write = await holdMemberResponse(page, '**/tasks/*/comments/*', 'PUT', {
+      refuseBeforeCommit: 412,
+    });
+    try {
+      await save.press('Enter');
+      await write.held;
+      if (elsewhere) await bell.focus();
+      write.release();
+      await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+      await expect(editor).toHaveCount(0);
+      const focus = elsewhere ? bell : page.getByRole('heading', { name: 'This notification could not be opened' });
+      await expect(focus).toBeFocused();
+      expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+    } finally {
+      await write.remove();
+    }
+  });
+}
+
+test('a retired ambiguous reply leaves the newly verified hand-in alone @phone', async ({ page }) => {
+  const { check, comment } = await taskFromHome(page);
+  const { note } = await handIn(page);
+  await comment.fill(commentText);
+  const write = await holdMemberResponse(page, '**/tasks/*/comments', 'POST', { refuseBeforeCommit: 404 });
+  try {
+    await page.getByRole('button', { name: 'Add comment' }).press('Enter');
+    await write.held;
+    await returnToMemberTab(page, {
+      url: check,
+      covered: () => covered(page),
+      afterRelease: () => expect(note).toHaveValue(noteText),
+    });
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === check) reads.push(request.url());
+    });
+    write.release();
+    await write.delivered;
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(note).toHaveValue(noteText);
+    await expect(comment).toHaveValue(commentText);
+    await expect(page.getByText('That comment is gone.')).toHaveCount(0);
+    expect(reads).toEqual([]);
+  } finally {
+    await write.remove();
+  }
+});
+
+test('a seeded chapter removal releases the hand-in after its bound verification @phone', async ({
+  page,
+  browser,
+}) => {
+  const visit = await taskFromHome(page);
+  const actor = await browser.newContext({ storageState: visit.lead });
+  await handIn(page);
+  const write = await holdMemberResponse(page, '**/tasks/*/submit', 'POST', {
+    beforeFirstFetch: () => endAccess(page, actor.request, visit, 'removed'),
+  });
+  const check = await holdMemberResponse(page, visit.check, 'GET');
+  try {
+    await page.getByRole('button', { name: 'Send for review' }).press('Enter');
+    expect(await write.held).toBe(404);
+    write.release();
+    await covered(page);
+    expect(await check.held).toBe(404);
+    check.release();
+    await expect(page.getByRole('link', { name: 'View chapter access' })).toBeVisible();
+    await covered(page);
+    await page.getByRole('link', { name: 'Home', exact: true }).press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toHaveCount(0);
+  } finally {
+    await write.remove();
+    await check.remove();
+    await actor.close();
+  }
 });
