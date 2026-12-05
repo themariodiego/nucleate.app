@@ -1710,3 +1710,24 @@ it('binds a hand-in to its original member and keeps the holder submission flow'
   expect((await submit(alpha.member1)).status).toBe(200);
   expect(await submissionsOf(id)).toHaveLength(1);
 });
+
+it('checks the initiating member before every board transition', async () => {
+  const lead = await signedIn('alpha.lead');
+  for (const [move, body] of [
+    ['claim', {}],
+    ['assign', { member: alpha.member1 }],
+    ['give-back', { reason: 'Time' }],
+    ['approve', {}],
+    ['send-back', { comment: 'Add the date.' }],
+    ['submit', handedIn],
+    ['still-on-it', {}],
+    ['snooze', {}],
+  ] as const) {
+    const response = await ask('/api/c/alpha/tasks/missing-task/' + move, {
+      headers: { ...lead.headers, 'X-Expected-Member': 'a-former-member' },
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    expect(response.status, move).toBe(412);
+  }
+});

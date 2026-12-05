@@ -1000,14 +1000,33 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#boardChanged(changed?.[0], changed?.[1]);
   }
 
+  /** Check the initiating member inside the same transaction as the move and its XP or notices. */
+  async #moveTask(
+    userId: string,
+    now: Date,
+    expected: string | undefined,
+    move: (tx: Transaction, actor: typeof members.$inferSelect) => TaskAnswer,
+    notifyBoard = true,
+  ) {
+    const answer = await this.#write(userId, now, (tx, actor) =>
+      expected === undefined || expected === actor.id
+        ? move(tx, actor)
+        : ('member-changed' as const),
+    );
+    return answer === 'member-changed' || !notifyBoard ? answer : this.#boardChanged(answer);
+  }
+
   /**
    * Claims an open task for the member who asks, in one transaction (`tasks.ts`): of two who claim
    * at one moment, the second finds it gone. A fourth task is refused.
    */
-  async claimTask(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => claimTask(tx, actor, id, now)),
-    );
+  async claimTask(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => claimTask(tx, actor, id, now));
   }
 
   /**
@@ -1021,9 +1040,10 @@ export class ChapterStore extends DurableObject<Env> {
     member: string,
     reason: string | undefined,
     now: Date,
-  ): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => assignTask(tx, actor, id, member, reason, now)),
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      assignTask(tx, actor, id, member, reason, now),
     );
   }
 
@@ -1031,10 +1051,13 @@ export class ChapterStore extends DurableObject<Env> {
    * The holder's answer to the question whether they are still on a task (`nudges.ts`, story 3.7):
    * one event, in one transaction, for the holder alone. Nothing for anybody else.
    */
-  async stillOnIt(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => stillOnIt(tx, actor, id, now)),
-    );
+  async stillOnIt(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => stillOnIt(tx, actor, id, now));
   }
 
   /**
@@ -1042,8 +1065,19 @@ export class ChapterStore extends DurableObject<Env> {
    * each hold, in one transaction, for the holder alone. Nothing for anybody else, and nothing for
    * the open tabs: nothing on the board or in the activity changed.
    */
-  snoozeNudge(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#write(userId, now, (tx, actor) => snoozeTask(tx, actor, id, now));
+  snoozeNudge(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(
+      userId,
+      now,
+      expected,
+      (tx, actor) => snoozeTask(tx, actor, id, now),
+      false,
+    );
   }
 
   /**
@@ -1064,9 +1098,15 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Gives a task back with a reason, for the member who holds it or one who may assign tasks (`tasks.ts`), in one transaction. Nothing for anybody else. */
-  async giveBackTask(userId: string, id: string, reason: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => giveBackTask(tx, actor, id, reason, now)),
+  async giveBackTask(
+    userId: string,
+    id: string,
+    reason: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      giveBackTask(tx, actor, id, reason, now),
     );
   }
 
@@ -1081,12 +1121,9 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     expected?: string,
   ): Promise<TaskAnswer | 'member-changed'> {
-    const answer = await this.#write(userId, now, (tx, actor) =>
-      expected === undefined || expected === actor.id
-        ? submitTask(tx, actor, id, asked, now)
-        : ('member-changed' as const),
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      submitTask(tx, actor, id, asked, now),
     );
-    return answer === 'member-changed' ? answer : this.#boardChanged(answer);
   }
 
   /**
@@ -1094,10 +1131,13 @@ export class ChapterStore extends DurableObject<Env> {
    * the work, in one transaction: it is done, its holder is credited its XP and told, and a fast
    * review earns the reviewer theirs. Nothing for anybody else.
    */
-  async approveTask(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => approveTask(tx, actor, id, now)),
-    );
+  async approveTask(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => approveTask(tx, actor, id, now));
   }
 
   /**
@@ -1105,9 +1145,15 @@ export class ChapterStore extends DurableObject<Env> {
    * reviewer or a lead who did not do the work, in one transaction: it is in progress again, the
    * comment is kept with it and the holder is told. Nothing for anybody else.
    */
-  async sendBackTask(userId: string, id: string, comment: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => sendBackTask(tx, actor, id, comment, now)),
+  async sendBackTask(
+    userId: string,
+    id: string,
+    comment: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      sendBackTask(tx, actor, id, comment, now),
     );
   }
 

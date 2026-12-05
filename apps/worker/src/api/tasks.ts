@@ -76,13 +76,23 @@ export const tasks = new Hono<InChapter>()
     const id = idIn(c);
     if (!id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.claimTask(c.var.userId, id, clock.now()), 200);
+    return answered(
+      c,
+      await store.claimTask(c.var.userId, id, clock.now(), c.req.header('X-Expected-Member')),
+      200,
+    );
   })
   .post('/:id/give-back', async (c) => {
     const [id, asked] = [idIn(c), await bodyOf(c, giveBackSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.giveBackTask(c.var.userId, id, asked.reason, clock.now());
+    const answer = await store.giveBackTask(
+      c.var.userId,
+      id,
+      asked.reason,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .post('/:id/assign', async (c) => {
@@ -90,7 +100,14 @@ export const tasks = new Hono<InChapter>()
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
     const { member, reason } = asked;
-    const answer = await store.assignTask(c.var.userId, id, member, reason, clock.now());
+    const answer = await store.assignTask(
+      c.var.userId,
+      id,
+      member,
+      reason,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .post('/:id/submit', async (c) => {
@@ -110,26 +127,44 @@ export const tasks = new Hono<InChapter>()
     const id = idIn(c);
     if (!id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.approveTask(c.var.userId, id, clock.now()), 200);
+    return answered(
+      c,
+      await store.approveTask(c.var.userId, id, clock.now(), c.req.header('X-Expected-Member')),
+      200,
+    );
   })
   .post('/:id/send-back', async (c) => {
     const [id, asked] = [idIn(c), await bodyOf(c, sendBackSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.sendBackTask(c.var.userId, id, asked.comment, clock.now());
+    const answer = await store.sendBackTask(
+      c.var.userId,
+      id,
+      asked.comment,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .post('/:id/still-on-it', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.stillOnIt(c.var.userId, id, clock.now()), 200);
+    return answered(
+      c,
+      await store.stillOnIt(c.var.userId, id, clock.now(), c.req.header('X-Expected-Member')),
+      200,
+    );
   })
   .post('/:id/snooze', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.snoozeNudge(c.var.userId, id, clock.now()), 200);
+    return answered(
+      c,
+      await store.snoozeNudge(c.var.userId, id, clock.now(), c.req.header('X-Expected-Member')),
+      200,
+    );
   })
   .get('/:id/activity', async (c) => {
     const id = idIn(c);
