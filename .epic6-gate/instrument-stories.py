@@ -39,7 +39,17 @@ def write(name, body):
     relative='epic6-gate-'+name+'.spec.ts'
     path=root/relative
     assert not path.exists()
-    path.write_text(body+'\n'+preamble+'\n')
+    settings = preamble
+    if name in {'na-50', 'notification-destination'}:
+        # Exercise the touch and narrow-screen paths on the phone.
+        settings = settings.replace('hasTouch: gateWidth === 390', 'isMobile: gateWidth === 390, hasTouch: gateWidth === 390')
+    if name == 'notification-destination':
+        fields='text: line.width,'
+        assertion='expect(bounds.text).toBeLessThanOrEqual(bounds.available);'
+        assert body.count(fields)==1 and body.count(assertion)==1
+        body = body.replace(fields, 'lines: range.getClientRects().length, '+fields)
+        body = body.replace(assertion, assertion + "\n      expect(bounds.lines).toBe(1);\n      console.log('GATE_RECEIPT_LINE', width, bounds.lines, bounds.text);")
+    path.write_text(body+'\n'+settings+'\n')
 for number in range(45,51):
     name='na-'+str(number)
     src=(root/(name+'.spec.ts')).read_text()
@@ -66,6 +76,7 @@ add_scans('planning-recovery', [
 ])
 
 add_scans('notification-destination', [
+    ("await expect(receipt).toHaveText('Edit saved. Save new edits.');",'page','Saved edit receipt with the newer edit retained'),
     ('await verify.held;\n        await expect(feedback).toHaveCount(0);','page','Private draft covered while verifying a write refusal'),
     ('await covered(page);\n          await expect(feedback).toHaveCount(0);','page','Verification unavailable with safe retry'),
     ('await expect(feedback).toBeVisible();','page','Local task feedback restored to the verified member'),

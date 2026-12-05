@@ -1,19 +1,26 @@
-name: Independent NA-50 rendered design review
+name: Independent integrated Events design walkthrough
 on:
   push:
     branches: [chore/epic-6-visual-review]
 permissions:
   contents: read
 jobs:
-  screens:
+  evidence:
+    name: Visit integrated Events screens at ${{ matrix.width }} pixels
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [390, 1440]
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 1bac4ac931d330a83a94f9773612e83fc4387959
+          ref: dceebb10cb6d5fd63ab6e917c6af3a7669a0af42
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -45,40 +52,46 @@ jobs:
       - name: Check the machine
         run: pnpm app:doctor
 
-      - name: Load the independent walkthrough
+
+      - name: Load the independent measurements
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           path: verification
-          sparse-checkout: .na50-independent-visual
+          sparse-checkout: .epic6-gate
           persist-credentials: false
-      - name: Run the seeded phone and desktop journeys
+      - name: Walk the six event stories and capture each observed state
+        env:
+          EPIC6_GATE_WIDTH: ${{ matrix.width }}
+          E2E_OUTPUT: design-epic-results
         run: |
-          cp verification/.na50-independent-visual/walk.mjs .na50-design-review.mjs
-          cp verification/.na50-independent-visual/*.spec.ts e2e/
-          mkdir -p test-results/design/na-50
-          pnpm dev > "$RUNNER_TEMP/na50-design-server.log" 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          for i in $(seq 1 45); do
-            if curl --fail --silent http://localhost:5173/api/health > /dev/null; then break; fi
-            sleep 2
-          done
-          curl --fail --silent http://localhost:5173/api/health > /dev/null
-          node .na50-design-review.mjs > "$RUNNER_TEMP/na50-design-walk.log" 2>&1
-          E2E_OUTPUT=extra-review pnpm exec playwright test e2e/tmp-na50-rendered-review.spec.ts e2e/tmp-na50-limit-review.spec.ts --project=verify --workers=1 > "$RUNNER_TEMP/na50-design-limits.log" 2>&1
-          node -e "const fs=require('node:fs');const r=require('./extra-review/results.json');if(r.stats.unexpected||r.stats.flaky||r.stats.skipped||r.stats.expected!==7||!fs.existsSync('test-results/design/na-50/compact-late-save-receipt.png'))process.exit(1);console.log(r.stats.expected,'supplemental cases passed;',fs.readdirSync('test-results/design/na-50').filter(p=>p.endsWith('.png')).length,'screenshots retained privately');"
-      - name: Retain the independent design evidence
+          python verification/.epic6-gate/instrument-stories.py
+          cp verification/.epic6-gate/recipient-screens.spec.ts e2e/epic6-gate-recipient.spec.ts
+          python - <<'PY'
+          from pathlib import Path
+          for path in Path('e2e').glob('epic6-gate-*.spec.ts'):
+              source=path.read_text()
+              anchor='await gateAxe(page);' if 'await gateAxe(page);' in source else 'await expectNoAccessibilityViolations(page);'
+              assert anchor in source, path
+              capture="""await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+            const fs=await import('node:fs/promises');
+            const folder='test-results/design/epic-6/'+process.env.EPIC6_GATE_WIDTH;
+            await fs.mkdir(folder,{recursive:true});
+            const seq=String((await fs.readdir(folder)).length+1).padStart(3,'0');
+            const stem=label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+            await page.screenshot({path:folder+'/'+seq+'-'+stem+'.png'});"""
+              path.write_text(source.replace(anchor,capture + chr(10) + '  ' + anchor,1))
+          PY
+          pnpm seed
+          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-gate-*.spec.ts --grep 'AC[123]:|a lead matches two invitations|publication identifies every error|a returning settings form restores|gate screen:|an ambiguous .* refusal waits|keyboard refusal respects|a seeded chapter removal releases|a late inline save preserves the newer edit'
+      - name: Preserve the screen observations
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: na-50-independent-rendered-design
+          name: independent-epic6-design-${{ matrix.width }}
           path: |
-            test-results/design/na-50/
-            extra-review/results.json
-            extra-review/**/trace.zip
-            extra-review/**/error-context.md
-            ${{ runner.temp }}/na50-design-walk.log
-            ${{ runner.temp }}/na50-design-limits.log
+            test-results/design/epic-6/
+            design-epic-results/results.json
+            design-epic-results/**/error-context.md
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
