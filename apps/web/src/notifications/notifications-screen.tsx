@@ -63,7 +63,7 @@ export function NotificationBell({ chapter, member }: { chapter: string; member:
   );
 }
 
-/** Home links already point at the record. Mark the notice read before revealing that record. */
+/** Home links and resolved inbox entries verify their recipient before revealing the record. */
 export function NotificationDestination({ children }: { children: ReactNode }) {
   const notice = useLocation({ select: ({ state }) => state.notification });
   return notice ? (

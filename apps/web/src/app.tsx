@@ -484,6 +484,8 @@ declare module '@tanstack/react-router' {
     pressed?: true | 'ifUnclaimed';
     notification?: string;
     notificationMember?: string;
+    /** Router key of the original notice before the bell replaced it with the record. */
+    notificationEntry?: string;
     more?: string | true;
   }
 }

@@ -32,14 +32,16 @@ export default function OpenNotification({
   // request even while the router publishes that replacement and the opener is still mounted.
   const [entry] = useState(() => {
     const state = router.history.location.state;
-    return typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
+    const key = typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
+    // Replacing the inbox address gives the record a fresh router key. Both share one read.
+    return { key, readKey: state.notificationEntry ?? key };
   });
   const [recipient] = useState(() => {
     const original = router.history.location.state.notificationMember;
     return original && forMember && original !== forMember ? undefined : (forMember ?? original);
   });
   const sameMember = member.id === recipient;
-  const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
+  const receipt = ['notification-read', chapter.slug, recipient, entry.readKey, id].join(':');
   const [opened] = useState(() => sameMember && Boolean(openedNotification(receipt)));
   const verifyingWrite = useRef<{ visit: () => boolean; target: NotificationTarget } | null>(null);
   const open = useCallback(
@@ -114,19 +116,36 @@ export default function OpenNotification({
       !target ||
       covered ||
       window.location.pathname !== openedAt ||
-      (router.history.location.state.__TSR_key ?? router.history.location.state.key) !== entry
+      (router.history.location.state.__TSR_key ?? router.history.location.state.key) !== entry.key
     )
       return;
     if (!opened) window.dispatchEvent(new Event(notificationRead));
     // Replacing an already-correct record URL can overwrite the Home entry during native Back.
-    if (sameRecord) return;
+    if (sameRecord || !recipient) return;
     void router.navigate({
       to,
       params: { chapter: chapter.slug, id: target.id },
       replace: true,
-      state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
+      state: {
+        notification: id,
+        notificationMember: recipient,
+        ...(entry.readKey && { notificationEntry: entry.readKey }),
+        ...(document.activeElement === heading.current && { pressed: 'ifUnclaimed' }),
+      },
     });
-  }, [target, router, to, chapter.slug, sameRecord, openedAt, opened, covered, entry]);
+  }, [
+    target,
+    router,
+    to,
+    chapter.slug,
+    sameRecord,
+    openedAt,
+    opened,
+    covered,
+    entry,
+    id,
+    recipient,
+  ]);
   const visit = guard.currentVisit();
   const ticket = guard.ticket();
   const refusedWrite = async (error: unknown) => {
