@@ -7817,12 +7817,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T22:35",
-      "updates": 120,
+      "updated": "2026-12-05T23:19",
+      "updates": 122,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8675,6 +8675,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from f7d2290. Addressing the five items returned in the latest review and the Board loading summary."
+        },
+        {
+          "at": "2026-12-05T23:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-05T23:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from f7d2290. The product commit is 80201e04f66c5d433aeceeb6d558df4f94c7db2d.\n\nA direct task now withdraws server activity until the original member receives a fresh answer. The author can recover their text and selection, including an inline edit when its row survives. A current refusal from a quiet refresh, a guide suggestion or the read acknowledgement reaches the chapter. A guide checks chapter identity on item-level 403/404 answers, and ignores a late answer to an older visit. People and Teams bind fresh reads to the original member in the same store operation that determines their role. Existing callers may omit the identity header. Pressing Tab on the Board advances from the restored task. If it disappeared, focus goes to a remaining task, then to the Board heading if none survive. Direct Teams pages show navigation and loading during download and can retry the failed module. The lead summary occupies its ready height from the start.\n\nTests came first. Before the product change the old task row and navigation stayed visible, guide refusals stayed local, directory reads omitted the expected identity and a Worker mismatch returned 200, Board focus was lost, and cold Teams omitted loading and navigation. A separate red test caught a restored inline editor selecting 0–0. During red setup I corrected the task fixture to use a seeded task and matched the assertions to the existing resource-error wording.\n\nRound 1 passed types, lint, 626 related tests, six story journeys, 30 correction journeys, 1,250 full unit and Worker tests, and 1,000 full browser cases. The eight downloaded shard inventories matched the 650 desktop and 350 phone identities with zero skips, retries reported as flaky, duplicates or missing cases. All 220 isolation checks, the backlog, migrations and production checks passed. The gzip shell measured 174.7 KB in production and 177.3 KB in preview against respective 180 KB budgets. [Factory and all eight shards](https://github.com/themariodiego/nucleate.app/actions/runs/47579444447)\n\nPrivate builder evidence includes six standard route screenshots and 43 correction-state screenshots per width. Headed Chromium hid the original tab, restored the same task link and advanced to its successor at 390 and 1440. The lead title card changed by 0 px at both widths. One private desktop capture timed out waiting five seconds for the cold development module before the task link appeared. I allowed up to 20 seconds for that initial load and repeated both widths. The compiled Teams list and detail each retried the same failed download on touch and keyboard. The private AC1–AC3 films cover the saved check-in, reopened wrap-up, and published feed and crew XP. The evidence is in /workspace/nucleate-epic6/na50-native-builder-private/80201e04f66c5d433aeceeb6d558df4f94c7db2d.\n\nChanged web files under apps/web/src include api.ts, app.tsx, use-member-rows.ts, people/{people-screen,use-people}, playbooks/{guide-suggestions,playbook-screens}, tasks/{activity,board-columns,board-screen,board-waiting,comment-field,task-actions,task-data,task-screen}, and teams/{team-parts,team-screen,teams-screen,use-teams}. Worker changes cover api/{people,people.test,teams} and chapter/chapter-store.ts. Other files are e2e/verified-views.spec.ts, docs/ARCHITECTURE.md and the tracker. The private manifest and independent artifact inventory sit with the screenshots and films."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
