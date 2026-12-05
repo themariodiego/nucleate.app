@@ -166,8 +166,76 @@ test('The returning member keeps the keyboard on Event crew while its destinatio
       await expect(crew).not.toHaveAttribute('href');
       await expect(crew).toHaveAttribute('aria-disabled', 'true');
     },
+    whileHeld: async () => {
+      await expect(crew).toBeFocused();
+      const count = page.context().pages().length;
+      await page.keyboard.press('Enter');
+      await crew.click({ button: 'middle', force: true });
+      await crew.click({ modifiers: ['Control'], force: true });
+      await expect(page).toHaveURL(detail);
+      expect(page.context().pages()).toHaveLength(count);
+    },
   });
   await expect(crew).toBeFocused();
+  const opened = page.waitForEvent('popup');
+  await crew.click({ button: 'middle' });
+  const tab = await opened;
+  try {
+    await expect(tab).toHaveURL(detail + '/crew');
+    await expect(tab.getByRole('heading', { name: 'Event crew' })).toBeVisible();
+  } finally {
+    await tab.close();
+  }
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(crew).toHaveAttribute('href', detail + '/crew');
   await crew.press('Enter');
   await expect(page).toHaveURL(detail + '/crew');
 });
+
+test('Direct detail returns the title, signup, calendar and All events keyboard to the same member @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto(events);
+  await page.getByRole('link', { name: title }).press('Enter');
+  const heading = page.getByRole('heading', { name: title });
+  await expect(heading).toBeFocused();
+  for (const place of [
+    heading,
+    page.getByRole('button', { name: 'Sign up', exact: true }),
+    page.getByRole('button', { name: 'Add to calendar' }),
+    page.getByRole('link', { name: 'All events' }),
+  ]) {
+    await place.focus();
+    await returnToMemberTab(page, {
+      url: '/api/c' + detail,
+      covered: () => expect(page.getByText(title, { exact: true })).toHaveCount(0),
+      afterRelease: () => expect(place).toBeFocused(),
+    });
+  }
+});
+
+for (const route of [events, detail]) {
+  test(`Returning to ${route} respects a keyboard moved during verification @phone`, async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.member1');
+    await page.goto(route);
+    const list = route === events;
+    const before = page.getByRole('link', { name: list ? title : 'Event crew' });
+    const next = page.getByRole('link', { name: list ? 'Your proposals' : 'All events' });
+    await before.focus();
+    await returnToMemberTab(page, {
+      url: '/api/c' + route,
+      covered: () => expect(page.getByText(title, { exact: true })).toHaveCount(0),
+      whileHeld: () => next.focus(),
+      afterRelease: async () => {
+        await expect(page.getByText(title, { exact: true })).toBeVisible();
+        await expect(next).toBeFocused();
+      },
+    });
+  });
+}
