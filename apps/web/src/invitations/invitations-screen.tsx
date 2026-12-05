@@ -252,7 +252,13 @@ const readInvitations = async (chapter: string, memberId: string) => ({
 });
 
 function LeadInvitations({ me }: { me: Me }) {
-  const { state, guard, refresh } = useRecipient(me.chapter.slug, me.member.id, readInvitations);
+  const { state, guard, refresh } = useRecipient(
+    me.chapter.slug,
+    me.member.id,
+    readInvitations,
+    undefined,
+    { keepVerifiedWhenOffline: true },
+  );
   const fallback =
     state.kind === 'changed' ? (
       <MemberChanged />

@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
+import { wasAnswered } from '../api';
 import type { ReadMember } from '../tab-member';
 import { useTabMember } from '../use-tab-member';
 import { denyRecipient, onRecipientDenial, recipientDenied } from './recipient-check';
@@ -10,6 +11,7 @@ export function useRecipient<T>(
   member: string,
   read: ReadMember<T>,
   beforeCover?: () => void,
+  { keepVerifiedWhenOffline = false }: { keepVerifiedWhenOffline?: boolean } = {},
 ) {
   const report = useCallback(
     (error: unknown) => denyRecipient(chapter, member, error),
@@ -35,9 +37,10 @@ export function useRecipient<T>(
         if (order === latest.current) ticket.update(answer);
       },
       (error: unknown) => {
-        if (order === latest.current && ticket.current() && !report(error)) guard.check();
+        if (order !== latest.current || !ticket.current() || report(error)) return;
+        if (!keepVerifiedWhenOffline || wasAnswered(error)) guard.check();
       },
     );
-  }, [chapter, member, read, guard, report]);
+  }, [chapter, member, read, guard, report, keepVerifiedWhenOffline]);
   return { state, guard, refresh };
 }
