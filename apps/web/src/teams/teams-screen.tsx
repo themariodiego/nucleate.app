@@ -67,7 +67,7 @@ function NewTeam({
           if (!answer || !fields.name.current?.isConnected) return;
           if ('refused' in answer) {
             setWrong({ name: words.taken });
-            fields.name.current?.focus();
+            fields.name.current.focus();
             onUnsure();
             return;
           }

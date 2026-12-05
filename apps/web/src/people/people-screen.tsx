@@ -223,12 +223,13 @@ function PeopleDirectory({ directory }: { directory: ReturnType<typeof usePeople
 
   const opener = useCallback(
     () =>
-      about &&
-      document.querySelector<HTMLButtonElement>(`[data-person-change="${CSS.escape(about)}"]`),
+      about
+        ? document.querySelector<HTMLButtonElement>(`[data-person-change="${CSS.escape(about)}"]`)
+        : null,
     [about],
   );
   useEffect(() => {
-    if (!open && about) (opener() || searchField.current)?.focus();
+    if (!open && about) (opener() ?? searchField.current)?.focus();
   }, [open, about, opener]);
 
   useEffect(() => {
@@ -326,7 +327,7 @@ function PeopleDirectory({ directory }: { directory: ReturnType<typeof usePeople
           returnFocus={() => searchField.current?.focus()}
         />
       )}
-      {about && eligible && selected && (
+      {eligible && (
         <ChangeSheet
           key={selected.id}
           person={selected}

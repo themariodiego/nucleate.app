@@ -38,7 +38,7 @@ export function TeamScreen({ id }: { id: string }) {
       resolveFocus={directoryFocus}
       fallback={
         loaded.state === 'loading' ? (
-          <TeamsWaiting />
+          <TeamsWaiting detail />
         ) : (
           <Card>
             <CouldNotLoadNotice retry={loaded.retry} />

@@ -82,7 +82,7 @@ export function ChangeSheet({
         (asked.status === 'removed' ||
           (asked.status === 'active') === (person.status === 'paused')));
   if (asked && !available) setAsked(undefined);
-  const question = available && asked && questionOf(person, asked, isMe, chapter);
+  const question = available && questionOf(person, asked, isMe, chapter);
   const close = () => {
     setAsked(undefined);
     onClose();

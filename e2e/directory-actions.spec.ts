@@ -1,9 +1,15 @@
-import { teamsSchema } from '@nucleate/shared';
+import { teamsSchema, type TeamPerson } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
 import { expectFocusThenTab } from './support/keyboard';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
+
+function memberId(people: TeamPerson[], name: string) {
+  const person = people.find((entry) => entry.name === name + ' Example');
+  if (!person) throw new Error('Missing seeded member ' + name);
+  return person.id;
+}
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket('**/live*', () => undefined);
@@ -17,8 +23,9 @@ for (const result of ['same', 'removed', 'demoted', 'replacement'] as const) {
     const { people } = teamsSchema.parse(
       await (await chapter.send('GET', chapter.at + '/teams')).json(),
     );
-    const id = (name: string) => people.find((p) => p.name.startsWith(name))!.id;
-    await chapter.send('PATCH', chapter.at + '/people/' + id('Carl'), { status: 'paused' });
+    await chapter.send('PATCH', chapter.at + '/people/' + memberId(people, 'Carl'), {
+      status: 'paused',
+    });
     await page.goto('/' + chapter.slug + '/people');
     const change = page.getByRole('button', { name: 'Change Carl Example' });
     await change.click();
@@ -30,9 +37,13 @@ for (const result of ['same', 'removed', 'demoted', 'replacement'] as const) {
       covered: () => expect(dialog).toHaveCount(0),
       switchAccount: async () => {
         if (result === 'removed')
-          await chapter.send('PATCH', chapter.at + '/people/' + id('Carl'), { status: 'removed' });
+          await chapter.send('PATCH', chapter.at + '/people/' + memberId(people, 'Carl'), {
+            status: 'removed',
+          });
         if (result === 'demoted')
-          await chapter.send('PATCH', chapter.at + '/people/' + id('Greta'), { role: 'member' });
+          await chapter.send('PATCH', chapter.at + '/people/' + memberId(people, 'Greta'), {
+            role: 'member',
+          });
         if (result === 'replacement') await chapter.signInAs('nora');
       },
       afterRelease: async () => {
@@ -63,8 +74,9 @@ test('a self-demotion committed after returning rechecks both directory lists @p
   const { people } = teamsSchema.parse(
     await (await chapter.send('GET', chapter.at + '/teams')).json(),
   );
-  const carl = people.find((p) => p.name.startsWith('Carl'))!;
-  await chapter.send('PATCH', chapter.at + '/people/' + carl.id, { status: 'paused' });
+  await chapter.send('PATCH', chapter.at + '/people/' + memberId(people, 'Carl'), {
+    status: 'paused',
+  });
   await page.goto('/' + chapter.slug + '/people');
   const own = page.getByRole('button', { name: 'Change Greta Example' });
   await own.click();
@@ -88,9 +100,7 @@ test('a self-demotion committed after returning rechecks both directory lists @p
         await expect(page.getByRole('link', { name: 'Carl Example' })).toHaveCount(0);
         await expect(own).toHaveCount(0);
         for (const read of await Promise.all(reads))
-          expect(read.request().headers()['x-expected-member']).toBe(
-            people.find((p) => p.name.startsWith('Greta'))!.id,
-          );
+          expect(read.request().headers()['x-expected-member']).toBe(memberId(people, 'Greta'));
       },
     });
   } finally {
@@ -207,7 +217,6 @@ for (const outcome of ['local refusal', 'replacement', 'role lost'] as const) {
     const chapter = await gammaWith(page, { nora: 'lead' });
     const url = chapter.at + '/teams';
     const { people } = teamsSchema.parse(await (await chapter.send('GET', url)).json());
-    const greta = people.find((person) => person.name === 'Greta Example')!;
     await page.goto('/' + chapter.slug + '/teams');
     const name = page.getByLabel('Team name');
     const purpose = page.getByLabel('What the team is for');
@@ -228,7 +237,10 @@ for (const outcome of ['local refusal', 'replacement', 'role lost'] as const) {
       covered: () => expect(purpose).toHaveCount(0),
       switchAccount: async () => {
         if (outcome === 'replacement') await chapter.signInAs('nora');
-        else await chapter.send('PATCH', chapter.at + '/people/' + greta.id, { role: 'member' });
+        else
+          await chapter.send('PATCH', chapter.at + '/people/' + memberId(people, 'Greta'), {
+            role: 'member',
+          });
       },
       afterRelease: async () => {
         if (outcome === 'replacement')
@@ -238,5 +250,38 @@ for (const outcome of ['local refusal', 'replacement', 'role lost'] as const) {
         await expect(purpose).toHaveCount(0);
       },
     });
+  });
+}
+
+for (const screen of ['team', 'teams'] as const) {
+  test(`direct ${screen} reserves the first two cards while its module downloads @phone`, async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.lead');
+    const module = await holdMemberResponse(page, '**/teams/' + screen + '-screen.tsx*', 'GET');
+    const cards = page.getByRole('main').locator('.rounded-card');
+    try {
+      await page.goto('/alpha/teams' + (screen === 'team' ? '/demo-alpha-team-1' : ''), {
+        waitUntil: 'domcontentloaded',
+      });
+      await module.held;
+      await expect(page.getByRole('main').getByRole('status')).toBeVisible();
+      const height = (index: number) =>
+        cards.nth(index).evaluate((node) => node.getBoundingClientRect().height);
+      const first = await height(0);
+      const roster = await height(1);
+      module.release();
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('heading', { name: screen === 'team' ? 'Events' : 'Teams', exact: true }),
+      ).toBeVisible();
+      const final = await height(0);
+      expect(Math.abs(final - first)).toBeLessThanOrEqual(24);
+      expect(roster).toBeGreaterThan((await height(1)) / 2);
+    } finally {
+      await module.remove();
+    }
   });
 }

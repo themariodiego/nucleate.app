@@ -10,9 +10,12 @@ export function directoryFocus(host: HTMLElement, previous?: HTMLElement) {
   const scope = dialog ?? host;
   if (scope.contains(previous)) return previous;
   const key = previous.dataset.memberFocus;
+  const sameControl = key
+    ? scope.querySelector<HTMLElement>(`[data-member-focus="${CSS.escape(key)}"]`)
+    : null;
   const target =
-    (key && scope.querySelector<HTMLElement>(`[data-member-focus="${CSS.escape(key)}"]`)) ||
-    scope.querySelector<HTMLElement>(dialog ? 'button' : '[data-directory-fallback]') ||
+    sameControl ??
+    scope.querySelector<HTMLElement>(dialog ? 'button' : '[data-directory-fallback]') ??
     scope.querySelector('h1');
   if (target?.tagName === 'H1') target.tabIndex = -1;
   return target;

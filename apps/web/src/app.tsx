@@ -218,7 +218,7 @@ function Team(): ReactNode {
   const route = getRouteApi('/$chapter/teams/$team');
   const { team: id } = route.useParams();
   return (
-    <Suspense fallback={<TeamsWaiting />}>
+    <Suspense fallback={<TeamsWaiting detail />}>
       <TeamScreen key={id} id={id} />
     </Suspense>
   );

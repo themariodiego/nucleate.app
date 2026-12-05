@@ -43,11 +43,16 @@ export function useTeams(chapter: string, member: string, beforeCover?: () => vo
     const ticket = guard.ticket();
     if (!ticket) return;
     const number = ++sent.current;
-    void api.teams(chapter, member).then((answer) => {
-      if (number <= kept.current || !ticket.current()) return;
-      kept.current = number;
-      ticket.update({ data: answer, memberId: member });
-    }, ticket.report);
+    void api.teams(chapter, member).then(
+      (answer) => {
+        if (number <= kept.current || !ticket.current()) return;
+        kept.current = number;
+        ticket.update({ data: answer, memberId: member });
+      },
+      (error: unknown) => {
+        ticket.report(error);
+      },
+    );
   }, [chapter, member, guard]);
 
   // Only the issuing visit can install its write response. When a commit crosses a
@@ -68,7 +73,7 @@ export function useTeams(chapter: string, member: string, beforeCover?: () => vo
     } catch (error) {
       ticket.report(error);
       if (ticket.current()) throw error;
-      await ticket.resume(() => {}, true);
+      await ticket.resume(() => undefined, true);
     }
   };
 

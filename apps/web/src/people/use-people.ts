@@ -109,7 +109,7 @@ export function usePeople(chapter: string, member: string) {
       async (answer) => {
         if (!ticket.current()) {
           // A returning read can precede the commit. Only its successor may restore these rows.
-          await ticket.resume(() => {}, true);
+          await ticket.resume(() => undefined, true);
           return;
         }
         if ('refused' in answer) {
@@ -146,7 +146,7 @@ export function usePeople(chapter: string, member: string) {
       async (error: unknown) => {
         ticket.report(error);
         if (!ticket.current()) {
-          await ticket.resume(() => {}, true);
+          await ticket.resume(() => undefined, true);
           return;
         }
         showToast({ message: whyNot(error) });
