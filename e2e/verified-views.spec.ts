@@ -34,7 +34,9 @@ test('direct task return waits for current activity and keeps the author’s sel
   const field = page.getByRole('textbox', { name: 'Add a comment' });
   await expect(old).toBeVisible();
   await field.fill('My next table plan.');
-  await field.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(3, 7, 'backward'));
+  await field.evaluate((node: HTMLTextAreaElement) => {
+    node.setSelectionRange(3, 7, 'backward');
+  });
   const rows = await holdMemberResponse(page, base + '/activity', 'GET', { beforeCommit: true });
   try {
     await returnToMemberTab(page, {
@@ -235,7 +237,9 @@ test('a surviving direct inline edit recovers its selection after the authorized
     .click();
   const field = page.getByRole('textbox', { name: 'Edit your comment' });
   await field.fill('Revised table plan.');
-  await field.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(8, 13, 'backward'));
+  await field.evaluate((node: HTMLTextAreaElement) => {
+    node.setSelectionRange(8, 13, 'backward');
+  });
   const rows = await holdMemberResponse(page, base + '/activity', 'GET');
   try {
     await returnToMemberTab(page, {

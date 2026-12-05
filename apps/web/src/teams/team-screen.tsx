@@ -1,5 +1,5 @@
 import { can, type Team, type TeamPerson } from '@nucleate/shared';
-import { useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { api } from '../api';
 import { CouldNotLoadNotice, Notice } from '../home-screen';
 import { Bar } from '../ui/skeleton';
@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
+import { useMemberFocus } from '../ui/member-focus';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { ChooseMember, PeopleCard, PersonRow, Standing } from './team-parts';
 import { onTeam, useTeams } from './use-teams';
@@ -42,7 +43,11 @@ const teamWaiting = (
  */
 export function TeamScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
-  const { loaded, teams, change } = useTeams(chapter.slug, member.id);
+  const { remember, restore } = useMemberFocus();
+  const { loaded, teams, change } = useTeams(chapter.slug, member.id, remember);
+  useLayoutEffect(() => {
+    restore(loaded.state);
+  }, [loaded.state, restore]);
   const title = useTitleTakesKeyboard();
   const [membersHeading, askingHeading] = [
     useRef<HTMLHeadingElement>(null),

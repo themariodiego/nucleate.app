@@ -101,14 +101,23 @@ export function Standing({
         <p
           tabIndex={-1}
           role="status"
+          data-member-focus={!mayAsk && !onIt ? 'team-standing' : undefined}
           aria-label={words.standing}
           className="text-body-sm text-ink-soft empty:hidden"
         >
           {said}
         </p>
-        {mayAsk && <Button {...oncePerGesture(onAsk)}>{words.ask}</Button>}
+        {mayAsk && (
+          <Button data-member-focus="team-standing" {...oncePerGesture(onAsk)}>
+            {words.ask}
+          </Button>
+        )}
         {onIt && (
-          <Button variant="secondary" {...oncePerGesture(onLeave)}>
+          <Button
+            data-member-focus="team-standing"
+            variant="secondary"
+            {...oncePerGesture(onLeave)}
+          >
             {words.leave}
           </Button>
         )}

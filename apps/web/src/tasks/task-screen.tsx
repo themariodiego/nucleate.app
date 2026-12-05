@@ -1,12 +1,20 @@
 import { useMemberTasks } from './task-data';
 import { can, isOffBoard, isOnBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useContext,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { photoAt, useLive } from '../api';
 import { CouldNotLoadNotice, Notice } from '../home-screen';
 import { TaskCommentMemory, type CommentDraftMemory } from '../use-comment-draft';
 import { Bar } from '../ui/skeleton';
-import { RecordResourceReady } from '../ui/member-focus';
+import { RecordEditorReady, RecordResourceReady, useMemberFocus } from '../ui/member-focus';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
@@ -235,7 +243,12 @@ const waiting = (
 export function TaskScreen({ id }: { id?: string }) {
   const { chapter, member } = useMe();
   const [memory] = useState<CommentDraftMemory>(() => new Map());
-  const loaded = useMemberTasks(chapter.slug, member.id);
+  const parentEditor = useContext(RecordEditorReady);
+  const { remember, restore } = useMemberFocus();
+  const restoreRow = useCallback(() => {
+    restore('ready');
+  }, [restore]);
+  const loaded = useMemberTasks(chapter.slug, member.id, parentEditor ? undefined : remember);
   const ticket = useVerifiedTickets();
   const onAttach = useContext(RecordResourceReady);
   const task =
@@ -249,7 +262,7 @@ export function TaskScreen({ id }: { id?: string }) {
         <VerifiedPanel
           data={loaded.state === 'ready' ? loaded : undefined}
           ticket={ticket}
-          onAttach={onAttach}
+          onAttach={onAttach ?? restoreRow}
           fallback={
             loaded.state === 'refused' ? (
               <Card>
@@ -263,11 +276,13 @@ export function TaskScreen({ id }: { id?: string }) {
           }
         >
           {(answer) => (
-            <TaskContents
-              id={id}
-              task={answer.data.tasks.find((one) => one.id === id)}
-              loaded={answer}
-            />
+            <RecordEditorReady value={parentEditor ?? restoreRow}>
+              <TaskContents
+                id={id}
+                task={answer.data.tasks.find((one) => one.id === id)}
+                loaded={answer}
+              />
+            </RecordEditorReady>
           )}
         </VerifiedPanel>
       </TaskCommentMemory>

@@ -601,7 +601,6 @@ export const ChapterCovered = createContext(false);
  */
 export function useAnswer<T>(
   question: () => Promise<T>,
-  { freshOnOpen = false }: { freshOnOpen?: boolean } = {},
 ): Answer<T> & { retry: () => void; refresh: () => void } {
   const covered = useContext(ChapterCovered);
   const [ask] = useState(() => question);
@@ -609,8 +608,8 @@ export function useAnswer<T>(
   const [attempt, setAttempt] = useState({ count: 0, quiet: false });
   // A retained view can reconnect with old data. Withdrawable rows need a new answer before paint.
   useLayoutEffect(() => {
-    if (covered || freshOnOpen) setAnswer({ state: 'loading' });
-  }, [covered, freshOnOpen]);
+    if (covered) setAnswer({ state: 'loading' });
+  }, [covered]);
   useEffect(() => {
     if (covered) return;
     let wanted = true;

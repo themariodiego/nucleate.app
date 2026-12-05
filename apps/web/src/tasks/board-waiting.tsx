@@ -19,9 +19,7 @@ export function BoardOpening({ failed = false }: { failed?: boolean }) {
           </h1>
           <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
           {!failed && can(member, 'publish-tasks') && (
-            <p aria-hidden className="text-body-sm">
-              &nbsp;
-            </p>
+            <p aria-hidden className="min-h-line text-body-sm" />
           )}
         </div>
         {failed ? (

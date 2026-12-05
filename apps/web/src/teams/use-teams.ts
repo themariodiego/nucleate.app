@@ -23,8 +23,8 @@ export const onTeam =
  * them. They are asked for anew too when the member comes back to the window, so that what was
  * answered meanwhile, such as their request to join, is shown.
  */
-export function useTeams(chapter: string, member: string) {
-  const loaded = useMemberRows(chapter, member, api.teams);
+export function useTeams(chapter: string, member: string, beforeCover?: () => void) {
+  const loaded = useMemberRows(chapter, member, api.teams, true, beforeCover);
   const { guard } = loaded;
   const [underWay, setUnderWay] = useState<{ id: number; shown: Shown }[]>([]);
   const changes = useRef(0);
@@ -53,7 +53,9 @@ export function useTeams(chapter: string, member: string) {
   const reload = useCallback(() => {
     const ticket = guard.ticket();
     if (!ticket) return;
-    numbered(api.teams(chapter, member)).catch((error: unknown) => ticket.report(error));
+    numbered(api.teams(chapter, member)).catch((error: unknown) => {
+      ticket.report(error);
+    });
   }, [chapter, member, numbered, guard]);
 
   /** Shows `shown` at once and asks the server for it, and says `done` when it is made. */
