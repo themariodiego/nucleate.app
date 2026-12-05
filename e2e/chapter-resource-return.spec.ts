@@ -212,3 +212,28 @@ test('a verified guide restores the author’s suggestion while recipient rows r
     await rows.remove();
   }
 });
+
+test('a new signup refusal after calendar recovery names the current action @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/events/alpha-welcome');
+  const calendar = page.getByRole('button', { name: 'Add to calendar' });
+  const signup = page.getByRole('button', { name: 'Sign up', exact: true });
+  await expect(signup).toBeVisible();
+  const original = await page.context().cookies();
+  await page.context().clearCookies();
+  await calendar.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Sign in to download');
+  await returnToMemberTab(page, {
+    url: '/api/c/alpha/events/alpha-welcome',
+    switchAccount: () => page.context().addCookies(original),
+    covered: () => expect(signup).toHaveCount(0),
+    afterRelease: () => expect(signup).toBeVisible(),
+  });
+  await page.context().clearCookies();
+  await signup.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Sign in again');
+  await expect(calendar).toHaveCount(0);
+});

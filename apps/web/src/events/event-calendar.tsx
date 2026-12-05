@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { memberChanged, refusalOf } from '../api';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -19,6 +19,9 @@ export function useEventCalendar(
   const [receipt, setReceipt] = useState<{ current: () => boolean; failed: boolean }>();
   const expired = useRef(false);
   const state = guard.snapshot();
+  useLayoutEffect(() => {
+    if (state.kind === 'ready') expired.current = false;
+  }, [state]);
   const signedOut =
     expired.current &&
     (state.kind === 'checking' ||
