@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T18:21",
-      "updates": 104,
+      "updated": "2026-12-05T18:22",
+      "updates": 105,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8579,6 +8579,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Cover the current member’s open roster/budget after definitive bell denial, reconcile overlapping invitation writes, and retire the prior member’s navigation identity and chapter-specific recovery title on account change. Preserve focused recovery."
+        },
+        {
+          "at": "2026-12-05T18:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 58f4ae7."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
