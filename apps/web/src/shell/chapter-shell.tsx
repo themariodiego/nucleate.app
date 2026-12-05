@@ -1,17 +1,19 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { useAnswer } from '../api';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChapterLive, memberChanged, useAnswer } from '../api';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
 import { WaitingForOnboarding } from '../onboarding-card';
 import { feedWaitingShape } from '../feed/feed-card';
-import { CouldNotLoadNotice, NothingHere } from '../home-screen';
+import { CouldNotLoadNotice, NothingHere, Notice } from '../home-screen';
 import { NotificationBell } from '../notifications/notifications-screen';
 import { WaitingForNotifications } from '../notifications/notifications-card';
 import { text } from '../text';
 import { Card } from '../ui/card';
+import { Page } from '../ui/page';
+import { Button } from '../ui/button';
 import { Logo } from '../ui/logo';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 import { PlaceCard } from './places';
@@ -56,7 +58,10 @@ const waiting = (
  */
 export function ChapterShell({ chapter }: { chapter: string }) {
   const profile = useProfileVisit(chapter);
-  const me = useAnswer(profile.load);
+  const expected = useRef<string>(undefined);
+  const me = useAnswer(() => profile.load(expected.current));
+  const memberId = me.state === 'ready' ? me.data.member.id : undefined;
+  const retry = me.retry;
   const pathname = useLocation({ select: (location) => location.pathname });
   const pressed = useLocation({ select: ({ state }) => state.pressed ?? false });
   const { route, place } = useWhere();
@@ -73,6 +78,26 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const [kept, setKept] = useState<Partial<OwnProfile>>({});
   const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
   const [namedAt, setNamedAt] = useState<string>();
+  const live = useMemo(() => {
+    if (!memberId) return;
+    let retired = false;
+    const restricted = new Set<() => void>();
+    return {
+      member: memberId,
+      restricted,
+      revoke() {
+        if (retired) return;
+        retired = true;
+        expected.current = memberId;
+        profile.forget();
+        // Invalidate each in-flight restricted read before retiring the whole shell.
+        for (const check of restricted) check();
+        setKept({});
+        setKeptOfChapter({});
+        retry();
+      },
+    };
+  }, [memberId, profile, retry]);
   const keep = useCallback(
     (saved: Partial<OwnProfile>) => {
       profile.keep(saved);
@@ -92,6 +117,19 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     if (signedOut) location.replace('/');
   }, [signedOut]);
 
+  if (me.state === 'refused' && memberChanged(me.error)) {
+    return (
+      <Page>
+        <Card>
+          <Notice
+            title={text.notifications.recipientChanged}
+            takesKeyboard
+            action={<Button onClick={() => location.reload()}>{text.notifications.reload}</Button>}
+          />
+        </Card>
+      </Page>
+    );
+  }
   if (me.state === 'refused' && me.refusal !== 'failed' && !signedOut) {
     // One card for every way of not being there, as a member's page has its own (story 2.4).
     return route === '/$chapter/people/$id' ? (
@@ -107,18 +145,20 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       setNamedAt(pathname);
     };
     return (
-      <KeepMe value={keep}>
-        <Suspense fallback={<FirstSignInWaiting {...me.data} />}>
-          <ShellProfile value={profile}>
-            <FirstSignIn me={me.data} onSaved={onSaved} />
-          </ShellProfile>
-        </Suspense>
-      </KeepMe>
+      <ChapterLive value={live}>
+        <KeepMe value={keep}>
+          <Suspense fallback={<FirstSignInWaiting {...me.data} />}>
+            <ShellProfile value={profile}>
+              <FirstSignIn me={me.data} onSaved={onSaved} />
+            </ShellProfile>
+          </Suspense>
+        </KeepMe>
+      </ChapterLive>
     );
   }
   const chapterNow = me.state === 'ready' && { ...me.data.chapter, ...keptOfChapter };
   const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
-  return (
+  const shell = (
     <div data-accent={ready?.chapter.accent} className="contents">
       <Rail me={ready} />
       <div className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32">
@@ -162,4 +202,5 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       {ready && <MoreSheet me={ready} />}
     </div>
   );
+  return <ChapterLive value={live}>{shell}</ChapterLive>;
 }

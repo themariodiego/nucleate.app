@@ -86,7 +86,9 @@ export function keepLive(
       if (!opened && ++refusals >= liveTiming.refusalsAllowed) {
         refusals = 0;
         void handlers.stillAllowed().then((allowed) => {
-          if (wanted && allowed) later();
+          if (!wanted) return;
+          if (allowed) later();
+          else revoke();
         });
         return;
       }

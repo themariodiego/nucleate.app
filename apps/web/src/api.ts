@@ -50,7 +50,15 @@ import {
   type Submit,
   type TaskMove,
 } from '@nucleate/shared';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { announceSessionChange } from './session-change';
 import { keepLive, type LiveHandlers } from './live';
 
@@ -75,6 +83,10 @@ export const conflictOf = (error: unknown) =>
   error instanceof Refused && error.said?.status === 409 ? error.said : undefined;
 export const responseStatus = (error: unknown) =>
   error instanceof Refused ? error.said?.status : undefined;
+
+/** A write or membership read received a refusal that may mean the member lost access. */
+export const requiresAccessCheck = (error: unknown) =>
+  [401, 403, 404, 412].includes(responseStatus(error) ?? 0);
 
 /** A draft's expected chapter member no longer matches the signed-in member. */
 export const memberChanged = (error: unknown) =>
@@ -551,7 +563,9 @@ export const photoAt = (chapter: string, photo: string | null) =>
   photo ? `/api/c/${chapter}/photos/${photo}` : undefined;
 
 type Answer<T> =
-  { state: 'loading' } | { state: 'ready'; data: T } | { state: 'refused'; refusal: Refusal };
+  | { state: 'loading' }
+  | { state: 'ready'; data: T }
+  | { state: 'refused'; refusal: Refusal; error: unknown };
 
 /**
  * Asks the server when a screen opens, and again when `retry` is called. `question` is asked as it
@@ -582,7 +596,7 @@ export function useAnswer<T>(
           setAnswer((before) =>
             attempt.quiet && before.state === 'ready'
               ? before
-              : { state: 'refused', refusal: refusalOf(error) },
+              : { state: 'refused', refusal: refusalOf(error), error },
           );
         }
       },
@@ -591,15 +605,25 @@ export function useAnswer<T>(
       wanted = false;
     };
   }, [ask, attempt]);
-  const retry = () => {
+  const retry = useCallback(() => {
     setAnswer({ state: 'loading' });
-    setAttempt({ count: attempt.count + 1, quiet: false });
-  };
+    setAttempt((before) => ({ count: before.count + 1, quiet: false }));
+  }, []);
   const refresh = useCallback(() => {
     setAttempt((before) => ({ count: before.count + 1, quiet: true }));
   }, []);
   return { ...answer, retry, refresh };
 }
+
+/** All live views of this shell belong to the same verified chapter member. */
+export const ChapterLive = createContext<
+  | {
+      member: string;
+      restricted: Set<() => void>;
+      revoke: () => void;
+    }
+  | undefined
+>(undefined);
 
 /**
  * Keeps a tab's socket into a chapter open while a screen stands (story 3.2, `keepLive` in
@@ -616,6 +640,7 @@ export function useLive(
   handlers: Omit<LiveHandlers, 'stillAllowed'>,
   notifications = false,
 ): void {
+  const access = useContext(ChapterLive);
   const latest = useRef(handlers);
   useEffect(() => {
     latest.current = handlers;
@@ -624,20 +649,26 @@ export function useLive(
     const at = new URL(`/api/c/${chapter}/live`, location.href);
     if (notifications) at.searchParams.set('notifications', '1');
     at.protocol = at.protocol === 'https:' ? 'wss:' : 'ws:';
-    return keepLive(at.href, {
+    const recheck = () => latest.current.onRevoked?.();
+    access?.restricted.add(recheck);
+    const stop = keepLive(at.href, {
       onEvent: (event) => {
         latest.current.onEvent(event);
       },
       onFirstOpen: () => latest.current.onFirstOpen?.(),
-      onRevoked: () => latest.current.onRevoked?.(),
+      onRevoked: access?.revoke ?? recheck,
       onReopen: () => {
         latest.current.onReopen();
       },
       stillAllowed: () =>
-        api.me(chapter).then(
+        api.me(chapter, access?.member).then(
           () => true,
-          (error: unknown) => refusalOf(error) === 'failed',
+          (error: unknown) => !requiresAccessCheck(error),
         ),
     });
-  }, [chapter, notifications]);
+    return () => {
+      access?.restricted.delete(recheck);
+      stop();
+    };
+  }, [access, chapter, notifications]);
 }
