@@ -42,7 +42,11 @@ async function change(c: Context<InChapter>, asked: TeamChange | undefined) {
  */
 export const teams = new Hono<InChapter>()
   .get('/', async (c) => {
-    const answer = await chapterStore(c.env, c.var.chapter).teamsFor(c.var.userId);
+    const answer = await chapterStore(c.env, c.var.chapter).teamsFor(
+      c.var.userId,
+      c.req.header('X-Expected-Member'),
+    );
+    if (answer === null) return c.body(null, 412);
     return answer ? c.json<Teams>(answer) : c.notFound();
   })
   .post('/', async (c) => {

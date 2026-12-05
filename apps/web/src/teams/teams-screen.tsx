@@ -160,7 +160,7 @@ const listWaiting = (
  */
 export function TeamsScreen() {
   const { chapter, member } = useMe();
-  const { loaded, teams, numbered, reload } = useTeams(chapter.slug);
+  const { loaded, teams, numbered, reload } = useTeams(chapter.slug, member.id);
   const title = useTitleTakesKeyboard();
   return (
     <>

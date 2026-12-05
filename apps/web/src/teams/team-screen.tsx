@@ -42,7 +42,7 @@ const teamWaiting = (
  */
 export function TeamScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
-  const { loaded, teams, change } = useTeams(chapter.slug);
+  const { loaded, teams, change } = useTeams(chapter.slug, member.id);
   const title = useTitleTakesKeyboard();
   const [membersHeading, askingHeading] = [
     useRef<HTMLHeadingElement>(null),

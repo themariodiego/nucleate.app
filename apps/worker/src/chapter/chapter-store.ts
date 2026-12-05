@@ -637,9 +637,14 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Members as the other members see them (`seen`), with a photo's name and never the photo. */
-  #seen(where: ReturnType<typeof and>, toLead: boolean, includeUnnamed = false): Person[] {
+  #seen(
+    where: ReturnType<typeof and>,
+    toLead: boolean,
+    includeUnnamed = false,
+    db: Pick<Transaction, 'select'> = this.#db,
+  ): Person[] {
     const named = includeUnnamed ? where : and(ne(members.name, ''), where);
-    const rows = this.#db
+    const rows = db
       .select(seenColumns)
       .from(members)
       .leftJoin(photos, eq(photos.memberId, members.id))
@@ -673,12 +678,17 @@ export class ChapterStore extends DurableObject<Env> {
    * who has said their name and can open the chapter, and, for a lead, who is paused as well.
    * Nothing for anybody else.
    */
-  peopleFor(actor: string): Person[] | undefined {
-    const asking = this.#asking(actor);
-    if (!asking) return undefined;
-    const here = asking.lead ? ne(members.status, 'removed') : isActive;
-    const people = this.#seen(here, asking.lead);
-    return people.sort((one, other) => one.name.localeCompare(other.name, 'en'));
+  peopleFor(userId: string, expected?: string): Person[] | null | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expected !== undefined && actor.id !== expected) return null;
+      const lead = can(actor, 'manage-members');
+      const here = lead ? ne(members.status, 'removed') : isActive;
+      return this.#seen(here, lead, false, tx).sort((one, other) =>
+        one.name.localeCompare(other.name, 'en'),
+      );
+    });
   }
 
   awaitingName(userId: string, expected: string) {
@@ -808,9 +818,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's teams, for one of its members (`teams.ts`), and nothing for anybody else. */
-  teamsFor(userId: string): Teams | undefined {
+  teamsFor(userId: string, expected?: string): Teams | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && teamsFor(tx, actor);
     });
   }

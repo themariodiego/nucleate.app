@@ -302,8 +302,12 @@ export const api = {
     await ask(`/api/c/${chapter}/me/photo`, 'DELETE', undefined, { 'X-Expected-Member': member });
   },
   /** Everybody in a chapter a member may see, by name, as its members see them: for a lead, who is paused as well. */
-  people: async (chapter: string) =>
-    peopleSchema.parse(await (await ask(`/api/c/${chapter}/people`)).json()).people,
+  people: async (chapter: string, member: string) =>
+    peopleSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/people`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ).people,
   changeMember,
   /** Another member of a chapter, as its members see them. `not-found` is nobody there. */
   person: async (chapter: string, id: string) =>
@@ -355,8 +359,12 @@ export const api = {
     });
   },
   /** A chapter's teams, with the people they name. */
-  teams: async (chapter: string) =>
-    teamsSchema.parse(await (await ask(`/api/c/${chapter}/teams`)).json()),
+  teams: async (chapter: string, member: string) =>
+    teamsSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/teams`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
   startTeam: (chapter: string, team: NewTeam) => changeTeams(chapter, '', 'POST', team),
   addToTeam: (chapter: string, team: string, member: string) =>
     changeTeams(chapter, `/${team}/members`, 'POST', { members: [member] }),

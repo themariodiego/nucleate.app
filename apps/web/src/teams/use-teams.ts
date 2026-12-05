@@ -1,6 +1,7 @@
 import type { Team, TeamRefused, Teams } from '@nucleate/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, useAnswer } from '../api';
+import { useCallback, useRef, useState } from 'react';
+import { useMemberRows } from '../use-member-rows';
+import { api } from '../api';
 import { text } from '../text';
 import { useToast } from '../ui/toast';
 
@@ -22,43 +23,38 @@ export const onTeam =
  * them. They are asked for anew too when the member comes back to the window, so that what was
  * answered meanwhile, such as their request to join, is shown.
  */
-export function useTeams(chapter: string) {
-  const loaded = useAnswer(() => api.teams(chapter));
-  const [answered, setAnswered] = useState<Teams>();
+export function useTeams(chapter: string, member: string) {
+  const loaded = useMemberRows(chapter, member, api.teams);
+  const { guard } = loaded;
   const [underWay, setUnderWay] = useState<{ id: number; shown: Shown }[]>([]);
   const changes = useRef(0);
   // Every question is numbered as it is sent. An answer is kept only if no question sent after it
   // has been answered already: an older answer that comes back last never replaces a newer one.
   const [sent, kept] = [useRef(0), useRef(0)];
   const showToast = useToast();
-  const base = answered ?? (loaded.state === 'ready' ? loaded.data : undefined);
+  const base = loaded.state === 'ready' ? loaded.data : undefined;
   const teams = base && underWay.reduce((now, { shown }) => shown(now), base);
 
-  const numbered = useCallback(<Answer extends Teams | TeamRefused>(question: Promise<Answer>) => {
-    sent.current += 1;
-    const number = sent.current;
-    return question.then((answer) => {
-      if (!('refused' in answer) && number > kept.current) {
-        kept.current = number;
-        setAnswered(answer);
-      }
-      return answer;
-    });
-  }, []);
+  const numbered = useCallback(
+    <Answer extends Teams | TeamRefused>(question: Promise<Answer>) => {
+      const ticket = guard.ticket();
+      sent.current += 1;
+      const number = sent.current;
+      return question.then((answer) => {
+        if (ticket?.current() && !('refused' in answer) && number > kept.current) {
+          kept.current = number;
+          ticket.update({ data: answer, memberId: member });
+        }
+        return answer;
+      });
+    },
+    [guard, member],
+  );
   const reload = useCallback(() => {
-    numbered(api.teams(chapter)).catch(() => undefined);
-  }, [chapter, numbered]);
-  useEffect(() => {
-    const back = () => {
-      if (document.visibilityState === 'visible') reload();
-    };
-    window.addEventListener('focus', back);
-    document.addEventListener('visibilitychange', back);
-    return () => {
-      window.removeEventListener('focus', back);
-      document.removeEventListener('visibilitychange', back);
-    };
-  }, [reload]);
+    const ticket = guard.ticket();
+    if (!ticket) return;
+    numbered(api.teams(chapter, member)).catch((error: unknown) => ticket.report(error));
+  }, [chapter, member, numbered, guard]);
 
   /** Shows `shown` at once and asks the server for it, and says `done` when it is made. */
   const change = (shown: Shown, asked: Promise<Teams | TeamRefused>, done: string) => {

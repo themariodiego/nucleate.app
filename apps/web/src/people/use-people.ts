@@ -1,6 +1,7 @@
 import type { MemberChange, Person, Team } from '@nucleate/shared';
 import { useCallback, useRef, useState } from 'react';
-import { api, refusalOf, useAnswer, wasAnswered } from '../api';
+import { api, refusalOf, requiresAccessCheck, wasAnswered } from '../api';
+import { useMemberRows } from '../use-member-rows';
 import { text } from '../text';
 import { useToast } from '../ui/toast';
 
@@ -10,6 +11,14 @@ const words = text.people;
 interface Loaded {
   people: Person[];
   teams: Team[];
+}
+
+async function readPeople(chapter: string, member: string): Promise<Loaded> {
+  const [people, teams] = await Promise.all([
+    api.people(chapter, member),
+    api.teams(chapter, member),
+  ]);
+  return { people, teams: teams.teams };
 }
 
 /** What a change looks like on the list before the server has answered. */
@@ -36,13 +45,9 @@ function whyNot(error: unknown): string {
  * the list with a toast that says why, and the list is asked for anew: somebody else may have
  * changed it, and a change without an answer may have been made.
  */
-export function usePeople(chapter: string) {
-  const question = useCallback(async (): Promise<Loaded> => {
-    const [people, teams] = await Promise.all([api.people(chapter), api.teams(chapter)]);
-    return { people, teams: teams.teams };
-  }, [chapter]);
-  const loaded = useAnswer(question);
-  const [answered, setAnswered] = useState<Loaded>();
+export function usePeople(chapter: string, member: string) {
+  const loaded = useMemberRows(chapter, member, readPeople);
+  const { guard } = loaded;
   const [underWay, setUnderWay] = useState<{ id: number; shown: (now: Person[]) => Person[] }[]>(
     [],
   );
@@ -69,25 +74,30 @@ export function usePeople(chapter: string) {
     changeKept.current = Math.max(changeKept.current, number);
     return true;
   };
-  const base = answered ?? (loaded.state === 'ready' ? loaded.data : undefined);
-  const latest = useRef(base);
-  latest.current = base;
+  const base = loaded.state === 'ready' ? loaded.data : undefined;
   const people = base && underWay.reduce((now, { shown }) => shown(now), base.people);
 
   const reload = useCallback(() => {
+    const ticket = guard.ticket();
+    if (!ticket) return;
     const number = send();
-    question().then(
+    readPeople(chapter, member).then(
       (answer) => {
-        if (!isNewestList(number)) return;
-        setAnswered(answer);
+        if (!ticket.current() || !isNewestList(number)) return;
+        ticket.update({ data: answer, memberId: member });
         setResumed([]);
       },
-      () => undefined,
+      (error: unknown) => {
+        if (ticket.current() && isNewestList(number) && requiresAccessCheck(error))
+          guard.deny(error);
+      },
     );
-  }, [question]);
+  }, [chapter, member, guard]);
 
   /** Shows `asked` at once and asks the server for it; answers whether it was made. */
   const change = async (person: Person, asked: MemberChange, done: string) => {
+    const ticket = guard.ticket();
+    if (!ticket) return false;
     changes.current += 1;
     const id = changes.current;
     const shown = shownAs(person.id, asked);
@@ -95,6 +105,7 @@ export function usePeople(chapter: string) {
     const number = send();
     const made = await api.changeMember(chapter, person.id, asked).then(
       (answer) => {
+        if (!ticket.current()) return false;
         if ('refused' in answer) {
           showToast({ message: words.lastLead });
           return false;
@@ -107,10 +118,12 @@ export function usePeople(chapter: string) {
         // A list asked for after this change and answered already holds it. Two answers in one
         // moment each change the list as the other left it.
         if (isNewerThanTheList(number)) {
-          setAnswered((before) => {
-            const now = before ?? latest.current;
-            return now && { ...now, people: kept(now.people) };
-          });
+          const now = guard.snapshot();
+          if (now.kind === 'ready')
+            ticket.update({
+              data: { ...now.data, people: kept(now.data.people) },
+              memberId: member,
+            });
           if ('status' in asked && asked.status === 'active') {
             setResumed((before) => [...before, answer.id]);
           }
@@ -127,7 +140,7 @@ export function usePeople(chapter: string) {
     // A refusal or no answer: somebody else may have changed the list. A resume: the member is on
     // their teams again, which the teams did not show while they were paused.
     const resumed = 'status' in asked && asked.status === 'active';
-    if (!made || resumed) reload();
+    if ((!made || resumed) && ticket.current()) reload();
     return made;
   };
   // `answered` is the list as the server last said it, without the changes still under way: what

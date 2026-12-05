@@ -78,7 +78,8 @@ export const people = new Hono<InChapter>()
       if (list === 'identity') return c.body(null, 412);
       return list ? c.json(list) : c.body(null, 403);
     }
-    const found = await store.peopleFor(c.var.userId);
+    const found = await store.peopleFor(c.var.userId, c.req.header('X-Expected-Member'));
+    if (found === null) return c.body(null, 412);
     return found ? c.json<People>({ people: found }) : c.notFound();
   })
   .patch('/people/:id', async (c) => {

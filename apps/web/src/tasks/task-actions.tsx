@@ -143,8 +143,8 @@ function AssignTo({
   /** Assigns to the member chosen, or says with `false` that it did not, so that the choice stays. */
   onAssign: (member: string, name: string) => boolean;
 }) {
-  const { chapter } = useMe();
-  const people = useAnswer(() => api.people(chapter.slug));
+  const { chapter, member } = useMe();
+  const people = useAnswer(() => api.people(chapter.slug, member.id));
   if (people.state === 'loading') {
     return (
       <div aria-hidden className="grid grid-cols-1 gap-8">

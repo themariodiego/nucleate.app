@@ -154,7 +154,10 @@ const teamsByMember = (teams: Team[]) => (id: string) =>
 export function PeopleScreen() {
   const { chapter, member } = useMe();
   const keep = useContext(KeepMe);
-  const { loaded, people, answered, teams, teamsKnown, change, reload } = usePeople(chapter.slug);
+  const { loaded, people, answered, teams, teamsKnown, change, reload } = usePeople(
+    chapter.slug,
+    member.id,
+  );
   const [typed, setTyped] = useState('');
   const title = useTitleTakesKeyboard();
   const searchField = useRef<HTMLInputElement>(null);
