@@ -1274,9 +1274,11 @@ it('opens a tab for an active member from the app’s own page alone, and closes
   const anton = await tabOf('alpha.member2');
   const asta = await signedIn('alpha.lead');
   const revocation = next(anton.socket);
-  const ended = new Promise<number>((resolve) =>
-    anton.socket.addEventListener('close', ({ code }) => resolve(code)),
-  );
+  const ended = new Promise<number>((resolve) => {
+    anton.socket.addEventListener('close', ({ code }) => {
+      resolve(code);
+    });
+  });
   const paused = await ask('/api/c/alpha/people/member-demo-alpha.member2', {
     method: 'PATCH',
     headers: asta.headers,

@@ -104,7 +104,7 @@ function Told({ told, zone }: { told: Notice; zone: string }) {
       link={(contents) => (
         <a
           {...link}
-          href={link.href + '#' + binding.toString()}
+          href={link.href && link.href + '#' + binding.toString()}
           data-member-focus={told.id}
           className="group grid min-h-control-dense grid-cols-1 gap-4 py-16 group-first/notice:pt-0 group-last/notice:pb-0 active:text-ink-soft"
         >

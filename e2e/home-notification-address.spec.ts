@@ -38,7 +38,9 @@ for (const returning of ['original', 'replacement', 'expired'] as const) {
     await tab.getByRole('button', { name: 'Claim task' }).press('Enter');
     const note = tab.getByLabel('What you did', { exact: true });
     await note.fill('Prepare the signs');
-    await note.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(8, 11, 'backward'));
+    await note.evaluate((field: HTMLTextAreaElement) => {
+      field.setSelectionRange(8, 11, 'backward');
+    });
     await returnToMemberTab(tab, {
       url: chapter.at + '/notifications/preferences',
       covered: () => expect(note).toHaveCount(0),
@@ -76,7 +78,7 @@ test('a withdrawn unread cheer opens the inbox from its saved Home address @phon
   try {
     await chapter.signInAs('nora');
     const { member } = meSchema.parse(await (await chapter.send('GET', chapter.at + '/me')).json());
-    const cheer = async (on: boolean) =>
+    const cheer = async (on: boolean) => {
       expect(
         (
           await lead.request.put(chapter.at + '/feed/member-' + member.id + '/cheer', {
@@ -85,6 +87,7 @@ test('a withdrawn unread cheer opens the inbox from its saved Home address @phon
           })
         ).status(),
       ).toBe(200);
+    };
     await cheer(true);
     await page.goto('/' + chapter.slug + '/home');
     const notice = page.getByRole('link', { name: /cheer.*on.*Nora Example/ });
