@@ -108,6 +108,7 @@ export function useEvent(chapter: string, id: string, member: string) {
   }
   useLive(chapter, {
     onFirstOpen: eventChanged,
+    onRevoked: guard.check,
     onReopen: eventChanged,
     onEvent: (event) => {
       if (event === liveEvents.events) eventChanged();
