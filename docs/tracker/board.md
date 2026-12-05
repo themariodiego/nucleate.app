@@ -65,7 +65,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-45 | 6.1 See events | In Review | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-45/) |
+| NA-45 | 6.1 See events | In QA | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-45/) |
 | NA-46 | 6.2 Propose an event | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-46/) |
 | NA-47 | 6.3 Approve or decline a proposal | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-47/) |
 | NA-48 | 6.4 Sign up for an event | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-48/) |
