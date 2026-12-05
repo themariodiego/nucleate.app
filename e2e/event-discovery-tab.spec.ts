@@ -155,6 +155,7 @@ test('A late list from the opening member cannot replace a refused return @phone
 test('The returning member keeps the keyboard on Event crew while its destination is covered @phone', async ({
   page,
   as,
+  hasTouch,
 }) => {
   await as('alpha.member1');
   await page.goto(detail);
@@ -170,15 +171,25 @@ test('The returning member keeps the keyboard on Event crew while its destinatio
       await expect(crew).toBeFocused();
       const count = page.context().pages().length;
       await page.keyboard.press('Enter');
-      await crew.click({ button: 'middle', force: true });
-      await crew.click({ modifiers: ['Control'], force: true });
+      if (hasTouch) await crew.tap({ force: true });
+      else {
+        await crew.click({ button: 'middle', force: true });
+        await crew.click({ modifiers: ['Control'], force: true });
+      }
       await expect(page).toHaveURL(detail);
       expect(page.context().pages()).toHaveLength(count);
     },
   });
   await expect(crew).toBeFocused();
-  const opened = page.waitForEvent('popup');
-  await crew.click({ button: 'middle' });
+  const href = await crew.getAttribute('href');
+  expect(href).toBe(detail + '/crew');
+  const opened = page.context().waitForEvent('page');
+  if (hasTouch) {
+    // Open the verified anchor's URL as a phone's native Open in new tab would.
+    const next = await page.context().newPage();
+    if (!href) throw new Error('The verified event crew link has no destination.');
+    await next.goto(href, { waitUntil: 'commit' });
+  } else await crew.click({ button: 'middle' });
   const tab = await opened;
   try {
     await expect(tab).toHaveURL(detail + '/crew');
@@ -212,7 +223,10 @@ test('Direct detail returns the title, signup, calendar and All events keyboard 
     await returnToMemberTab(page, {
       url: '/api/c' + detail,
       covered: () => expect(page.getByText(title, { exact: true })).toHaveCount(0),
-      afterRelease: () => expect(place).toBeFocused(),
+      afterRelease: async () => {
+        await expect(heading).toBeVisible();
+        await expect(place).toBeFocused();
+      },
     });
   }
 });

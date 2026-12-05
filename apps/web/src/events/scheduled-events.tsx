@@ -321,6 +321,7 @@ function MemberEvent({ id }: { id: string }) {
       </section>
       <Link
         disabled={checking}
+        tabIndex={0}
         to="/$chapter/events/$id/crew"
         params={{ chapter: chapter.slug, id }}
         state={{ pressed: 'ifUnclaimed' }}
