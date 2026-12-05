@@ -24,11 +24,9 @@ export function useRecipient<T>(
     const ticket = guard.ticket();
     if (!ticket) {
       const current = guard.snapshot();
-      if (
-        current.kind === 'checking' ||
-        (current.kind === 'refused' && !recipientDenied(current.error))
-      )
-        guard.check();
+      if (current.kind === 'checking') guard.check();
+      else if (current.kind === 'refused' && !recipientDenied(current.error))
+        guard.refreshRefused();
       return;
     }
     const order = ++latest.current;

@@ -238,3 +238,22 @@ it('rechecks a write in the same visit using a fresh read through a retry', asyn
   expect(original()).toBe(true);
   expect(feedback).toHaveBeenCalledExactlyOnceWith(false, 'verified task');
 });
+
+it('keeps retry available until a current background verification answers', async () => {
+  const { guard, reads } = tab();
+  guard.enter();
+  const unavailable = await refusal(503);
+  reads[0]?.reject(unavailable);
+  await reads[0]?.promise.catch(() => undefined);
+  const recovery = guard.snapshot();
+  expect(recovery).toEqual({ kind: 'refused', error: unavailable });
+  guard.refreshRefused();
+  expect(guard.snapshot()).toBe(recovery);
+  guard.refreshRefused();
+  reads[1]?.resolve(owned('old response'));
+  await reads[1]?.promise;
+  expect(guard.snapshot()).toBe(recovery);
+  reads[2]?.resolve(owned('current response'));
+  await reads[2]?.promise;
+  expect(guard.snapshot()).toEqual({ kind: 'ready', data: 'current response' });
+});

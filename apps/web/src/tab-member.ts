@@ -132,6 +132,13 @@ export function createTabMember<T>(
       };
     },
     check,
+    // A live update can arrive while the reader is tabbing to Retry. The recovery is already
+    // covered. Keep it in place while a new bound read runs, and retire any superseded reply.
+    refreshRefused() {
+      if (!foreground || state.kind !== 'refused') return;
+      sameVisit = visitWitness();
+      void verify(++visit, sameVisit);
+    },
     // A write refusal needs a fresh bound read, even when this visit has a cached receipt.
     // Keep the issuing visit alive so it can deliver its local feedback once verified.
     recheck() {
