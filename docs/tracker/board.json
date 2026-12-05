@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T19:39",
-      "updates": 109,
+      "updated": "2026-12-05T19:40",
+      "updates": 110,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8609,6 +8609,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Cover private route content and actions at the chapter boundary on current denial, propagate event/crew-first mismatch to that boundary, and restore pending-list keyboard focus when a resent invitation disappeared. See the independent report."
+        },
+        {
+          "at": "2026-12-05T19:40",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 90640f3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
