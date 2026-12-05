@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T14:19",
-      "updates": 21,
+      "updated": "2026-12-05T14:28",
+      "updates": 26,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6914,6 +6914,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Approved after independent code, design, privacy and full regression checks. Record and inspect all three criteria independently."
+        },
+        {
+          "at": "2026-12-05T14:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Upcoming events in date order and a past event opens: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Upcoming events in date order and a past event opens",
+              "path": "evidence/NA-45/ac1.webm",
+              "bytes": 1081050,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T14:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Purpose, Tokyo time, venue, audience and places left: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Purpose, Tokyo time, venue, audience and places left",
+              "path": "evidence/NA-45/ac2.webm",
+              "bytes": 1654081,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T14:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Download an importable event calendar file: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Download an importable event calendar file",
+              "path": "evidence/NA-45/ac3.webm",
+              "bytes": 607975,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T14:28",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed all three criteria on 2da0cdd721e2496a8e74bfc8d2ccfb7ca37e1620. One recording on fresh demo data produced three 1280 × 720 films. I read the opening titles and the proving words at native size and 390 pixels wide, including the quarter-second frames at the end of each film. Each close-up holds for at least two seconds. The recorder reported three passes and no “no close-up” annotations. https://github.com/themariodiego/nucleate.app/actions/runs/47529998687\n\nAC1 passed (18.16 s). At 7.20–9.48 s and 11.48–13.52 s the list shows Winter welcome evening on 10 December before Poster exchange on 17 December. The keyboard opens Team coffee morning. Its focused heading and 1 December date are visible from 16.04 s through the end. https://nucleate-app-evidence.pages.dev/na-45/ac1.mp4\n\nAC2 passed (21.76 s). At 8.04–10.08 s the welcome evening invites members to meet the team and find a first task together. Tokyo shows Friday 11 December, 03:00–04:30 at 11.60–14.00 s. The venue and audience read “Commons, room 2” and “New and returning members” at 15.60–17.64 s. “3 places left” holds from 19.60 s to the end. https://nucleate-app-evidence.pages.dev/na-45/ac2.mp4\n\nAC3 passed for calendar file compatibility (15.88 s). Add to calendar is readable at 6.80–8.84 s. The file import displays Winter welcome evening, 10 December 2026 at 18:00 UTC and Commons, room 2 from 13.52 s to the end. ICAL.js checked the downloaded event against the page. In a separate unrecorded 390 × 844 browser visit, the same action downloaded event.ics. An independent reader, vobject 0.9.10, validated one iCalendar 2.0 event, its UID, UTC times of 18:00–19:30, purpose and venue. The file uses CRLF and its longest physical line is 57 bytes. Opening the file inside Google Calendar, Outlook and Apple Calendar remains a manual acceptance check. https://nucleate-app-evidence.pages.dev/na-45/ac3.mp4\n\nThe six supplemental specs matched their full inventory. All 37 desktop and 34 phone cases passed on the first attempt with zero skipped, flaky or unexpected results. The 28 tab-return cases cover event-list and direct-detail reads for the original, same-chapter replacement, Beta-only and signed-out accounts, delayed list and calendar responses, native crew navigation and keyboard focus during verification.\n\nAll three canonical MP4s matched the official recorder bytes, fully decoded and played, sought and resumed in Chromium at 390 × 844. https://nucleate-app-evidence.pages.dev/na-45/\n\nOriginal recorder SHA-256 values\nAC1 MP4 cf1cb0b29babbe5d1ef906fbc3ea886dbe38ebee7de1dd62031e85726174f5f2\nAC1 WebM 68c7db9edce897ff5ecec0f0caaac0e814adcf84d8b52431e14cf4b3542cba2c\nAC2 MP4 1dfe8b1ede2f5ab86ce598d65447304c05e73440c799de5cdd7e89916e694e07\nAC2 WebM dc3d66cd035ae60db273dc5dd3ac69b52c94dc83f45d921bd5e752ed23bf2e37\nAC3 MP4 34dbd97aec3827cfadb948d0a92008cc69d22b0cb2b05c000cc69f0d4aba7141\nAC3 WebM 6193d098f1618b2a4cd5238dd741e95143ce1a6b380fa88c34ba8fd99655b4ac\n\nTo reproduce from this revision, run `TZ=UTC pnpm seed && TZ=UTC pnpm e2e:evidence e2e/na-45.spec.ts`. The official run retains the original recorder report, manifest, MP4s, WebMs and frame sets."
+        },
+        {
+          "at": "2026-12-05T14:28",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three criteria passed independent QA. The published originals have been verified. The films are ready for the product owner."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
