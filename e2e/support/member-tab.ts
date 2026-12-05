@@ -8,7 +8,7 @@ type HoldOptions =
 export async function holdMemberResponse(
   page: Page,
   url: string,
-  method: 'GET' | 'PUT' | 'POST' | 'PATCH',
+  method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE',
   options: HoldOptions = {},
 ) {
   let arrived!: (status?: number) => void;

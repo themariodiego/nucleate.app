@@ -87,6 +87,8 @@ for (const screen of ['welcome', 'profile', 'invitations'] as const) {
         await expect(main.getByRole('link', { name: 'Reload page' })).toBeFocused();
         if (screen === 'welcome')
           await expect(main.getByRole('heading', { name: /Welcome/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0);
+        await expect(main).not.toContainText('Gamma');
         await verify.covered();
       },
     });
