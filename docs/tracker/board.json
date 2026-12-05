@@ -7817,12 +7817,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T23:19",
-      "updates": 122,
+      "updated": "2026-12-05T23:28",
+      "updates": 124,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8687,6 +8687,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from f7d2290. The product commit is 80201e04f66c5d433aeceeb6d558df4f94c7db2d.\n\nA direct task now withdraws server activity until the original member receives a fresh answer. The author can recover their text and selection, including an inline edit when its row survives. A current refusal from a quiet refresh, a guide suggestion or the read acknowledgement reaches the chapter. A guide checks chapter identity on item-level 403/404 answers, and ignores a late answer to an older visit. People and Teams bind fresh reads to the original member in the same store operation that determines their role. Existing callers may omit the identity header. Pressing Tab on the Board advances from the restored task. If it disappeared, focus goes to a remaining task, then to the Board heading if none survive. Direct Teams pages show navigation and loading during download and can retry the failed module. The lead summary occupies its ready height from the start.\n\nTests came first. Before the product change the old task row and navigation stayed visible, guide refusals stayed local, directory reads omitted the expected identity and a Worker mismatch returned 200, Board focus was lost, and cold Teams omitted loading and navigation. A separate red test caught a restored inline editor selecting 0–0. During red setup I corrected the task fixture to use a seeded task and matched the assertions to the existing resource-error wording.\n\nRound 1 passed types, lint, 626 related tests, six story journeys, 30 correction journeys, 1,250 full unit and Worker tests, and 1,000 full browser cases. The eight downloaded shard inventories matched the 650 desktop and 350 phone identities with zero skips, retries reported as flaky, duplicates or missing cases. All 220 isolation checks, the backlog, migrations and production checks passed. The gzip shell measured 174.7 KB in production and 177.3 KB in preview against respective 180 KB budgets. [Factory and all eight shards](https://github.com/themariodiego/nucleate.app/actions/runs/47579444447)\n\nPrivate builder evidence includes six standard route screenshots and 43 correction-state screenshots per width. Headed Chromium hid the original tab, restored the same task link and advanced to its successor at 390 and 1440. The lead title card changed by 0 px at both widths. One private desktop capture timed out waiting five seconds for the cold development module before the task link appeared. I allowed up to 20 seconds for that initial load and repeated both widths. The compiled Teams list and detail each retried the same failed download on touch and keyboard. The private AC1–AC3 films cover the saved check-in, reopened wrap-up, and published feed and crew XP. The evidence is in /workspace/nucleate-epic6/na50-native-builder-private/80201e04f66c5d433aeceeb6d558df4f94c7db2d.\n\nChanged web files under apps/web/src include api.ts, app.tsx, use-member-rows.ts, people/{people-screen,use-people}, playbooks/{guide-suggestions,playbook-screens}, tasks/{activity,board-columns,board-screen,board-waiting,comment-field,task-actions,task-data,task-screen}, and teams/{team-parts,team-screen,teams-screen,use-teams}. Worker changes cover api/{people,people.test,teams} and chapter/chapter-store.ts. Other files are e2e/verified-views.spec.ts, docs/ARCHITECTURE.md and the tracker. The private manifest and independent artifact inventory sit with the screenshots and films."
+        },
+        {
+          "at": "2026-12-05T23:28",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Independent code, design and privacy review requests changes at fa35353. All three event criteria passed at both sizes. The prior task and guide recovery, the Board return and missing-row focus, member-bound directory reads, and Teams download retry were verified. The remaining items arise in the updated directory and team interactions:\n1. Cover the open People Change sheet, its selected person, and role-dependent actions with the directory. Reopen a surviving eligible selection against fresh rows and the verified viewer. Clear prior paused/removed-person data and unavailable actions on role change or replacement.\n2. Reconcile a committed self-demotion that crosses foreground visits. A prior read may still reflect the former lead role. Withdraw earlier rows and obtain a fresh expected-member People/Teams result after the commit. A retired receipt must never install old data. The privacy reviewer rated this medium.\n3. New Team can send, clear and announce success before its initial authorized list is ready; the older response can then omit the new team. Gate submission on a verified view or reconcile from a fresh member-bound read following commit. Preserve valid original-member edits, account and item-level refusals.\n4. Restore keyboard location in People, Teams and team detail after a real same-member tab return. Restore the surviving link/control and forward Tab order, including the current Change button after closing its sheet. Choose a meaningful reachable fallback when the target disappeared. Keep replacement accounts out of the former interaction.\n5. Keep the original lead’s unsaved team coordinator nominee through verification when still eligible. Do not silently replace that choice with the incumbent. Preserve related eligible original-member form state via the same mechanism. The design reviewer also suggested reserving heading and roster card space in both direct Teams loading states.\nFull report, files and visual findings in docs/reviews/na-50-review.md. Seven-stage factory 47579444447 passed 1,000 browser cases, 1,250 unit/Worker tests, 220 isolation checks and both bundle budgets. Role/capability changes, eligible selections and checked rows need to agree at the entire directory interaction, including portalled content. Owner approval under Q90 continues."
+        },
+        {
+          "at": "2026-12-05T23:28",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Verify the open People sheet, reconcile cross-visit self-demotion and New Team creation, restore directory and dialog keyboard position, and preserve the returning lead’s eligible coordinator choice."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
