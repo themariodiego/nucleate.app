@@ -584,6 +584,7 @@ export function useLive(
         latest.current.onEvent(event);
       },
       onFirstOpen: () => latest.current.onFirstOpen?.(),
+      onRevoked: () => latest.current.onRevoked?.(),
       onReopen: () => {
         latest.current.onReopen();
       },

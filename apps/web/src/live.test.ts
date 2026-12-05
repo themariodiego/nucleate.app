@@ -172,3 +172,16 @@ it('opens nothing more once the screen has stopped it', () => {
   vi.advanceTimersByTime(liveTiming.longestWait);
   expect(FakeSocket.made).toHaveLength(1);
 });
+
+it('immediately tells the open view when the chapter closes a revoked membership', () => {
+  const onRevoked = vi.fn();
+  const stop = keepLive(
+    'ws://chapter/live',
+    { ...handlers, onRevoked },
+    (url) => new FakeSocket(url),
+  );
+  latest()?.opens();
+  latest()?.tells('close', { wasClean: true, code: 1000, reason: 'No longer a member' });
+  expect(onRevoked).toHaveBeenCalledOnce();
+  stop();
+});

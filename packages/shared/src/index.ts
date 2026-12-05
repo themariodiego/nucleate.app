@@ -117,6 +117,7 @@ export {
   isOffBoard,
   isOnBoard,
   liveEvents,
+  membershipEndedReason,
   mostHeld,
   neededToPublish,
   newTaskSchema,

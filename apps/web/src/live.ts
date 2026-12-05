@@ -1,7 +1,11 @@
+import { liveEvents, membershipEndedReason } from '@nucleate/shared';
+
 /** What a tab does with its socket into a chapter: hears of changes, and asks anew when the socket came back. */
 export interface LiveHandlers {
   /** One word the store sent: that something changed, never what (`liveEvents`). */
   onEvent: (event: string) => void;
+  /** The chapter explicitly ended this member's access. Immediately cover restricted views. */
+  onRevoked?: () => void;
   /** Catch a change between the initial HTTP read and the first subscription. */
   onFirstOpen?: () => void;
   /** The socket was opened again after it was lost: what changed meanwhile was not heard. */
@@ -50,6 +54,11 @@ export function keepLive(
   let openedOnce = false;
   const connect = () => {
     let opened = false;
+    let revoked = false;
+    const revoke = () => {
+      if (!revoked) handlers.onRevoked?.();
+      revoked = true;
+    };
     const made = make(url);
     socket = made;
     made.addEventListener('open', () => {
@@ -62,11 +71,17 @@ export function keepLive(
       openedOnce = true;
     });
     made.addEventListener('message', (event) => {
-      if (wanted) handlers.onEvent(String(event.data));
+      if (!wanted) return;
+      if (event.data === liveEvents.membershipEnded) revoke();
+      else handlers.onEvent(String(event.data));
     });
     made.addEventListener('close', (event) => {
       if (!wanted) return;
       const { wasClean, code } = event;
+      if (code === 1000 && event.reason === membershipEndedReason) {
+        revoke();
+        return;
+      }
       if (wasClean && code === 1000) return;
       if (!opened && ++refusals >= liveTiming.refusalsAllowed) {
         refusals = 0;

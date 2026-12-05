@@ -370,7 +370,10 @@ export type Tasks = z.infer<typeof tasksSchema>;
  * nothing of the change itself. A tab asks for what it shows anew, through the routes, which tell
  * each member only what they may see.
  */
+export const membershipEndedReason = 'No longer a member';
+
 export const liveEvents = {
+  membershipEnded: 'membership.ended',
   tasks: 'tasks.changed',
   events: 'events.changed',
   eventProgress: 'event-progress.changed',

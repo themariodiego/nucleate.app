@@ -3,6 +3,7 @@ import {
   isOnBoard,
   leavesNoLead,
   liveEvents,
+  membershipEndedReason,
   offBoardStates,
   type Accent,
   type Activity,
@@ -1897,6 +1898,9 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Closes the open tabs of one member, by their row: once they can open the chapter no longer. */
   #closeTabsOf(memberId: string): void {
-    for (const socket of this.ctx.getWebSockets(memberId)) socket.close(1000, 'No longer a member');
+    for (const socket of this.ctx.getWebSockets(memberId)) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(liveEvents.membershipEnded);
+      socket.close(1000, membershipEndedReason);
+    }
   }
 }

@@ -52,6 +52,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
   const crew = state.kind === 'ready' ? state.data : undefined;
   useLive(chapter, {
     onFirstOpen: guard.check,
+    onRevoked: guard.check,
     onReopen: guard.check,
     onEvent: (event) => {
       if (event === liveEvents.eventProgress || event === liveEvents.events) guard.check();
