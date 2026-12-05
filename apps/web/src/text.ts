@@ -685,7 +685,7 @@ export const text = {
       // Toasts: one line, about thirty letters on the narrowest phone.
       added: 'Comment added.',
       saved: 'Comment saved.',
-      savedEarlier: 'Earlier edit saved. New edits unsaved.',
+      savedEarlier: 'Edit saved. Save new edits.',
       deleted: 'Comment deleted.',
       notKept: 'That did not work. Try again.',
       // No answer came: the server may have kept it. The activity is asked for anew.
