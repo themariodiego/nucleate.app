@@ -584,7 +584,7 @@ for (const outcome of ['checking', 'retry', 'already open', 'changed'] as const)
   );
 }
 
-test('a late inline save preserves the newer edit @phone', async ({ page }) => {
+test('a late inline save preserves the newer edit @phone', async ({ page, isMobile }) => {
   const { editor } = await openCommentEditor(page);
   const write = await holdMemberResponse(page, '**/tasks/*/comments/*', 'PUT');
   try {
@@ -596,17 +596,29 @@ test('a late inline save preserves the newer edit @phone', async ({ page }) => {
     await write.delivered;
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
     await expect(editor).toHaveValue('Second revision.');
-    const receipt = page.getByRole('status').getByText(/earlier.*saved.*unsaved/i);
+    const receipt = page.getByRole('status').getByText(/edit saved/i);
     await expect(receipt).toBeVisible();
-    expect(
-      await receipt.evaluate((label) => {
-        const words = document.createRange();
-        words.selectNodeContents(label);
-        const line = words.getBoundingClientRect();
-        const box = label.getBoundingClientRect();
-        return line.left >= box.left - 1 && line.right <= Math.min(box.right, innerWidth) + 1;
-      }),
-    ).toBe(true);
+    for (const width of isMobile ? [320, 390] : [1440]) {
+      await page.setViewportSize({ width, height: isMobile ? 844 : 900 });
+      const bounds = await receipt.evaluate((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const line = range.getBoundingClientRect();
+        const slot = label.getBoundingClientRect();
+        return {
+          text: line.width,
+          available: Math.min(slot.right, innerWidth) - Math.max(slot.left, 0),
+          left: line.left,
+          right: line.right,
+          slotLeft: Math.max(slot.left, 0),
+          slotRight: Math.min(slot.right, innerWidth),
+        };
+      });
+      expect(bounds.text).toBeLessThanOrEqual(bounds.available);
+      expect(bounds.left).toBeGreaterThanOrEqual(bounds.slotLeft);
+      expect(bounds.right).toBeLessThanOrEqual(bounds.slotRight);
+    }
+    await expect(receipt).toHaveText('Edit saved. Save new edits.');
   } finally {
     await write.remove();
   }

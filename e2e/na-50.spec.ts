@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
+import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { closeUp, test } from './support/evidence';
+import { closeUp, isRecorded, test } from './support/evidence';
 import { names } from './support/gamma';
 import { wrapWorkshop } from './support/wrap-workshop';
 
@@ -19,19 +20,30 @@ test('AC1: on the day a crew member ticks in a confirmed attendee @phone', async
   const chapter = await wrapWorkshop(page, 'day');
   await chapter.visit('carl');
   const present = page.getByRole('checkbox', { name: names.greta });
+  const name = page.getByText(names.greta, { exact: true });
   await test.step('Carl opens the check-in list', async () => {
-    await expect(closeUp(page.getByRole('heading', { name: 'Check-in' }))).toBeVisible();
-    await expect(present).not.toBeChecked();
+    await name.scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { name: 'Check-in' })).toBeVisible();
+    await expect(closeUp(name)).toBeVisible();
+    await expect(closeUp(present)).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: names.nora })).toHaveCount(0);
   });
   await test.step('Mark Greta present at the door', async () => {
-    if (isMobile) await page.getByText(names.greta, { exact: true }).tap();
-    else await present.press('Space');
+    if (isMobile || isRecorded(test.info())) {
+      expect(page.viewportSize()).toEqual(phone.viewport);
+      expect(await page.evaluate(() => navigator.maxTouchPoints)).toBeGreaterThan(0);
+      await name.tap();
+    } else {
+      await present.press('Space');
+    }
     await expect(closeUp(page.getByText('1 checked in', { exact: true }))).toBeVisible();
-    await expect(present).toBeChecked();
+    await expect(closeUp(name)).toBeVisible();
+    await expect(closeUp(present)).toBeChecked();
   });
   await test.step('Reopen the list at the door', async () => {
     await page.reload();
+    await name.scrollIntoViewIfNeeded();
+    await expect(closeUp(name)).toBeVisible();
     await expect(closeUp(present)).toBeChecked();
     await expect(page.getByText('1 checked in', { exact: true })).toBeVisible();
     await expectNoAccessibilityViolations(page);
