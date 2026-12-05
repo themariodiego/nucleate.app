@@ -358,9 +358,13 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
-  #may(tx: Transaction, userId: string, action: RoleAction): boolean {
+  #may(tx: Transaction, userId: string, action: RoleAction, expected?: string): boolean {
     const member = this.#actor(tx, userId);
-    return member !== undefined && can(member, action);
+    return (
+      member !== undefined &&
+      (expected === undefined || member.id === expected) &&
+      can(member, action)
+    );
   }
 
   /** This user as a member here, who asks for something: the one reading of who asks. */
@@ -380,9 +384,10 @@ export class ChapterStore extends DurableObject<Env> {
     people: { email: string; role: Role; userId: string | undefined }[],
     now: Date,
     barred: InviteRefused['refused'] = [],
+    expected?: string,
   ): { invited: (typeof invitations.$inferSelect)[] } | InviteRefused | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
       const [here, waiting] = [
         tx.select().from(members).where(ne(members.status, 'removed')).all(),
         tx.select().from(invitations).all(),
@@ -410,9 +415,12 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Who is invited and has not joined, newest first, for a member who may invite. Nothing for anybody else. */
-  invitationsFor(actor: string): (typeof invitations.$inferSelect)[] | undefined {
+  invitationsFor(actor: string, expected?: string) {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead) return;
+      if (expected !== undefined && expected !== lead.id) return 'member-changed' as const;
+      if (!can(lead, 'invite')) return;
       const newestFirst = [desc(invitations.createdAt), invitations.email];
       return tx
         .select()
@@ -427,9 +435,9 @@ export class ChapterStore extends DurableObject<Env> {
    * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
    * its name.
    */
-  cancelInvitations(actor: string, ids: string[]): string[] | undefined {
+  cancelInvitations(actor: string, ids: string[], expected?: string): string[] | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
       const named = (id: string) => eq(invitations.id, id);
       return ids.filter((id) => tx.delete(invitations).where(named(id)).returning().get());
     });
@@ -584,27 +592,33 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
-  async saveProfile(userId: string, profile: Profile, now: Date): Promise<OwnProfile | undefined> {
-    await this.#write(
+  async saveProfile(userId: string, profile: Profile, now: Date, expected?: string) {
+    const changed = await this.#write(
       userId,
       now,
       (tx, actor) => {
+        if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
         tx.update(members)
           .set({ ...profile, updatedAt: now })
           .where(eq(members.id, actor.id))
           .run();
         stepDone(tx, actor.id, 'profile', now);
+        return actor.id;
       },
       true,
     );
-    return this.profileOf(userId);
+    if (changed === undefined) return;
+    if (changed === 'member-changed') return 'member-changed' as const;
+    const saved = this.profileOf(userId);
+    return saved?.id === changed ? saved : undefined;
   }
 
   /** Keeps a member's photo, in place of the one before, and answers the new photo's name. */
-  keepPhoto(userId: string, jpeg: ArrayBuffer, now: Date): string | undefined {
+  keepPhoto(userId: string, jpeg: ArrayBuffer, now: Date, expected?: string): string | undefined {
     return this.#db.transaction((tx) => {
       const member = tx.select().from(members).where(activeMember(userId)).get();
       if (!member) return undefined;
+      if (expected !== undefined && expected !== member.id) return 'member-changed';
       const photo = { memberId: member.id, id: crypto.randomUUID(), jpeg, createdAt: now };
       tx.delete(photos).where(eq(photos.memberId, member.id)).run();
       tx.insert(photos).values(photo).run();
@@ -613,9 +627,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Takes a member's photo away. Whether they are a member here. */
-  removePhoto(userId: string): boolean {
+  removePhoto(userId: string, expected?: string): boolean | 'member-changed' {
     return this.#db.transaction((tx) => {
       const member = tx.select().from(members).where(activeMember(userId)).get();
+      if (member && expected !== undefined && expected !== member.id) return 'member-changed';
       if (member) tx.delete(photos).where(eq(photos.memberId, member.id)).run();
       return member !== undefined;
     });

@@ -233,3 +233,42 @@ it('answers 401 to nobody signed in, and reaches no chapter’s store', async ()
   }
   expect(reached).not.toHaveBeenCalled();
 });
+
+it('requires the original member for a bound profile or photo operation', async () => {
+  const reader = await signedIn('alpha.member1');
+  const initial = await reader.me();
+  const headers = { ...reader.headers, 'X-Expected-Member': 'a-former-member' };
+  expect((await ask('/api/c/alpha/me', { headers })).status).toBe(412);
+  expect(
+    (await ask('/api/c/alpha/me', { headers, method: 'PUT', body: JSON.stringify(profile) }))
+      .status,
+  ).toBe(412);
+  expect(
+    (
+      await ask('/api/c/alpha/me/photo', {
+        headers: { ...headers, 'Content-Type': 'image/jpeg' },
+        method: 'PUT',
+        body: jpeg(),
+      })
+    ).status,
+  ).toBe(412);
+  expect((await ask('/api/c/alpha/me/photo', { headers, method: 'DELETE' })).status).toBe(412);
+  expect(await reader.me()).toEqual(initial);
+  const own = { ...reader.headers, 'X-Expected-Member': initial.id };
+  expect(
+    (await ask('/api/c/alpha/me', { headers: own, method: 'PUT', body: JSON.stringify(profile) }))
+      .status,
+  ).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/me/photo', {
+        headers: { ...own, 'Content-Type': 'image/jpeg' },
+        method: 'PUT',
+        body: jpeg(),
+      })
+    ).status,
+  ).toBe(200);
+  expect((await reader.me()).photo).toBeTruthy();
+  expect((await ask('/api/c/alpha/me/photo', { headers: own, method: 'DELETE' })).status).toBe(204);
+  expect((await reader.me()).photo).toBeNull();
+});

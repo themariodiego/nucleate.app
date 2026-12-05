@@ -259,17 +259,33 @@ export const api = {
   /** The chapters the signed-in person belongs to. */
   session: async () => sessionSchema.parse(await (await ask('/api/session')).json()),
   /** Who the signed-in person is in a chapter, named as it is in the address, with their profile there. */
-  me: async (chapter: string) => meSchema.parse(await (await ask(`/api/c/${chapter}/me`)).json()),
+  me: async (chapter: string, member?: string) =>
+    meSchema.parse(
+      await (
+        await ask(
+          `/api/c/${chapter}/me`,
+          'GET',
+          undefined,
+          member ? { 'X-Expected-Member': member } : undefined,
+        )
+      ).json(),
+    ),
   /** Saves the signed-in person's profile in a chapter, whole, and answers it as it is kept. */
-  saveProfile: async (chapter: string, profile: Profile) =>
-    ownProfileSchema.parse(await (await ask(`/api/c/${chapter}/me`, 'PUT', profile)).json()),
+  saveProfile: async (chapter: string, profile: Profile, member: string) =>
+    ownProfileSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/me`, 'PUT', profile, { 'X-Expected-Member': member })
+      ).json(),
+    ),
   /** Sends a new photo, a small JPEG, and answers its name. */
-  sendPhoto: async (chapter: string, jpeg: Blob) => {
-    const sent = await ask(`/api/c/${chapter}/me/photo`, 'PUT', jpeg);
+  sendPhoto: async (chapter: string, jpeg: Blob, member: string) => {
+    const sent = await ask(`/api/c/${chapter}/me/photo`, 'PUT', jpeg, {
+      'X-Expected-Member': member,
+    });
     return ownProfileSchema.pick({ photo: true }).parse(await sent.json()).photo;
   },
-  removePhoto: async (chapter: string) => {
-    await ask(`/api/c/${chapter}/me/photo`, 'DELETE');
+  removePhoto: async (chapter: string, member: string) => {
+    await ask(`/api/c/${chapter}/me/photo`, 'DELETE', undefined, { 'X-Expected-Member': member });
   },
   /** Everybody in a chapter a member may see, by name, as its members see them: for a lead, who is paused as well. */
   people: async (chapter: string) =>
@@ -292,13 +308,21 @@ export const api = {
     announceSessionChange();
   },
   /** Who is invited to a chapter and has not joined yet. For a lead: `not-allowed` for anybody else. */
-  invitations: async (chapter: string) =>
-    pendingInvitationsSchema.parse(await (await ask(`/api/c/${chapter}/invitations`)).json())
-      .invitations,
+  invitations: async (chapter: string, member: string) =>
+    pendingInvitationsSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/invitations`, 'GET', undefined, {
+          'X-Expected-Member': member,
+        })
+      ).json(),
+    ).invitations,
   /** Invites people to a chapter, all or nobody: the new list of who is invited, or who was refused and why. */
-  invite: async (chapter: string, people: Invite['people']) => {
+  invite: async (chapter: string, people: Invite['people'], expectedMember: string) => {
     try {
-      const invited = await ask(`/api/c/${chapter}/invitations`, 'POST', { people });
+      const invited = await ask(`/api/c/${chapter}/invitations`, 'POST', {
+        people,
+        expectedMember,
+      });
       return pendingInvitationsSchema.parse(await invited.json());
     } catch (error) {
       if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -306,11 +330,15 @@ export const api = {
     }
   },
   /** Sends an invitation again: a new link for 14 days, and the one before it stops working. */
-  resendInvitation: async (chapter: string, id: string) => {
-    await ask(`/api/c/${chapter}/invitations/${id}/resend`, 'POST');
+  resendInvitation: async (chapter: string, id: string, member: string) => {
+    await ask(`/api/c/${chapter}/invitations/${id}/resend`, 'POST', undefined, {
+      'X-Expected-Member': member,
+    });
   },
-  cancelInvitation: async (chapter: string, id: string) => {
-    await ask(`/api/c/${chapter}/invitations/${id}`, 'DELETE');
+  cancelInvitation: async (chapter: string, id: string, member: string) => {
+    await ask(`/api/c/${chapter}/invitations/${id}`, 'DELETE', undefined, {
+      'X-Expected-Member': member,
+    });
   },
   /** A chapter's teams, with the people they name. */
   teams: async (chapter: string) =>

@@ -155,6 +155,10 @@ async function asALeadOfAlpha(page) {
   };
   await page.route('**/api/session', (route) => route.fulfill({ json: { chapters: [alpha] } }));
   await page.route('**/api/c/alpha/me', (route) => route.fulfill({ json: me }));
+  // The chapter bell verifies the same lead as the invitation list.
+  await page.route('**/api/c/alpha/notifications/count', (route) =>
+    route.fulfill({ json: { count: 0 } }),
+  );
 }
 
 /**
