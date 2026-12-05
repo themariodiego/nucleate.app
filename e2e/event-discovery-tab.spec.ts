@@ -124,3 +124,33 @@ test('A calendar reply from an earlier visit cannot download for a replacement @
     await calendar.remove();
   }
 });
+
+test('A late list from the opening member cannot replace a refused return @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  const url = '/api/c' + events;
+  const old = await holdMemberResponse(page, url, 'GET');
+  try {
+    await page.goto(events);
+    expect(await old.held).toBe(200);
+    old.letNewThrough();
+    const covered = () => expect(page.getByText(title, { exact: true })).toHaveCount(0);
+    await returnToMemberTab(page, {
+      url,
+      switchAccount: { name: 'Agnes Example', chapter: 'alpha' },
+      covered,
+      afterRelease: async () => {
+        const recovery = page.getByRole('link', { name: 'Reload page' });
+        await expect(recovery).toBeVisible();
+        old.release();
+        await old.delivered;
+        await expect(recovery).toBeVisible();
+        await covered();
+      },
+    });
+  } finally {
+    await old.remove();
+  }
+});

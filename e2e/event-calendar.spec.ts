@@ -24,6 +24,7 @@ test('An expired session on an open event offers sign-in after the calendar requ
   await calendar(page).press('Enter');
   await expect(page.getByRole('alert')).toContainText('Your session has ended.');
   expect(calendarAnswers).toEqual([401]);
+  await expect(page.getByText('Winter welcome evening', { exact: true })).toHaveCount(0);
   await expect(calendar(page)).toBeFocused();
   await page.keyboard.press('Tab');
   const signIn = page.getByRole('link', { name: 'Sign in again' });
