@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T02:23",
-      "updates": 63,
+      "updated": "2026-12-05T02:30",
+      "updates": 68,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8135,6 +8135,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Fresh code and design review approved 1bac4ac. All three criteria map to passing tests. The phone check-in film uses touch and verifies the count after reload. The late-save receipt fits on one line at 320, 390 and 1440 pixels. Independent checks passed 1,237 unit and Worker tests, 812 browser cases and 220 isolation cases. The code reviewer suggests a permanent line-count assertion and removing a redundant test condition. Three medium privacy findings present at the correction base are recorded in docs/reviews/na-50-review.md for the whole-epic security review."
+        },
+        {
+          "at": "2026-12-05T02:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Phone check-in persists, but the opening card cuts off the criterion: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "fail",
+              "label": "Phone check-in persists, but the opening card cuts off the criterion",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 717443,
+              "url": "https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15910067001"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T02:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — The owner records turnout and both lessons: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The owner records turnout and both lessons",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1142147,
+              "url": "https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15909657530"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T02:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing credits the crew and links the wrap-up in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing credits the crew and links the wrap-up in the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1691324,
+              "url": "https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15909902263"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T02:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA reviewed one seeded recording of 403069d27e923ecde8fa9eac64b3e40dc9e605a9. The recorder passed all three tests with zero skips, retries or framing annotations. Visual QA passed two of the three films.\n\nAC1 failed the film review (26.20 s). On the touch-enabled phone, Greta Example changes from unticked to ticked. After reopening, her checked row and “1 checked in” are readable from 22 to 26 s. The opening card at 0, 2 and 4 s shows only the logotype and NA-50. The criterion name falls completely below the frame at native size and at 390 pixels. The separate phone-touch check passed. Correct the opening card so the complete test name fits while preserving the touch interaction. The QA skill treats a cut-off recording as a failure, and docs/TEST_STRATEGY.md specifies the story key and test name on the card.\n\nAC2 passed (22.68 s). The owner enters 12 under “How many came”. The saved fields show “Name badges helped people meet.” and “Open the doors earlier.” after reloading. The count is readable at 10–12 s and both saved lessons are readable through the final two seconds.\n\nAC3 passed (26.88 s). Carl’s Home shows a single “15 XP for crewing” entry for Chapter workshop. Nora Example’s linked announcement and the XP line are readable together at 20–22 s. Opening the link shows the 12 attendees and both lessons.\n\nI reviewed 64 sample times from the original MP4s at 1280 × 720 and 390 pixels wide, including samples every two seconds and quarter-second intervals in the final two seconds. Each individual private film matches its original. SHA-256 for the MP4s, in criterion order:\nAC1 c8444d0828e8bcb6ea961aa614a268bac0d1fa63def2bfa3e5ed2d8b94df26b1\nAC2 471115aac2ef6ca3baa974f511f7d5a574ac1689da48735a0d6c83b167e27483\nAC3 125f79a756c88753d31cef9af912ce637753808ba991704242a3a0ae58c165ba\n\nRecord on a fresh demo seed with `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`. The gallery at https://nucleate-app-evidence.pages.dev/na-50/ contains the earlier recording. Publishing this run would upload the failed AC1 film. The private criterion links on this ticket open the three reviewed films. The run and its original media manifest are at https://github.com/themariodiego/nucleate.app/actions/runs/47467236336 and https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15909602638."
+        },
+        {
+          "at": "2026-12-05T02:30",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC1 failed visual QA. At 0–4 s the opening card shows the logotype and NA-50 with the entire criterion title below the frame. Preserve the real phone tap and reload. Show the complete opening title and captions at native size and 390 pixels wide and verify the persistent check-in proof. AC2 and AC3 passed. Each original film is linked on this ticket."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
