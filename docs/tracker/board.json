@@ -7722,8 +7722,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T01:10",
-      "updates": 59,
+      "updated": "2026-12-05T01:17",
+      "updates": 60,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8111,6 +8111,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Independent design return at c17072b. The 320px phone gives a late-save toast 240px of text space, but its current text needs 255.14px, cutting the unsaved status. Shorten the receipt, measure the actual rendered text at 320 and 390 pixels, and retain both outcomes. The code and privacy reviewers approved the access correction. Also take the code reviewer’s evidence improvement for AC1: film the actual touch-enabled phone check-in for the official recording, preserve a readable close-up, reload proof and the existing desktop keyboard and phone checks. Keep the other two criteria and normal recording pipeline intact. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-05T01:17",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from a3046d4."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
