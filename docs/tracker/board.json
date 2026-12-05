@@ -7722,8 +7722,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T03:58",
-      "updates": 78,
+      "updated": "2026-12-05T03:59",
+      "updates": 79,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8291,6 +8291,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. The new integrated security review returned NA-50 for an uncovered Q90 entry point. After opening a task from the notification inbox, the redirect drops the original notice and recipient. Keep the verified recipient and record identity on the destination, retain the original member’s editable hand-in (including its focus/selection) through tab verification, and show recovery for a replacement account with no original content. Preserve intentional reads, native Back/Forward and the inbox link on an expired notice. Add a real two-tab regression starting from the bell, through the completed redirect into the editor, for the original member and a replacement. Existing Home-origin and direct-record behavior must continue to pass. The whole-epic review found no high severity item. https://github.com/themariodiego/nucleate.app/tree/dceebb10cb6d5fd63ab6e917c6af3a7669a0af42"
+        },
+        {
+          "at": "2026-12-05T03:59",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 567b277."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
