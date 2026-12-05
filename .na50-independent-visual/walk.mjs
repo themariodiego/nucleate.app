@@ -39,6 +39,46 @@ async function tabCycle(page,start,screen,key){
   await expect(start).toBeFocused();
   measures.push({size:key,screen,tabStops:count});
 }
+// Home's last control changes as older feed entries arrive. Follow the active
+// keyboard focus through that transition, including the fetched rows.
+async function tabHomeFeed(page, award, eventLink, key) {
+  const feed = page.getByRole('list', { name: 'Feed', exact: true });
+  const rows = feed.locator(':scope > li');
+  const awardLink = award.getByRole('link');
+  const stop = page.locator('a[href]:visible,button:not([disabled]):visible,textarea:not([disabled]):visible,input:not([disabled]):visible,select:not([disabled]):visible,summary:visible,[tabindex="0"]:visible');
+  const older = page.getByRole('button', { name: 'Older entries', exact: true });
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  await stop.first().focus();
+  let reachedAward = false;
+  let reachedNews = false;
+  let reachedOlder = false;
+  for (let step = 1; step <= 160; step++) {
+    reachedAward ||= await awardLink.evaluate(el => el === document.activeElement);
+    reachedNews ||= await eventLink.evaluate(el => el === document.activeElement);
+    // The seeded chapter has eleven feed entries. Its first page has eight.
+    reachedOlder ||= await rows.evaluateAll(items =>
+      items.slice(8).some(item => item.contains(document.activeElement)));
+    if (await older.evaluateAll(controls => controls.some(el => el === document.activeElement))) {
+      // The focused pager loads when visible, then hands focus to the new page.
+      await expect.poll(() => rows.count()).toBeGreaterThan(8);
+    }
+    if (await rows.count() > 8 && !(await older.count()) &&
+        await stop.last().evaluate(el => el === document.activeElement)) {
+      if (!reachedAward || !reachedNews || !reachedOlder) {
+        throw new Error('Home traversal missed an award, wrap-up or older entry.');
+      }
+      measures.push({size:key,screen:'Crew Home and feed',tabStops:step,
+        finalFeedRows:await rows.count(),reachedAward,reachedNews,reachedOlder});
+      await eventLink.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(eventLink).toBeFocused();
+      return;
+    }
+    await page.keyboard.press('Tab');
+  }
+  throw new Error('Home traversal did not reach the final control after pagination.');
+}
 async function shot(page,key,state,anchor){
   if(anchor) await anchor.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await page.waitForTimeout(90);
@@ -143,7 +183,7 @@ try{
       const award=page.getByRole('listitem').filter({hasText:'15 XP for crewing'});
       const item=page.getByRole('listitem').filter({hasText:'Bodil Sample wrapped up'});
       const event=item.getByRole('link',{name:'Meet the outreach team'});
-      await expect(award).toHaveCount(1);await expect(event).toBeVisible();await tabCycle(page,event,'Crew Home and feed',key);
+      await expect(award).toHaveCount(1);await expect(event).toBeVisible();await tabHomeFeed(page,award,event,key);
       await shot(page,key,'crew-xp',award);await shot(page,key,'wrap-feed',event);
       await event.press('Enter');
       await expect(page.getByText('Name badges helped people meet.',{exact:true})).toBeVisible();
