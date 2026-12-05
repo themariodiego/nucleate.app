@@ -5,6 +5,10 @@ import { gammaWith, ownPage } from './support/gamma';
 import { inbox } from './support/inbox';
 import { returnToMemberTab } from './support/member-tab';
 
+// The desktop case opens a real browser tab. Whole Chromium reports its window and navigation
+// together; the headless shell can load a background tab without delivering its page event.
+test.use({ channel: 'chromium' });
+
 for (const returning of ['original', 'replacement', 'expired'] as const) {
   test(`Home notification address opens a new tab for the ${returning} recipient visit @phone`, async ({
     page,
