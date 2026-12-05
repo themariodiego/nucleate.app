@@ -1,188 +1,99 @@
-name: Epic 6 builder recording
-
+name: Prepare the NA-50 correction board
 on:
   push:
     branches: [chore/epic-6-independent-checks]
-
-permissions:
-  contents: read
-  actions: read
-
-# A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
-concurrency:
-  group: epic-6-independent-${{ github.ref }}
-  cancel-in-progress: true
-
+permissions: {}
 jobs:
-  checks:
-    name: NA-50 builder recording
-    # The system a builder's cloud session has, so both machines draw and cut videos alike.
+  board:
     runs-on: ubuntu-24.04
-    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
-    # Budget for the remaining phone cases and for uploading failure artifacts.
-    timeout-minutes: 110
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          # The token is not left in the checkout for the steps that follow.
-          persist-credentials: false
           ref: b2ac1399ab36ec030448b4ab5386a3f7eaf40489
-      # The pnpm that package.json names.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-
-      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
-      # runs the directory's migrations on an empty database and loads the demo chapters.
-      - name: Set up the app
-        run: pnpm app:setup
-
-      - name: Find the browser from an earlier run
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
-      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
-      # machine draws Arial with, so that letters measured in a video are the same height here.
-      - name: Install the browser, ffmpeg and the font
+          persist-credentials: false
+      - name: Move NA-50 to In Review after the frozen build and private films
         run: |
-          pnpm exec playwright install --with-deps chromium
-          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
-          fc-match Arial | grep --quiet 'Liberation Sans' || {
-            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
-            exit 1
-          }
-      - name: Check the machine
-        run: pnpm app:doctor
+          node scripts/board.mjs show NA-50
+          node scripts/board.mjs move NA-50 'In Review' --from 'In Progress' --role Developer --author Codex
+          cat > "$RUNNER_TEMP/handoff.txt" <<'HANDOFF'
+          Q90 builder handoff from fb6b48b. The frozen product is b2ac1399ab36ec030448b4ab5386a3f7eaf40489. The separate start comment is in bed6d1d.
 
-      - name: Reset the demo chapters and record the story
-        run: |
-          pnpm seed
-          pnpm e2e:evidence e2e/na-50.spec.ts
-      - name: Preserve recorder output
-        if: ${{ always() && !cancelled() }}
-        run: |
-          python - <<'PYTHON'
-          import hashlib, json, re, shutil, subprocess
+          A bound comment or hand-in refused with 403 or 404 now covers the task immediately. The record uses the original member’s chapter preferences read even if the browser receipt has been cleared. Each refusal starts a fresh check. An older answer cannot settle a newer refusal. The same member gets the retained edit and ordinary task feedback after verification. A temporary failure keeps the record covered and offers Try again. A definitive membership or account refusal releases the record. A reply from a retired visit cannot affect the currently verified task. The notification-bound handler interprets the existing Worker responses. Direct task visits retain their ordinary error handling.
+
+          The save receipt now reads “Earlier edit saved. New edits unsaved.” The visible line measured 255 pixels at both 390 and 1440. A keyboard Save that removes the focused record places a visible 2-pixel ring on the recovery heading. A member who moved to Notifications keeps focus there. The two-width captures show the cleared private controls during verification, the full phone receipt and both focus outcomes. [Builder screenshots](https://github.com/themariodiego/nucleate.app/actions/runs/47453869338/artifacts/15905091490)
+
+          Test-first run 47451310666 failed seven of twelve cases on the original UI. Unit run 47451645953 confirmed the missing guard behavior. The first correction passed 20 focused browser cases. I superseded that factory after finding overlapping write refusals could share an older member read. Run 47453382193 failed all four new overlap and cleared-receipt cases before the final fix. The final 24 focused browser cases and 12 guard tests passed, including an actual removal by the demo chapter lead and recovery after a delayed response. Held synthetic replies separately exercise ordinary task permission and the store’s inactive-member response.
+
+          Final factory round on b2ac139 passed all seven stages. Typecheck and lint passed, along with 610 related tests, all six story project cases, both full-document accessibility cases and 1,237 full unit and Worker tests. All 812 unique browser cases matched the fresh inventory, 555 desktop and 257 phone, with zero skipped, flaky or unexpected. Shards reported 102, 106, 100, 132, 69, 106, 97 and 100. Backlog, migrations, 220 isolation cases and both production budgets passed. Plain and preview shells used 180,708 and 183,415 gzip bytes. The largest lazy routes used 9,802 and 8,866 bytes. Both headed Chromium jobs and all 16 builder walkthrough cases passed. [Full factory](https://github.com/themariodiego/nucleate.app/actions/runs/47453869338)
+
+          Changed web files under apps/web/src are notifications/open-notification.tsx, notifications/recipient-check.ts, notifications/record-destination.tsx, tab-member.ts, tab-member.test.ts, tasks/activity.tsx, tasks/task-actions.tsx and text.ts. The browser cases are in e2e/notification-destination.spec.ts. docs/ARCHITECTURE.md records the verification behavior.
+
+          The private builder recording passed all three criteria on the frozen product. The transferred WebM and MP4 originals matched all six recorded hashes, and a fresh inventory independently reconciled the same 812 cases. I inspected frames scaled to 390 pixels. The reopened check-in shows Greta selected and one checked in. The wrap-up shows 12 attendees, “Name badges helped people meet.” and “Open the doors earlier.” The crew member with two roles receives one 15 XP award. The feed link opens the published report. [Original films](https://github.com/themariodiego/nucleate.app/actions/runs/47457595810/artifacts/15906450841) · [Inspected frames and verification receipt](https://github.com/themariodiego/nucleate.app/actions/runs/47457595810/artifacts/15905181920)
+          HANDOFF
+          node scripts/board.mjs comment NA-50 --role 'AI Dev' --author Codex --body-file "$RUNNER_TEMP/handoff.txt"
+          node scripts/board.mjs render
+          node scripts/board.mjs check
+          git diff --check
+          git add docs/tracker/board.json docs/tracker/board.md
+          python - <<'PY'
           from pathlib import Path
-          root = Path("test-results").resolve()
-          report_file = root/"results.json"
-          if not report_file.is_file():
-              raise SystemExit("The recorder did not produce a results file.")
-          report = json.loads(report_file.read_text())
-          archive = Path("recording")
-          archive.mkdir()
-          shutil.copy2(report_file, archive/"results.json")
-          meta = {"revision":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
-                  "originalRoot":str(root),"stats":report["stats"],"criteria":{}}
-          def preserve(suites):
-              for suite in suites:
-                  for spec in suite.get("specs",[]):
-                      match = re.match(r"^AC(\d+):",spec["title"])
-                      if not match: continue
-                      number = match.group(1)
-                      cases = [t for t in spec["tests"] if t["projectName"]=="evidence"]
-                      if len(cases)!=1: raise RuntimeError("Expected one evidence test per criterion")
-                      result = cases[0]["results"][-1]
-                      entry = {"title":spec["title"],"status":result["status"],"files":{}}
-                      if number in meta["criteria"]: raise RuntimeError("Duplicate criterion")
-                      meta["criteria"][number]=entry
-                      for attachment in result.get("attachments",[]):
-                          if attachment["name"]!="video" or not attachment.get("path"): continue
-                          webm = Path(attachment["path"]).resolve()
-                          for file in [webm,webm.with_suffix(".mp4")]:
-                              relative = file.relative_to(root)
-                              target = archive/relative
-                              if not file.is_file(): continue
-                              target.parent.mkdir(parents=True,exist_ok=True)
-                              shutil.copy2(file,target)
-                              entry["files"][relative.as_posix()]=hashlib.sha256(file.read_bytes()).hexdigest()
-                  preserve(suite.get("suites",[]))
-          preserve(report["suites"])
-          (archive/"manifest.json").write_text(json.dumps(meta,indent=2))
-          print(meta["revision"],meta["stats"],[(n,e["status"]) for n,e in meta["criteria"].items()])
-          PYTHON
-      - name: Keep original recorder results and criterion films
-        if: ${{ always() && !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          import json,subprocess,shutil
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          paths=['docs/tracker/board.json','docs/tracker/board.md']
+          assert git('diff','--cached','--name-only').splitlines()==paths
+          board=json.loads(Path(paths[0]).read_text())
+          row=next(x for x in board['items'] if x['key']=='NA-50')
+          old=json.loads(git('show','HEAD:docs/tracker/board.json'))
+          original=next(x for x in old['items'] if x['key']=='NA-50')
+          assert original['status']=='In Progress' and row['status']=='In Review'
+          assert row['updates']==original['updates']+2 and row['comments'][:-2]==original['comments']
+          assert original['comments'][-1]['body']=='Started from fb6b48b.'
+          assert row['comments'][-2]['body']=='In Progress -> In Review.'
+          for previous,now in zip(old['items'],board['items'],strict=True):
+            if previous['key']!='NA-50':assert previous==now
+          print('VERIFIED_HANDOFF',row['key'],row['status'],row['updates'])
+          proof={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths}}
+          out=Path('verified-tracker');out.mkdir()
+          for p in paths:shutil.copyfile(p,out/Path(p).name)
+          (out/'proof.json').write_text(json.dumps(proof))
+          print('CHECKED_TRACKER '+json.dumps(proof))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: na-50-builder-originals
-          path: recording/
+          name: verified-na-50-tracker
+          path: verified-tracker/
           if-no-files-found: error
           retention-days: 7
-      - name: Verify transferred recorder originals and a new case inventory
+  objects:
+    if: github.repository == 'themariodiego/nucleate.app' && github.ref == 'refs/heads/chore/epic-6-independent-checks'
+    needs: board
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Store only the two verified tracker file objects
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name na-50-builder-originals --dir "$RUNNER_TEMP/transferred-originals"
-          for i in 1 2 3 4 5 6 7 8; do
-            gh run download 47453869338 --repo "$GITHUB_REPOSITORY" --name "shard-$i" --dir "$RUNNER_TEMP/factory-receipts"
-          done
-          pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/fresh-list.json"
-          sudo apt-get install --yes --no-install-recommends python3-pil
-          /usr/bin/python3 - <<'INSPECTION'
-          import base64, collections, hashlib, json, os, subprocess
-          from pathlib import Path
-          from PIL import Image, ImageDraw
-          root=Path(os.environ['RUNNER_TEMP'])/'transferred-originals'
-          inventory_file=Path(os.environ['RUNNER_TEMP'])/'fresh-list.json'
-          out=Path('inspection');out.mkdir()
-          sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
-          manifest=json.loads((root/'manifest.json').read_text())
-          assert manifest['revision']==sha and sorted(manifest['criteria'])==['1','2','3']
-          original=json.loads((root/'results.json').read_text())['stats']
-          assert original['expected']==3 and original['flaky']==original['unexpected']==original['skipped']==0
-          def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
-          def display(name,im):
-           p=out/(name+'.jpg');im.save(p,quality=90,optimize=True)
-           data=p.read_bytes(); encoded=base64.b64encode(data).decode()
-           print('PRIVATE_VISUAL_SHA',name,hashlib.sha256(data).hexdigest())
-           for i in range(0,len(encoded),4000): print('PRIVATE_VISUAL',name,i//4000,encoded[i:i+4000])
-          films={}
-          for ac,crit in manifest['criteria'].items():
-           assert crit['status']=='passed' and len(crit['files'])==2
-           for path,h in crit['files'].items(): assert digest(root/path)==h
-           movie=next(root/p for p in crit['files'] if p.endswith('.mp4'))
-           info=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(movie)]))
-           video=next(s for s in info['streams'] if s['codec_type']=='video')
-           assert (video['width'],video['height'])==(1280,720)
-           duration=float(info['format']['duration']);count=6 if ac=='3' else 5
-           subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','1','-i',str(movie),'-f','null','-'],check=True)
-           sheet=Image.new('RGB',(780,242*((count+1)//2)),'white')
-           for i in range(count):
-            sec=duration*(i+.65)/count
-            p=out/f'ac{ac}-{i+1}.png'
-            subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','1','-ss',str(sec),'-i',str(movie),'-filter_threads','1','-vf','scale=390:220','-frames:v','1','-y',str(p)],check=True)
-            x=i%2*390;y=i//2*242
-            sheet.paste(Image.open(p).convert('RGB'),(x,y)); ImageDraw.Draw(sheet).text((x+4,y+222),f'AC{ac} {sec:.1f}s',fill='black')
-           display('ac'+ac,sheet)
-           films[ac]={'duration':duration,'codec':video['codec_name'],'frames':int(video['nb_frames']),'sourceHashes':crit['files']}
-          def cases(suites):
-           for s in suites:
-            for spec in s.get('specs',[]):
-             for c in spec['tests']: yield (spec['id'],c['projectName'])
-            yield from cases(s.get('suites',[]))
-          expected=collections.Counter(cases(json.loads(inventory_file.read_text())['suites']))
-          observed=collections.Counter()
-          parts=[]
-          for i in range(1,9):
-           receipt=json.loads((Path(os.environ['RUNNER_TEMP'])/'factory-receipts'/f'shard-{i}.json').read_text())
-           assert receipt['source']==sha and collections.Counter(map(tuple,receipt['inventory']))==expected
-           got=collections.Counter(map(tuple,receipt['observed']))
-           assert not got&observed
-           parts.append(got.total())
-           observed.update(got)
-          assert observed==expected and set(observed.values())=={1}
-          data={'source':sha,'factory':47453869338,'independentlyCollected':sum(observed.values()),'shards':parts,'projects':dict(collections.Counter(p for _,p in observed.elements())),'films':films}
-          (out/'verified.json').write_text(json.dumps(data,indent=2)+'\n');print('PRIVATE_RECEIPT',json.dumps(data,separators=(',',':')))
-          INSPECTION
-      - name: Keep private phone-sized recording frames and independent receipts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: na-50-builder-inspection
-          path: inspection/
-          if-no-files-found: error
-          retention-days: 7
+          gh run download "$GITHUB_RUN_ID" --repo "themariodiego/nucleate.app" --name verified-na-50-tracker --dir tracker
+          node <<'JS'
+          const {readFileSync}=require('node:fs');
+          const {createHash}=require('node:crypto');
+          const proof=JSON.parse(readFileSync('tracker/proof.json','utf8'));
+          if(proof.source!=='b2ac1399ab36ec030448b4ab5386a3f7eaf40489')throw Error('Unexpected source');
+          const files=['board.json','board.md'];
+          (async()=>{
+            for(const file of files){
+              const data=readFileSync('tracker/'+file);
+              const sha=createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
+              if(sha!==proof.blobs['docs/tracker/'+file])throw Error('Tracker identity changed');
+              const resp=await fetch('https://api.github.com/repos/themariodiego/nucleate.app/git/blobs',{method:'POST',headers:{authorization:'Bearer '+process.env.GH_TOKEN,'content-type':'application/json',accept:'application/vnd.github+json'},body:JSON.stringify({encoding:'base64',content:data.toString('base64')})});
+              if(!resp.ok || (await resp.json()).sha!==sha)throw Error('GitHub failed to store '+file+' ('+resp.status+')');
+              console.log('Verified tracker object',file,sha);
+            }
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
