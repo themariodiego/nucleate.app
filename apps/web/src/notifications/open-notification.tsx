@@ -99,7 +99,8 @@ export default function OpenNotification({
     if (document.activeElement === document.body) heading.current?.focus();
   }, []);
   useLayoutEffect(() => {
-    if ((changed || refused) && recoveryFocus.current && keyboardIsOnPage()) heading.current?.focus();
+    if ((changed || refused) && recoveryFocus.current && keyboardIsOnPage())
+      heading.current?.focus();
   }, [changed, refused]);
   useEffect(() => {
     if (

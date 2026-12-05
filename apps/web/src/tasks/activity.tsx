@@ -188,7 +188,10 @@ function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }
   const field = useRef<HTMLTextAreaElement>(null);
   const add = async () => {
     const pressed = document.activeElement;
-    if ((await writer.write(words.added, field.current)) === false && document.activeElement === pressed)
+    if (
+      (await writer.write(words.added, field.current)) === false &&
+      document.activeElement === pressed
+    )
       field.current?.focus();
   };
   return (

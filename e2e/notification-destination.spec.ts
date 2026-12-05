@@ -773,82 +773,95 @@ test('the verified write recognizes a signed-out member on a current refusal @ph
 });
 
 for (const action of ['comment', 'hand-in'] as const) {
-  test('an ambiguous ' + action + ' refusal waits for verified local feedback @phone', async ({
-    page,
-  }) => {
-    const { check, comment, member } = await taskFromHome(page);
-    const { note, links } = await handIn(page);
-    await comment.fill(commentText);
-    const isComment = action === 'comment';
-    const path = isComment ? '**/tasks/*/comments' : '**/tasks/*/submit';
-    const write = await holdMemberResponse(page, path, 'POST', {
-      refuseBeforeCommit: isComment ? 404 : 403,
-    });
-    const verify = await holdMemberResponse(page, check, 'GET', isComment ? { status: 503 } : {});
-    const feedback = page.getByText(isComment ? 'That comment is gone.' : 'It changed meanwhile. Check it.', {
-      exact: true,
-    });
-    try {
-      await page.getByRole('button', { name: isComment ? 'Add comment' : 'Send for review' }).press('Enter');
-      await write.held;
-      const request = page.waitForRequest(check).catch(() => undefined);
-      write.release();
-      await write.delivered;
-      await covered(page);
-      expect(await (await request)?.headerValue('x-expected-member')).toBe(member.id);
-      await verify.held;
-      await expect(feedback).toHaveCount(0);
-      verify.release();
-      if (isComment) {
-        const retry = page.getByRole('button', { name: 'Try again' });
-        await expect(retry).toBeVisible();
+  test(
+    'an ambiguous ' + action + ' refusal waits for verified local feedback @phone',
+    async ({ page }) => {
+      const { check, comment, member } = await taskFromHome(page);
+      const { note, links } = await handIn(page);
+      await comment.fill(commentText);
+      const isComment = action === 'comment';
+      const path = isComment ? '**/tasks/*/comments' : '**/tasks/*/submit';
+      const write = await holdMemberResponse(page, path, 'POST', {
+        refuseBeforeCommit: isComment ? 404 : 403,
+      });
+      const verify = await holdMemberResponse(page, check, 'GET', isComment ? { status: 503 } : {});
+      const feedback = page.getByText(
+        isComment ? 'That comment is gone.' : 'It changed meanwhile. Check it.',
+        {
+          exact: true,
+        },
+      );
+      try {
+        await page
+          .getByRole('button', { name: isComment ? 'Add comment' : 'Send for review' })
+          .press('Enter');
+        await write.held;
+        const request = page.waitForRequest(check).catch(() => undefined);
+        write.release();
+        await write.delivered;
         await covered(page);
+        expect(await (await request)?.headerValue('x-expected-member')).toBe(member.id);
+        await verify.held;
         await expect(feedback).toHaveCount(0);
-        await retry.press('Enter');
+        verify.release();
+        if (isComment) {
+          const retry = page.getByRole('button', { name: 'Try again' });
+          await expect(retry).toBeVisible();
+          await covered(page);
+          await expect(feedback).toHaveCount(0);
+          await retry.press('Enter');
+        }
+        await expect(feedback).toBeVisible();
+        await expect(note).toHaveValue(noteText);
+        await expect(links).toHaveValue(evidence);
+        await expect(comment).toHaveValue(commentText);
+      } finally {
+        await write.remove();
+        await verify.remove();
       }
-      await expect(feedback).toBeVisible();
-      await expect(note).toHaveValue(noteText);
-      await expect(links).toHaveValue(evidence);
-      await expect(comment).toHaveValue(commentText);
-    } finally {
-      await write.remove();
-      await verify.remove();
-    }
-  });
+    },
+  );
 }
 
 for (const elsewhere of [false, true]) {
-  test('keyboard refusal respects ' + (elsewhere ? 'the bell' : 'recovery') + ' @phone', async ({
-    page,
-  }) => {
-    const { editor } = await openCommentEditor(page);
-    await editor.fill(commentText);
-    const save = page.getByRole('button', { name: 'Save', exact: true });
-    const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
-    const write = await holdMemberResponse(page, '**/tasks/*/comments/*', 'PUT', {
-      refuseBeforeCommit: 412,
-    });
-    try {
-      await save.press('Enter');
-      await write.held;
-      if (elsewhere) await bell.focus();
-      write.release();
-      await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
-      await expect(editor).toHaveCount(0);
-      const focus = elsewhere ? bell : page.getByRole('heading', { name: 'This notification could not be opened' });
-      await expect(focus).toBeFocused();
-      expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
-    } finally {
-      await write.remove();
-    }
-  });
+  test(
+    'keyboard refusal respects ' + (elsewhere ? 'the bell' : 'recovery') + ' @phone',
+    async ({ page }) => {
+      const { editor } = await openCommentEditor(page);
+      await editor.fill(commentText);
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+      const write = await holdMemberResponse(page, '**/tasks/*/comments/*', 'PUT', {
+        refuseBeforeCommit: 412,
+      });
+      try {
+        await save.press('Enter');
+        await write.held;
+        if (elsewhere) await bell.focus();
+        write.release();
+        await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+        await expect(editor).toHaveCount(0);
+        const focus = elsewhere
+          ? bell
+          : page.getByRole('heading', { name: 'This notification could not be opened' });
+        await expect(focus).toBeFocused();
+        expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+      } finally {
+        await write.remove();
+      }
+    },
+  );
 }
 
-test('a retired ambiguous reply leaves the newly verified hand-in alone @phone', async ({ page }) => {
+test('a retired ambiguous reply leaves the newly verified hand-in alone @phone', async ({
+  page,
+}) => {
   const { check, comment } = await taskFromHome(page);
   const { note } = await handIn(page);
   await comment.fill(commentText);
-  const write = await holdMemberResponse(page, '**/tasks/*/comments', 'POST', { refuseBeforeCommit: 404 });
+  const write = await holdMemberResponse(page, '**/tasks/*/comments', 'POST', {
+    refuseBeforeCommit: 404,
+  });
   try {
     await page.getByRole('button', { name: 'Add comment' }).press('Enter');
     await write.held;

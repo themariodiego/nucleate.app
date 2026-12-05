@@ -2,7 +2,9 @@ import { createContext } from 'react';
 import { responseStatus } from '../api';
 
 /** Whether this notification visit suppresses a write's local feedback, after verifying if needed. */
-export const RecordWriteRefusal = createContext<(error: unknown) => boolean | Promise<boolean>>(() => false);
+export const RecordWriteRefusal = createContext<(error: unknown) => boolean | Promise<boolean>>(
+  () => false,
+);
 
 export const notificationRead = 'notification-read';
 const checks = new EventTarget();
