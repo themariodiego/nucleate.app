@@ -3,7 +3,6 @@ import {
   createRoute,
   createRouter,
   getRouteApi,
-  lazyRouteComponent,
   redirect,
   RouterProvider,
   useNavigate,
@@ -43,7 +42,8 @@ import { TitleTakesKeyboard } from './shell/chapter';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
-const CrewScreen = lazyRouteComponent(() => import('./events/crew-screen'));
+const loadCrewScreen = () => import('./events/crew-screen');
+const CrewScreen = lazy(loadCrewScreen);
 const TaskDetail = lazy(async () => ({
   default: (await import('./tasks/task-screen')).TaskScreen,
 }));
@@ -413,8 +413,9 @@ const crew = createRoute({
   getParentRoute: () => chapter,
   path: 'events/$id/crew',
   beforeLoad: () => {
-    // Only the public module loads alongside the chapter check. The mounted screen reads crew.
-    void CrewScreen.preload?.();
+    // Only public code loads alongside the chapter check. The lazy screen handles import
+    // failures on render, and starts the member-bound crew read once mounted.
+    void loadCrewScreen().catch(() => undefined);
   },
   component: () => {
     const { id } = getRouteApi('/$chapter/events/$id/crew').useParams();
