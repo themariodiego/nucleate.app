@@ -10,7 +10,7 @@ permissions:
 
 # A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
 concurrency:
-  group: epic-6-bell-factory-${{ github.sha }}
+  group: epic-6-bell-factory-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -25,8 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          fetch-depth: 2
-          ref: 118cbba19ccda78ba2431c328643b5f1972af723
+          ref: b4b01e0090880691da6e4146bed5e1e9f39e16b6
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -63,31 +62,13 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Related unit and Worker tests
-        run: |
-          pnpm test:related apps/web/src/app.tsx apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/notifications-screen.tsx e2e/notification-destination.spec.ts e2e/playbook-notification.spec.ts e2e/crew-layout.spec.ts docs/ARCHITECTURE.md --reporter=json --outputFile="$RUNNER_TEMP/related.json" > "$RUNNER_TEMP/related.log" 2>&1
-          node -p "JSON.stringify({related:require(process.env.RUNNER_TEMP+'/related.json').numPassedTests})"
+        run: pnpm test:related apps/web/src/api.ts apps/web/src/events/crew-access.ts apps/web/src/feed/feed-actions.tsx apps/web/src/feed/feed-card.tsx apps/web/src/home-screen.tsx apps/web/src/invitations/invitations-screen.tsx apps/web/src/invitations/invite-form.tsx apps/web/src/live.test.ts apps/web/src/live.ts apps/web/src/notifications/notifications-card.tsx apps/web/src/notifications/notifications-screen.tsx apps/web/src/notifications/use-recipient.ts apps/web/src/profile/first-sign-in-waiting.tsx apps/web/src/profile/profile-form.tsx apps/web/src/profile/profile-screens.tsx apps/web/src/tasks/task-actions.tsx apps/web/src/ui/verified-panel.tsx apps/worker/src/api/feed.ts apps/worker/src/api/invitations.ts apps/worker/src/api/profiles.test.ts apps/worker/src/api/profiles.ts apps/worker/src/api/tasks.test.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.test.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/chapter/wrap-upgrade.test.ts docs/tracker/board.json e2e/crew-membership-end.spec.ts e2e/event-notification-recipient.spec.ts e2e/home-crew-awards.spec.ts e2e/home-notification-address.spec.ts e2e/na-37.spec.ts e2e/notification-integration.spec.ts e2e/playbook-notification.spec.ts e2e/registration-private-fields.spec.ts packages/shared/src/index.ts packages/shared/src/tasks.ts scripts/check-builds.mjs
       - name: Story browser criteria
-        run: |
-          pnpm e2e e2e/na-50.spec.ts > "$RUNNER_TEMP/ac.log" 2>&1
-          node -p "JSON.stringify(require('./test-results/results.json').stats)"
-      - name: Verify the bell redirects, native popup and cold crew navigation
-        run: |
-          pnpm e2e e2e/notification-destination.spec.ts e2e/playbook-notification.spec.ts e2e/crew-layout.spec.ts --grep "the bell’s task editor|A changed sign-in|a cold crew visit" --workers=1 > "$RUNNER_TEMP/bell-returns.log" 2>&1
-          node -p "JSON.stringify(require('./test-results/results.json').stats)"
-      - name: Keep focused test diagnostics on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: bell-return-diagnostics
-          path: |
-            test-results/
-            ${{ runner.temp }}/bell-returns.log
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: Unit and Worker tests
-        run: |
-          pnpm test --reporter=json --outputFile="$RUNNER_TEMP/unit.json" > "$RUNNER_TEMP/unit.log" 2>&1
-          node -p "JSON.stringify({unit:require(process.env.RUNNER_TEMP+'/unit.json').numPassedTests})"
+        run: pnpm e2e e2e/na-50.spec.ts
+      - name: Focused correction cases
+        run: pnpm e2e --workers=1 e2e/home-notification-address.spec.ts e2e/registration-private-fields.spec.ts e2e/home-crew-awards.spec.ts e2e/crew-membership-end.spec.ts
+      - name: Unit and worker tests
+        run: pnpm test
   browser:
     name: Browser shard ${{ matrix.shard }}
     needs: checks
@@ -104,7 +85,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 118cbba19ccda78ba2431c328643b5f1972af723
+          ref: b4b01e0090880691da6e4146bed5e1e9f39e16b6
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -139,7 +120,7 @@ jobs:
       - name: List both projects
         run: pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/expected.json"
       - name: Run this shard of the full suite
-        run: pnpm e2e --shard=${{ matrix.shard }}/8 > "$RUNNER_TEMP/browser.log" 2>&1
+        run: pnpm e2e --shard=${{ matrix.shard }}/8
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Save the tested identities and result counts
@@ -195,7 +176,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 118cbba19ccda78ba2431c328643b5f1972af723
+          ref: b4b01e0090880691da6e4146bed5e1e9f39e16b6
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -257,33 +238,4 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out: print(message,file=out)
           PYTHON
       - name: Check backlog, migrations, isolation and production bundles
-        run: |
-          pnpm check > "$RUNNER_TEMP/repository.log" 2>&1
-          python - <<'COUNTS'
-          import os,re
-          from pathlib import Path
-          data=Path(os.environ['RUNNER_TEMP'],'repository.log').read_text()
-          plain=re.sub(r'\x1b\[[0-9;]*m','',data)
-          print('Passing test counts:',re.findall(r'\bTests\s+(\d+) passed\b',plain))
-          COUNTS
-      - name: Measure both production shells and their largest routes
-        run: |
-          cat > "$RUNNER_TEMP/measure.cjs" <<'MEASURE'
-          const { readFileSync, readdirSync } = require('node:fs');
-          const { gzipSync } = require('node:zlib');
-          const { join } = require('node:path');
-          const dir = 'apps/web/dist/client';
-          const html = readFileSync(join(dir, 'index.html'), 'utf8');
-          const shell = Array.from(html.matchAll(/="\/(assets\/[^"]+\.js)"/g), match => match[1]);
-          if (!shell.length) throw new Error('No initial JavaScript files in built index');
-          const gzipBytes = f => gzipSync(readFileSync(join(dir, f))).length;
-          const routes = readdirSync(join(dir, 'assets')).map(f => 'assets/' + f).filter(f=>f.endsWith('.js') && !shell.includes(f)).map(f => ({name:f,bytes:gzipBytes(f)})).sort((a,b)=>b.bytes-a.bytes);
-          console.log(JSON.stringify({shellBytes:shell.reduce((sum, f)=>sum+gzipBytes(f),0), largestRouteBytes:routes[0].bytes, largestRoute:routes[0].name}));
-          MEASURE
-          mkdir -p return-screens
-          pnpm build
-          node "$RUNNER_TEMP/measure.cjs" | tee return-screens/plain.json
-          node scripts/check-bundle.mjs
-          pnpm build:preview
-          node "$RUNNER_TEMP/measure.cjs" | tee return-screens/preview.json
-          node scripts/check-bundle.mjs
+        run: pnpm check
