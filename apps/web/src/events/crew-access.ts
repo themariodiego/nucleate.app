@@ -15,6 +15,7 @@ interface Place {
 }
 
 export function useCrewAccess(chapter: string, id: string, member: string) {
+  const refusedWrite = useRef(false);
   const card = useRef<HTMLDivElement>(null);
   const place = useRef<Place | undefined>(undefined);
   const draftWasOpen = useRef<boolean | undefined>(undefined);
@@ -48,7 +49,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     },
     [id],
   );
-  const { state, guard } = useTabMember(chapter, member, read, rememberPlace);
+  const { state, guard } = useTabMember(chapter, member, read, rememberPlace, undefined, true);
   const crew = state.kind === 'ready' ? state.data : undefined;
   useLive(chapter, {
     onFirstOpen: guard.check,
@@ -84,6 +85,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
   }, [currency, state.kind]);
   useLayoutEffect(() => {
     if (state.kind === 'checking' || state.kind === 'refused') return;
+    if (state.kind === 'ready') refusedWrite.current = false;
     if (state.kind === 'ready' && draftWasOpen.current !== undefined) {
       const disclosure = card.current?.querySelector<HTMLDetailsElement>(
         'details[data-wrap-draft]',
@@ -149,6 +151,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     state,
     guard,
     card,
+    refusedWrite,
     lostRoster: crew?.checkIn === null && hadRoster,
     crew,
     currency: state.kind === 'changed' ? undefined : (currency ?? lastCurrency),

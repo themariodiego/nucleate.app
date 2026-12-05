@@ -1,5 +1,6 @@
+import { useChapterRecovery } from '../shell/chapter-route';
 import { Link } from '@tanstack/react-router';
-import { useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { memberChanged, refusalOf } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -53,7 +54,7 @@ export default function CrewScreen({ id }: { id: string }) {
       {access.state.kind === 'checking' ? (
         <CrewWaiting />
       ) : access.state.kind === 'changed' ? (
-        <IdentityChanged />
+        <IdentityChanged fromWrite={access.refusedWrite.current} />
       ) : refusal === 'not-found' ? (
         <>
           <p>{text.events.missing}</p>
@@ -76,21 +77,30 @@ export default function CrewScreen({ id }: { id: string }) {
   );
 }
 
-function IdentityChanged({ notice }: { notice?: Ref<HTMLParagraphElement> }) {
-  return (
+function IdentityChanged({ fromWrite }: { fromWrite: boolean }) {
+  const recovery = useChapterRecovery(true, true);
+  return recovery(
     <div className="grid justify-items-start gap-8">
-      <p ref={notice} tabIndex={-1} role="alert">
+      <p
+        data-chapter-recovery-focus={fromWrite || undefined}
+        data-crew-focus={fromWrite ? 'recovery' : undefined}
+        tabIndex={-1}
+        role="alert"
+      >
         {w.identity}
       </p>
-      <a className={titleLink} data-crew-focus="recovery" href={location.pathname}>
+      <a
+        className={titleLink}
+        data-crew-focus={fromWrite ? undefined : 'recovery'}
+        href={location.pathname}
+      >
         {w.reopen}
       </a>
-    </div>
+    </div>,
   );
 }
 type Problem =
   | 'signedOut'
-  | 'identity'
   | 'taken'
   | 'changed'
   | 'maximum'
@@ -207,6 +217,13 @@ function Workspace({
     } catch (error) {
       const conflict = await crewConflict(error);
       if (held.current !== entry) return;
+      if (memberChanged(error)) {
+        if (ticket.current()) {
+          access.refusedWrite.current = true;
+          guard.deny(error);
+        }
+        return;
+      }
       const refusal = refusalOf(error);
       const reasons = {
         'signed-out': 'signedOut',
@@ -215,7 +232,7 @@ function Workspace({
         failed: 'failed',
         unusable: 'failed',
       } as const;
-      const why = memberChanged(error) ? 'identity' : (conflict ?? reasons[refusal]);
+      const why = conflict ?? reasons[refusal];
       const beforeRefresh = actionFocus();
       const currentConflict = Boolean(conflict && ticket.current());
       if (currentConflict) guard.check();
@@ -251,7 +268,7 @@ function Workspace({
     }
   };
   if (!crew) return null;
-  if (problem === 'identity') return <IdentityChanged notice={notice} />;
+
   const blocked = busy || Boolean(pending.current);
   const resumed = problem === 'signedOut' && !refusedVisit.current?.();
   const hidden =

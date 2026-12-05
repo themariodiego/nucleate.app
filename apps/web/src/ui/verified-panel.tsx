@@ -56,6 +56,7 @@ export function VerifiedPanel<T>({
   const attach = useCallback(
     (slot: HTMLDivElement | null) => {
       if (!slot) return;
+      host.inert = false;
       slot.append(host);
       const saved = focus.current;
       if (saved?.control.isConnected && keyboardIsOnPage()) {
@@ -71,6 +72,7 @@ export function VerifiedPanel<T>({
           active instanceof HTMLElement && host.contains(active)
             ? { control: active, top: active.getBoundingClientRect().top }
             : undefined;
+        host.inert = true;
         host.remove();
       };
     },

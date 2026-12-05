@@ -8,12 +8,19 @@ const readProfile = async (chapter: string, member: string) => {
   const data = await api.me(chapter, member);
   return { memberId: data.member.id, data };
 };
-export const ShellProfile = createContext<{ read: ReadMember<Me>; forget?: () => void }>({
+export const ShellProfile = createContext<{
+  read: ReadMember<Me>;
+  forget?: () => void;
+}>({
   read: readProfile,
 });
 
 /** Share the chapter's own-profile answer and its successful edits within one foreground visit. */
-export function useProfileVisit(chapter: string, restoreIdentity: (me: Me) => void) {
+export function useProfileVisit(
+  chapter: string,
+  restoreIdentity: (me: Me) => void,
+  refuse: (error: unknown) => void,
+) {
   const visit = useMemo(() => {
     let cached: Me | undefined;
     let revision = 0;
@@ -25,7 +32,20 @@ export function useProfileVisit(chapter: string, restoreIdentity: (me: Me) => vo
     const load = async (expected?: string) => {
       if (cached && cached.member.id === expected) return cached;
       const request = ++revision;
-      const data = await api.me(chapter, expected);
+      let data: Me;
+      try {
+        data = await api.me(chapter, expected);
+      } catch (error) {
+        if (
+          deniedMember &&
+          expected === deniedMember &&
+          request === revision &&
+          !document.hidden &&
+          document.hasFocus()
+        )
+          refuse(error);
+        throw error;
+      }
       if (revision === request && !document.hidden && document.hasFocus()) {
         cached = data;
         if (deniedMember && expected === deniedMember && data.member.id === expected) {
@@ -50,10 +70,12 @@ export function useProfileVisit(chapter: string, restoreIdentity: (me: Me) => vo
       forget,
       recover,
       deny(member: string) {
+        const first = deniedMember !== member;
         forget();
         deniedMember = member;
         // All panels discard their old receipts before the fresh chapter read starts.
         queueMicrotask(recover);
+        return first;
       },
       keep(saved: Partial<OwnProfile>) {
         revision++;
@@ -64,7 +86,7 @@ export function useProfileVisit(chapter: string, restoreIdentity: (me: Me) => vo
         if (cached) cached = { ...cached, chapter: { ...cached.chapter, ...saved } };
       },
     };
-  }, [chapter, restoreIdentity]);
+  }, [chapter, restoreIdentity, refuse]);
   useLayoutEffect(() => {
     const hidden = () => {
       if (document.hidden) visit.forget();

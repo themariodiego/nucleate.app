@@ -60,7 +60,9 @@ test('a temporary chapter recheck preserves the proposal draft, selection and ro
   await fillProposal(page);
   const field = page.getByLabel('Goal', { exact: true });
   await field.focus();
-  await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(5, 8, 'backward'));
+  await field.evaluate((el: HTMLTextAreaElement) => {
+    el.setSelectionRange(5, 8, 'backward');
+  });
   const path = page.url();
   const check = await holdMemberResponse(page, '/api/c/alpha/me', 'GET', {
     refuseBeforeCommit: 503,
@@ -94,6 +96,8 @@ for (const screen of ['event', 'crew'] as const) {
       page,
     }) => {
       const chapter = await wrapWorkshop(page, 'day');
+      const signup = screen === 'event' && method === 'write';
+      if (signup) await chapter.fixture('?phase=later');
       const sockets: WebSocketRoute[] = [];
       await page.routeWebSocket('**/live*', (socket) => {
         sockets.push(socket);
@@ -102,7 +106,7 @@ for (const screen of ['event', 'crew'] as const) {
       const roster =
         screen === 'crew'
           ? page.getByRole('checkbox', { name: names.greta })
-          : page.getByRole('list', { name: 'Who signed up' });
+          : page.getByRole('list', { name: signup ? 'Who’s coming' : 'Who signed up' });
       await expect(roster).toBeVisible();
       const more = page.getByRole('button', { name: 'More' });
       await expect(more).toBeVisible();
@@ -110,7 +114,7 @@ for (const screen of ['event', 'crew'] as const) {
         screen === 'crew'
           ? roster
           : page.getByRole(method === 'write' ? 'button' : 'link', {
-              name: method === 'write' ? 'Add to calendar' : 'Event crew',
+              name: method === 'write' ? /Cancel signup|Leave waiting list/ : 'Event crew',
             });
       await action.focus();
       await chapter.signInAs('carl');
@@ -119,9 +123,13 @@ for (const screen of ['event', 'crew'] as const) {
       } else await action.press(screen === 'crew' ? 'Space' : 'Enter');
       await expect(roster).toHaveCount(0);
       await expect(more).toHaveCount(0);
-      const recover = page
-        .getByRole('main')
-        .getByText(screen === 'crew' ? 'Reopen event' : 'Reload page', { exact: true });
+      const recover = page.getByRole('main').getByRole(screen === 'crew' ? 'link' : 'button', {
+        name: screen === 'crew' ? 'Reopen event' : 'Reload page',
+      });
+      if (screen === 'crew' && method === 'write') {
+        await expect(page.getByRole('alert')).toBeFocused();
+        await page.keyboard.press('Tab');
+      }
       await expect(recover).toBeFocused();
       await expect(recover).toBeInViewport();
     });
@@ -135,7 +143,7 @@ for (const count of [1, 3]) {
     const chapter = await gammaWith(page);
     const url = chapter.at + '/invitations';
     const people = Array.from({ length: count }, (_, i) => ({
-      email: i + '.' + chapter.slug + '@nucleate.test',
+      email: String(i) + '.' + chapter.slug + '@nucleate.test',
       role: 'member',
     }));
     await chapter.send('POST', url, { people }, 201);
@@ -145,13 +153,14 @@ for (const count of [1, 3]) {
     await page.goto('/' + chapter.slug + '/invitations');
     const buttons = page.getByRole('button', { name: /^Send again to / });
     const index = count === 1 ? 0 : 1;
-    const row = invitations[index]!;
+    const row = invitations[index];
+    if (!row) throw new Error('Missing demo invitation');
     const action = buttons.nth(index);
     await action.focus();
-    const next =
-      count === 1
-        ? page.getByRole('heading', { name: 'Pending invitations' })
-        : page.getByRole('button', { name: 'Send again to ' + invitations[index + 1]!.email });
+    const neighbour = invitations[index + 1];
+    const next = !neighbour
+      ? page.getByRole('heading', { name: 'Pending invitations' })
+      : page.getByRole('button', { name: 'Send again to ' + neighbour.email });
     await chapter.send('DELETE', url + '/' + row.id, undefined, 204);
     await action.press('Enter');
     await expect(page.getByText(row.email, { exact: true })).toHaveCount(0);

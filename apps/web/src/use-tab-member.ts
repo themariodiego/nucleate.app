@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { denyRecipient } from './notifications/recipient-check';
 import { sessionChannel } from './session-change';
 import { createTabMember, type ReadMember } from './tab-member';
 
@@ -10,14 +11,27 @@ export function useTabMember<T>(
   read: ReadMember<T>,
   beforeCover?: () => void,
   onRefusal?: (error: unknown) => boolean,
+  shareMismatch = false,
 ) {
   const capture = useRef(beforeCover);
   useLayoutEffect(() => {
     capture.current = beforeCover;
   }, [beforeCover]);
   const guard = useMemo(
-    () => createTabMember(chapter, member, read, () => capture.current?.(), onRefusal),
-    [chapter, member, read, onRefusal],
+    () =>
+      createTabMember(
+        chapter,
+        member,
+        read,
+        () => capture.current?.(),
+        onRefusal,
+        shareMismatch
+          ? (error) => {
+              denyRecipient(chapter, member, error);
+            }
+          : undefined,
+      ),
+    [chapter, member, read, onRefusal, shareMismatch],
   );
   // Commit the covered DOM before the browser can paint. Commit the verified DOM before a
   // waiting receipt gives the keyboard back to one of the owner's freshly restored fields.

@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { ChapterLive, requiresAccessCheck, useAnswer } from '../api';
 import { onRecipientDenial } from '../notifications/recipient-check';
+import { ChapterRoute } from './chapter-route';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
 import { WaitingForOnboarding } from '../onboarding-card';
@@ -75,13 +76,16 @@ function focusRecovery(card: HTMLDivElement | null) {
 export function ChapterShell({ chapter }: { chapter: string }) {
   const [kept, setKept] = useState<Partial<OwnProfile>>({});
   const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
-  const [withheld, setWithheld] = useState(false);
+  const [withheld, setWithheld] = useState<{ error: unknown }>();
+  const refuse = useCallback((error: unknown) => {
+    setWithheld({ error });
+  }, []);
   const restoreIdentity = useCallback((confirmed: Me) => {
     setKept(confirmed.member);
     setKeptOfChapter(confirmed.chapter);
-    setWithheld(false);
+    setWithheld(undefined);
   }, []);
-  const profile = useProfileVisit(chapter, restoreIdentity);
+  const profile = useProfileVisit(chapter, restoreIdentity, refuse);
   const expected = useRef<{ member: string; first: boolean }>(undefined);
   const me = useAnswer(() => profile.load(expected.current?.member));
   const memberId = me.state === 'ready' ? me.data.member.id : undefined;
@@ -133,13 +137,12 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   }, [memberId, profile, retry]);
   useLayoutEffect(() => {
     if (!live) return;
-    return onRecipientDenial(chapter, live.member, () => {
+    return onRecipientDenial(chapter, live.member, (error) => {
       // Keep the current route and its keyboard recovery while withdrawing the shell identity.
-      setWithheld(true);
-      profile.deny(live.member);
-      for (const check of live.restricted) check();
+      refuse(error);
+      if (profile.deny(live.member)) for (const check of live.restricted) check();
     });
-  }, [chapter, live, profile]);
+  }, [chapter, live, profile, refuse]);
   const keep = useCallback(
     (saved: Partial<OwnProfile>) => {
       profile.keep(saved);
@@ -241,7 +244,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
                 <KeepChapter value={keepChapter}>
                   <TitleTakesKeyboard value={namedAt === pathname || pressed}>
                     <ShellProfile value={profile}>
-                      <Outlet />
+                      <ChapterRoute denial={withheld} retry={profile.recover}>
+                        <Outlet />
+                      </ChapterRoute>
                     </ShellProfile>
                   </TitleTakesKeyboard>
                 </KeepChapter>

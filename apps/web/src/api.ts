@@ -483,8 +483,13 @@ export const api = {
         await ask(`/api/c/${chapter}/onboarding/manage`, change ? 'PATCH' : 'GET', change)
       ).json(),
     ),
-  tickCustom: async (chapter: string, id: string) => {
-    await ask(`/api/c/${chapter}/onboarding/steps/${encodeURIComponent(id)}/done`, 'PUT');
+  tickCustom: async (chapter: string, id: string, member: string) => {
+    await ask(
+      `/api/c/${chapter}/onboarding/steps/${encodeURIComponent(id)}/done`,
+      'PUT',
+      undefined,
+      { 'X-Expected-Member': member },
+    );
   },
   readPlaybook: async (chapter: string, id: string) => {
     await ask(`/api/c/${chapter}/playbooks/${encodeURIComponent(id)}/read`, 'POST');

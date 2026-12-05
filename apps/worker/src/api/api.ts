@@ -92,7 +92,9 @@ const chapter = new Hono<InChapter>()
     const done = await chapterStore(c.env, c.var.chapter).tickCustom(
       c.var.userId,
       c.req.param('id'),
+      c.req.header('X-Expected-Member'),
     );
+    if (done === 'member-changed') return c.body(null, 412);
     return done ? c.body(null, 204) : c.notFound();
   })
   .post('/playbooks/:id/read', async (c) => {

@@ -840,6 +840,7 @@ it('keeps marks on the same step, preserves earned awards and limits every actio
   await store.manageOnboarding(greta.userId, now, { kind: 'move', id, before: first.id });
   expect((await store.onboardingFor(nora.userId))?.[0]?.id).toBe(id);
   expect(await store.tickCustom('absent', id)).toBe(false);
+  expect(await store.tickCustom(carl.userId, id, nora.id)).toBe('member-changed');
   await Promise.all([store.tickCustom(nora.userId, id), store.tickCustom(nora.userId, id)]);
   expect((await store.onboardingFor(carl.userId))?.[0]?.done).toBe(false);
   await include(false);

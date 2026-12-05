@@ -22,6 +22,7 @@ export function createTabMember<T>(
   read: ReadMember<T>,
   beforeCover?: () => void,
   onRefusal?: (error: unknown) => boolean,
+  onMismatch?: (error: unknown) => void,
 ) {
   let state: State<T> = { kind: 'checking' };
   let foreground = false;
@@ -62,6 +63,7 @@ export function createTabMember<T>(
       sameVisit = visitWitness();
     }
     publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
+    if (changed) onMismatch?.(error);
   }
   async function verify(at: number, current: () => boolean) {
     try {

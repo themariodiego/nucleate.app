@@ -1763,11 +1763,14 @@ export class ChapterStore extends DurableObject<Env> {
     return report;
   }
 
-  tickCustom(userId: string, id: string) {
+  tickCustom(userId: string, id: string, expectedMember?: string) {
     const member = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expectedMember !== undefined && expectedMember !== actor.id)
+        return { changed: true };
       return actor && tickCustom(tx, actor.id, id, clock.now()) && actor.id;
     });
+    if (member && typeof member !== 'string') return 'member-changed' as const;
     if (member) this.#notifyTabs(member, liveEvents.onboarding);
     return Boolean(member);
   }

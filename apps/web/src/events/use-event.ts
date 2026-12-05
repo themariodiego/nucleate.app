@@ -34,7 +34,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     },
     [id],
   );
-  const { state, guard } = useTabMember(chapter, member, verify, beforeCover);
+  const { state, guard } = useTabMember(chapter, member, verify, beforeCover, undefined, true);
   const refuse = useCallback((refusal: Refusal | 'member-changed') => {
     needsRetry.current = true;
     recover.current = Boolean(document.activeElement?.closest('main'));

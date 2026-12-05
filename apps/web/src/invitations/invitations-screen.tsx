@@ -1,5 +1,5 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useRecipient } from '../notifications/use-recipient';
 import { denyRecipient, recipientDenied } from '../notifications/recipient-check';
 import { MemberChanged } from '../ui/member-changed';
@@ -14,7 +14,7 @@ import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
-import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
+import { keyboardIsOnPage, keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
 
@@ -68,6 +68,7 @@ function Row({
         <Button
           variant="secondary"
           dense
+          data-resend={id}
           aria-label={words.sendAgainTo(email)}
           onClick={onSendAgain}
         >
@@ -116,6 +117,17 @@ function Invitations({
   // How often the preview has refused to make a link, because this browser has not typed its demo
   // door's code: the first card says so, each time anew. Never in a production build.
   const [closed, setClosed] = useState(0);
+  const lostRow = useRef<{ id: string; index: number }>(undefined);
+  useLayoutEffect(() => {
+    const saved = lostRow.current;
+    if (!saved) return;
+    lostRow.current = undefined;
+    if (pending.some((row) => row.id === saved.id) || !keyboardIsOnPage()) return;
+    const actions = heading.current
+      ?.closest('section')
+      ?.querySelectorAll<HTMLElement>('[data-resend]');
+    (actions?.[Math.min(saved.index, actions.length - 1)] ?? heading.current)?.focus();
+  }, [pending]);
   const getTicket = useVerifiedTickets();
   // The form's error callback belongs to the verified render from which it sent.
   const formTicket = getTicket();
@@ -146,6 +158,12 @@ function Invitations({
   const coverRefusal = (error: unknown, ticket: ReturnType<typeof getTicket>) => {
     if (!requiresAccessCheck(error)) return false;
     if (ticket?.current() && memberChanged(error)) denyRecipient(chapter.slug, member.id, error);
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.dataset.resend)
+      lostRow.current = {
+        id: focused.dataset.resend,
+        index: list.findIndex((row) => row.id === focused.dataset.resend),
+      };
     check();
     return true;
   };

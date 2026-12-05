@@ -1,3 +1,4 @@
+import { useChapterRecovery } from '../shell/chapter-route';
 import { useId } from 'react';
 import { Button } from '../ui/button';
 import { useMe } from '../shell/chapter';
@@ -7,8 +8,9 @@ import { titleLink } from '../ui/title-link';
 import { keepProposalReturn } from './proposal-return';
 
 export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
+  const recovery = useChapterRecovery(true, true);
   const explanation = useId();
-  return (
+  return recovery(
     <div className="grid justify-items-start gap-16">
       <p id={explanation} role="alert" className="text-body-sm text-ink-soft">
         {text.proposals.memberChanged}
@@ -25,7 +27,7 @@ export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
       >
         {text.proposals.reload}
       </Button>
-    </div>
+    </div>,
   );
 }
 
@@ -40,9 +42,10 @@ export function ProposalSignIn({
   editing?: boolean;
   focus?: boolean;
 }) {
+  const recovery = useChapterRecovery(true, true);
   const explanation = useId();
   const { chapter, member } = useMe();
-  return (
+  return recovery(
     <div className="grid justify-items-start gap-8">
       <p id={explanation} role="alert" className="text-body-sm text-ink-soft">
         {editing ? text.proposals.signInForDraft : text.proposals.signInToRead}
@@ -60,6 +63,6 @@ export function ProposalSignIn({
       >
         {text.events.signInAgain}
       </a>
-    </div>
+    </div>,
   );
 }

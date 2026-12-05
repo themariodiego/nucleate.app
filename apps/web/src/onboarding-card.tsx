@@ -2,7 +2,8 @@ import type { Onboarding } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { Check, Circle } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { api, type useAnswer } from './api';
+import { denyRecipient } from './notifications/recipient-check';
+import { api, memberChanged, type useAnswer } from './api';
 import { useMe } from './shell/chapter';
 import { text } from './text';
 import { Card } from './ui/card';
@@ -109,19 +110,27 @@ export function WaitingForOnboarding({ busy }: { busy?: boolean }) {
   );
 }
 
-export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer<Onboarding>> }) {
-  const { chapter } = useMe();
+export function OnboardingCard({
+  result,
+  currentVisit,
+}: {
+  result: ReturnType<typeof useAnswer<Onboarding>>;
+  currentVisit: () => () => boolean;
+}) {
+  const { chapter, member } = useMe();
   const refresh = result.refresh;
   const [changes, setChanges] = useState<Record<string, 'pending' | 'saved' | 'failed'>>({});
   async function tick(id: string) {
     const show = (state: 'pending' | 'saved' | 'failed') => {
       setChanges((before) => ({ ...before, [id]: state }));
     };
+    const current = currentVisit();
     show('pending');
     try {
-      await api.tickCustom(chapter.slug, id);
+      await api.tickCustom(chapter.slug, id, member.id);
       show('saved');
-    } catch {
+    } catch (error) {
+      if (current() && memberChanged(error)) denyRecipient(chapter.slug, member.id, error);
       show('failed');
     }
     refresh();

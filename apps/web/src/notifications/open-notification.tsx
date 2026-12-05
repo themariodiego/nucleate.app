@@ -1,3 +1,4 @@
+import { PrivateRecord, useChapterRecovery } from '../shell/chapter-route';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, memberChanged, responseStatus } from '../api';
@@ -183,9 +184,16 @@ export default function OpenNotification({
     if (verifyingWrite.current === record) verifyingWrite.current = null;
     return !verified || !visit();
   };
-  const fallback = (
+  const recovery = useChapterRecovery();
+  const fallback = recovery(
     <Card className="grid justify-items-start gap-16">
-      <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
+      <h1
+        data-chapter-recovery-focus
+        ref={heading}
+        tabIndex={-1}
+        aria-live="polite"
+        className="text-title-sm"
+      >
         {!recipient || changed || refused ? words.openFailed : words.opening}
       </h1>
       {(!recipient || expired) && (
@@ -216,7 +224,7 @@ export default function OpenNotification({
           {changed ? words.reload : text.load.retry}
         </Button>
       )}
-    </Card>
+    </Card>,
   );
   if (
     children !== undefined &&
@@ -234,7 +242,9 @@ export default function OpenNotification({
         beforeCover={beforeCover}
         fallback={fallback}
       >
-        <RecordWriteRefusal value={refusedWrite}>{children}</RecordWriteRefusal>
+        <PrivateRecord>
+          <RecordWriteRefusal value={refusedWrite}>{children}</RecordWriteRefusal>
+        </PrivateRecord>
       </RecordDestination>
     );
   return fallback;

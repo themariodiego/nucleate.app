@@ -167,7 +167,11 @@ export function HomeScreen() {
           {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
         </p>
       </PlaceScreen>
-      <OnboardingCard key={`${chapter.slug}:${member.id}`} result={steps} />
+      <OnboardingCard
+        key={`${chapter.slug}:${member.id}`}
+        result={steps}
+        currentVisit={feed.guard.currentVisit}
+      />
       <NotificationsCard refreshSteps={steps.refresh} refreshFeed={feed.refresh} />
       <FeedCard key={member.id} onboarded={finished} loaded={feed} />
     </>
