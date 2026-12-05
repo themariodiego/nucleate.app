@@ -1,5 +1,26 @@
 # NA-50 · Check people in and wrap up
 
+**Approved for QA at `6ce729c`.** Independent code, design and privacy reviewers examined the correction from `9520865`. The inbox now retains the verified recipient and the resolved record across reload and browser Forward. The crew screen stays subscribed to its member check while it is covered, so a budget save can be reconciled when its owner returns. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/6ce729c803db6e66a4b6135db420e89ee58b0df5) · [Correction diff](https://github.com/themariodiego/nucleate.app/compare/952086596afb3b5c8ba7dd7d632123d5364f185a...6ce729c803db6e66a4b6135db420e89ee58b0df5)
+
+| Acceptance criterion | Independent review |
+| --- | --- |
+| AC1 · On the event day a crew member can check in a confirmed attendee | The test taps the attendee on a touch-enabled phone and verifies the saved check after reload. [AC1](../../e2e/na-50.spec.ts#L26) |
+| AC2 · The event owner records attendance and lessons | After the event, the owner reopens the report and reads the saved count and both lessons. [AC2](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publishing creates the chapter feed entry and credits the crew | A member holding two crew roles receives one 15 XP award. The feed entry opens the published lessons. [AC3](../../e2e/na-50.spec.ts#L88) |
+| Q90 · Keep the original edit, verify its owner before showing it and recover expired notices | Home and the bell preserve the task editor for its verified recipient. A replacement receives account recovery. An expired notification offers a link to the inbox. Reload and Forward preserve the previously resolved record without acknowledging newer feedback when browser storage is cleared or unavailable. [Destination tests](../../e2e/notification-destination.spec.ts) · [History tests](../../e2e/notification-integration.spec.ts#L94) · [Notice recovery](../../e2e/notification-visit.spec.ts) |
+| A pending crew budget write survives the cover | The verified owner can retry a refused save, or confirm a committed line after a lost reply. A replacement sees recovery. The builder also observed a refusal delivered while a second tab was in front at both widths. [Regression tests](../../e2e/wrap-notification-budget.spec.ts#L36) · [Builder observations](https://github.com/themariodiego/nucleate.app/commit/6ce729c803db6e66a4b6135db420e89ee58b0df5) |
+
+**Independent findings.** Code and design reported no must-fix or nit. The privacy reviewer found no high, medium or low issue in this correction. Reopening a record checks its original recipient before mounting the destination. Crew reads and writes independently check the expected member in the chapter transaction, where roster and budget permissions are enforced.
+
+- **Should fix · Budget-field focus.** While the original member edits a budget item reached from the bell, the crew check can replace the field inside the detached view before the notification check finishes. The draft survives, but the replacement field can lose keyboard focus and its selected text. Restore focus through the field’s stable crew identifier after both checks and cover this response order. [Record view](../../apps/web/src/notifications/record-destination.tsx#L112)
+- **Should fix · Budget retry wording.** The message “Your change could not be confirmed” appears above the published wrap-up. The budget line can be offscreen on both phone and desktop. Name the pending line so the owner can identify what Retry will save. [Current wording](../../apps/web/src/text/event-crew.ts#L53)
+
+**Design verification.** Eight live desktop and phone checks passed. The designer inspected captures at 390 × 844 and 1440 × 900, used touch and keyboard, and verified check-in, the empty and closed roster, wrap-up publication, the feed and XP, and notification recovery. Returning through browser history left newer feedback unread.
+
+**Independent verification.** A clean checkout passed setup, doctor, typecheck and lint. All 1,237 unit and Worker tests in 92 files passed. The full browser run took 1.3 hours with one worker and matched all 840 independently listed test/project identities exactly once (570 desktop, 270 phone, zero skips, flakes or failures). The backlog, clean-database migration and schema check, 220 isolation tests, production builds and bundle budget all passed. The production shell measured 176.5 KiB against the 180 KiB limit. The five check commands ran locally after GitHub reported an account billing or spending-limit problem. [Hosted runner notice](https://github.com/themariodiego/nucleate.app/actions/runs/47477826069)
+
+## Review of the previous revision
+
 **Changes requested at `8ab58c1`.** The inbox now restores a verified member’s editable task and covers it for a replacement. The independent code review identified two regressions in the new destination handling. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/8ab58c1e1e1e96b610d4fe0243c8cd385a69bb80)
 
 | Criterion | Review |

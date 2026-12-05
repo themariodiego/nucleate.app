@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T08:12",
-      "updates": 86,
+      "updated": "2026-12-05T09:44",
+      "updates": 87,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8339,6 +8339,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Returned from review at 9520865. Frozen product and tests are 875eb3d36b3ffca4b78fcb91587301e99afd4fff.\n\nA successful bell open saves the Worker’s subject kind and ID in the record’s history entry alongside the original recipient and read key. Reload and native Forward verify that recipient, then load the record through its own chapter endpoint. The visit keeps newer feedback unread and still opens the record after the last cheer is withdrawn. Explicitly opening an expired notice offers Open Notifications. Older resolved bell entries that hold only the read key use their matched record route after member verification. The nested crew guard stays active while the wrap-up portal is detached, so the verified owner can retry a refused budget save or confirm exactly one committed line when its reply was lost.\n\nThe routing changes are in apps/web/src/app.tsx and apps/web/src/notifications/notification-entry.ts, notifications-screen.tsx, open-notification.tsx and record-destination.tsx. docs/ARCHITECTURE.md describes resuming a resolved visit and the two nested event guards. e2e/notification-integration.spec.ts exercises available, cleared and unavailable session storage, older history entries, native history, the bound member check and the profile’s own read. e2e/wrap-notification-budget.spec.ts covers a refused save during verification and after return, a committed line with a lost response, and replacement-account recovery.\n\nEight test-first cases failed on the old behavior. The focused desktop and phone replay passed 30/30. The tracked case labeled “refused while away” releases the refusal while the original tab’s verification response is held. A separate private observation at both widths releases it while the second tab is still in front. The covered document contains no budget field or private wrap-up in either case. The returning owner sees the failure and can retry once. The private replay also opened the actual withdrawn cheer’s original link as a fresh visit and verified inbox recovery, and reloaded the original entry as a replacement with a cleared receipt. The first screenshot run lost its temporary server during its last case. The complete ten-case group passed with Playwright managing that server, and the original connection-refusal trace is retained.\n\nAll seven factory checks passed locally. Typecheck, lint and formatting passed, followed by 595 related tests, six story cases, 1,237 full unit and Worker tests, and 840 browser cases. The 570 desktop and 270 phone cases matched the complete pre-run inventory with zero skipped, flaky or unexpected results. pnpm check passed backlog, migrations, 220 isolation cases and the bundle budgets. The ordinary shell used 180,772 gzip bytes and the preview shell used 183,470. The first factory round identified lint issues in the prior-version test fixture. A later parallel browser invocation exhausted the 8 GiB host during nested film work. The traces and diagnostics are retained in the private workspace. All eight shards were run afresh in sequence with the original timeouts on unchanged source.\n\nFive signed 390 px Fast 4G, 4× CPU, HTTP/2 samples measured crew LCP at 1.799, 1.760, 1.784, 1.818 and 1.738 seconds, median 1.784. Each ended on the event setup checklist. All 15 event-list, detail and crew samples met the two-second budget with zero layout shift. The public crew-code preload and member-bound crew fetch were preserved.\n\nPrivate evidence is under /workspace/nucleate-epic6/na50-local-875eb3d/. factory-receipts.zip (SHA-256 a318923b937179dcbbf5ef2348966761be97f7b4d0f7c5d1d51a5c927693305a) contains the checks, the original-failure index and serial results. lighthouse-signed-http2.zip holds all 15 reports. private-media/individual-films.zip (SHA-256 8267b00cc5fc1ca71fb3a4423a48a1103de4eb6e12d697ba1b05ec9b7b693950) contains the three AC films in MP4 and WebM. private-media/inspection.zip contains the 390-pixel proof frames. private-media/owner-review.zip contains the inspected title and criterion frames for all three films. private-media/resolved-returns.zip contains the 28 desktop and phone screenshots. private-media/supplement-verification.zip preserves the supplementary tests and their results."
+        },
+        {
+          "at": "2026-12-05T09:44",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved 6ce729c after independent code, design and privacy review. All five check commands passed, with 1,237 unit and Worker, 840 browser (570 desktop, 270 phone), and 220 isolation tests. Fresh design checked eight live journeys. Two nonblocking follow-ups: restore a replaced crew-budget field’s selection when the inner check finishes first, and identify the pending line in the budget Retry message. See docs/reviews/na-50-review.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
