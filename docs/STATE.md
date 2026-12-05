@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-05 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** Five Events stories are In Acceptance. The new whole-epic gate returned NA-50 because the notification inbox loses the recipient check when it opens an editable task. The fresh design review approved the integrated screens. All 17 public films match their approved originals. The inbox correction, independent review, QA and another integrated gate follow.
+**Current stories:** Five Events stories are In Acceptance. NA-50 is correcting the notification inbox’s member check, a browser test that could miss a newly opened tab, and a cold crew page that exceeded its two-second mobile paint budget. The fresh design review passed, and all 17 films matched their originals. [Gate report](gates/epic-6.md)
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
