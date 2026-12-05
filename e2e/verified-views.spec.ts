@@ -20,7 +20,8 @@ test('direct task return waits for current activity and keeps the author’s sel
   page,
 }) => {
   const chapter = await gammaWith(page);
-  const task = await chapter.task({ title: 'Prepare the welcome table', state: 'open' });
+  const task = (await chapter.kept()).tasks[0];
+  if (!task) throw new Error('Missing welcome task');
   const base = chapter.at + '/tasks/' + task.id;
   await chapter.send('POST', base + '/comments', { body: 'Old table plan.' }, 201);
   const { activity } = activitySchema.parse(
@@ -62,6 +63,16 @@ test('direct task return waits for current activity and keeps the author’s sel
   } finally {
     await rows.remove();
   }
+});
+
+test('a quiet task activity refresh reports a current session refusal @phone', async ({ page }) => {
+  const chapter = await gammaWith(page);
+  const task = (await chapter.kept()).tasks[0];
+  if (!task) throw new Error('Missing welcome task');
+  const base = chapter.at + '/tasks/' + task.id;
+  await page.goto('/' + chapter.slug + '/task/' + task.id);
+  const field = page.getByRole('textbox', { name: 'Add a comment' });
+  await field.fill('Review the table plan.');
   await page.route(base + '/activity', (route) => route.fulfill({ status: 401 }));
   await page.route(chapter.at + '/me', (route) => route.fulfill({ status: 401 }));
   await page.getByRole('button', { name: 'Add comment' }).click();
