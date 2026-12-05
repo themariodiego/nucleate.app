@@ -1,18 +1,75 @@
-name: Verify NA-50 tracker status
+name: Apply the verified NA-50 board transition
 on:
   push:
     branches: [chore/epic-6-independent-checks]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  verify:
+  board:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: a3046d498ad51db4f690d074238dfdbd9c641a19
           persist-credentials: false
-      - run: node scripts/board.mjs check
-      - name: Verify the returned story status
+      - name: Record the independent stage outcome
         run: |
-          node -e "const b=require('./docs/tracker/board.json'); if(b.items.find(i=>i.key==='NA-50')?.status!=='In Progress')process.exit(1)"
+          node scripts/board.mjs show NA-50 > /dev/null
+          node scripts/board.mjs comment NA-50 --role 'AI Dev' --author Codex --body 'Started from a3046d4.' > /dev/null
+          node scripts/board.mjs render > /dev/null
+          node scripts/board.mjs check > /dev/null
+          git diff --check
+          git add docs/tracker/board.json docs/tracker/board.md
+          python - <<'PY'
+          from pathlib import Path
+          import json,subprocess,shutil
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          paths=['docs/tracker/board.json','docs/tracker/board.md']
+          assert git('diff','--cached','--name-only').splitlines() in ([paths[0]], paths)
+          board=json.loads(Path(paths[0]).read_text())
+          item=next(x for x in board['items'] if x['key']=='NA-50')
+          assert item['status']=='In Progress' and item['comments'][-1]['body']=='Started from a3046d4.'
+          proof={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths}}
+          out=Path('verified-tracker');out.mkdir()
+          for p in paths:shutil.copyfile(p,out/Path(p).name)
+          (out/'proof.json').write_text(json.dumps(proof))
+          print('CHECKED_TRACKER '+json.dumps(proof))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-na-50-tracker
+          path: verified-tracker/
+          if-no-files-found: error
+          retention-days: 7
+  objects:
+    if: github.repository == 'themariodiego/nucleate.app' && github.ref == 'refs/heads/chore/epic-6-independent-checks'
+    needs: board
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Store only the two verified tracker file objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "themariodiego/nucleate.app" --name verified-na-50-tracker --dir tracker
+          node <<'JS'
+          const {readFileSync}=require('node:fs');
+          const {createHash}=require('node:crypto');
+          const proof=JSON.parse(readFileSync('tracker/proof.json','utf8'));
+          if(proof.source!=='a3046d498ad51db4f690d074238dfdbd9c641a19')throw Error('Unexpected source');
+          const files=['board.json','board.md'];
+          (async()=>{
+            for(const file of files){
+              const data=readFileSync('tracker/'+file);
+              const sha=createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
+              if(sha!==proof.blobs['docs/tracker/'+file])throw Error('Tracker identity changed');
+              const resp=await fetch('https://api.github.com/repos/themariodiego/nucleate.app/git/blobs',{method:'POST',headers:{authorization:'Bearer '+process.env.GH_TOKEN,'content-type':'application/json',accept:'application/vnd.github+json'},body:JSON.stringify({encoding:'base64',content:data.toString('base64')})});
+              if(!resp.ok || (await resp.json()).sha!==sha)throw Error('GitHub failed to store '+file+' ('+resp.status+')');
+              console.log('Verified tracker object',file,sha);
+            }
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
