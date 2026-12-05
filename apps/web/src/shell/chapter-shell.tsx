@@ -2,18 +2,20 @@ import type { Me, OwnProfile } from '@nucleate/shared';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChapterLive, memberChanged, useAnswer } from '../api';
+import { ChapterLive, requiresAccessCheck, useAnswer } from '../api';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
 import { WaitingForOnboarding } from '../onboarding-card';
 import { feedWaitingShape } from '../feed/feed-card';
-import { CouldNotLoadNotice, NothingHere, Notice } from '../home-screen';
-import { NotificationBell } from '../notifications/notifications-screen';
+import { CouldNotLoadNotice, NothingHere } from '../home-screen';
+import { BellLink, NotificationBell } from '../notifications/notifications-screen';
 import { WaitingForNotifications } from '../notifications/notifications-card';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Page } from '../ui/page';
-import { Button } from '../ui/button';
+import { MemberChanged } from '../ui/member-changed';
+import { NotLoaded } from '../ui/not-loaded';
+import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 import { PlaceCard } from './places';
@@ -40,6 +42,10 @@ const waiting = (
   </>
 );
 
+function focusRecovery(card: HTMLDivElement | null) {
+  if (keyboardIsOnPage()) card?.querySelector<HTMLElement>('[data-member-focus]')?.focus();
+}
+
 /**
  * Every screen of one chapter stands in this shell: the rail on a computer, the bar on a phone, and
  * the sheet behind More around the screen of the address. It asks the chapter once who the person
@@ -58,8 +64,8 @@ const waiting = (
  */
 export function ChapterShell({ chapter }: { chapter: string }) {
   const profile = useProfileVisit(chapter);
-  const expected = useRef<string>(undefined);
-  const me = useAnswer(() => profile.load(expected.current));
+  const expected = useRef<{ member: string; first: boolean; onBell: boolean }>(undefined);
+  const me = useAnswer(() => profile.load(expected.current?.member));
   const memberId = me.state === 'ready' ? me.data.member.id : undefined;
   const retry = me.retry;
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -88,7 +94,12 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       revoke() {
         if (retired) return;
         retired = true;
-        expected.current = memberId;
+        const bell = document.querySelector('[data-chapter-bell]');
+        expected.current = {
+          member: memberId,
+          first: !bell,
+          onBell: !!bell && document.activeElement === bell,
+        };
         profile.forget();
         // Invalidate each in-flight restricted read before retiring the whole shell.
         for (const check of restricted) check();
@@ -117,28 +128,22 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     if (signedOut) location.replace('/');
   }, [signedOut]);
 
-  if (me.state === 'refused' && memberChanged(me.error)) {
-    return (
-      <Page>
-        <Card>
-          <Notice
-            title={text.notifications.recipientChanged}
-            takesKeyboard
-            action={
-              <Button
-                onClick={() => {
-                  location.reload();
-                }}
-              >
-                {text.notifications.reload}
-              </Button>
-            }
-          />
-        </Card>
-      </Page>
-    );
-  }
-  if (me.state === 'refused' && me.refusal !== 'failed' && !signedOut) {
+  const recovering = expected.current && me.state === 'refused' && !signedOut;
+  const recovery = recovering ? (
+    <Card className="grid grid-cols-1 gap-16" ref={focusRecovery}>
+      {requiresAccessCheck(me.error) ? (
+        <MemberChanged error={me.error} heading />
+      ) : (
+        <>
+          <h1 className="text-title sm:text-title-lg">{text.load.failed}</h1>
+          <NotLoaded says={text.load.checkConnection} retry={retry} announce />
+        </>
+      )}
+    </Card>
+  ) : undefined;
+  if (expected.current?.first && me.state !== 'ready')
+    return recovery ? <Page>{recovery}</Page> : <FirstSignInWaiting />;
+  if (!recovering && me.state === 'refused' && me.refusal !== 'failed' && !signedOut) {
     // One card for every way of not being there, as a member's page has its own (story 2.4).
     return route === '/$chapter/people/$id' ? (
       <NothingHere title={text.person.nobody} says={text.person.checkAddress} />
@@ -177,6 +182,8 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           </div>
           {ready ? (
             <NotificationBell key={ready.member.id} chapter={chapter} member={ready.member.id} />
+          ) : expected.current ? (
+            <BellLink chapter={chapter} restoreFocus={expected.current.onBell} />
           ) : (
             <span aria-hidden className="h-control-dense sm:hidden" />
           )}
@@ -186,9 +193,11 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           className={`grid w-full ${width} grid-cols-1 gap-16`}
         >
           {me.state === 'refused' && !signedOut ? (
-            <Card>
-              <CouldNotLoadNotice retry={me.retry} />
-            </Card>
+            (recovery ?? (
+              <Card>
+                <CouldNotLoadNotice retry={me.retry} />
+              </Card>
+            ))
           ) : ready ? (
             <MeInChapter value={ready}>
               <KeepMe value={keep}>

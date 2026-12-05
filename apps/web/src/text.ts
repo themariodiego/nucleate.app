@@ -867,7 +867,7 @@ export const text = {
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
   profile: {
-    welcome: (chapter: string) => `Welcome to ${chapter}`,
+    welcome: (chapter?: string) => (chapter ? `Welcome to ${chapter}` : 'Welcome'),
     whoYouAre: (chapter: string) =>
       `Tell the members of ${chapter} who you are. Only your name is needed now; the rest can wait.`,
     title: 'Your profile',

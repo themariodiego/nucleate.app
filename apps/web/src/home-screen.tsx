@@ -26,7 +26,7 @@ export function Notice({
   takesKeyboard = false,
 }: {
   title: ReactNode;
-  children?: ReactNode;
+  children: ReactNode;
   action?: ReactNode;
   takesKeyboard?: boolean;
 }) {

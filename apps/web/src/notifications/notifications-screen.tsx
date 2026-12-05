@@ -6,6 +6,7 @@ import { api, useLive } from '../api';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
+import { keyboardIsOnPage } from '../ui/keyboard';
 import type { RecordTarget } from './notification-entry';
 import { useRecipient } from './use-recipient';
 import { notificationRead } from './recipient-check';
@@ -48,17 +49,35 @@ export function NotificationBell({ chapter, member }: { chapter: string; member:
       window.removeEventListener(notificationRead, refresh);
     };
   }, [refresh]);
+  return <BellLink chapter={chapter} count={count.kind === 'ready' ? count.data : undefined} />;
+}
+
+function focusBell(node: HTMLAnchorElement | null) {
+  if (keyboardIsOnPage()) node?.focus();
+}
+
+export function BellLink({
+  chapter,
+  count,
+  restoreFocus,
+}: {
+  chapter: string;
+  count?: number | undefined;
+  restoreFocus?: boolean;
+}) {
   return (
     <Link
       to="/$chapter/notifications"
       params={{ chapter }}
       state={{ pressed: true }}
-      aria-label={count.kind === 'ready' ? words.count(count.data) : words.title}
+      ref={restoreFocus ? focusBell : undefined}
+      data-chapter-bell
+      aria-label={count === undefined ? words.title : words.count(count)}
       className="inline-flex min-h-control-dense min-w-control-dense flex-col items-center justify-center self-end rounded-control bg-surface hover:bg-line sm:min-h-control sm:min-w-control sm:flex-row sm:gap-4 sm:px-8"
     >
       <Bell className="size-24" strokeWidth={1.5} aria-hidden />
-      {count.kind === 'ready' && count.data > 0 && (
-        <span className="text-body-sm">{count.data > 99 ? '99+' : count.data}</span>
+      {count !== undefined && count > 0 && (
+        <span className="text-body-sm">{count > 99 ? '99+' : count}</span>
       )}
     </Link>
   );
