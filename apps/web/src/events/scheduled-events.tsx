@@ -363,12 +363,7 @@ function MemberEvent({ id }: { id: string }) {
     </Card>,
     <Card className="grid justify-items-start gap-16">
       <h1 className="text-title sm:text-title-lg">{text.places.events.name}</h1>
-      <Button
-        loading
-        variant="secondary"
-        style={{ width: coveredWidth.current }}
-        aria-label={words.checkingSignup}
-      >
+      <Button loading variant="secondary" aria-label={words.checkingSignup}>
         {words.join}
       </Button>
       {back}

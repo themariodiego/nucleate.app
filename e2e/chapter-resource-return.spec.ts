@@ -151,9 +151,11 @@ test('public event recovery has a heading and no registration rows while the own
       { times: 1 },
     );
     await page.evaluate(() => window.dispatchEvent(new Event('notification-read')));
-    await me.held;
+    await Promise.all([me.held, event.held]);
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Events', level: 1 })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'All events' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Checking your signup…' })).toBeVisible();
     await expect(main.locator('li')).toHaveCount(0);
     await expect(main.getByText('Who signed up', { exact: true })).toHaveCount(0);
   } finally {
