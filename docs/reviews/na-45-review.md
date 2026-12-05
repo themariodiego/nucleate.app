@@ -1,5 +1,28 @@
 # NA-45 · See events
 
+**Approved for QA at `8d2d405`.** Independent code, design and privacy reviewers examined the NA-45 correction from `81d430b`. A returning Events tab covers the chapter’s titles, dates, location and audience until the original member’s access is verified. A calendar download initiated on an earlier visit cannot complete for a replacement account. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/8d2d405365fbe28ad3470980913bd700705d04c2) · [Changes reviewed](https://github.com/themariodiego/nucleate.app/compare/81d430bd435b65af51fb2b8a9219bed23dbce3b5...8d2d405365fbe28ad3470980913bd700705d04c2)
+
+| Criterion | What the independent review verified |
+| --- | --- |
+| Upcoming events appear in date order and past events open | AC1 compares the two dates and opens a past event with the keyboard. [AC1](../../e2e/na-45.spec.ts#L13) |
+| Members can read the time, audience, venue and available places | AC2 checks the description, the Tokyo date across midnight, the room, the audience and the remaining places. [AC2](../../e2e/na-45.spec.ts#L40) |
+| A member can add the event to a calendar | AC3 downloads and parses the calendar file, then compares its UTC start and end, title, description, location and unique ID. Individual calendar-app imports remain a manual check. [AC3](../../e2e/na-45.spec.ts#L82) |
+| Returning tabs verify access before showing chapter events | Tests cover the original and replacement members, stale list and calendar responses, native activation, keyboard recovery and focus moved deliberately while the check is pending. [Tab-return tests](../../e2e/event-discovery-tab.spec.ts#L25) |
+
+**Findings.** Code and design approved. The privacy reviewer found no high, medium or low issue in this change. The directory checks chapter membership, the chapter store compares the expected member before reading, and calendar exports contain only published event fields. [Events API](../../apps/worker/src/api/events.ts#L11)
+
+Three nonblocking improvements remain.
+
+- Preserve the height of a long Events list while it is covered. Replacing it with three placeholder rows can move a reader who has scrolled farther down the page. [List loading state](../../apps/web/src/events/scheduled-events.tsx#L103)
+- Give the focused event heading an accessible generic name while verifying the member. Its ancestor currently receives `aria-hidden`, so a screen reader can lose the name assigned to its current focus. [Detail heading](../../apps/web/src/events/scheduled-events.tsx#L266)
+- Give **Event crew** a visible disabled treatment while its destination is covered. It stays underlined and black even while taps and Enter have no effect. Preserve its keyboard position and focus ring. [Crew link](../../apps/web/src/events/scheduled-events.tsx#L306)
+
+**Design verification.** The reviewer used the seeded app at 390 × 844 and 1440 × 900, including phone touch emulation and keyboard operation. They checked the list, upcoming and past detail, crew navigation, calendar download, and loading, empty, retry, session expiry and account replacement. The browser’s native new-tab command opened the correct crew page. The screenshots for the unavailable and restored link are `phone-crew-unavailable.png` and `phone-crew-available.png` under `test-results/design/NA-45/` in the review checkout.
+
+**Independent verification.** The clean GitHub run checked out the reviewed revision. Types and lint passed. All 1,238 unit and Worker tests passed across 92 files. The eight browser shards matched the full inventory exactly, with 584 desktop cases and 284 phone cases. All 868 passed with zero skipped, flaky or unexpected cases. The backlog, migrations, 220 isolation cases and production build passed. The compressed application shell measured 176.6 KB against its 180 KB limit. [Independent verification](https://github.com/themariodiego/nucleate.app/actions/runs/47527268307) · [Browser inventory and production checks](https://github.com/themariodiego/nucleate.app/actions/runs/47527268307/job/145703505081)
+
+## Previous story review
+
 **Verdict — approved for QA.** Fresh code and design reviewers approved the correction on `eb71eeb`. The design reviewer verified sign-in recovery and retry from the open event on both a phone and a desktop. The three criteria have passing tests.
 
 | Criterion | Test and finding |

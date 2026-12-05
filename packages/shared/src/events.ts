@@ -17,7 +17,11 @@ export const scheduledEventSchema = summary.extend({
   placesLeft: z.number().int().nonnegative(),
 });
 export type ScheduledEvent = z.infer<typeof scheduledEventSchema>;
-export const eventsSchema = z.object({ upcoming: z.array(summary), past: z.array(summary) });
+export const eventsSchema = z.object({
+  viewerId: idInChapterSchema,
+  upcoming: z.array(summary),
+  past: z.array(summary),
+});
 export type Events = z.infer<typeof eventsSchema>;
 
 export const signupChangeSchema = z.object({

@@ -9,7 +9,11 @@ import {
   type EventDetail as ScheduledEventDetail,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useAnswer } from '../api';
+import { useLayoutEffect, useRef } from 'react';
+import { refusalOf } from '../api';
+import { useTabMember } from '../use-tab-member';
+import { MemberChanged } from '../ui/member-changed';
+import { useMemberFocus } from '../ui/member-focus';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -18,9 +22,10 @@ import { NotLoaded } from '../ui/not-loaded';
 import { Button } from '../ui/button';
 import { useEvent } from './use-event';
 import { oncePerGesture } from '../ui/keyboard';
-import { EventCalendar } from './event-calendar';
-import { EventWaiting, EventsWaiting } from './events-waiting';
+import { useEventCalendar } from './event-calendar';
+import { EventMetadataWaiting, EventWaiting, EventsWaiting } from './events-waiting';
 import { titleLink } from '../ui/title-link';
+import { Bar } from '../ui/skeleton';
 
 const words = text.events;
 
@@ -52,6 +57,7 @@ function Rows({
                 <When at={event.startsAt} zone={zone} />
               </p>
               <Link
+                data-member-focus={'event-' + event.id}
                 to="/$chapter/events/$id"
                 params={{ chapter: chapter.slug, id: event.id }}
                 state={{ pressed: 'ifUnclaimed' }}
@@ -70,19 +76,75 @@ function Rows({
 }
 
 export function EventList() {
-  const { chapter } = useMe();
-  const result = useAnswer(() => scheduledEvents.events(chapter.slug));
-  return result.state === 'loading' ? (
-    <EventsWaiting />
-  ) : result.state === 'refused' ? (
-    <NotLoaded says={words.failed} retry={result.retry} />
-  ) : result.data.upcoming.length || result.data.past.length ? (
-    <>
-      <Rows title={words.upcoming} events={result.data.upcoming} empty={words.noUpcoming} />
-      <Rows title={words.past} events={result.data.past} empty={words.noPast} />
-    </>
-  ) : (
-    <EmptyState>{words.empty}</EmptyState>
+  const { chapter, member } = useMe();
+  const scope = useRef<HTMLDivElement>(null);
+  const { remember, restore } = useMemberFocus(scope);
+  const { state, guard } = useTabMember(chapter.slug, member.id, scheduledEvents.events, remember);
+  const denied =
+    state.kind === 'changed' || (state.kind === 'refused' && refusalOf(state.error) !== 'failed');
+  useLayoutEffect(() => {
+    restore(denied ? 'denied' : state.kind === 'refused' ? 'retry' : state.kind);
+  }, [state, denied, restore]);
+  let rows;
+  if (state.kind === 'ready') {
+    rows =
+      state.data.upcoming.length || state.data.past.length ? (
+        <>
+          <Rows title={words.upcoming} events={state.data.upcoming} empty={words.noUpcoming} />
+          <Rows title={words.past} events={state.data.past} empty={words.noPast} />
+        </>
+      ) : (
+        <EmptyState>{words.empty}</EmptyState>
+      );
+  } else if (denied)
+    rows = <MemberChanged error={state.kind === 'refused' ? state.error : undefined} />;
+  else if (state.kind === 'refused')
+    rows = <NotLoaded says={words.failed} retry={guard.check} announce />;
+  else rows = <EventsWaiting />;
+  return (
+    <div className="contents" ref={scope}>
+      {rows}
+    </div>
+  );
+}
+
+function EventMetadata({ event }: { event: ScheduledEventDetail }) {
+  const { member } = useMe();
+  const zone = timeZoneOrDevice(member.timeZone);
+  const start = new Date(event.startsAt);
+  const end = new Date(event.endsAt);
+  const sameDay = dateIn(start, zone) === dateIn(end, zone);
+  const startZone = timeZoneLabel(zone, start);
+  const endZone = timeZoneLabel(zone, end);
+  return (
+    <dl className="grid w-full grid-cols-1 gap-16 wrap-anywhere">
+      <div>
+        <dt className="text-body-sm text-ink-soft">{words.when}</dt>
+        <dd>
+          <When at={event.startsAt} zone={zone} /> –{' '}
+          <When at={event.endsAt} zone={zone} timeOnly={sameDay} />
+        </dd>
+        <dd className="text-body-sm text-ink-soft">
+          {startZone === endZone ? startZone : words.zoneChange(startZone, endZone)}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-body-sm text-ink-soft">{words.where}</dt>
+        <dd className="w-fit">{event.location}</dd>
+      </div>
+      <div>
+        <dt className="text-body-sm text-ink-soft">{words.audience}</dt>
+        <dd className="w-fit">{event.audience}</dd>
+      </div>
+      {event.signupOpen && (
+        <div>
+          <dt className="sr-only">{words.availability}</dt>
+          <dd className="w-fit rounded-field bg-yellow-tint px-12 py-4 text-body-sm">
+            {words.places(event.placesLeft)}
+          </dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
@@ -106,9 +168,10 @@ export function EventDetail({ id }: { id: string }) {
 function MemberEvent({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const {
+    guard,
     answer: result,
     attendees,
-    checking,
+    checking: verifying,
     pending,
     message,
     change,
@@ -116,10 +179,13 @@ function MemberEvent({ id }: { id: string }) {
     recoverFocus,
     signupButton,
     coveredWidth,
+    facts,
+    factsHeight,
     retryButton,
     recover,
   } = useEvent(chapter.slug, id, member.id);
   const titleRef = useTitleTakesKeyboard();
+  const calendar = useEventCalendar(chapter.slug, id, member.id, guard, recoverFocus);
   const back = (
     <Link
       to="/$chapter/$place"
@@ -143,7 +209,9 @@ function MemberEvent({ id }: { id: string }) {
         <h1 {...(!recover.current && titleRef)} className="text-title">
           {result.refusal === 'not-found' ? words.missing : text.places.events.name}
         </h1>
-        {result.refusal === 'signed-out' || result.refusal === 'member-changed' ? (
+        {calendar.signedOut ? (
+          calendar.control
+        ) : result.refusal === 'signed-out' || result.refusal === 'member-changed' ? (
           <>
             <p role="alert">
               {result.refusal === 'signed-out'
@@ -174,7 +242,7 @@ function MemberEvent({ id }: { id: string }) {
                   retryButton.current = node;
                   recoverFocus(node);
                 }}
-                loading={checking}
+                loading={verifying}
                 onClick={() => void read()}
               >
                 {text.load.retry}
@@ -185,51 +253,29 @@ function MemberEvent({ id }: { id: string }) {
         {back}
       </Card>
     );
+  // The signup controls keep their keyboard position while the guard replaces the facts.
+  const checking = guard.snapshot().kind !== 'ready';
   const event = result.data;
   const rosterHeading = event.signupOpen ? words.attendees : words.signedUp;
   const roster = attendees ?? (checking ? event.attendees : undefined);
-  const zone = timeZoneOrDevice(member.timeZone);
-  const start = new Date(event.startsAt);
-  const end = new Date(event.endsAt);
-  const sameDay = dateIn(start, zone) === dateIn(end, zone);
-  const startZone = timeZoneLabel(zone, start);
-  const endZone = timeZoneLabel(zone, end);
   return (
     <Card className="grid grid-cols-1 justify-items-start gap-24">
-      <div className="grid gap-8">
-        <h1 {...titleRef} className="text-title wrap-anywhere sm:text-title-lg">
-          {event.title}
-        </h1>
-        <p className="leading-reading whitespace-pre-wrap wrap-anywhere">{event.description}</p>
+      <div
+        ref={facts}
+        className="grid w-full content-start justify-items-start gap-24"
+        aria-hidden={checking || undefined}
+        style={checking ? { height: factsHeight.current, overflow: 'hidden' } : undefined}
+      >
+        <div className="grid gap-8">
+          <h1 {...titleRef} className="text-title wrap-anywhere sm:text-title-lg">
+            {checking ? <Bar>{words.upcoming}</Bar> : event.title}
+          </h1>
+          <p className="leading-reading whitespace-pre-wrap wrap-anywhere">
+            {checking ? <Bar>{words.failed}</Bar> : event.description}
+          </p>
+        </div>
+        {checking ? <EventMetadataWaiting /> : <EventMetadata event={event} />}
       </div>
-      <dl className="grid w-full grid-cols-1 gap-16 wrap-anywhere">
-        <div>
-          <dt className="text-body-sm text-ink-soft">{words.when}</dt>
-          <dd>
-            <When at={event.startsAt} zone={zone} /> –{' '}
-            <When at={event.endsAt} zone={zone} timeOnly={sameDay} />
-          </dd>
-          <dd className="text-body-sm text-ink-soft">
-            {startZone === endZone ? startZone : words.zoneChange(startZone, endZone)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-body-sm text-ink-soft">{words.where}</dt>
-          <dd className="w-fit">{event.location}</dd>
-        </div>
-        <div>
-          <dt className="text-body-sm text-ink-soft">{words.audience}</dt>
-          <dd className="w-fit">{event.audience}</dd>
-        </div>
-        {event.signupOpen && (
-          <div>
-            <dt className="sr-only">{words.availability}</dt>
-            <dd className="w-fit rounded-field bg-yellow-tint px-12 py-4 text-body-sm">
-              {words.places(event.placesLeft)}
-            </dd>
-          </div>
-        )}
-      </dl>
       <section aria-label={words.registration} className="grid justify-items-start gap-8">
         <p
           role="status"
@@ -274,6 +320,8 @@ function MemberEvent({ id }: { id: string }) {
         )}
       </section>
       <Link
+        disabled={checking}
+        tabIndex={0}
         to="/$chapter/events/$id/crew"
         params={{ chapter: chapter.slug, id }}
         state={{ pressed: 'ifUnclaimed' }}
@@ -281,7 +329,7 @@ function MemberEvent({ id }: { id: string }) {
       >
         {words.crew}
       </Link>
-      <EventCalendar chapter={chapter.slug} id={event.id} />
+      {calendar.control}
       {back}
       {roster && (
         <section

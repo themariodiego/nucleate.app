@@ -21,8 +21,11 @@ export function useEvent(chapter: string, id: string, member: string) {
   const retryButton = useRef<HTMLButtonElement | null>(null);
   const needsRetry = useRef(false);
   const coveredWidth = useRef<number | undefined>(undefined);
+  const facts = useRef<HTMLDivElement>(null);
+  const factsHeight = useRef<number | undefined>(undefined);
   const beforeCover = useCallback(() => {
     coveredWidth.current = signupButton.current?.getBoundingClientRect().width;
+    factsHeight.current = facts.current?.getBoundingClientRect().height;
   }, []);
   const verify = useCallback(
     async (slug: string, expected: string) => {
@@ -78,8 +81,10 @@ export function useEvent(chapter: string, id: string, member: string) {
       const result = await verify(chapter, member);
       if (request === version.current) ticket.update(result);
     } catch (error) {
-      if (request === version.current && ticket.current())
-        refuse(memberChanged(error) ? 'member-changed' : refusalOf(error));
+      if (request === version.current && ticket.current()) {
+        if (memberChanged(error) || refusalOf(error) !== 'failed') guard.deny(error);
+        else refuse('failed');
+      }
     }
   }
   async function read() {
@@ -132,7 +137,7 @@ export function useEvent(chapter: string, id: string, member: string) {
       const refusal = memberChanged(error) ? 'member-changed' : refusalOf(error);
       if (refusal !== 'failed') {
         await ticket.resume((sameVisit) => {
-          if (sameVisit) refuse(refusal);
+          if (sameVisit) guard.deny(error);
         });
         return;
       }
@@ -156,6 +161,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     if (document.activeElement === document.body) node.focus();
   }
   return {
+    guard,
     answer,
     pending,
     message,
@@ -165,6 +171,8 @@ export function useEvent(chapter: string, id: string, member: string) {
     recover,
     signupButton,
     coveredWidth,
+    facts,
+    factsHeight,
     retryButton,
     attendees: state.kind === 'ready' ? state.data.attendees : undefined,
     checking: state.kind === 'checking',

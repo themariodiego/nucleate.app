@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T10:05",
-      "updates": 16,
+      "updated": "2026-12-05T14:28",
+      "updates": 26,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6884,6 +6884,99 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic gate 68820b1 returned Chapter workspace R1. Cover the event discovery list and every chapter-specific field of direct detail as soon as its tab leaves. Verify the expected signed-in chapter member before displaying event content again, including on a Beta-only replacement, sign-out or denied membership. Preserve ordinary original-member recovery, signup/roster and calendar behavior. Use the shared member guard and existing two-tab fixture; cover list and detail on phone and desktop. See docs/reviews/epic-6-security-review.md."
+        },
+        {
+          "at": "2026-12-05T10:07",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 81d430b"
+        },
+        {
+          "at": "2026-12-05T13:43",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-05T13:43",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Review story/na-45 against 81d430b. The returned R1 correction ends at 774bdcb.\n\nLeaving the Events list or direct detail covers the titles, dates, description, venue, audience and available places. The shared tab guard restores them after a chapter read confirms the member who opened the route. A returning member keeps their focused event link, heading, signup, calendar, crew or All events control. If they move the keyboard during verification, it stays where they put it. The Event crew link retains its tab stop while its destination is unavailable. It accepts a keyboard press or native new-tab open after verification.\n\nThe list returns its viewer ID. List, detail and calendar requests send the opening member’s ID to the existing session middleware and the chapter transaction. Replies from those reads leave the browser’s session cookie alone. A current calendar 401 covers the event and leaves sign-in beside the action. I chose to discard a calendar download that outlives its initiating visit. After verification the returning member can press Add to calendar again.\n\nTest-first evidence. On 2199495, 11 browser checks failed and the temporary calendar retry passed. The retained title survived departure and an expired calendar response. The list did not issue a foreground read. Before the Worker change, the list response omitted its viewer ID. Preflight typechecking and lint caught test-only issues with an optional fixture field and the type of its cookie header.\n\nRound 1 on 66856ae passed all seven checks with 643 related tests, 27 story and correction cases, 1,238 unit and Worker tests, 860 full browser cases and 220 chapter isolation checks. All 15 cold mobile loads met both budgets. Its three private films passed. An additional keyboard check found that covering the crew link removed its tab stop. The regression failed on that revision. The fix preserves the tab stop while the href is absent. The first native-open test watched for a popup event on the originating page. Chromium opened an independent browsing-context page. The test now observes the same native-tab behavior used elsewhere in the suite. All 72 focused desktop and phone cases passed, including intentional focus movement and disabled gestures.\n\nRound 2 on 774bdcb passed all seven checks. Types and lint passed, followed by 643 related tests, 35 story and privacy cases, and all 1,238 unit and Worker tests. The unsharded browser suite matched its inventory exactly, with 584 desktop and 284 phone cases in 1.3 hours. It reported zero skipped, flaky or unexpected cases. The final backlog, migration replay, schema, production/preview and bundle checks passed, including all 220 isolation cases. The compressed shell measured 176.6/180 KB, scheduled Events 4.0/60 KB and crew 8.7/60 KB.\n\nThe compiled local HTTP/2 preview served a fresh synthetic Alpha event to five cold mobile Lighthouse profiles per route. Median LCP was 1.108 s for the list, 1.104 s for detail and 1.932 s for crew. All 15 samples were below 2 s and every CLS was zero.\n\nAll three criterion films passed. At 390 px, the films show the event order, the Tokyo time, room, audience and capacity, and the downloaded calendar event imported at the expected UTC time and venue. Twelve additional private screenshots show list and detail before departure, during return verification and after Beta-only access denial at 390 px and 1440 px. Desktop coverage exercises a native middle-click open. The phone check follows the verified link destination in a new page.\n\nChanged the scheduled Events UI, event hook, calendar action, loading state and client API. The Worker changes are in the Events API and chapter read, with the viewer ID in the shared Events schema. Browser coverage is in e2e/event-discovery-tab.spec.ts and e2e/event-calendar.spec.ts, with Worker coverage in apps/worker/src/api/events.test.ts. Updated the Events sections in ARCHITECTURE and DESIGN. Private logs, images and films for both rounds are under /workspace/nucleate-epic6/na45-gate-receipts/.\n\nThe owner can focus an Alpha event, open a separate tab and choose a Beta-only demo account, then return. Signing in again as the original member and reloading makes the original event and its calendar available. Live calendar imports into Google Calendar, Outlook and Apple Calendar remain a manual owner check. Independent review and QA follow."
+        },
+        {
+          "at": "2026-12-05T14:19",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Independent code, design and privacy review approved 8d2d405. Both viewport sizes and native new-tab navigation passed. No must-fix or privacy finding. Follow up on retaining scroll height on long lists, giving the focused heading a generic accessible name during verification, and visibly disabling Event crew while retaining its focus ring. Types, lint, 1,238 unit and Worker tests, 868 browser cases (584 desktop and 284 phone), 220 isolation cases and production budgets passed. All test identities matched the full inventory, with zero skipped, flaky or unexpected results. https://github.com/themariodiego/nucleate.app/actions/runs/47527268307"
+        },
+        {
+          "at": "2026-12-05T14:19",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved after independent code, design, privacy and full regression checks. Record and inspect all three criteria independently."
+        },
+        {
+          "at": "2026-12-05T14:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Upcoming events in date order and a past event opens: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Upcoming events in date order and a past event opens",
+              "path": "evidence/NA-45/ac1.webm",
+              "bytes": 1081050,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T14:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Purpose, Tokyo time, venue, audience and places left: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Purpose, Tokyo time, venue, audience and places left",
+              "path": "evidence/NA-45/ac2.webm",
+              "bytes": 1654081,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T14:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Download an importable event calendar file: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Download an importable event calendar file",
+              "path": "evidence/NA-45/ac3.webm",
+              "bytes": 607975,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T14:28",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed all three criteria on 2da0cdd721e2496a8e74bfc8d2ccfb7ca37e1620. One recording on fresh demo data produced three 1280 × 720 films. I read the opening titles and the proving words at native size and 390 pixels wide, including the quarter-second frames at the end of each film. Each close-up holds for at least two seconds. The recorder reported three passes and no “no close-up” annotations. https://github.com/themariodiego/nucleate.app/actions/runs/47529998687\n\nAC1 passed (18.16 s). At 7.20–9.48 s and 11.48–13.52 s the list shows Winter welcome evening on 10 December before Poster exchange on 17 December. The keyboard opens Team coffee morning. Its focused heading and 1 December date are visible from 16.04 s through the end. https://nucleate-app-evidence.pages.dev/na-45/ac1.mp4\n\nAC2 passed (21.76 s). At 8.04–10.08 s the welcome evening invites members to meet the team and find a first task together. Tokyo shows Friday 11 December, 03:00–04:30 at 11.60–14.00 s. The venue and audience read “Commons, room 2” and “New and returning members” at 15.60–17.64 s. “3 places left” holds from 19.60 s to the end. https://nucleate-app-evidence.pages.dev/na-45/ac2.mp4\n\nAC3 passed for calendar file compatibility (15.88 s). Add to calendar is readable at 6.80–8.84 s. The file import displays Winter welcome evening, 10 December 2026 at 18:00 UTC and Commons, room 2 from 13.52 s to the end. ICAL.js checked the downloaded event against the page. In a separate unrecorded 390 × 844 browser visit, the same action downloaded event.ics. An independent reader, vobject 0.9.10, validated one iCalendar 2.0 event, its UID, UTC times of 18:00–19:30, purpose and venue. The file uses CRLF and its longest physical line is 57 bytes. Opening the file inside Google Calendar, Outlook and Apple Calendar remains a manual acceptance check. https://nucleate-app-evidence.pages.dev/na-45/ac3.mp4\n\nThe six supplemental specs matched their full inventory. All 37 desktop and 34 phone cases passed on the first attempt with zero skipped, flaky or unexpected results. The 28 tab-return cases cover event-list and direct-detail reads for the original, same-chapter replacement, Beta-only and signed-out accounts, delayed list and calendar responses, native crew navigation and keyboard focus during verification.\n\nAll three canonical MP4s matched the official recorder bytes, fully decoded and played, sought and resumed in Chromium at 390 × 844. https://nucleate-app-evidence.pages.dev/na-45/\n\nOriginal recorder SHA-256 values\nAC1 MP4 cf1cb0b29babbe5d1ef906fbc3ea886dbe38ebee7de1dd62031e85726174f5f2\nAC1 WebM 68c7db9edce897ff5ecec0f0caaac0e814adcf84d8b52431e14cf4b3542cba2c\nAC2 MP4 1dfe8b1ede2f5ab86ce598d65447304c05e73440c799de5cdd7e89916e694e07\nAC2 WebM dc3d66cd035ae60db273dc5dd3ac69b52c94dc83f45d921bd5e752ed23bf2e37\nAC3 MP4 34dbd97aec3827cfadb948d0a92008cc69d22b0cb2b05c000cc69f0d4aba7141\nAC3 WebM 6193d098f1618b2a4cd5238dd741e95143ce1a6b380fa88c34ba8fd99655b4ac\n\nTo reproduce from this revision, run `TZ=UTC pnpm seed && TZ=UTC pnpm e2e:evidence e2e/na-45.spec.ts`. The official run retains the original recorder report, manifest, MP4s, WebMs and frame sets."
+        },
+        {
+          "at": "2026-12-05T14:28",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three criteria passed independent QA. The published originals have been verified. The films are ready for the product owner."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"

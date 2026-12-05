@@ -8,7 +8,11 @@ import { calendarFile } from './calendar';
 
 export const events = new Hono<InChapter>()
   .get('/', async (c) => {
-    const result = await chapterStore(c.env, c.var.chapter).eventsFor(c.var.userId);
+    const result = await chapterStore(c.env, c.var.chapter).eventsFor(
+      c.var.userId,
+      c.req.header('X-Expected-Member'),
+    );
+    if (result === 'member-changed') return c.body(null, 412);
     return result ? c.json(result) : c.notFound();
   })
   .get('/:id', async (c) => {
@@ -60,8 +64,10 @@ export const events = new Hono<InChapter>()
     const event = await chapterStore(c.env, c.var.chapter).eventFor(
       c.var.userId,
       c.req.param('id'),
+      c.req.header('X-Expected-Member'),
     );
-    if (!event || event === 'member-changed') return c.notFound();
+    if (event === 'member-changed') return c.body(null, 412);
+    if (!event) return c.notFound();
     return c.body(calendarFile(c.var.chapter.id, event), 200, {
       'Content-Type': 'text/calendar; charset=utf-8',
       'Content-Disposition': 'attachment; filename="event.ics"',

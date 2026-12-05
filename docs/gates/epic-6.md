@@ -1,5 +1,7 @@
 # Epic 6 · Events
 
+**NA-45 is back in acceptance. NA-50 is the remaining correction.** The discovery change passed independent review and all 868 browser cases. QA passed all three criteria, 71 supplemental cases and phone playback of the three published originals. The finished stories will go through a new whole-epic gate together. [Review](../reviews/na-45-review.md) · [QA](https://github.com/themariodiego/nucleate.app/actions/runs/47529998687) · [Films](https://nucleate-app-evidence.pages.dev/na-45/)
+
 **Gate returned NA-45 and NA-50 on 5 December 2026.** All six stories reached In Acceptance at `68820b1`. Independent review found that an Events tab could retain another chapter’s event details and that opening a Home notification in a native new tab could leave the original author’s unsent task edit visible to a replacement account. The gate returned these two stories for correction. Four remain In Acceptance. [Integrated source](https://github.com/themariodiego/nucleate.app/commit/68820b18b9f80e6c3f694526ab2450bbb4962239) · [Ranked findings](../reviews/epic-6-security-review.md) · [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
 
 - **NA-45.** Cover the event list and detail on departure. A returning member must pass the same chapter-member check before seeing event titles, dates, description, audience or venue.

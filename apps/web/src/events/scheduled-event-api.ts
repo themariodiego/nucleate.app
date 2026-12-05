@@ -5,8 +5,14 @@ const eventAt = (chapter: string, id: string) =>
   `/api/c/${chapter}/events/${encodeURIComponent(id)}`;
 
 export const scheduledEvents = {
-  events: async (chapter: string) =>
-    eventsSchema.parse(await (await ask(`/api/c/${chapter}/events`)).json()),
+  events: async (chapter: string, member: string) => {
+    const data = eventsSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/events`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    );
+    return { memberId: data.viewerId, data };
+  },
   event: async (chapter: string, id: string, member: string) =>
     eventDetailSchema.parse(
       await (
@@ -23,6 +29,10 @@ export const scheduledEvents = {
         })
       ).json(),
     ),
-  calendar: async (chapter: string, id: string) =>
-    (await ask(eventAt(chapter, id) + '/calendar')).blob(),
+  calendar: async (chapter: string, id: string, member: string) =>
+    (
+      await ask(eventAt(chapter, id) + '/calendar', 'GET', undefined, {
+        'X-Expected-Member': member,
+      })
+    ).blob(),
 };

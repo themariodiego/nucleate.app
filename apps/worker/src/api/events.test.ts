@@ -13,7 +13,7 @@ const path = '/api/c/alpha/events';
 const store = env.CHAPTER.getByName('demo-alpha');
 const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
-let headers: HeadersInit;
+let headers: { Cookie: string };
 beforeEach(async () => {
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2037-03-26T14:00:00Z'));
   expect(
@@ -79,6 +79,32 @@ async function session(who: string) {
   return { Cookie: res.headers.getSetCookie()[0]?.split(';')[0] ?? '', Origin: origin };
 }
 const route = path + '/alpha-welcome';
+it('binds event discovery and calendar reads to the opening member without changing session cookies', async () => {
+  const expected = { 'X-Expected-Member': member('member1') };
+  const same = { ...headers, ...expected };
+  const other = { ...(await session('member2')), ...expected };
+  vi.mocked(clock.now).mockReturnValue(new Date('2037-03-28T14:00:00Z'));
+  expect(await (await ask(path, { headers: same })).json()).toMatchObject({
+    viewerId: member('member1'),
+  });
+  for (const url of [path, route, route + '/calendar']) {
+    const read = await ask(url, { headers: same });
+    expect(read.status).toBe(200);
+    expect(read.headers.get('Set-Cookie')).toBeNull();
+    const replaced = await ask(url, { headers: other });
+    expect(replaced.status).toBe(412);
+    expect(await replaced.text()).toBe('');
+  }
+  expect(
+    (await ask('/api/session', { method: 'DELETE', headers: { ...same, Origin: origin } })).status,
+  ).toBe(204);
+  for (const url of [path, route, route + '/calendar']) {
+    const retired = await ask(url, { headers: same });
+    expect(retired.status).toBe(401);
+    expect(retired.headers.get('Set-Cookie')).toBeNull();
+  }
+});
+
 async function registration(who: string, joined: boolean, expected = who, event = route) {
   return ask(event + '/signup', {
     method: 'PUT',

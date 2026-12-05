@@ -359,7 +359,7 @@ The lead report counts enabled steps for every active member. It lists unfinishe
 
 ### Scheduled events
 
-Migration `0026_scheduled_events` gives each chapter its own events and signups. Only an active chapter member can list published events, open their details or download their calendar file. Events remain upcoming until their end instant. The store counts confirmed signups against capacity and excludes waiting members. Publication dates, starts and ends are UTC instants. The calendar uses a stable chapter-and-event UID and UTC times in an RFC 5545 attachment. A feed publication with a matching published event links to its current details. Older publications without a schedule remain readable.
+Migration `0026_scheduled_events` gives each chapter its own events and signups. Only an active chapter member can list published events, open their details or download their calendar file. The Events screens send the opening member’s ID with each read. The chapter checks that ID in the same transaction that reads the events, and the session middleware keeps the browser’s cookie unchanged on those responses. The list and detail name the viewer so the tab can verify its return. A calendar download also checks that its initiating visit is still current before saving the file. Events remain upcoming until their end instant. The store counts confirmed signups against capacity and excludes waiting members. Publication dates, starts and ends are UTC instants. The calendar uses a stable chapter-and-event UID and UTC times in an RFC 5545 attachment. A feed publication with a matching published event links to its current details. Older publications without a schedule remain readable.
 
 ### Member event proposals
 
