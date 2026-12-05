@@ -1,4 +1,3 @@
-import type { NotificationTarget } from '@nucleate/shared';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, memberChanged, responseStatus } from '../api';
@@ -9,7 +8,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { titleLink } from '../ui/title-link';
-import { openedNotification, readNotificationOnce } from './notification-entry';
+import { openedNotification, readNotificationOnce, type RecordTarget } from './notification-entry';
 import { denyRecipient, notificationRead, RecordWriteRefusal } from './recipient-check';
 import { useRecipient } from './use-recipient';
 import { RecordDestination } from './record-destination';
@@ -20,10 +19,14 @@ const words = text.notifications;
 export default function OpenNotification({
   id,
   forMember,
+  recordKind,
+  recordId,
   children,
 }: {
   id: string;
   forMember?: string | undefined;
+  recordKind?: RecordTarget['kind'];
+  recordId?: string;
   children?: ReactNode;
 }) {
   const { chapter, member } = useMe();
@@ -32,22 +35,39 @@ export default function OpenNotification({
   // request even while the router publishes that replacement and the opener is still mounted.
   const [entry] = useState(() => {
     const state = router.history.location.state;
-    return typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
+    const key = typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
+    // Replacing the inbox address gives the record a fresh router key. Both share one read.
+    return {
+      key,
+      readKey: state.notificationEntry ?? key,
+      resolved: Boolean(recordKind && state.notificationEntry && state.notification === id),
+      target: state.notificationTarget,
+    };
   });
   const [recipient] = useState(() => {
     const original = router.history.location.state.notificationMember;
     return original && forMember && original !== forMember ? undefined : (forMember ?? original);
   });
   const sameMember = member.id === recipient;
-  const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
-  const [opened] = useState(() => sameMember && Boolean(openedNotification(receipt)));
-  const verifyingWrite = useRef<{ visit: () => boolean; target: NotificationTarget } | null>(null);
+  const receipt = ['notification-read', chapter.slug, recipient, entry.readKey, id].join(':');
+  const [opened] = useState(
+    () => sameMember && (entry.resolved || Boolean(openedNotification(receipt))),
+  );
+  const verifyingWrite = useRef<{ visit: () => boolean; target: RecordTarget } | null>(null);
   const open = useCallback(
     async (slug: string, expected: string, current: () => boolean) => {
       if (!current() || !recipient || recipient !== expected)
         return { memberId: expected, data: null };
       // Preferences are a small recipient-bound read independent of the shell's count request.
       const verify = () => api.mailPreferences(slug, expected);
+      if (entry.resolved && recordKind && recordId) {
+        await verify();
+        // Earlier bell entries kept just the key. Their matched record route can still
+        // perform the same authorized read without acknowledging the notice again.
+        const target = entry.target ??
+          openedNotification(receipt) ?? { kind: recordKind, id: recordId };
+        return { memberId: expected, data: target };
+      }
       const record = verifyingWrite.current;
       if (record?.visit()) {
         await verify();
@@ -70,7 +90,7 @@ export default function OpenNotification({
         data: await readNotificationOnce(receipt, read, { current, verify }),
       };
     },
-    [id, receipt, recipient],
+    [entry, id, receipt, recipient, recordKind, recordId],
   );
   const beforeCover = useRef<(() => boolean) | null>(null);
   const recoveryFocus = useRef(false);
@@ -114,19 +134,37 @@ export default function OpenNotification({
       !target ||
       covered ||
       window.location.pathname !== openedAt ||
-      (router.history.location.state.__TSR_key ?? router.history.location.state.key) !== entry
+      (router.history.location.state.__TSR_key ?? router.history.location.state.key) !== entry.key
     )
       return;
     if (!opened) window.dispatchEvent(new Event(notificationRead));
     // Replacing an already-correct record URL can overwrite the Home entry during native Back.
-    if (sameRecord) return;
+    if (sameRecord || !recipient || target.kind === 'publication') return;
     void router.navigate({
       to,
       params: { chapter: chapter.slug, id: target.id },
       replace: true,
-      state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
+      state: {
+        notification: id,
+        notificationMember: recipient,
+        notificationTarget: { kind: target.kind, id: target.id },
+        ...(entry.readKey && { notificationEntry: entry.readKey }),
+        ...(document.activeElement === heading.current && { pressed: 'ifUnclaimed' }),
+      },
     });
-  }, [target, router, to, chapter.slug, sameRecord, openedAt, opened, covered, entry]);
+  }, [
+    target,
+    router,
+    to,
+    chapter.slug,
+    sameRecord,
+    openedAt,
+    opened,
+    covered,
+    entry,
+    id,
+    recipient,
+  ]);
   const visit = guard.currentVisit();
   const ticket = guard.ticket();
   const refusedWrite = async (error: unknown) => {

@@ -8,7 +8,7 @@ import {
   useNavigate,
   useLocation,
 } from '@tanstack/react-router';
-import { signInLinkSchema } from '@nucleate/shared';
+import { signInLinkSchema, type NotificationTarget } from '@nucleate/shared';
 import {
   lazy,
   Suspense,
@@ -42,7 +42,8 @@ import { TitleTakesKeyboard } from './shell/chapter';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
-const CrewScreen = lazy(() => import('./events/crew-screen'));
+const loadCrewScreen = () => import('./events/crew-screen');
+const CrewScreen = lazy(loadCrewScreen);
 const TaskDetail = lazy(async () => ({
   default: (await import('./tasks/task-screen')).TaskScreen,
 }));
@@ -172,7 +173,7 @@ function Place(): ReactNode {
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
   return (
-    <NotificationDestination>
+    <NotificationDestination kind="task" id={id}>
       <TaskScreen key={id} id={id} />
     </NotificationDestination>
   );
@@ -185,7 +186,7 @@ function StopEmail(): ReactNode {
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
   return (
-    <NotificationDestination>
+    <NotificationDestination kind="publication" id={id}>
       <PublicationScreen key={id} id={id} />
     </NotificationDestination>
   );
@@ -199,7 +200,7 @@ function Person(): ReactNode {
   const { id } = route.useParams();
   const { PersonScreen } = route.useLoaderData();
   return (
-    <NotificationDestination>
+    <NotificationDestination kind="member" id={id}>
       <PersonScreen key={id} id={id} />
     </NotificationDestination>
   );
@@ -327,7 +328,7 @@ const playbook = createRoute({
   component: () => {
     const { id } = getRouteApi('/$chapter/playbooks/$id').useParams();
     return (
-      <NotificationDestination>
+      <NotificationDestination kind="playbook" id={id}>
         <PlaybookScreen key={id} id={id} />
       </NotificationDestination>
     );
@@ -402,7 +403,7 @@ const event = createRoute({
   component: () => {
     const { id } = getRouteApi('/$chapter/events/$id').useParams();
     return (
-      <NotificationDestination>
+      <NotificationDestination kind="scheduled-event" id={id}>
         <EventScreen key={id} id={id} />
       </NotificationDestination>
     );
@@ -411,10 +412,15 @@ const event = createRoute({
 const crew = createRoute({
   getParentRoute: () => chapter,
   path: 'events/$id/crew',
+  beforeLoad: () => {
+    // Only public code loads alongside the chapter check. The lazy screen handles import
+    // failures on render, and starts the member-bound crew read once mounted.
+    void loadCrewScreen().catch(() => undefined);
+  },
   component: () => {
     const { id } = getRouteApi('/$chapter/events/$id/crew').useParams();
     return (
-      <NotificationDestination>
+      <NotificationDestination kind="wrap-up" id={id}>
         <Suspense fallback={<CrewOpening />}>
           <CrewScreen key={id} id={id} />
         </Suspense>
@@ -484,6 +490,10 @@ declare module '@tanstack/react-router' {
     pressed?: true | 'ifUnclaimed';
     notification?: string;
     notificationMember?: string;
+    /** Router key of the original notice before the bell replaced it with the record. */
+    notificationEntry?: string;
+    /** The destination returned by the first successful inbox acknowledgement. */
+    notificationTarget?: NotificationTarget;
     more?: string | true;
   }
 }

@@ -131,9 +131,12 @@ test('A changed sign-in refuses the original notice without recording a receipt 
         { href, memberPath, releaseKey },
       );
     }
+    // Chromium can deliver the popup's first response before Playwright knows its frame.
+    // The same-origin Referer identifies the notice document even while its tab is opening.
     const account = page.context().waitForEvent('response', {
-      predicate: (reply) =>
-        new URL(reply.url()).pathname === memberPath && reply.frame().page() !== page,
+      predicate: async (reply) =>
+        new URL(reply.url()).pathname === memberPath &&
+        (await reply.request().headerValue('referer')) === href,
     });
     const opened = page.context().waitForEvent('page');
     if (hasTouch) {
@@ -155,7 +158,10 @@ test('A changed sign-in refuses the original notice without recording a receipt 
     const tab = await opened;
     await tab.bringToFront();
     const reply = await account;
-    expect(reply.frame().page()).toBe(tab);
+    const documentAddress = await tab.evaluate(
+      () => performance.getEntriesByType('navigation')[0]?.name,
+    );
+    expect(await reply.request().headerValue('referer')).toBe(documentAddress);
     expect(meSchema.parse(await reply.json()).member.name).toBe(names.carl);
     return tab;
   };

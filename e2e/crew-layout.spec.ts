@@ -1,7 +1,63 @@
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
+import { holdAnswers } from './support/keyboard';
+import { holdMemberResponse } from './support/member-tab';
 import { proposalListSchema } from '@nucleate/shared';
+
+test('a cold crew visit loads its code during the chapter check and then opens the checklist @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  const chapter = await holdMemberResponse(page, '**/api/c/alpha/me', 'GET');
+  let codeRequested = false;
+  let crewRequested = false;
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/events/crew-screen.tsx')) codeRequested = true;
+    if (path === '/api/c/alpha/events/alpha-poster/crew') crewRequested = true;
+  });
+  const checklist = page.getByText('Event setup checklist', { exact: true });
+  try {
+    await page.goto('/alpha/events/alpha-poster/crew');
+    expect(await chapter.held).toBe(200);
+    await expect.poll(() => codeRequested).toBe(true);
+    expect(crewRequested).toBe(false);
+    await expect(checklist).toHaveCount(0);
+  } finally {
+    await chapter.remove();
+  }
+  await expect(checklist).toBeVisible();
+  expect(crewRequested).toBe(true);
+});
+
+test('the event crew link opens a delayed screen module without a rendering error', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/events/alpha-poster');
+  const link = page.getByRole('link', { name: 'Event crew' });
+  await expect(link).toBeVisible();
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => {
+    errors.push(error.message);
+  });
+  const code = await holdAnswers(page, '**/src/events/crew-screen.tsx*');
+  try {
+    await link.press('Enter');
+    await code.requested;
+    await expect(page.getByRole('heading', { name: 'Event crew' })).toBeVisible();
+  } finally {
+    code.answer(true);
+  }
+  await expect(page.getByText('Event setup checklist', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test('crew names and event links fit narrow rows, give small titles a full target and show a way out of a missing event @phone', async ({
   page,
