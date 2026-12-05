@@ -9,7 +9,12 @@ export const feed = new Hono<InChapter>()
   .get('/', async (c) => {
     const before = feedCursorSchema.optional().safeParse(c.req.query('before'));
     if (!before.success) return c.body(null, 400);
-    const answer = await chapterStore(c.env, c.var.chapter).feedFor(c.var.userId, before.data);
+    const answer = await chapterStore(c.env, c.var.chapter).feedFor(
+      c.var.userId,
+      before.data,
+      c.req.header('X-Expected-Member'),
+    );
+    if (answer === 'member-changed') return c.body(null, 412);
     return answer ? c.json(answer) : c.notFound();
   })
   .put('/:id/cheer', async (c) => {

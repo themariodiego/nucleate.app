@@ -1273,14 +1273,18 @@ it('opens a tab for an active member from the app’s own page alone, and closes
 
   const anton = await tabOf('alpha.member2');
   const asta = await signedIn('alpha.lead');
-  const ended = next(anton.socket);
+  const revocation = next(anton.socket);
+  const ended = new Promise<number>((resolve) =>
+    anton.socket.addEventListener('close', ({ code }) => resolve(code)),
+  );
   const paused = await ask('/api/c/alpha/people/member-demo-alpha.member2', {
     method: 'PATCH',
     headers: asta.headers,
     body: JSON.stringify({ status: 'paused' }),
   });
   expect(paused.status).toBe(200);
-  expect(await ended).toBe('closed 1000');
+  expect(await revocation).toBe('membership.ended');
+  expect(await ended).toBe(1000);
   // Paused, they are refused a new tab before any store is reached.
   expect((await ask(live, { headers: { ...anton.headers, Upgrade: 'websocket' } })).status).toBe(
     404,
@@ -1729,5 +1733,18 @@ it('checks the initiating member before every board transition', async () => {
       body: JSON.stringify(body),
     });
     expect(response.status, move).toBe(412);
+  }
+});
+
+it('binds the feed and older pages to a verified reader', async () => {
+  const reader = await signedIn('alpha.member1');
+  for (const expected of [alpha.member1, 'a-former-member']) {
+    for (const query of ['', '?before=123%7Csaved']) {
+      const response = await ask('/api/c/alpha/feed' + query, {
+        headers: { ...reader.headers, 'X-Expected-Member': expected },
+      });
+      expect(response.status).toBe(expected === alpha.member1 ? 200 : 412);
+      expect(response.headers.get('Set-Cookie')).toBeNull();
+    }
   }
 });

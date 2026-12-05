@@ -1257,10 +1257,15 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's finished work and the member's own XP (`xp.ts`), and nothing for anybody else. */
-  feedFor(userId: string, before?: string): Feed | FeedPage | undefined {
+  feedFor(
+    userId: string,
+    before?: string,
+    expected?: string,
+  ): Feed | FeedPage | 'member-changed' | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed';
       const page = feedFor(tx, actor.id, before);
       return before ? page : { ...page, ...awardsFor(tx, actor.id) };
     });

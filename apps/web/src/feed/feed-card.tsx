@@ -9,7 +9,11 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { FeedActions } from './feed-actions';
-import { api, photoAt, type useAnswer } from '../api';
+import type { useRecipient } from '../notifications/use-recipient';
+import { recipientDenied, denyRecipient } from '../notifications/recipient-check';
+import { MemberChanged } from '../ui/member-changed';
+import { VerifiedPanel } from '../ui/verified-panel';
+import { api, photoAt } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -151,8 +155,16 @@ export const feedWaitingShape = (
   </Card>
 );
 
-function FeedList({ first, zone }: { first: Feed; zone: string }) {
-  const { chapter } = useMe();
+function FeedList({
+  first,
+  zone,
+  currentVisit,
+}: {
+  first: Feed;
+  zone: string;
+  currentVisit: () => () => boolean;
+}) {
+  const { chapter, member } = useMe();
   const [items, setItems] = useState(first.items);
   const [next, setNext] = useState(first.next);
   const [status, setStatus] = useState<'ready' | 'loading' | 'failed'>('ready');
@@ -169,8 +181,14 @@ function FeedList({ first, zone }: { first: Feed; zone: string }) {
     if (!next || requested.current === next) return;
     requested.current = next;
     setStatus('loading');
+    const current = currentVisit();
     try {
-      const older = await api.olderFeed(chapter.slug, next);
+      const older = await api.olderFeed(chapter.slug, next, member.id);
+      if (!current()) {
+        requested.current = null;
+        setStatus('ready');
+        return;
+      }
       // Check focus when the answer arrives. A reader who moved on during a request keeps their place.
       if (button.current && document.activeElement === button.current && older.items.length) {
         focusAt.current = list.current?.childElementCount;
@@ -178,11 +196,14 @@ function FeedList({ first, zone }: { first: Feed; zone: string }) {
       setItems((shown) => [...shown, ...older.items]);
       setNext(older.next);
       setStatus('ready');
-    } catch {
+    } catch (error) {
       requested.current = null;
-      setStatus('failed');
+      if (current()) {
+        denyRecipient(chapter.slug, member.id, error);
+        setStatus('failed');
+      } else setStatus('ready');
     }
-  }, [next, chapter.slug]);
+  }, [next, chapter.slug, member.id, currentVisit]);
   useEffect(() => {
     if (!button.current || status !== 'ready' || !next) return;
     const observer = new IntersectionObserver(([entry]) => {
@@ -228,10 +249,10 @@ export function FeedCard({
   loaded,
 }: {
   onboarded: boolean;
-  loaded: ReturnType<typeof useAnswer<Feed>>;
+  loaded: ReturnType<typeof useRecipient<Feed>>;
 }) {
   const { member } = useMe();
-  const refresh = loaded.refresh;
+  const { state, refresh, guard } = loaded;
   useEffect(() => {
     if (onboarded) refresh();
   }, [onboarded, refresh]);
@@ -245,16 +266,16 @@ export function FeedCard({
     if (returning && document.activeElement === heading.current) {
       heading.current?.scrollIntoView({ block: 'start' });
     }
-  }, [returning, loaded.state]);
+  }, [returning, state.kind]);
   return (
-    <Card className="grid grid-cols-1 gap-16" aria-busy={loaded.state === 'loading' || undefined}>
-      {loaded.state === 'loading' && waitingXp}
-      {loaded.state === 'ready' && (
+    <Card className="grid grid-cols-1 gap-16" aria-busy={state.kind === 'checking' || undefined}>
+      {state.kind === 'checking' && waitingXp}
+      {state.kind === 'ready' && (
         <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
-          <p className="text-body-sm">{words.yourXp(loaded.data.xp)}</p>
-          {loaded.data.mine.length > 0 && (
+          <p className="text-body-sm">{words.yourXp(state.data.xp)}</p>
+          {state.data.mine.length > 0 && (
             <ul aria-label={words.yourAwards} className="grid grid-cols-1 gap-4">
-              {loaded.data.mine.map((award) => (
+              {state.data.mine.map((award) => (
                 <Earned key={award.id} award={award} />
               ))}
             </ul>
@@ -264,18 +285,29 @@ export function FeedCard({
       <h2 id="feed" ref={heading} tabIndex={-1} className="justify-self-start text-title-sm">
         {words.title}
       </h2>
-      {loaded.state === 'loading' && (
+      {state.kind === 'checking' && (
         <>
           {waitingNews}
           <p className="sr-only">{text.load.waiting}</p>
         </>
       )}
-      {loaded.state === 'refused' && (
-        <NotLoaded says={words.notLoaded} retry={loaded.retry} returnFocus={heading} />
-      )}
-      {loaded.state === 'ready' && (
-        <FeedList key={loaded.data.items[0]?.id} first={loaded.data} zone={zone} />
-      )}
+      {state.kind === 'changed' && <MemberChanged />}
+      {state.kind === 'refused' &&
+        (recipientDenied(state.error) ? (
+          <MemberChanged error={state.error} />
+        ) : (
+          <NotLoaded says={words.notLoaded} retry={guard.check} returnFocus={heading} />
+        ))}
+      <VerifiedPanel data={state.kind === 'ready' ? state.data : undefined} fallback={null}>
+        {(feed) => (
+          <FeedList
+            key={feed.items[0]?.id}
+            first={feed}
+            zone={zone}
+            currentVisit={guard.currentVisit}
+          />
+        )}
+      </VerifiedPanel>
     </Card>
   );
 }

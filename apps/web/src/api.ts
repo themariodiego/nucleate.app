@@ -351,11 +351,19 @@ export const api = {
     );
   },
   /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
-  feed: async (chapter: string) =>
-    feedSchema.parse(await (await ask(`/api/c/${chapter}/feed`)).json()),
-  olderFeed: async (chapter: string, before: string) =>
+  feed: async (chapter: string, member: string) =>
+    feedSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/feed`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
+  olderFeed: async (chapter: string, before: string, member: string) =>
     feedPageSchema.parse(
-      await (await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(before)}`)).json(),
+      await (
+        await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(before)}`, 'GET', undefined, {
+          'X-Expected-Member': member,
+        })
+      ).json(),
     ),
   cheer: async (chapter: string, item: string, on: boolean) =>
     cheersSchema.parse(

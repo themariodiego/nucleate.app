@@ -65,6 +65,8 @@ it.each([35, 36])(
         { kind: 'onboarding', xp: 30 },
       ],
     });
+    if (before === 'member-changed' || after === 'member-changed')
+      throw new Error('Unexpected member change');
     expect(after?.items).toEqual(expect.arrayContaining(before?.items ?? []));
     await runInDurableObject(chapter, (_, { storage: { sql } }) => {
       expect(sql.exec('SELECT status FROM signups').one()).toEqual({

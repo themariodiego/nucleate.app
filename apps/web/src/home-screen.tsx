@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
+import { useRecipient } from './notifications/use-recipient';
 import { OnboardingCard } from './onboarding-card';
 import { FeedCard } from './feed/feed-card';
 import { NotificationsCard } from './notifications/notifications-card';
@@ -146,10 +147,14 @@ export function NothingHere({
  * member has been told (story 3.3), and under that the chapter's finished work with the member's
  * own XP (story 3.5). The real home screen is Epic 4's.
  */
+const readFeed = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.feed(chapter, memberId),
+});
 export function HomeScreen() {
   const { member, chapter } = useMe();
   const steps = useAnswer(() => api.onboarding(chapter.slug));
-  const feed = useAnswer(() => api.feed(chapter.slug));
+  const feed = useRecipient(chapter.slug, member.id, readFeed);
   const finished =
     steps.state === 'ready' && steps.data.length > 0 && steps.data.every((step) => step.done);
   return (
@@ -164,7 +169,7 @@ export function HomeScreen() {
       </PlaceScreen>
       <OnboardingCard key={`${chapter.slug}:${member.id}`} result={steps} />
       <NotificationsCard refreshSteps={steps.refresh} refreshFeed={feed.refresh} />
-      <FeedCard onboarded={finished} loaded={feed} />
+      <FeedCard key={member.id} onboarded={finished} loaded={feed} />
     </>
   );
 }
