@@ -1,7 +1,6 @@
-import { liveEvents, meSchema } from '@nucleate/shared';
-import { expect, type WebSocketRoute } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { test } from './support/evidence';
-import { gammaWith } from './support/gamma';
+import { gammaWith, ownPage } from './support/gamma';
 import { inbox } from './support/inbox';
 import { holdMemberResponse } from './support/member-tab';
 import { wrapWorkshop } from './support/wrap-workshop';
@@ -9,20 +8,22 @@ import { wrapWorkshop } from './support/wrap-workshop';
 for (const screen of ['home', 'profile', 'invitations'] as const) {
   test(`an explicit foreground revocation covers the chapter's ${screen} until a new bound read @phone`, async ({
     page,
+    browser,
   }) => {
-    const { chapter } = await inbox(page);
-    if (screen === 'invitations') await chapter.signInAs('greta');
-    const { member } = meSchema.parse(await (await chapter.send('GET', chapter.at + '/me')).json());
+    const { chapter, lead, member } = await inbox(page);
+    const actor = await browser.newContext({ storageState: lead });
     const email = 'pending.' + chapter.slug + '@nucleate.test';
-    if (screen === 'invitations')
+    if (screen === 'invitations') {
+      await chapter.signInAs('greta');
+      await chapter.send('PATCH', chapter.at + '/people/' + member.id, { role: 'lead' });
       await chapter.send(
         'POST',
         chapter.at + '/invitations',
         { people: [{ email, role: 'member' }] },
         201,
       );
-    const sockets: WebSocketRoute[] = [];
-    await page.routeWebSocket('**/live?notifications=1', (socket) => sockets.push(socket));
+      await chapter.signInAs('nora');
+    }
     await page.goto('/' + chapter.slug + '/' + screen);
     const privateFields =
       screen === 'home'
@@ -36,21 +37,34 @@ for (const screen of ['home', 'profile', 'invitations'] as const) {
           ? [page.getByRole('textbox', { name: 'Name', exact: true })]
           : [page.getByText(email, { exact: true }), page.getByText(/^Registration [a-f0-9-]+$/i)];
     for (const field of privateFields) await expect(field).toBeVisible();
-    await expect.poll(() => sockets.length).toBeGreaterThan(0);
     const url = chapter.at + '/me';
     const read = await holdMemberResponse(page, url, 'GET', { beforeCommit: true });
-    const request = page.waitForRequest((asked) => new URL(asked.url()).pathname === url);
+    let expectedMember: string | undefined;
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === url)
+        expectedMember = request.headers()['x-expected-member'];
+    });
     try {
-      sockets[0]?.send(liveEvents.membershipEnded);
+      expect(
+        (
+          await actor.request.patch(chapter.at + '/people/' + member.id, {
+            headers: ownPage(),
+            data: { status: 'paused' },
+          })
+        ).status(),
+      ).toBe(200);
       for (const field of privateFields) await expect(field).toHaveCount(0);
-      expect(await (await request).headerValue('X-Expected-Member')).toBe(member.id);
       await read.held;
-      await chapter.signInAs(screen === 'invitations' ? 'nora' : 'greta');
+      expect(expectedMember).toBe(member.id);
       read.release();
       await read.delivered;
+      await expect(
+        page.getByRole('heading', { name: 'There is no chapter here for you' }),
+      ).toBeVisible();
       for (const field of privateFields) await expect(field).toHaveCount(0);
     } finally {
       await read.remove();
+      await actor.close();
     }
   });
 }
@@ -68,7 +82,8 @@ for (const view of ['event', 'crew'] as const) {
         constructor() {
           super();
           if (down) queueMicrotask(() => this.dispatchEvent(new CloseEvent('close')));
-          else
+          else {
+            queueMicrotask(() => this.dispatchEvent(new Event('open')));
             window.addEventListener(
               'lose-demo-connection',
               () => {
@@ -77,6 +92,7 @@ for (const view of ['event', 'crew'] as const) {
               },
               { once: true },
             );
+          }
         }
         close() {}
       }
@@ -106,7 +122,7 @@ for (const view of ['event', 'crew'] as const) {
       (response) => response.url().endsWith('/me') && response.status() === 404,
     );
     await page.evaluate(() => window.dispatchEvent(new Event('lose-demo-connection')));
-    for (const wait of [3000, 6000, 12000, 24000, 60000]) await page.clock.fastForward(wait);
+    for (const wait of [3000, 6000, 12000, 24000, 48000]) await page.clock.fastForward(wait);
     await denied;
     await expect(roster).toHaveCount(0);
     await expect(budget).toHaveCount(0);
@@ -142,5 +158,20 @@ for (const [action, status] of [
     await expect(page.getByText(email, { exact: true })).toHaveCount(0);
     await expect(reference).toHaveCount(0);
     await expect(page.getByLabel('Email addresses')).toHaveCount(0);
+    const retry = page.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await expect(reference).toHaveCount(0);
+    await page.unroute(url + '**');
+    const verified = await holdMemberResponse(page, url, 'GET');
+    try {
+      await retry.press('Enter');
+      expect(await verified.held).toBe(200);
+      await expect(reference).toHaveCount(0);
+      verified.release();
+      await expect(page.getByText(email, { exact: true })).toBeVisible();
+      await expect(reference).toBeVisible();
+    } finally {
+      await verified.remove();
+    }
   });
 }

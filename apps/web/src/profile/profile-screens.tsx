@@ -1,7 +1,7 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useContext, type ReactNode } from 'react';
-import { api, photoAt, useAnswer } from '../api';
+import { api, photoAt, useAnswer, useLive } from '../api';
 import { CouldNotLoadNotice, Notice, SignOut } from '../home-screen';
 import { Bar } from '../ui/skeleton';
 import { ShellProfile } from '../shell/profile-visit';
@@ -29,7 +29,7 @@ function FormCard({
   form,
 }: {
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
   form: ReactNode;
 }) {
   return (
@@ -68,22 +68,32 @@ function ProfileAccess({
       <p role="status">{text.load.waiting}</p>
     </Card>
   );
-  const fallback =
+  const recovery =
     state.kind === 'changed' ? (
       <MemberChanged />
     ) : state.kind === 'refused' ? (
       recipientDenied(state.error) ? (
         <MemberChanged error={state.error} />
       ) : (
-        <NotLoaded says={text.load.failed} retry={guard.check} />
+        <NotLoaded says={text.load.failed} retry={guard.check} announce />
       )
+    ) : null;
+  const fallback = recovery ? (
+    first ? (
+      <Page>
+        <FormCard title={words.welcome(me.chapter.name)} form={recovery} />
+      </Page>
     ) : (
-      waiting
-    );
+      <FormCard title={words.title} form={recovery} />
+    )
+  ) : (
+    waiting
+  );
   return (
     <VerifiedPanel
       data={state.kind === 'ready' ? state.data : undefined}
       fallback={fallback}
+      recovery={state.kind === 'changed' || state.kind === 'refused'}
       ticket={guard.ticket}
     >
       {children}
@@ -98,6 +108,8 @@ function ProfileAccess({
  * at the next visit until a name is saved.
  */
 export function FirstSignIn({ me, onSaved }: { me: Me; onSaved: (saved: OwnProfile) => void }) {
+  // The shell bell subscribes once the member is named. Welcome needs that protection too.
+  useLive(me.chapter.slug, { onEvent: () => undefined, onReopen: () => undefined });
   return (
     <ProfileAccess key={me.member.id} me={me} first>
       {({ chapter, member }) => (

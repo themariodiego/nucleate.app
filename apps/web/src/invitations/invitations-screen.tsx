@@ -4,8 +4,8 @@ import { useRecipient } from '../notifications/use-recipient';
 import { recipientDenied } from '../notifications/recipient-check';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
-import { VerifiedPanel } from '../ui/verified-panel';
-import { api, refusalOf } from '../api';
+import { VerifiedPanel, useVerifiedTickets } from '../ui/verified-panel';
+import { api, refusalOf, requiresAccessCheck } from '../api';
 import { ClosedHere, NoEmailHere } from '../demo-door/demo-link';
 import { Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -95,10 +95,12 @@ function Invitations({
   chapter,
   pending,
   reload,
+  check,
 }: {
   chapter: Me['chapter'];
   pending: Pending;
   reload: () => void;
+  check: () => void;
 }) {
   const { member } = useMe();
   const [base, setBase] = useState(pending);
@@ -114,23 +116,32 @@ function Invitations({
   // How often the preview has refused to make a link, because this browser has not typed its demo
   // door's code: the first card says so, each time anew. Never in a production build.
   const [closed, setClosed] = useState(0);
+  const getTicket = useVerifiedTickets();
   /**
    * Takes a 401 to inviting or sending again, in a build that has the demo page. Two things
    * answer so there: the session has ended, as everybody's does at each deploy of the preview,
    * or this browser has not typed the door's code. Who is signed in tells them apart. Nobody: the
    * way in, as for any screen of a chapter (chapter-shell.tsx). Somebody: it was the door.
    */
-  const closedToThisBrowser = (error: unknown) => {
+  const closedToThisBrowser = (error: unknown, ticket: ReturnType<typeof getTicket>) => {
     if (!__LOCAL_OR_PREVIEW__ || refusalOf(error) !== 'signed-out') return false;
     api.session().then(
       () => {
-        setClosed((times) => times + 1);
+        void ticket?.resume(() => setClosed((times) => times + 1));
       },
       (unanswered: unknown) => {
         if (refusalOf(unanswered) === 'signed-out') location.replace('/');
         else showToast({ message: words.notChanged });
       },
     );
+    return true;
+  };
+
+  // A write may establish a lost role or session. A 404 might instead mean this invitation
+  // was opened. In either case, cover until a new member-bound lead read answers.
+  const coverRefusal = (error: unknown) => {
+    if (!requiresAccessCheck(error)) return false;
+    check();
     return true;
   };
 
@@ -146,11 +157,12 @@ function Invitations({
     [make, undo]: ((now: Pending) => Pending)[],
     answer: Promise<void>,
     done: string,
-    saysWhy: (error: unknown) => boolean = () => false,
+    saysWhy: typeof closedToThisBrowser = () => false,
   ) => {
     const onTheList = (step?: (now: Pending) => Pending) => {
       setChanged((now) => step?.(now ?? list) ?? now);
     };
+    const ticket = getTicket();
     onTheList(make);
     asked.current.underWay += 1;
     answer
@@ -160,8 +172,8 @@ function Invitations({
         },
         (error: unknown) => {
           onTheList(undo);
-          asked.current.refused = true;
-          if (saysWhy(error)) return;
+          if (!coverRefusal(error)) asked.current.refused = true;
+          if (saysWhy(error, ticket)) return;
           showToast({ message: refusalOf(error) === 'not-found' ? words.gone : words.notChanged });
         },
       )
@@ -211,7 +223,13 @@ function Invitations({
             setClosed(0);
           }}
           onUnsure={reload}
-          saysWhy={closedToThisBrowser}
+          saysWhy={(error) => {
+            const ticket = getTicket();
+            const covered = coverRefusal(error);
+            if (closedToThisBrowser(error, ticket)) return true;
+            if (covered) showToast({ message: words.notSent });
+            return covered;
+          }}
         />
       </TitleCard>
       <section aria-labelledby={headingId}>
@@ -259,7 +277,7 @@ function LeadInvitations({ me }: { me: Me }) {
     undefined,
     { keepVerifiedWhenOffline: true },
   );
-  const fallback =
+  const recovery =
     state.kind === 'changed' ? (
       <MemberChanged />
     ) : state.kind === 'refused' ? (
@@ -268,20 +286,27 @@ function LeadInvitations({ me }: { me: Me }) {
       ) : recipientDenied(state.error) ? (
         <MemberChanged error={state.error} />
       ) : (
-        <NotLoaded says={words.notLoaded} retry={guard.check} />
+        <NotLoaded says={words.notLoaded} retry={guard.check} announce />
       )
+    ) : null;
+  const fallback =
+    state.kind === 'refused' && refusalOf(state.error) === 'not-allowed' ? (
+      recovery
     ) : (
       <TitleCard says={words.whatFor(me.chapter.name)}>
-        <p role="status">{text.load.waiting}</p>
+        {recovery ?? <p role="status">{text.load.waiting}</p>}
       </TitleCard>
     );
   return (
     <VerifiedPanel
+      recovery={state.kind === 'changed' || state.kind === 'refused'}
       ticket={guard.ticket}
       data={state.kind === 'ready' ? state.data : undefined}
       fallback={fallback}
     >
-      {(pending) => <Invitations chapter={me.chapter} pending={pending} reload={refresh} />}
+      {(pending) => (
+        <Invitations chapter={me.chapter} pending={pending} reload={refresh} check={guard.check} />
+      )}
     </VerifiedPanel>
   );
 }

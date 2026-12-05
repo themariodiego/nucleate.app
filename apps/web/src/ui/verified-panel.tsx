@@ -1,5 +1,14 @@
-import { createContext, useContext, useCallback, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
+import { TitleTakesKeyboard } from '../shell/chapter';
 import { keyboardIsOnPage } from './keyboard';
 
 interface MemberTicket {
@@ -15,11 +24,13 @@ export const useVerifiedTickets = () => useContext(TicketsContext);
 export function VerifiedPanel<T>({
   data,
   fallback,
+  recovery,
   ticket,
   children,
 }: {
   data: T | undefined;
   fallback: ReactNode;
+  recovery?: boolean;
   ticket: Tickets;
   children: (data: T) => ReactNode;
 }) {
@@ -30,16 +41,36 @@ export function VerifiedPanel<T>({
   });
   const [last, setLast] = useState(data);
   if (data !== undefined && last !== data) setLast(data);
-  const focus = useRef<HTMLElement | null>(null);
+  const focus = useRef<{ control: HTMLElement; top: number }>(undefined);
+  const cover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!recovery || !keyboardIsOnPage() || document.hidden) return;
+    const target =
+      cover.current?.querySelector<HTMLElement>('[data-member-focus]') ??
+      cover.current?.querySelector('h1');
+    if (target) {
+      if (target.tagName === 'H1') target.tabIndex = -1;
+      target.focus();
+    }
+  }, [recovery, fallback]);
   const attach = useCallback(
     (slot: HTMLDivElement | null) => {
       if (!slot) return;
       slot.append(host);
-      if (focus.current?.isConnected && keyboardIsOnPage())
-        focus.current.focus({ preventScroll: true });
+      const saved = focus.current;
+      if (saved?.control.isConnected && keyboardIsOnPage()) {
+        saved.control.focus({ preventScroll: true });
+        const rect = saved.control.getBoundingClientRect();
+        if (saved.top >= 0 && saved.top + rect.height <= innerHeight)
+          window.scrollBy(0, rect.top - saved.top);
+        else saved.control.scrollIntoView({ block: 'nearest' });
+      }
       return () => {
         const active = document.activeElement;
-        focus.current = active instanceof HTMLElement && host.contains(active) ? active : null;
+        focus.current =
+          active instanceof HTMLElement && host.contains(active)
+            ? { control: active, top: active.getBoundingClientRect().top }
+            : undefined;
         host.remove();
       };
     },
@@ -47,7 +78,15 @@ export function VerifiedPanel<T>({
   );
   return (
     <>
-      {data !== undefined ? <div className="contents" ref={attach} /> : fallback}
+      {data !== undefined ? (
+        <div className="contents" ref={attach} />
+      ) : (
+        fallback && (
+          <div className="contents" ref={cover}>
+            <TitleTakesKeyboard value={false}>{fallback}</TitleTakesKeyboard>
+          </div>
+        )
+      )}
       {last !== undefined &&
         createPortal(
           <TicketsContext value={ticket}>{children(data ?? last)}</TicketsContext>,
