@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { NotificationTarget } from '@nucleate/shared';
+import type { RecordTarget } from './notification-entry';
 import { HandInOwner } from '../tasks/hand-in-draft';
 import { ToastScope } from '../ui/toast';
 import { TitleTakesKeyboard } from '../shell/chapter';
@@ -24,7 +24,7 @@ export function RecordDestination({
   children,
   fallback,
 }: {
-  kind: NotificationTarget['kind'] | undefined;
+  kind: RecordTarget['kind'] | undefined;
   currentVisit: (() => boolean) | undefined;
   beforeCover: RefObject<(() => boolean) | null>;
   children: ReactNode;
@@ -105,9 +105,13 @@ export function RecordDestination({
       {visible ? <div className="contents" ref={attach} /> : fallback}
       {opened &&
         createPortal(
-          // A scheduled event already has a member guard and pending signup tickets. Its guard
-          // must follow the real tab while the outer record is detached so it can reconcile.
-          <Activity mode={visible || opened === 'scheduled-event' ? 'visible' : 'hidden'}>
+          // The event and its crew have member-bound writes. Keep their guards subscribed to
+          // the tab while detached so pending signup and budget results reach the verified owner.
+          <Activity
+            mode={
+              visible || opened === 'scheduled-event' || opened === 'wrap-up' ? 'visible' : 'hidden'
+            }
+          >
             <RecordEditorReady value={editorReady}>
               <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>
             </RecordEditorReady>

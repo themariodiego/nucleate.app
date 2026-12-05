@@ -1,6 +1,9 @@
 import { notificationOpenedSchema, type NotificationTarget } from '@nucleate/shared';
 import { recipientDenied } from './recipient-check';
 
+// Existing bell entries identify a publication by its shared route; the record loads its own kind.
+export type RecordTarget = NotificationTarget | { kind: 'publication'; id: string };
+
 // A read is a write. Remounts of the same entry share the request even if Back is already in flight.
 type Read = () => Promise<NotificationTarget>;
 interface Access {

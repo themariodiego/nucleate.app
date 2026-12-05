@@ -6,6 +6,7 @@ import { api, useLive } from '../api';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
+import type { RecordTarget } from './notification-entry';
 import { useRecipient } from './use-recipient';
 import { notificationRead } from './recipient-check';
 import type { ReadMember } from '../tab-member';
@@ -64,10 +65,18 @@ export function NotificationBell({ chapter, member }: { chapter: string; member:
 }
 
 /** Home links and resolved inbox entries verify their recipient before revealing the record. */
-export function NotificationDestination({ children }: { children: ReactNode }) {
+export function NotificationDestination({
+  kind,
+  id,
+  children,
+}: {
+  kind: RecordTarget['kind'];
+  id: string;
+  children: ReactNode;
+}) {
   const notice = useLocation({ select: ({ state }) => state.notification });
   return notice ? (
-    <OpenNotification key={notice} id={notice}>
+    <OpenNotification key={notice} id={notice} recordKind={kind} recordId={id}>
       {children}
     </OpenNotification>
   ) : (
