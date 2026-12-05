@@ -12,6 +12,18 @@
 
 The reviewer found no additional acceptance blocker in proposal ownership, two-lead approval, registration and reminder expiry, crew-budget authorization, the check-in window or owner-only wrap-up publication. The operator token grants no Event access. This was a static source and test review. The preceding review’s observations remain available below.
 
+### Recheck of the previous findings
+
+After issuing its independent verdict, the reviewer traced the earlier findings against this source. Three medium issues involve data delivered by NA-50 and join its existing return.
+
+| Area | Why it belongs to NA-50 and what to correct |
+| --- | --- |
+| Home feed and personal XP | Crew awards and event names can remain in an open Home tab after an account switch. A refresh can associate a successor’s XP with the previous member’s shell. Cover the retained rows on departure, bind initial and later feed reads to the opening member, and retire old replies. Fresh Worker reads select the authenticated member’s awards. [Home](../../apps/web/src/home-screen.tsx#L152) · [XP](../../apps/web/src/feed/feed-card.tsx#L173) · [Feed read](../../apps/worker/src/chapter/chapter-store.ts#L1213) |
+| Comments and cheers on published wrap-ups | Existing feedback controls also appear on the new wrap-up rows. An action from a retained editor can be committed under a replacement who is independently authorized in the chapter. Bind both writes to the opening member inside the transaction. Retain a rejected draft only for its author. [Feedback controls](../../apps/web/src/feed/feed-actions.tsx#L101) · [Worker](../../apps/worker/src/chapter/feedback.ts#L47) |
+| Attendance after membership revocation | The Worker refuses future reads and check-ins when a member is paused or removed. Its clean socket close can leave the already-open attendee names and check-in flags visible. Signal membership revocation to the open client, cover its restricted view immediately and require a member-bound read to restore it. The same signal should reach an open owner roster and budget. [Live client](../../apps/web/src/live.ts#L70) · [Crew access](../../apps/web/src/events/crew-access.ts#L51) · [Membership change](../../apps/worker/src/chapter/chapter-store.ts#L1852) |
+
+Two earlier low findings remain nonblocking. Q91 keeps budget and wrap drafts under their author's local key after explicit sign-out pending the owner's retention decision. Signup history can retain a device time zone for an active member after reminder scheduling ends. Removal erases the zone, and the event and crew responses do not disclose it. [Q91](../handoff/questions.md) · [Signup-zone erasure](../../apps/worker/migrations/chapter/0030_erase_removed_signup_zones.sql)
+
 ## Earlier whole-epic review
 
 **Returned NA-50 at `dceebb1`.** The fresh independent reviewer examined all six stories from accepted main `ac6c18e` through the integrated Events branch. The review found six medium and two low issues and no high issue. One medium finding breaks the approved Q90 behavior on a second entry point. The task editor reached from the notification inbox loses its member check when navigation completes. [Integrated revision](https://github.com/themariodiego/nucleate.app/tree/dceebb10cb6d5fd63ab6e917c6af3a7669a0af42) · [NA-50 return](https://github.com/themariodiego/nucleate.app/commit/567b277265b2c75d60be5c468beb1321c076af6b)
