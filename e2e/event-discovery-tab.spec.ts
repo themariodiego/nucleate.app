@@ -151,3 +151,23 @@ test('A late list from the opening member cannot replace a refused return @phone
     await old.remove();
   }
 });
+
+test('The returning member keeps the keyboard on Event crew while its destination is covered @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto(detail);
+  const crew = page.getByRole('link', { name: 'Event crew' });
+  await crew.focus();
+  await returnToMemberTab(page, {
+    url: '/api/c' + detail,
+    covered: async () => {
+      await expect(crew).not.toHaveAttribute('href');
+      await expect(crew).toHaveAttribute('aria-disabled', 'true');
+    },
+  });
+  await expect(crew).toBeFocused();
+  await crew.press('Enter');
+  await expect(page).toHaveURL(detail + '/crew');
+});
