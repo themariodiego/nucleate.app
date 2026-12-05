@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T09:44",
-      "updates": 87,
+      "updated": "2026-12-05T09:57",
+      "updates": 92,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8345,6 +8345,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Approved 6ce729c after independent code, design and privacy review. All five check commands passed, with 1,237 unit and Worker, 840 browser (570 desktop, 270 phone), and 220 isolation tests. Fresh design checked eight live journeys. Two nonblocking follow-ups: restore a replaced crew-budget field’s selection when the inner check finishes first, and identify the pending line in the budget Retry message. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-05T09:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew checks in a confirmed attendee on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew checks in a confirmed attendee on a phone",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 646298,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T09:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Owner records attendance, what worked and what to change: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Owner records attendance, what worked and what to change",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 971939,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T09:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing awards crew XP and adds the event to the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing awards crew XP and adds the event to the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1630159,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T09:57",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "I recorded NA-50 once on fresh demo data at 3f2d8f1741973841730fd9c55e9a5ee0d888abb6. Each criterion passed on its first attempt. I reviewed all ten captioned steps at the original 1280 × 720 size and at 390 pixels wide. Each opening card showed the complete criterion for over four seconds. All ten close-ups held the proving words for at least two seconds. The final two seconds of each film retained the outcome. The recorder reported zero missing close-ups.\n\nAC1 passed. On the phone, Greta Example starts unchecked with “0 checked in” at 9.96–12.04 s. After Carl taps her name, “1 checked in” and the tick appear at 13.88–15.96 s. Both persist when he reopens the list, from 19.72 s through the end at 28.00 s.\n\nAC2 passed. The owner enters 12 under “How many came” at 8.84–10.88 s and “Name badges helped people meet.” under “What worked” at 12.56–14.60 s. After reloading, the final close-up shows the retained lesson and “Open the doors earlier.” under “What to change” at 18.76–21.16 s.\n\nAC3 passed. The published wrap-up shows “12 people came” at 9.92–12.04 s. Carl sees one 15 XP crew award for Chapter workshop at 14.92–17.16 s. Nora Example’s linked wrap-up appears in the chapter feed at 19.12–21.48 s. Following it opens the attendance and both lessons from 23.68 s through the end at 26.12 s.\n\nSHA-256 of the exact MP4 and WebM originals, in that order\n\n- AC1 `ae895c992647a6c40efecc1991c9b8913ee6e38c3fc2cc15f2d1fd01f5aaa87a` and `160ed4cfcc8809430752934a72253360140f53cbebf18c054f5f2c465358b70c`\n- AC2 `b5d621e8f485c7a17fe07a39d9536ed27c9eca19fc0660f9207326baa653db97` and `d32387bf6aa0ac39cecb65064c7ce5517d2151d14b284f8bad226ec5c855cef6`\n- AC3 `4b112c99b95a602d78c4a0768feec17f381280f2f8442d2f869ec860755bb985` and `25bf4b72a5742dc19c6978470f09f32f2271969fff7b5d8cce81af11db44d2fc`\n\nAll 93 supplemental checks passed on their first attempt. One verified touch check-in on a 390 px phone. The 87 phone cases covered 12 event-recipient, 48 private-destination, 11 notification-integration, 12 tab-visit and four wrap-up budget cases. Another five verified native notification opens and crew loading across desktop and phone. All four reports recorded zero skipped, flaky or unexpected results.\n\nI downloaded each published MP4 and verified its length and SHA-256 against the recorder original. All three decoded completely. Each played, sought to its midpoint and resumed in the 390 × 844 gallery player. [Watch the three films](https://nucleate-app-evidence.pages.dev/na-50/)\n\nPrivate originals, results, frame pairs and title measurements are retained in `/workspace/nucleate-epic6/qa-receipts-3f2d8f1/official-films-and-frames.tar.gz` (SHA-256 `f1bc5df1004124ed577a5abcc7bb5b378c847636689ef9826875f4d6f571cf6e`). Public playback and supplemental results are in the same receipts directory.\n\nTo record a fresh run, use `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`."
+        },
+        {
+          "at": "2026-12-05T09:57",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three criteria passed independent review at native and phone viewing widths. The published originals are ready for the product owner."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
