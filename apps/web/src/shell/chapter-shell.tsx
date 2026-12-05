@@ -204,7 +204,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
   const navigation = withheld ? undefined : ready;
   const shell = (
-    <div data-accent={navigation?.chapter.accent} className="contents">
+    <div data-accent={ready?.chapter.accent} className="contents">
       <Rail me={navigation} />
       <div className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32">
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
