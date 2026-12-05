@@ -89,7 +89,6 @@ jobs:
           pnpm test --reporter=json --outputFile="$RUNNER_TEMP/unit.json" > "$RUNNER_TEMP/unit.log" 2>&1
           node -p "JSON.stringify({unit:require(process.env.RUNNER_TEMP+'/unit.json').numPassedTests})"
   browser:
-    needs: checks
     name: Browser shard ${{ matrix.shard }}
     needs: checks
     strategy:
