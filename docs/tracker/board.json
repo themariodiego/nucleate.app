@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T10:29",
-      "updates": 94,
+      "updated": "2026-12-05T14:31",
+      "updates": 95,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8519,6 +8519,12 @@
           "author": "Codex",
           "role": "QA",
           "body": "Independent whole-gate follow-up at 68820b1 traced three previously reported findings to NA-50 data. (1) Cover the retained Home feed and crew-event XP on departure, bind initial and live refreshes to the original member, and discard superseded reads. (2) Bind comments and cheers on the published wrap-up to the initiating actor inside the write transaction; a refused draft belongs to its author. (3) Inform clients when a chapter member is paused or removed, cover in-view attendance names/check-in flags immediately, and reauthorize before restoring them. Reuse this signal for an open owner roster or budget. Keep those three bounded changes with the existing native notification, unfinished-registration and task attribution return; small, independently reviewable commits are appropriate. Q91 and historical signup-zone retention remain nonblocking. See docs/reviews/epic-6-security-review.md."
+        },
+        {
+          "at": "2026-12-05T14:31",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 2abbb7d. Implementing the six corrections returned by the integrated Events gate."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

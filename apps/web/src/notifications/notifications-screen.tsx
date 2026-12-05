@@ -74,9 +74,19 @@ export function NotificationDestination({
   id: string;
   children: ReactNode;
 }) {
-  const notice = useLocation({ select: ({ state }) => state.notification });
+  const stateNotice = useLocation({ select: ({ state }) => state.notification });
+  const hash = useLocation({ select: (location) => location.hash });
+  const binding = new URLSearchParams(hash);
+  const notice = stateNotice ?? binding.get('notice');
+  const recipient = binding.get('recipient') ?? undefined;
   return notice ? (
-    <OpenNotification key={notice} id={notice} recordKind={kind} recordId={id}>
+    <OpenNotification
+      key={notice + ':' + (recipient ?? '')}
+      id={notice}
+      forMember={recipient}
+      recordKind={kind}
+      recordId={id}
+    >
       {children}
     </OpenNotification>
   ) : (
