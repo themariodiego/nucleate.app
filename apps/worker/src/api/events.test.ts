@@ -13,7 +13,7 @@ const path = '/api/c/alpha/events';
 const store = env.CHAPTER.getByName('demo-alpha');
 const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
-let headers: HeadersInit;
+let headers: { Cookie: string };
 beforeEach(async () => {
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2037-03-26T14:00:00Z'));
   expect(

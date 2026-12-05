@@ -1,20 +1,32 @@
-import { scheduledEvents } from './scheduled-event-api';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
-import { refusalOf, type Refusal } from '../api';
+import { useRef, useState } from 'react';
+import { memberChanged, refusalOf } from '../api';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { titleLink } from '../ui/title-link';
+import { scheduledEvents } from './scheduled-event-api';
+import type { useEvent } from './use-event';
 
 const words = text.events;
 
-export function EventCalendar({ chapter, id }: { chapter: string; id: string }) {
-  const [state, setState] = useState<'ready' | 'loading' | Refusal>('ready');
+export function useEventCalendar(
+  chapter: string,
+  id: string,
+  member: string,
+  guard: ReturnType<typeof useEvent>['guard'],
+  recoverFocus: (node: HTMLElement | null) => void,
+) {
+  const [receipt, setReceipt] = useState<{ current: () => boolean; failed: boolean }>();
+  const expired = useRef<unknown>(null);
+  const state = guard.snapshot();
+  const signedOut = state.kind === 'refused' && state.error === expired.current;
   async function download(button: HTMLButtonElement) {
-    setState('loading');
+    const ticket = guard.ticket();
+    if (!ticket) return;
+    setReceipt({ current: ticket.current, failed: false });
     try {
-      const file = await scheduledEvents.calendar(chapter, id);
-      if (!button.isConnected) return;
+      const file = await scheduledEvents.calendar(chapter, id, member);
+      if (!ticket.current() || !button.isConnected) return;
       const url = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = url;
@@ -24,30 +36,40 @@ export function EventCalendar({ chapter, id }: { chapter: string; id: string }) 
       window.setTimeout(() => {
         URL.revokeObjectURL(url);
       }, 1000);
-      setState('ready');
+      setReceipt(undefined);
     } catch (error) {
-      if (button.isConnected) setState(refusalOf(error));
+      if (!ticket.current() || !button.isConnected) return;
+      if (memberChanged(error) || refusalOf(error) !== 'failed') {
+        if (refusalOf(error) === 'signed-out') expired.current = error;
+        guard.deny(error);
+      } else setReceipt({ current: ticket.current, failed: true });
     }
   }
-  return (
-    <div className="grid justify-items-start gap-8">
-      <Button
-        variant="secondary"
-        loading={state === 'loading'}
-        onClick={(event) => void download(event.currentTarget)}
-      >
-        {words.calendar}
-      </Button>
-      {state !== 'ready' && state !== 'loading' && (
-        <p role="alert" className="text-body-sm text-ink-soft">
-          {state === 'signed-out' ? words.sessionEnded : words.calendarFailed}
-        </p>
-      )}
-      {state === 'signed-out' && (
-        <Link to="/" className={titleLink}>
-          {words.signInAgain}
-        </Link>
-      )}
-    </div>
-  );
+  const current = receipt?.current() ? receipt : undefined;
+  return {
+    signedOut,
+    control: (
+      <div className="grid justify-items-start gap-8">
+        <Button
+          variant="secondary"
+          ref={signedOut ? recoverFocus : undefined}
+          loading={current !== undefined && !current.failed}
+          aria-disabled={state.kind !== 'ready'}
+          onClick={(event) => void download(event.currentTarget)}
+        >
+          {words.calendar}
+        </Button>
+        {(signedOut || current?.failed) && (
+          <p role="alert" className="text-body-sm text-ink-soft">
+            {signedOut ? words.sessionEnded : words.calendarFailed}
+          </p>
+        )}
+        {signedOut && (
+          <Link to="/" className={titleLink}>
+            {words.signInAgain}
+          </Link>
+        )}
+      </div>
+    ),
+  };
 }

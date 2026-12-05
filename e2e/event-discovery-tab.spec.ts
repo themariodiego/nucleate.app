@@ -9,6 +9,14 @@ const title = 'Winter welcome evening';
 const original = 'member-demo-alpha.member1';
 const when = (page: Page) => page.getByRole('main').locator('time');
 
+const changes = {
+  'same chapter': { name: 'Agnes Example', chapter: 'alpha' },
+  'Beta only': { name: 'Birk Sample', chapter: 'beta' },
+  'signed out': async (other: Page) => {
+    expect((await other.request.delete('/api/session', { headers: ownPage() })).status()).toBe(204);
+  },
+};
+
 for (const route of [events, detail]) {
   const list = route === events;
   const screen = list ? 'event list' : 'direct detail';
@@ -49,18 +57,7 @@ for (const route of [events, detail]) {
       await returnToMemberTab(page, {
         url,
         covered,
-        switchAccount:
-          account === 'same chapter'
-            ? { name: 'Agnes Example', chapter: 'alpha' }
-            : account === 'Beta only'
-              ? { name: 'Birk Sample', chapter: 'beta' }
-              : account === 'signed out'
-                ? async (other) => {
-                    expect(
-                      (await other.request.delete('/api/session', { headers: ownPage() })).status(),
-                    ).toBe(204);
-                  }
-                : undefined,
+        ...(account !== 'original' && { switchAccount: changes[account] }),
         afterRelease: async () => {
           await expect
             .poll(() => replies.at(-1)?.status())

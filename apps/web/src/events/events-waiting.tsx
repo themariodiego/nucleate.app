@@ -27,6 +27,25 @@ export function EventsWaiting() {
   );
 }
 
+export function EventMetadataWaiting() {
+  return (
+    <div className="grid gap-16">
+      <div>
+        {waitingLine(words.when)}
+        {waitingLine(words.upcoming, 'text-body')}
+        {waitingLine(words.where)}
+      </div>
+      {[words.where, words.audience].map((label) => (
+        <div key={label}>
+          {waitingLine(label)}
+          {waitingLine(words.details, 'text-body')}
+        </div>
+      ))}
+      {waitingLine(words.availability, 'py-4 text-body-sm')}
+    </div>
+  );
+}
+
 /** The detail card has its own title, description, four facts and three actions. */
 export function EventWaiting() {
   return (
@@ -36,20 +55,7 @@ export function EventWaiting() {
           {waitingLine(words.upcoming, 'text-title sm:text-title-lg')}
           {waitingLine(words.failed, 'leading-reading')}
         </div>
-        <div className="grid gap-16">
-          <div>
-            {waitingLine(words.when)}
-            {waitingLine(words.upcoming, 'text-body')}
-            {waitingLine(words.where)}
-          </div>
-          {[words.where, words.audience].map((label) => (
-            <div key={label}>
-              {waitingLine(label)}
-              {waitingLine(words.details, 'text-body')}
-            </div>
-          ))}
-          {waitingLine(words.availability, 'py-4 text-body-sm')}
-        </div>
+        <EventMetadataWaiting />
         <div className="grid justify-items-start gap-8">
           {waitingLine(words.notSignedUp)}
           <p className="invisible text-body-sm">{words.checked}</p>
