@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: b4b01e0090880691da6e4146bed5e1e9f39e16b6
+          ref: 977a6176f8095c097d86b23470f3875984106879
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,11 +62,11 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Related unit and Worker tests
-        run: pnpm test:related apps/web/src/api.ts apps/web/src/events/crew-access.ts apps/web/src/feed/feed-actions.tsx apps/web/src/feed/feed-card.tsx apps/web/src/home-screen.tsx apps/web/src/invitations/invitations-screen.tsx apps/web/src/invitations/invite-form.tsx apps/web/src/live.test.ts apps/web/src/live.ts apps/web/src/notifications/notifications-card.tsx apps/web/src/notifications/notifications-screen.tsx apps/web/src/notifications/use-recipient.ts apps/web/src/profile/first-sign-in-waiting.tsx apps/web/src/profile/profile-form.tsx apps/web/src/profile/profile-screens.tsx apps/web/src/tasks/task-actions.tsx apps/web/src/ui/verified-panel.tsx apps/worker/src/api/feed.ts apps/worker/src/api/invitations.ts apps/worker/src/api/profiles.test.ts apps/worker/src/api/profiles.ts apps/worker/src/api/tasks.test.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.test.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/chapter/wrap-upgrade.test.ts docs/tracker/board.json e2e/crew-membership-end.spec.ts e2e/event-notification-recipient.spec.ts e2e/home-crew-awards.spec.ts e2e/home-notification-address.spec.ts e2e/na-37.spec.ts e2e/notification-integration.spec.ts e2e/playbook-notification.spec.ts e2e/registration-private-fields.spec.ts packages/shared/src/index.ts packages/shared/src/tasks.ts scripts/check-builds.mjs
+        run: pnpm test:related apps/web/src/api.ts apps/web/src/events/crew-access.ts apps/web/src/feed/feed-actions.tsx apps/web/src/feed/feed-card.tsx apps/web/src/home-screen.tsx apps/web/src/invitations/invitations-screen.tsx apps/web/src/invitations/invite-form.tsx apps/web/src/live.test.ts apps/web/src/live.ts apps/web/src/notifications/notifications-card.tsx apps/web/src/notifications/notifications-screen.tsx apps/web/src/notifications/use-recipient.ts apps/web/src/profile/first-sign-in-waiting.tsx apps/web/src/profile/profile-form.tsx apps/web/src/profile/profile-screens.tsx apps/web/src/tasks/task-actions.tsx apps/web/src/ui/verified-panel.tsx apps/worker/src/api/feed.ts apps/worker/src/api/invitations.ts apps/worker/src/api/profiles.test.ts apps/worker/src/api/profiles.ts apps/worker/src/api/tasks.test.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.test.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/chapter/wrap-upgrade.test.ts docs/tracker/board.json e2e/crew-membership-end.spec.ts e2e/event-notification-recipient.spec.ts e2e/home-crew-awards.spec.ts e2e/home-notification-address.spec.ts e2e/na-21.spec.ts e2e/na-37.spec.ts e2e/notification-integration.spec.ts e2e/playbook-notification.spec.ts e2e/registration-private-fields.spec.ts packages/shared/src/index.ts packages/shared/src/tasks.ts scripts/check-builds.mjs
       - name: Story browser criteria
         run: pnpm e2e e2e/na-50.spec.ts
       - name: Focused correction cases
-        run: pnpm e2e --workers=1 e2e/home-notification-address.spec.ts e2e/registration-private-fields.spec.ts e2e/home-crew-awards.spec.ts e2e/crew-membership-end.spec.ts
+        run: pnpm e2e --workers=1 e2e/home-notification-address.spec.ts e2e/registration-private-fields.spec.ts e2e/home-crew-awards.spec.ts e2e/crew-membership-end.spec.ts e2e/event-notification-recipient.spec.ts e2e/na-21.spec.ts e2e/na-22.spec.ts e2e/na-37.spec.ts
       - name: Unit and worker tests
         run: pnpm test
   browser:
@@ -85,7 +85,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: b4b01e0090880691da6e4146bed5e1e9f39e16b6
+          ref: 977a6176f8095c097d86b23470f3875984106879
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -176,7 +176,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: b4b01e0090880691da6e4146bed5e1e9f39e16b6
+          ref: 977a6176f8095c097d86b23470f3875984106879
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
