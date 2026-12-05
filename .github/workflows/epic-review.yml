@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 0d08187be1bf840a2ae585aaf5b009c2a30feba7
+          ref: 2bc526e3570485f2ad0cdca8422ce28f4bab820c
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,7 +62,7 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Related unit and Worker tests
-        run: pnpm test:related apps/web/src/api.ts apps/web/src/app.tsx apps/web/src/events/crew-access.ts apps/web/src/events/crew-screen.tsx apps/web/src/events/proposal-form.tsx apps/web/src/events/proposal-index.tsx apps/web/src/events/scheduled-events.tsx apps/web/src/events/use-event.ts apps/web/src/events/use-planning-workspace.ts apps/web/src/home-screen.tsx apps/web/src/notifications/recipient-check.test.ts apps/web/src/notifications/recipient-check.ts apps/web/src/notifications/record-destination.tsx apps/web/src/notifications/use-recipient.ts apps/web/src/onboarding-card.tsx apps/web/src/people/awaiting-name.tsx apps/web/src/settings/use-settings.ts apps/web/src/shell/chapter-route.tsx apps/web/src/shell/chapter-shell.tsx apps/web/src/tab-member.test.ts apps/web/src/tab-member.ts apps/web/src/tasks/activity.tsx apps/web/src/tasks/board-screen.tsx apps/web/src/tasks/board-waiting.tsx apps/web/src/tasks/task-data.ts apps/web/src/tasks/task-screen.tsx apps/web/src/ui/member-focus.ts apps/web/src/ui/verified-panel.tsx apps/web/src/use-tab-member.ts apps/worker/src/api/tasks.test.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts docs/ARCHITECTURE.md docs/tracker/board.json e2e/chapter-resource-return.spec.ts
+        run: pnpm test:related apps/web/src/api.ts apps/web/src/app.tsx apps/web/src/events/crew-access.ts apps/web/src/events/crew-screen.tsx apps/web/src/events/event-calendar.tsx apps/web/src/events/proposal-form.tsx apps/web/src/events/proposal-index.tsx apps/web/src/events/proposal-sign-in.tsx apps/web/src/events/scheduled-events.tsx apps/web/src/events/use-event.ts apps/web/src/events/use-planning-workspace.ts apps/web/src/home-screen.tsx apps/web/src/notifications/recipient-check.test.ts apps/web/src/notifications/recipient-check.ts apps/web/src/notifications/record-destination.tsx apps/web/src/notifications/use-recipient.ts apps/web/src/onboarding-card.tsx apps/web/src/people/awaiting-name.tsx apps/web/src/playbooks/guide-suggestions.tsx apps/web/src/playbooks/playbook-screens.tsx apps/web/src/settings/use-settings.ts apps/web/src/shell/chapter-route.tsx apps/web/src/shell/chapter-shell.tsx apps/web/src/tab-member.test.ts apps/web/src/tab-member.ts apps/web/src/tasks/activity.tsx apps/web/src/tasks/board-screen.tsx apps/web/src/tasks/board-waiting.tsx apps/web/src/tasks/task-data.ts apps/web/src/tasks/task-screen.tsx apps/web/src/ui/member-focus.ts apps/web/src/ui/verified-panel.tsx apps/web/src/use-tab-member.ts apps/worker/src/api/api.ts apps/worker/src/api/playbooks.ts apps/worker/src/api/tasks.test.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts docs/ARCHITECTURE.md docs/tracker/board.json e2e/chapter-resource-return.spec.ts
       - name: Story browser criteria
         run: pnpm e2e e2e/na-50.spec.ts
       - name: Focused correction cases
@@ -97,7 +97,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 0d08187be1bf840a2ae585aaf5b009c2a30feba7
+          ref: 2bc526e3570485f2ad0cdca8422ce28f4bab820c
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -188,7 +188,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 0d08187be1bf840a2ae585aaf5b009c2a30feba7
+          ref: 2bc526e3570485f2ad0cdca8422ce28f4bab820c
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
