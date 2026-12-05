@@ -144,7 +144,7 @@ for (const [from, storage] of [
         if (storage === 'legacy') {
           await page.evaluate(() => {
             // An existing bell entry from before the resolved subject was saved in history.
-            const previous = { ...history.state };
+            const previous = { ...(history.state as Record<string, unknown>) };
             delete previous.notificationTarget;
             history.replaceState(previous, '');
           });
@@ -154,7 +154,9 @@ for (const [from, storage] of [
         if (updated) await expect(group).toContainText('1 cheer and 1 comment');
         else await expect(group).toHaveCount(0);
         if (storage === 'cleared' || storage === 'legacy')
-          await page.evaluate(() => sessionStorage.clear());
+          await page.evaluate(() => {
+            sessionStorage.clear();
+          });
         await page.goForward();
         await expect(profile).toBeVisible();
         await expect(bell).toHaveAccessibleName(`Notifications, ${updated ? 1 : 0} unread`);
