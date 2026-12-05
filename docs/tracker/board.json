@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T10:07",
-      "updates": 17,
+      "updated": "2026-12-05T13:43",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6890,6 +6890,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 81d430b"
+        },
+        {
+          "at": "2026-12-05T13:43",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-05T13:43",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Review story/na-45 against 81d430b. The returned R1 correction ends at 774bdcb.\n\nLeaving the Events list or direct detail covers the titles, dates, description, venue, audience and available places. The shared tab guard restores them after a chapter read confirms the member who opened the route. A returning member keeps their focused event link, heading, signup, calendar, crew or All events control. If they move the keyboard during verification, it stays where they put it. The Event crew link retains its tab stop while its destination is unavailable. It accepts a keyboard press or native new-tab open after verification.\n\nThe list returns its viewer ID. List, detail and calendar requests send the opening member’s ID to the existing session middleware and the chapter transaction. Replies from those reads leave the browser’s session cookie alone. A current calendar 401 covers the event and leaves sign-in beside the action. I chose to discard a calendar download that outlives its initiating visit. After verification the returning member can press Add to calendar again.\n\nTest-first evidence. On 2199495, 11 browser checks failed and the temporary calendar retry passed. The retained title survived departure and an expired calendar response. The list did not issue a foreground read. Before the Worker change, the list response omitted its viewer ID. Preflight typechecking and lint caught test-only issues with an optional fixture field and the type of its cookie header.\n\nRound 1 on 66856ae passed all seven checks with 643 related tests, 27 story and correction cases, 1,238 unit and Worker tests, 860 full browser cases and 220 chapter isolation checks. All 15 cold mobile loads met both budgets. Its three private films passed. An additional keyboard check found that covering the crew link removed its tab stop. The regression failed on that revision. The fix preserves the tab stop while the href is absent. The first native-open test watched for a popup event on the originating page. Chromium opened an independent browsing-context page. The test now observes the same native-tab behavior used elsewhere in the suite. All 72 focused desktop and phone cases passed, including intentional focus movement and disabled gestures.\n\nRound 2 on 774bdcb passed all seven checks. Types and lint passed, followed by 643 related tests, 35 story and privacy cases, and all 1,238 unit and Worker tests. The unsharded browser suite matched its inventory exactly, with 584 desktop and 284 phone cases in 1.3 hours. It reported zero skipped, flaky or unexpected cases. The final backlog, migration replay, schema, production/preview and bundle checks passed, including all 220 isolation cases. The compressed shell measured 176.6/180 KB, scheduled Events 4.0/60 KB and crew 8.7/60 KB.\n\nThe compiled local HTTP/2 preview served a fresh synthetic Alpha event to five cold mobile Lighthouse profiles per route. Median LCP was 1.108 s for the list, 1.104 s for detail and 1.932 s for crew. All 15 samples were below 2 s and every CLS was zero.\n\nAll three criterion films passed. At 390 px, the films show the event order, the Tokyo time, room, audience and capacity, and the downloaded calendar event imported at the expected UTC time and venue. Twelve additional private screenshots show list and detail before departure, during return verification and after Beta-only access denial at 390 px and 1440 px. Desktop coverage exercises a native middle-click open. The phone check follows the verified link destination in a new page.\n\nChanged the scheduled Events UI, event hook, calendar action, loading state and client API. The Worker changes are in the Events API and chapter read, with the viewer ID in the shared Events schema. Browser coverage is in e2e/event-discovery-tab.spec.ts and e2e/event-calendar.spec.ts, with Worker coverage in apps/worker/src/api/events.test.ts. Updated the Events sections in ARCHITECTURE and DESIGN. Private logs, images and films for both rounds are under /workspace/nucleate-epic6/na45-gate-receipts/.\n\nThe owner can focus an Alpha event, open a separate tab and choose a Beta-only demo account, then return. Signing in again as the original member and reloading makes the original event and its calendar available. Live calendar imports into Google Calendar, Outlook and Apple Calendar remain a manual owner check. Independent review and QA follow."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
