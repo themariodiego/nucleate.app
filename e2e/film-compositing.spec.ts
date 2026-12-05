@@ -13,19 +13,10 @@ const exec = promisify(execFile);
 // SSIM tolerates the small luminance differences introduced by video compression.
 async function similarity(movie: string, second: number, reference: string) {
   const { stderr } = await exec('ffmpeg', [
-    '-ss',
-    String(second),
-    '-i',
-    movie,
-    '-i',
-    reference,
+    ...['-ss', String(second), '-i', movie, '-i', reference],
     '-lavfi',
     '[0:v]format=gray[film];[1:v]format=gray[still];[film][still]ssim',
-    '-frames:v',
-    '1',
-    '-f',
-    'null',
-    '-',
+    ...['-frames:v', '1', '-f', 'null', '-'],
   ]);
   const score = /All:([\d.]+)/.exec(stderr);
   if (!score) throw new Error('FFmpeg could not compare the encoded frame with its reference.');
@@ -48,6 +39,8 @@ test('A high-density phone film preserves the full title and the measured captio
   const film = await Film.start(page, info.outputPath('phone'));
   film.say(caption, 'bottom');
   const strip = await film.strip(title);
+  // Keep several frames of the caption after the title card for the comparison below.
+  await page.waitForTimeout(400);
   const output = info.outputPath('phone-film');
   await film.cut({ story, criterion: title }, output);
 

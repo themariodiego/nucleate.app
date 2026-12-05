@@ -389,7 +389,7 @@ export class Film {
   async strip(unsaid: string): Promise<Rows> {
     if (this.#strip?.said === this.said) return this.#strip.rows;
     const { words, edge } = this.#cues.at(-1) ?? { words: unsaid, edge: 'top' as const };
-    const easel = await this.#browser().newPage({ viewport: frame });
+    const easel = await this.#framePage();
     await easel.setContent(captionStrip(words, edge));
     const box = await easel.locator('p').boundingBox();
     await easel.context().close();
@@ -477,7 +477,7 @@ export class Film {
    * its own.
    */
   async #easel() {
-    const easel = await this.#browser().newPage({ viewport: frame });
+    const easel = await this.#framePage();
     const still = async (name: string, html: string) => {
       await easel.setContent(html);
       await easel.screenshot({ path: join(this.#folder, `${name}.png`), omitBackground: true });
@@ -486,12 +486,12 @@ export class Film {
     return Object.assign(still, { done: () => easel.context().close() });
   }
 
-  /** The browser the test runs in, which also draws what a film adds: on pages of its own, never on the test's. */
-  #browser() {
+  /** Measure and draw overlays at one CSS pixel per film pixel, even when filming a phone. */
+  #framePage() {
     const browser = this.#page.context().browser();
     if (!browser)
       throw new Error('A film is cut in the browser the test ran in, and that browser is gone.');
-    return browser;
+    return browser.newPage({ viewport: frame, deviceScaleFactor: 1, isMobile: false });
   }
 }
 
