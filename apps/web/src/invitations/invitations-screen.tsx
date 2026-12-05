@@ -127,7 +127,9 @@ function Invitations({
     if (!__LOCAL_OR_PREVIEW__ || refusalOf(error) !== 'signed-out') return false;
     api.session().then(
       () => {
-        void ticket?.resume(() => setClosed((times) => times + 1));
+        void ticket?.resume(() => {
+          setClosed((times) => times + 1);
+        });
       },
       (unanswered: unknown) => {
         if (refusalOf(unanswered) === 'signed-out') location.replace('/');

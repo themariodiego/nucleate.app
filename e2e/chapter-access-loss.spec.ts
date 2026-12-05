@@ -94,7 +94,9 @@ for (const view of ['event', 'crew'] as const) {
             );
           }
         }
-        close() {}
+        close() {
+          // There is no underlying transport to release.
+        }
       }
       window.WebSocket = new Proxy(Native, {
         construct(target, args: ConstructorParameters<typeof WebSocket>) {

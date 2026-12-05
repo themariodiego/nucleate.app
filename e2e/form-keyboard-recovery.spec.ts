@@ -14,7 +14,7 @@ for (const screen of ['welcome', 'profile', 'invitations'] as const) {
     const email = 'guest.' + chapter.slug + '@nucleate.test';
     if (screen !== 'profile') {
       const people = Array.from({ length: screen === 'welcome' ? 1 : 10 }, (_, i) => ({
-        email: i ? i + email : email,
+        email: i ? String(i) + email : email,
         role: 'member',
       }));
       await chapter.send('POST', chapter.at + '/invitations', { people }, 201);
@@ -35,7 +35,9 @@ for (const screen of ['welcome', 'profile', 'invitations'] as const) {
     await field.focus();
     if (screen !== 'invitations') {
       await field.fill('Working with volunteers');
-      await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(2, 9, 'backward'));
+      await field.evaluate((el: HTMLInputElement) => {
+        el.setSelectionRange(2, 9, 'backward');
+      });
     }
     const before = await field.evaluate((el) => {
       el.scrollIntoView({ block: 'center' });

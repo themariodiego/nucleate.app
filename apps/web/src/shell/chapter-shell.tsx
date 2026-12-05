@@ -124,7 +124,15 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           <Notice
             title={text.notifications.recipientChanged}
             takesKeyboard
-            action={<Button onClick={() => location.reload()}>{text.notifications.reload}</Button>}
+            action={
+              <Button
+                onClick={() => {
+                  location.reload();
+                }}
+              >
+                {text.notifications.reload}
+              </Button>
+            }
           />
         </Card>
       </Page>

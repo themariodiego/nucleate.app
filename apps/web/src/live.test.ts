@@ -144,7 +144,8 @@ it('asks whether it may still open the chapter after five refused opens, and sto
 });
 
 it('goes on trying at the longest wait while the chapter does not say it may not: a network that is down ends nothing', async () => {
-  live();
+  const revoked = vi.fn();
+  live(revoked);
   // Open once, then the network goes: the first try after it is lost is three seconds later.
   latest()?.opens();
   latest()?.lost();
@@ -161,6 +162,7 @@ it('goes on trying at the longest wait while the chapter does not say it may not
   latest()?.lost();
   await vi.advanceTimersByTimeAsync(liveTiming.firstWait);
   expect(tries()).toBe(2 * liveTiming.refusalsAllowed + 2);
+  expect(revoked).not.toHaveBeenCalled();
 });
 
 it('opens nothing more once the screen stopped it while the chapter was being asked', async () => {
