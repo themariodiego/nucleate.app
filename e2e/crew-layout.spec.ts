@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
+import { holdAnswers } from './support/keyboard';
 import { holdMemberResponse } from './support/member-tab';
 import { proposalListSchema } from '@nucleate/shared';
 
@@ -29,6 +30,33 @@ test('a cold crew visit loads its code during the chapter check and then opens t
   }
   await expect(checklist).toBeVisible();
   expect(crewRequested).toBe(true);
+});
+
+test('the event crew link opens a delayed screen module without a rendering error', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/events/alpha-poster');
+  const link = page.getByRole('link', { name: 'Event crew' });
+  await expect(link).toBeVisible();
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => {
+    errors.push(error.message);
+  });
+  const code = await holdAnswers(page, '**/src/events/crew-screen.tsx*');
+  try {
+    await link.press('Enter');
+    await code.requested;
+    await expect(page.getByRole('heading', { name: 'Event crew' })).toBeVisible();
+  } finally {
+    code.answer(true);
+  }
+  await expect(page.getByText('Event setup checklist', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test('crew names and event links fit narrow rows, give small titles a full target and show a way out of a missing event @phone', async ({
