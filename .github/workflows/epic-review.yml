@@ -26,7 +26,7 @@ jobs:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
           fetch-depth: 2
-          ref: c5d15d546973a313f0adba2e5013215a2750a28d
+          ref: ec19135e3f81e8159f7a60b1728b10ffee5afe6f
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -64,7 +64,7 @@ jobs:
         run: pnpm lint
       - name: Related unit and Worker tests
         run: |
-          pnpm test:related apps/web/src/app.tsx apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/notifications-screen.tsx e2e/notification-destination.spec.ts docs/ARCHITECTURE.md --reporter=json --outputFile="$RUNNER_TEMP/related.json" > "$RUNNER_TEMP/related.log" 2>&1
+          pnpm test:related apps/web/src/app.tsx apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/notifications-screen.tsx e2e/notification-destination.spec.ts e2e/playbook-notification.spec.ts docs/ARCHITECTURE.md --reporter=json --outputFile="$RUNNER_TEMP/related.json" > "$RUNNER_TEMP/related.log" 2>&1
           node -p "JSON.stringify({related:require(process.env.RUNNER_TEMP+'/related.json').numPassedTests})"
       - name: Story browser criteria
         run: |
@@ -104,7 +104,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: c5d15d546973a313f0adba2e5013215a2750a28d
+          ref: ec19135e3f81e8159f7a60b1728b10ffee5afe6f
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -195,7 +195,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: c5d15d546973a313f0adba2e5013215a2750a28d
+          ref: ec19135e3f81e8159f7a60b1728b10ffee5afe6f
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
