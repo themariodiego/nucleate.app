@@ -4,7 +4,11 @@ export interface MemberAnswer<T> {
   memberId: string;
   data: T;
 }
-export type ReadMember<T> = (chapter: string, expectedMember: string) => Promise<MemberAnswer<T>>;
+export type ReadMember<T> = (
+  chapter: string,
+  expectedMember: string,
+  current: () => boolean,
+) => Promise<MemberAnswer<T>>;
 type State<T> =
   | { kind: 'checking' }
   | { kind: 'changed' }
@@ -17,11 +21,18 @@ export function createTabMember<T>(
   member: string,
   read: ReadMember<T>,
   beforeCover?: () => void,
+  onRefusal?: (error: unknown) => boolean,
 ) {
   let state: State<T> = { kind: 'checking' };
   let foreground = false;
   let visit = 0;
   let owner = 0;
+  let sameVisit = visitWitness();
+
+  function visitWitness(): () => boolean {
+    const current = () => foreground && current === sameVisit;
+    return current;
+  }
   const listeners = new Set<() => void>();
   const waiting = new Set<() => void>();
 
@@ -38,30 +49,41 @@ export function createTabMember<T>(
       return true;
     }
     owner++;
+    sameVisit = visitWitness();
     publish({ kind: 'changed' });
     return false;
   }
-  async function verify(at: number) {
+  function deny(error: unknown) {
+    visit++;
+    // A definitive refusal retires the member’s in-flight writes as well as earlier reads.
+    const changed = memberChanged(error);
+    if (changed || refusalOf(error) !== 'failed') {
+      owner++;
+      sameVisit = visitWitness();
+    }
+    publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
+  }
+  async function verify(at: number, current: () => boolean) {
     try {
-      const answer = await read(chapter, member);
+      const answer = await read(chapter, member, current);
       if (at === visit) accept(answer);
     } catch (error) {
-      if (at !== visit) return;
-      const changed = memberChanged(error);
-      // An unavailable check keeps receipts covered until Retry. A definitive refusal
-      // ends their ownership here, even if the original member signs in again later.
-      if (changed || refusalOf(error) !== 'failed') owner++;
-      publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
+      if (at === visit && !onRefusal?.(error)) deny(error);
     }
   }
-  function check() {
+  function start(current = sameVisit) {
     if (!foreground) return;
     const at = ++visit;
     publish({ kind: 'checking' });
-    void verify(at);
+    void verify(at, current);
+  }
+  function check() {
+    sameVisit = visitWitness();
+    start();
   }
   function leave() {
     foreground = false;
+    sameVisit = visitWitness();
     visit++;
     publish({ kind: 'checking' });
   }
@@ -102,6 +124,7 @@ export function createTabMember<T>(
   }
   return {
     snapshot: () => state,
+    currentVisit: () => sameVisit,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
@@ -109,13 +132,24 @@ export function createTabMember<T>(
       };
     },
     check,
+    // A write refusal needs a fresh bound read, even when this visit has a cached receipt.
+    // Keep the issuing visit alive so it can deliver its local feedback once verified.
+    recheck() {
+      const current = sameVisit;
+      start(() => current());
+    },
+    deny,
     ticket,
     enter() {
       foreground = true;
-      check();
+      start();
     },
     leave,
     stop() {
+      // Immediate effect replay on this guard still belongs to the same physical visit.
+      queueMicrotask(() => {
+        if (!foreground) sameVisit = visitWitness();
+      });
       // The old route's completions and waiters must never act on the next route.
       foreground = false;
       visit++;

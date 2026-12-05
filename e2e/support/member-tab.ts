@@ -1,6 +1,8 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
-type HoldOptions = { beforeCommit?: boolean; status?: number } | { refuseBeforeCommit: number };
+type HoldOptions =
+  | { beforeCommit?: boolean; status?: number; beforeFirstFetch?: () => Promise<void> }
+  | { refuseBeforeCommit: number };
 
 /** A status overrides the reply to a real commit. A pre-commit refusal never sends the write. */
 export async function holdMemberResponse(
@@ -22,6 +24,7 @@ export async function holdMemberResponse(
     done = resolve;
   });
   let holding = true;
+  let prepared: Promise<void> | undefined;
   const pending = new Set<Promise<void>>();
   const deliver = async (route: Route) => {
     if ('refuseBeforeCommit' in options) {
@@ -29,6 +32,12 @@ export async function holdMemberResponse(
       await gate;
       await route.fulfill({ status: options.refuseBeforeCommit });
     } else {
+      // The gesture already issued this request. A test can now end the real session
+      // without an unrelated live read removing the control before the gesture.
+      if (options.beforeFirstFetch) {
+        prepared ??= options.beforeFirstFetch();
+        await prepared;
+      }
       const response = options.beforeCommit ? undefined : await route.fetch();
       arrived(response?.status());
       await gate;

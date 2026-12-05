@@ -13,7 +13,7 @@ import {
   xpInOrderSchema,
 } from '@nucleate/shared';
 import { historyShown } from '@nucleate/shared/settings-history';
-import { desc, eq, sql } from 'drizzle-orm';
+import { desc, eq, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { auditLog, members, settings, tasks, type AuditDetail } from './schema';
 
@@ -101,6 +101,7 @@ function toldEntry(
   const { id, by, at, detail } = entry;
   const told = { id, by, at: at.toISOString() };
   if ('setting' in detail) return { ...told, ...detail };
+  if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
   return { ...told, kind: 'comment-deleted', author: nameOf(tx, detail.authorId), task };
 }
@@ -121,6 +122,7 @@ export function settingsWithHistory(tx: Transaction, startedAs: string): Chapter
     .select({ id, by: members.name, at: createdAt, kind, detail })
     .from(auditLog)
     .innerJoin(members, eq(members.id, auditLog.memberId))
+    .where(ne(kind, 'membership-removed'))
     .orderBy(newestFirst)
     .limit(historyShown + 1)
     .all();

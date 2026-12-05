@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T08:57",
-      "updates": 35,
+      "updated": "2026-12-05T03:50",
+      "updates": 77,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7967,6 +7967,324 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "Owner approved Q90 on 4 December. The NA-50 correction may continue beyond the review-return limit. Preserve the original member’s editable notification destination while covered, expose it only after verifying that member, verify replacement-account privacy, and link an expired notification to the inbox. NA-47 is already in its build stage. Fresh independent review, QA publication for both stories and a new whole-epic gate follow. Decision A49 in docs/handoff/questions.md."
+        },
+        {
+          "at": "2026-12-04T13:52",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 74e68e4. The owner approved Q90. This pass preserves editable notification destinations across recipient verification and provides inbox recovery for an expired notice."
+        },
+        {
+          "at": "2026-12-04T15:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T15:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90 correction under owner decision A49. Started from 74e68e4 with accepted NA-47. Frozen story revision bccdaf4f09a341be9b4ba88f6da278268c2ce8cb.\n\nOpen a task reminder from Home, edit the hand-in note and evidence, or select part of a comment. A verified return to the same member restores the editor, keyboard selection and caret for continued typing. The event reminder likewise restores Cancel signup. If the user focused the bell deliberately, that choice wins. Confirmation is scoped to the chapter, original recipient, history entry, individual notice and destination. The record leaves the live document while identity is being checked. A temporary error offers Retry. Replacement, sign-out and membership denial release the old form. A missing item shows the expired/unavailable explanation and Open Notifications after a separate, recipient-bound chapter read succeeds.\n\nChanges are in notifications/open-notification.tsx, notifications/record-destination.tsx, text/notification-entry.ts and docs/ARCHITECTURE.md. Browser coverage is in notification-destination, notification-visit, event-notification-recipient and playbook-notification. The existing guard for the Worker budget/time-zone transaction passed its new settings.test.ts regression. Missing/invalid or replaced actors receive 400 or 412, retain their settings and history, and produce no time-zone notification.\n\nFocused run 47348873828 reproduced four failures before implementation. Run 47349621006 passed all 16 phone and desktop cases. A separate focused check covers a temporary failure during the missing item's membership check and its successful retry.\nRound 1 at 53062fa, run 47350265685. Typecheck, lint, 588 related tests, 6 story cases and 1,231 unit/Worker tests passed. The full browser run passed 721/722. The final repository check was gated. The desktop native middle-click opened a 200 document but one-shot interception ended during popup module loading. The trace shows an empty React root and no notification/member read. The original archive and trace from artifact 15851302604 remain under look/na-50-films/factory-53062fa. The test now keeps its interceptor through module loading and switches the account only once. The middle-click, recipient check, receipt, count and recovery assertions remain intact. The focused desktop run and four clean desktop/phone repeats passed.\nRound 2 at bccdaf4, run 47355663770. All seven passed in order. Typecheck and lint passed, 588 related tests passed, all 6 story cases passed and all 1,231 unit/Worker tests passed. The full inventory matched 722 distinct browser cases across four shards (181, 182, 180, 179), with 510 desktop and 212 phone and zero skipped, flaky or unexpected. The final repository check passed, including 220 isolation tests. Plain gzip shell and largest route were 179,783 and 9,834 bytes. Preview measured 182,546 and 8,863 against limits of 184,320 and 61,440. A real headed Chromium tab switch also kept the form out of the document during verification, restored the backward selection and accepted further typing.\n\nThe private builder recording ran after all seven checks on the same revision, run 47362310653, artifact 15856356036. All three unchanged AC films passed. The 390-wide frames show the saved check-in, the count and both lessons, and the single 15 XP award with the published feed entry. Inspected the destination, guarded checks, recovery, account replacement and expired link at 390 and 1440. Receipts are in look/na-50-films/factory-bccdaf4. Alpha and Beta were reseeded on localhost:5250. A49 resolved the only owner question. Independent review can exercise both a returning member and a replacement account from the Home reminder."
+        },
+        {
+          "at": "2026-12-04T15:33",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Q90 correction continues under the owner’s approval. Require current-visit member verification for an inherited expired-notice result. Reconcile a pending Cancel signup across a Home-notification tab return, including a lost reply. Retain an already-claimed task’s hand-in note and evidence through a task-list reload failure and retry. The focused follow-ups are to withhold previously fetched activity until refreshed and dismiss the former member’s Task claimed confirmation on replacement. Record the regression tests and seek independent review again. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T15:34",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from cfcb6cf. Continuing the five Q90 independent review corrections under A49."
+        },
+        {
+          "at": "2026-12-04T17:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T17:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90 / A49 return from cfcb6cf, frozen at cee6dc11bf4f8ea828268d5cf5949fba1405e760. The holder’s hand-in note and links survive a list retry. Withdrawn comments stay hidden during refresh and the departing claimant’s toast closes. A new visit verifies the recipient before announcing expiry. A pending event cancellation reconciles the member’s actual signup after a refused, lost or delayed reply.\n\nA real 401 uncovered a late session reply that could clear a fresh login. Member-bound responses preserve the successor’s cookie, while expired sessions are purged and ordinary renewal refreshes both the directory and cookie. The native test changes the synthetic account immediately before the popup’s genuine membership fetch and selects/verifies both tabs. Middle-click, touch, keyboard, unread and receipt checks pass. No additional owner decision arose.\n\n- All seven checks passed. Typecheck, lint, 611 related, six AC project cases, 1,234 full unit/Worker, 738 unique browser cases (518 desktop, 220 phone) and 220 isolation cases. Reconciled shards 185/190/188/175. Normal/preview shells 176.0/178.7 KiB of 180 and largest routes 9.85/8.66 KiB of 60. [Frozen factory and 18 two-width walkthroughs](https://github.com/themariodiego/nucleate.app/actions/runs/47381531104)\n- First factory 47369117771 passed 736/738. The next factory was superseded after the archived second-popup module stall. Eight repeated native/touch checks plus trusted tab focus and genuine expired/renewable responses passed. [Targeted verification](https://github.com/themariodiego/nucleate.app/actions/runs/47381327984)\n- Inspected 390/1440 recovery and editor captures and all three private AC films. Confirmed persisted check-in, attendance/lessons, and 15 XP plus the published feed link. All six video hashes matched. Originals artifact 15869033620 and verified bookmark artifact 15870001027. [Private recording](https://github.com/themariodiego/nucleate.app/actions/runs/47388931767)\n\nChanged web API, notification entry/open/destination, task activity/form/screen and toast, Worker session middleware and API regressions, four browser specs, shared member-tab helper and architecture notes. Exact files, original failed traces and readable evidence receipts are in the story diff and local look/na-50-films/factory-cee6dc1/. Local Alpha and Beta are reseeded on port 5250."
+        },
+        {
+          "at": "2026-12-04T17:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent review of 833bcd5 under approved Q90. Must fix: withdraw and suppress existing and late assignment-name confirmations as soon as their record is covered, including pending verification. Must fix: retain the unsent hand-in leave guard through a failed list refresh so navigating away offers Stay and retry restores both fields. Also preserve a surviving inline comment edit’s selection through the verified refresh and honor focus the member moves elsewhere. Review and evidence links are in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T17:49",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from ac9637d. Addressing the independent return on named task feedback, the retained hand-in leave guard, and inline comment editing under A49."
+        },
+        {
+          "at": "2026-12-04T19:10",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T19:10",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90/A49 builder handoff from ac9637dc on frozen a01d05f3819ad23b930c73975d89cbe5d10b039a. Named assignment feedback closes when the task is covered and late actions stay silent through checks, retry, denial and a verified return. The retained hand-in draft owns the leave warning for both its note and evidence. Verified surviving inline edits recover their backward selection and continued typing, respect deliberate Notifications focus, and withhold withdrawn rows or a replaced member’s draft.\n\nRed 47391399434 reproduced seven failures (original artifact 15870169129). Focused green 47393742140 passed 18/18. Three factory rounds: 47394497041 stopped on two test lint expressions. 47395445028 exposed a native popup bootstrap race in both the repeat and full suite (original artifacts 15871793620 and 15877113268). The genuine middle click hit its stable anchor and fetched the document before Playwright announced the tab. The corrected fixture releases the account read from the live opener. Eight native repetitions passed, with trusted tab return and crossed expired/renewable session responses.\n\nAll seven factory stages passed in 47396943152. Related 600, story 6, full unit/Worker 1,234, isolation 220. All 754 unique browser cases passed (526 desktop, 228 phone; shards 194/184/193/183). Backlog, migrations and builds passed. Plain/preview gzip shell bytes 180296/183025; largest lazy routes 10190/8870. Inspected real 390×844 and 1440×900 task walkthroughs and seeded direct views in artifact 15877517856. Private recording 47404659001 passed the existing three criteria. Original artifact 15879841379 contains all six verified source hashes; artifact 15879422054 includes inspected frames and the independently recollected inventory. Check-in persisted, the owner’s attendance and lessons were recorded, and the feed opened the wrap-up with a single crew award."
+        },
+        {
+          "at": "2026-12-04T20:47",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent review of 495bbbd. Retain the original member’s open inline edit in memory, including empty and storage-unavailable drafts, across fresh activity. Preserve logical keyboard selection through consecutive covers and honor deliberate focus elsewhere. Protect a dirty hand-in while its outer recipient check is pending or temporarily fails. Guard the edit against a late save clearing newer wording and bind the destination comment write to the original member. Only restore content after the same recipient and current row are verified. The findings and frozen visual checks are in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T22:18",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 825a856. This correction uses the In Progress return at 825a856b85691ca9c86a8c2025f97906a98a3d2f as its independent review base."
+        },
+        {
+          "at": "2026-12-04T22:18",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T22:18",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90/A49 builder handoff for independent review. The review base is 825a856 and the verified implementation is 3fec1ee5cf3e0cdde9dc7f82ccddce1ed6440834.\n\nThe task keeps the original member’s open comment in memory, including an empty edit and a browser that refuses storage. Fresh activity withholds old rows and retires an edit when its row has been withdrawn. Consecutive checks preserve the original backward selection and continued typing. Moving focus to Notifications keeps it there. A successful late reply clears only the submitted draft revision.\n\nThe hand-in owner keeps its native leave sheet outside the covered record. Stay and Leave work during the pending check and retry. A confirmed replacement retires the draft, dialog and pending navigation. The original member’s selected text is restored after Stay. Task comment creation, editing and deletion each carry the original member in the browser request, checked against the actor inside the Worker transaction. Existing clients without the precondition retain their API behavior.\n\nImplementation files are apps/web/src/notifications/record-destination.tsx, tasks/activity.tsx, tasks/hand-in-draft.tsx, tasks/submit-form.tsx, tasks/task-screen.tsx, ui/leave-guard.tsx, ui/member-focus.ts, use-comment-draft.ts and api.ts under apps/web/src, together with apps/worker/src/api/tasks.ts and apps/worker/src/chapter/chapter-store.ts. Regression coverage is in e2e/notification-destination.spec.ts and apps/worker/src/api/comments.test.ts.\n\nOn the unchanged app, 47427923364 showed eight browser failures and a missing Worker precondition. The focused 47429980415 browser results passed 18/18. Its remaining lint finding was corrected in the frozen implementation. The recovery test recognizes a replacement already confirmed by the shell while the record check is still held. Frozen browser run 47432055503 verified the original member on all three real comment requests at both widths.\n\nAll seven factory stages passed in https://github.com/themariodiego/nucleate.app/actions/runs/47430767911. Typecheck and lint passed, with 614 related tests, 6 story cases, 1,235 full unit and Worker tests and 772 unique full browser cases, 535 desktop and 237 phone. There were zero skipped, flaky or unexpected results. Backlog, migrations, 220 isolation cases and both bundle budgets passed. Plain and preview shell gzip sizes were 180,468 and 183,188 bytes. The independent native job initially timed out before Chromium exposed its debugging endpoint. The diagnostic run 47431408561 and the targeted rerun passed on the same frozen source. Both a real second tab and the browser toolbar preserved the modal backdrop, background hit testing, original selection and replacement typing at 390 and 1440 pixels.\n\nInspected the phone and desktop private screenshots in 47431012906, artifact 15891799134. The original member’s hand-in returns after verification, and the selected word is replaced in the surviving comment. Private recording https://github.com/themariodiego/nucleate.app/actions/runs/47436116481 passed all three criteria. Verified six original film hashes in artifact 15895452943 and inspected phone-sized frames in artifact 15895458081. The reopened check-in shows the confirmed attendee, the wrap-up records 12 attendees and both lessons, and the feed link opens the report with one 15 XP award for two crew roles."
+        },
+        {
+          "at": "2026-12-04T22:34",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent review of e35364b. Keep the original inline editor’s pending save through row remount; newer input must save after the first request settles without an older write overwriting it. Route a current recipient-bound HTTP 412 directly to account-change recovery and remove private fields without waiting for a focus event; a late retired visit must not dismiss a new verified view, and a missing comment must still get missing-record handling. Bind the retained hand-in note and links to their original member at submission and at the store. Restore a surviving inline edit’s focused Save or Cancel control on verified return and respect deliberate focus elsewhere. Test these cases with synthetic demo accounts. Findings, screenshots and the three accepted test mappings are in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T22:38",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 9dcc354."
+        },
+        {
+          "at": "2026-12-04T23:41",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T23:41",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90/A49 builder handoff from 9dcc354. The verified product is 9b73c5149d62cab47a688c91dc42bbb53cace01e.\n\nThe task keeps an inline edit’s pending save with the original member and comment through a verified row remount. The writer can keep typing while the earlier request settles and then save the newer wording. An earlier saved revision is identified when newer text is still on screen. An empty edit returns focus to the field with its inline validation message.\n\nA current member-bound 412 immediately covers the task and opens changed-account recovery. A current 401 opens signed-out recovery. A retired visit cannot dismiss the freshly verified record. Missing comments retain their ordinary missing-record handling. The original member is sent with a hand-in and checked inside the store transaction. The direct holder route still works, including existing callers which omit the optional precondition. A seeded browser test observed a real 412 from the Worker and the resulting removal of the private editor, note and links.\n\nA verified row restores its actual Save or Cancel button, or leaves the keyboard on Notifications when the member moved there. The shared native Sheet uses its established z-20 layer for the mobile leave dialog. Both full-document WCAG checks passed. The owner can still choose Stay during recovery. The private captures show the intact modal, original hand-in fields, saved selection and fresh recovery card at 390 and 1440 pixels. [Builder screenshots](https://github.com/themariodiego/nucleate.app/actions/runs/47442622385/artifacts/15901168182)\n\nThe test-first browser run 47440303248 had 16 failures in 22 cases on the unchanged application. The initial Worker command used the wrong config root. Run 47440920148 used the repository’s Worker project and demonstrated the original mismatched submission returned 200. After correction, run 47441124935 passed the focused Worker case, 26 browser cases and two live add/edit/delete request checks. Run 47441544209 confirmed the original mobile axe failure. The first factory stopped at lint on an unbound callback. The final callback passes the rule.\n\nAll seven factory stages passed. Typecheck, lint, 617 related tests, six story browser cases and 1,236 full unit/Worker tests passed. The full browser inventory matched 796 unique cases, 547 desktop and 249 phone, across shards of 208, 224, 175 and 189. Zero skipped, flaky or unexpected. Backlog, migrations, 220 isolation tests and both production budgets passed. Plain/preview shell gzip bytes were 180,699/183,388 and largest lazy routes were 9,777/8,862 bytes. The headed browser verified all eight original-button/deliberate-bell tab returns and four native modal tab/toolbar checks. Ten two-width walkthrough cases passed. [Complete factory](https://github.com/themariodiego/nucleate.app/actions/runs/47442622385)\n\nWeb changes under apps/web/src are api.ts, notifications/open-notification.tsx, notifications/recipient-check.ts, notifications/record-destination.tsx, tasks/activity.tsx, tasks/task-actions.tsx, text.ts, ui/sheet.tsx and use-comment-draft.ts. Worker changes are apps/worker/src/api/tasks.ts and apps/worker/src/chapter/chapter-store.ts. Coverage is in e2e/notification-destination.spec.ts and apps/worker/src/api/tasks.test.ts. docs/ARCHITECTURE.md records the contract.\n\nThe private builder recording passed AC1, AC2 and AC3 on the same product. A second download verified all six original WebM/MP4 hashes and independently reconciled all 796 browser cases. I inspected the 390-wide frames. The reopened check-in shows Greta selected and one checked in. The report shows 12 attendees, “Name badges helped people meet.” and “Open the doors earlier.” The crew member with two roles has one 15 XP award. The feed link opens the published lessons. [Original films](https://github.com/themariodiego/nucleate.app/actions/runs/47448280620/artifacts/15901051765) · [Inspected frames and verification receipt](https://github.com/themariodiego/nucleate.app/actions/runs/47448280620/artifacts/15901273739)"
+        },
+        {
+          "at": "2026-12-04T23:53",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent review of 17dbc38. When a bound comment create, edit or delete, or a retained hand-in, receives 403 or 404 during the issuing visit, cover the private record immediately and use the existing recipient-bound chapter check to distinguish lost access from an ordinary denied operation or missing row. Restore the original member’s private edit and ordinary feedback only after that member is confirmed. Retire the record after a definitive identity or access refusal, and keep it covered with Retry after an inconclusive check. A late reply from a retired visit must not affect the current one. Verify loss of access in the open tab with normal synthetic accounts, delayed verification, same-member recovery and a retired response. Keep 401/412 handling, the existing API’s privacy-preserving status codes and the regular task routes intact. See docs/reviews/na-50-review.md. For the save receipt, make the earlier save and the newer unsaved text readable at 390 px as well as on desktop. Verify the visible words on the phone, in addition to its accessible name. When a refusal removes the focused private editor, move visible keyboard focus to the recovery heading or action; leave deliberate focus elsewhere alone."
+        },
+        {
+          "at": "2026-12-04T23:58",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from fb6b48b."
+        },
+        {
+          "at": "2026-12-05T00:58",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-05T00:58",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90 builder handoff from fb6b48b. The frozen product is b2ac1399ab36ec030448b4ab5386a3f7eaf40489. The separate start comment is in bed6d1d.\n\nA bound comment or hand-in refused with 403 or 404 now covers the task immediately. The record uses the original member’s chapter preferences read even if the browser receipt has been cleared. Each refusal starts a fresh check. An older answer cannot settle a newer refusal. The same member gets the retained edit and ordinary task feedback after verification. A temporary failure keeps the record covered and offers Try again. A definitive membership or account refusal releases the record. A reply from a retired visit cannot affect the currently verified task. The notification-bound handler interprets the existing Worker responses. Direct task visits retain their ordinary error handling.\n\nThe save receipt now reads “Earlier edit saved. New edits unsaved.” The visible line measured 255 pixels at both 390 and 1440. A keyboard Save that removes the focused record places a visible 2-pixel ring on the recovery heading. A member who moved to Notifications keeps focus there. The two-width captures show the cleared private controls during verification, the full phone receipt and both focus outcomes. [Builder screenshots](https://github.com/themariodiego/nucleate.app/actions/runs/47453869338/artifacts/15905091490)\n\nTest-first run 47451310666 failed seven of twelve cases on the original UI. Unit run 47451645953 confirmed the missing guard behavior. The first correction passed 20 focused browser cases. I superseded that factory after finding overlapping write refusals could share an older member read. Run 47453382193 failed all four new overlap and cleared-receipt cases before the final fix. The final 24 focused browser cases and 12 guard tests passed, including an actual removal by the demo chapter lead and recovery after a delayed response. Held synthetic replies separately exercise ordinary task permission and the store’s inactive-member response.\n\nFinal factory round on b2ac139 passed all seven stages. Typecheck and lint passed, along with 610 related tests, all six story project cases, both full-document accessibility cases and 1,237 full unit and Worker tests. All 812 unique browser cases matched the fresh inventory, 555 desktop and 257 phone, with zero skipped, flaky or unexpected. Shards reported 102, 106, 100, 132, 69, 106, 97 and 100. Backlog, migrations, 220 isolation cases and both production budgets passed. Plain and preview shells used 180,708 and 183,415 gzip bytes. The largest lazy routes used 9,802 and 8,866 bytes. Both headed Chromium jobs and all 16 builder walkthrough cases passed. [Full factory](https://github.com/themariodiego/nucleate.app/actions/runs/47453869338)\n\nChanged web files under apps/web/src are notifications/open-notification.tsx, notifications/recipient-check.ts, notifications/record-destination.tsx, tab-member.ts, tab-member.test.ts, tasks/activity.tsx, tasks/task-actions.tsx and text.ts. The browser cases are in e2e/notification-destination.spec.ts. docs/ARCHITECTURE.md records the verification behavior.\n\nThe private builder recording passed all three criteria on the frozen product. The transferred WebM and MP4 originals matched all six recorded hashes, and a fresh inventory independently reconciled the same 812 cases. I inspected frames scaled to 390 pixels. The reopened check-in shows Greta selected and one checked in. The wrap-up shows 12 attendees, “Name badges helped people meet.” and “Open the doors earlier.” The crew member with two roles receives one 15 XP award. The feed link opens the published report. [Original films](https://github.com/themariodiego/nucleate.app/actions/runs/47457595810/artifacts/15906450841) · [Inspected frames and verification receipt](https://github.com/themariodiego/nucleate.app/actions/runs/47457595810/artifacts/15905181920)"
+        },
+        {
+          "at": "2026-12-05T01:10",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent design return at c17072b. The 320px phone gives a late-save toast 240px of text space, but its current text needs 255.14px, cutting the unsaved status. Shorten the receipt, measure the actual rendered text at 320 and 390 pixels, and retain both outcomes. The code and privacy reviewers approved the access correction. Also take the code reviewer’s evidence improvement for AC1: film the actual touch-enabled phone check-in for the official recording, preserve a readable close-up, reload proof and the existing desktop keyboard and phone checks. Keep the other two criteria and normal recording pipeline intact. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-05T01:17",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from a3046d4."
+        },
+        {
+          "at": "2026-12-05T01:57",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-05T01:57",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built the two returned items on 5b998ee5ea3a5c8e7a494d1284f89cf8ade2905a. The tests were committed first at 6cc3b2b. They reproduced the old 255.14 CSS pixel line in a 240 pixel slot and the evidence project's original 1280 by 720 desktop context.\n\nIn apps/web/src/text.ts the late-save receipt now reads “Edit saved. Save new edits.” In e2e/notification-destination.spec.ts the browser checks the rendered text range against both edges of its visible span at 320, 390 and 1440 pixels. The new line measures 184.28 CSS pixels at each width. The visible span fits the text exactly. Measurements from the local rendered strip and pill give maximum text capacities of 240, 310 and 1,345 pixels respectively. The private screenshots show both clauses in full at all three widths. https://github.com/themariodiego/nucleate.app/actions/runs/47461527688/artifacts/15908392961\n\nIn e2e/na-50.spec.ts only AC1 records with the existing 390 by 844 touch-enabled phone settings. It taps the confirmed attendee's name, checks the tick and count, reloads, and verifies the saved row. Desktop still uses Space and the fast phone test still taps the name. The standard evidence reporter produced one original per criterion. The private individual MP4 and WebM files match the reporter attachments, decode at 1280 by 720 and run 21.24, 21.92 and 24.52 seconds for AC1 through AC3. Direct inspection at 390 pixels confirmed the unchecked attendee, marked attendee and persisted check, the headcount and both lessons, and the single award followed through the feed to the published lessons. The owner can see AC1’s tap result at 14.3 seconds and its reloaded row at 19.5 seconds. https://github.com/themariodiego/nucleate.app/actions/runs/47462313617/artifacts/15908350809 · https://github.com/themariodiego/nucleate.app/actions/runs/47462313617/artifacts/15906959888 · https://github.com/themariodiego/nucleate.app/actions/runs/47462313617/artifacts/15907352249\n\nFactory round 1 passed all seven stages. Types and lint passed, as did 593 related tests, six story cases, 1,237 full unit and Worker tests, 812 browser tests and repository checks including backlog, migrations, 220 isolation tests and the bundles. A separate collection matched all 555 desktop and 257 phone case IDs to the eight shard receipts, with zero skipped, unexpected or flaky results. The ordinary and preview shells used 180,699 and 183,393 gzip bytes. Factory workflow 9377fb2. Recorder workflow fbe28f7. https://github.com/themariodiego/nucleate.app/actions/runs/47461527688 · https://github.com/themariodiego/nucleate.app/actions/runs/47462313617"
+        },
+        {
+          "at": "2026-12-05T02:23",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh code and design review approved 1bac4ac. All three criteria map to passing tests. The phone check-in film uses touch and verifies the count after reload. The late-save receipt fits on one line at 320, 390 and 1440 pixels. Independent checks passed 1,237 unit and Worker tests, 812 browser cases and 220 isolation cases. The code reviewer suggests a permanent line-count assertion and removing a redundant test condition. Three medium privacy findings present at the correction base are recorded in docs/reviews/na-50-review.md for the whole-epic security review."
+        },
+        {
+          "at": "2026-12-05T02:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Phone check-in persists, but the opening card cuts off the criterion: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "fail",
+              "label": "Phone check-in persists, but the opening card cuts off the criterion",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 717443,
+              "url": "https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15910067001"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T02:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — The owner records turnout and both lessons: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The owner records turnout and both lessons",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1142147,
+              "url": "https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15909657530"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T02:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing credits the crew and links the wrap-up in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing credits the crew and links the wrap-up in the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1691324,
+              "url": "https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15909902263"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T02:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA reviewed one seeded recording of 403069d27e923ecde8fa9eac64b3e40dc9e605a9. The recorder passed all three tests with zero skips, retries or framing annotations. Visual QA passed two of the three films.\n\nAC1 failed the film review (26.20 s). On the touch-enabled phone, Greta Example changes from unticked to ticked. After reopening, her checked row and “1 checked in” are readable from 22 to 26 s. The opening card at 0, 2 and 4 s shows only the logotype and NA-50. The criterion name falls completely below the frame at native size and at 390 pixels. The separate phone-touch check passed. Correct the opening card so the complete test name fits while preserving the touch interaction. The QA skill treats a cut-off recording as a failure, and docs/TEST_STRATEGY.md specifies the story key and test name on the card.\n\nAC2 passed (22.68 s). The owner enters 12 under “How many came”. The saved fields show “Name badges helped people meet.” and “Open the doors earlier.” after reloading. The count is readable at 10–12 s and both saved lessons are readable through the final two seconds.\n\nAC3 passed (26.88 s). Carl’s Home shows a single “15 XP for crewing” entry for Chapter workshop. Nora Example’s linked announcement and the XP line are readable together at 20–22 s. Opening the link shows the 12 attendees and both lessons.\n\nI reviewed 64 sample times from the original MP4s at 1280 × 720 and 390 pixels wide, including samples every two seconds and quarter-second intervals in the final two seconds. Each individual private film matches its original. SHA-256 for the MP4s, in criterion order:\nAC1 c8444d0828e8bcb6ea961aa614a268bac0d1fa63def2bfa3e5ed2d8b94df26b1\nAC2 471115aac2ef6ca3baa974f511f7d5a574ac1689da48735a0d6c83b167e27483\nAC3 125f79a756c88753d31cef9af912ce637753808ba991704242a3a0ae58c165ba\n\nRecord on a fresh demo seed with `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`. The gallery at https://nucleate-app-evidence.pages.dev/na-50/ contains the earlier recording. Publishing this run would upload the failed AC1 film. The private criterion links on this ticket open the three reviewed films. The run and its original media manifest are at https://github.com/themariodiego/nucleate.app/actions/runs/47467236336 and https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15909602638."
+        },
+        {
+          "at": "2026-12-05T02:30",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC1 failed visual QA. At 0–4 s the opening card shows the logotype and NA-50 with the entire criterion title below the frame. Preserve the real phone tap and reload. Show the complete opening title and captions at native size and 390 pixels wide and verify the persistent check-in proof. AC2 and AC3 passed. Each original film is linked on this ticket."
+        },
+        {
+          "at": "2026-12-05T02:30",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from cfbfbfe."
+        },
+        {
+          "at": "2026-12-05T03:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-05T03:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The reported AC1 opening is corrected on a818940e2012d67e9c5ba2cdf5f03e7b8b5f45fb. QA had returned the previous film because the story key was visible while the criterion was outside the encoded frame.\n\nIn e2e/support/film.ts, the recorder now measures and draws its cards and captions in a separate 1280×720 desktop-layout page at one CSS pixel per film pixel. The earlier overlay inherited the phone's device scale of two and FFmpeg cropped it. The subject still uses the 390×844 touch device with scale two. AC1 still taps the confirmed name and reloads. The fast desktop keyboard case and the existing criterion titles and caption copy stay in use.\n\ne2e/film-compositing.spec.ts reproduces the error with a real encoded phone MP4 and independently rendered references. It checks the complete opening, the measured rows of a bottom caption, and the encoded caption itself. I gave its subject a separate recording context, then accounted for full-range and broadcast-range encoder luminance before comparing glyph shapes. The preceding clipped title scores 0.879, below the 0.99 assertion. The corrected cloud phone title scores above 0.99.\n\nFactory rounds\n\n- First, the encoded regression failed against the returned recorder. With the recorder correction, the new regression passed locally. The first hosted attempt was superseded for an isolated recording context.\n- The next hosted attempt passed the story cases and stopped at the regression because the runner encoded black at video level 16. Private comparison found the expected full title in the MP4.\n- Final factory at the frozen source passed typecheck, lint, 710 related tests, 6 story cases, both isolated recorder executions, 1,237 unit/Worker tests, all 813 browser identities in eight shards, and pnpm check. The inventory comprises 556 verify and 257 phone project cases. Zero skipped, flaky or unexpected.\nStage seven passed the backlog, migrations and 220 isolation tests. The compressed JavaScript shells measure 180,699 bytes in production and 183,393 in preview. The largest routes measure 9,800 and 8,865 bytes respectively.\n\nThe official builder recording produced three standard 1280×720 MP4/WebM pairs. I checked both formats against the reporter hashes and fully decoded all six. In the MP4s the 13, 11 and 14 title words were present in order at 1s and 3s at native and 390-wide viewing size. The complete title masks also matched every opening frame at both widths for 4.32s, 4.36s and 4.68s respectively. All ten step captions and their bottom boundaries were verified at both widths. I inspected the opening and app outcome frames. AC1 shows the unchecked confirmed name, checked count and persistence after reload at 11.05s, 15.20s and 21.25s. AC2 shows attendance and both lessons. AC3 shows the published wrap-up, one crew credit, feed entry and reopened lessons.\n\n[Final factory](https://github.com/themariodiego/nucleate.app/actions/runs/47469514241) · [Official recording](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919) · [AC1 originals, 22.72s](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910643041) · [AC2 originals, 21.44s](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910952448) · [AC3 originals, 26.80s](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910618070) · [Native and phone-size inspection frames](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910687957)"
+        },
+        {
+          "at": "2026-12-05T03:38",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh code and design review approved 890646e. All three criteria map to passing tests and their proof is readable at phone width in the corrected originals. The five independent checks passed, including 1,237 unit and Worker tests, 813 browser cases and 220 isolation cases. Design recommends shortening the empty lead-in and dropping the visible @phone tag. Three earlier medium privacy findings remain recorded for the whole-epic review. https://github.com/themariodiego/nucleate.app/actions/runs/47472058833"
+        },
+        {
+          "at": "2026-12-05T03:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew checks an attendee in by phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew checks an attendee in by phone",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 716420,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T03:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — The owner records attendance and lessons after the event: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The owner records attendance and lessons after the event",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1101050,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T03:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing credits the crew and adds the event to the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing credits the crew and adds the event to the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1678374,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T03:50",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed all three criteria in the seeded recording of 52bb979a3198fe3558e9079720a5a470e3e06551. I inspected the original MP4s at 1280 × 720 and at 390 pixels wide, sampling every two seconds and every quarter second at the end. All three opening cards show the complete title for over four seconds. All ten named app close-ups held for at least two seconds. The original reporter recorded three passes on the first attempt with no close-up exceptions. [Official run 47474395968](https://github.com/themariodiego/nucleate.app/actions/runs/47474395968)\n\n- AC1 passed. Carl’s phone shows Greta unchecked at 9.48–11.52 s, checked with “1 checked in” at 13.36–15.44 s, and still checked after reopening at 19.00–24.24 s. [Watch check-in](https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4)\n- AC2 passed. The owner records 12 attendees at 9.20–11.24 s and “Name badges helped people meet.” at 13.00–15.04 s, then reopens the form with “Open the doors earlier.” saved at 18.92–21.16 s. [Watch the wrap-up](https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4)\n- AC3 passed. The published wrap-up shows 12 attendees at 9.80–11.88 s, Carl receives one 15 XP crew award at 14.84–17.08 s, and Nora’s feed entry at 18.84–21.16 s opens the workshop lessons at 23.88–26.16 s. [Watch publication](https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4)\n\nThe separate touch check passed 1/1. All 70 phone checks for notification recipients, private destinations, expired notices and signup passed. I verified that each public MP4 matches the original byte-for-byte and plays, seeks to its midpoint and resumes in a 390-pixel browser. [Gallery](https://nucleate-app-evidence.pages.dev/na-50/)\n\nTo record again from fresh demo data, run `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`."
+        },
+        {
+          "at": "2026-12-05T03:50",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

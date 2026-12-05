@@ -1,4 +1,5 @@
 import {
+  liveEvents,
   meSchema,
   sessionSchema,
   startingSettings,
@@ -520,4 +521,37 @@ it('binds a settings view and its edits to the authenticated chapter lead', asyn
     settings: { currency: 'EUR', budgetLimitMinor: 12500 },
   });
   expect((await nora.change({ name: 'Alpha volunteers' })).status).toBe(200);
+});
+
+it('rejects a combined budget and time-zone change atomically before notifying event tabs', async () => {
+  const lead = await signedIn('alpha.lead');
+  const before = await lead.settings();
+  const opened = await ask('/api/c/alpha/live', {
+    headers: { ...lead.headers, Upgrade: 'websocket' },
+  });
+  const socket = opened.webSocket;
+  if (!socket) throw new Error('Missing chapter socket');
+  socket.accept();
+  const messages: unknown[] = [];
+  const drained = new Promise<void>((resolve) => {
+    socket.addEventListener('message', ({ data }) => {
+      messages.push(data);
+      if (data === liveEvents.tasks) resolve();
+    });
+  });
+  try {
+    const change = { budgetLimitMinor: 12500, timeZone: 'Europe/Copenhagen' };
+    expect((await lead.change(change)).status).toBe(400);
+    expect((await lead.change({ ...change, expectedMember: '' })).status).toBe(400);
+    expect(
+      (await lead.change({ ...change, expectedMember: memberId('alpha.coordinator') })).status,
+    ).toBe(412);
+    expect(await lead.settings()).toEqual(before);
+    // WebSocket frames arrive in order. A later independent word delimits the observation.
+    await env.CHAPTER.getByName('demo-alpha').broadcast(liveEvents.tasks);
+    await drained;
+    expect(messages).toEqual([liveEvents.tasks]);
+  } finally {
+    socket.close();
+  }
 });

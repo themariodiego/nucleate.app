@@ -50,7 +50,7 @@ import {
   type Submit,
   type TaskMove,
 } from '@nucleate/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { announceSessionChange } from './session-change';
 import { keepLive, type LiveHandlers } from './live';
 
@@ -103,6 +103,10 @@ export async function ask(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         };
+  // Writes validate their actor in the body. Mark them as member-bound at the session boundary too.
+  const member =
+    body && typeof body === 'object' && 'expectedMember' in body ? body.expectedMember : undefined;
+  const extra = typeof member === 'string' ? { 'X-Expected-Member': member, ...headers } : headers;
   // An answer that does not come in 20 seconds is not waited for: the screen says it could not be
   // loaded, and a change says that no answer came, rather than wait with nothing said.
   const stop = new AbortController();
@@ -112,7 +116,7 @@ export async function ask(
   const response = await fetch(path, {
     method,
     ...sent,
-    ...(headers && { headers: { ...(sent && sent.headers), ...headers } }),
+    ...(extra && { headers: { ...(sent && sent.headers), ...extra } }),
     signal: stop.signal,
   })
     .catch(() => undefined)
@@ -189,10 +193,12 @@ async function moveTask(
   id: string,
   move: TaskMove,
   asked?: GiveBack | Assign | Submit | SendBack,
+  expected?: string,
 ) {
   try {
     const at = `/api/c/${chapter}/tasks/${id}/${move}`;
-    return taskSchema.parse(await (await ask(at, 'POST', asked)).json());
+    const headers = expected ? { 'X-Expected-Member': expected } : undefined;
+    return taskSchema.parse(await (await ask(at, 'POST', asked, headers)).json());
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
     return taskRefusedSchema.parse(await error.said.json());
@@ -205,11 +211,24 @@ async function moveTask(
  * mentions is no member here. One that is not the member's to change is `not-allowed`, and a
  * comment or task that is gone `not-found`.
  */
-async function writeComment(chapter: string, task: string, body: string, comment?: string) {
+async function writeComment(
+  chapter: string,
+  task: string,
+  body: string,
+  comment?: string,
+  expected?: string,
+) {
   try {
     const at = `/api/c/${chapter}/tasks/${task}/comments${comment ? `/${comment}` : ''}`;
     return commentEntrySchema.parse(
-      await (await ask(at, comment ? 'PUT' : 'POST', { body })).json(),
+      await (
+        await ask(
+          at,
+          comment ? 'PUT' : 'POST',
+          { body },
+          expected ? { 'X-Expected-Member': expected } : undefined,
+        )
+      ).json(),
     );
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -323,8 +342,13 @@ export const api = {
       .activity,
   writeComment,
   /** Deletes one of the member's own comments. */
-  deleteComment: async (chapter: string, task: string, comment: string) => {
-    await ask(`/api/c/${chapter}/tasks/${task}/comments/${comment}`, 'DELETE');
+  deleteComment: async (chapter: string, task: string, comment: string, expected?: string) => {
+    await ask(
+      `/api/c/${chapter}/tasks/${task}/comments/${comment}`,
+      'DELETE',
+      undefined,
+      expected ? { 'X-Expected-Member': expected } : undefined,
+    );
   },
   /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
   feed: async (chapter: string) =>
@@ -354,20 +378,33 @@ export const api = {
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
     ),
   /** What the signed-in member has been told in a chapter, newest first. */
-  mailPreferences: async (chapter: string) =>
-    mailPreferencesSchema.parse(
-      await (await ask(`/api/c/${chapter}/notifications/preferences`)).json(),
-    ),
-  changeMailPreference: async (chapter: string, kind: MailKind, enabled: boolean) =>
+  mailPreferences: async (chapter: string, member: string) =>
     mailPreferencesSchema.parse(
       await (
-        await ask(`/api/c/${chapter}/notifications/preferences`, 'PUT', { kind, enabled })
+        await ask(`/api/c/${chapter}/notifications/preferences`, 'GET', undefined, {
+          'X-Expected-Member': member,
+        })
+      ).json(),
+    ),
+  changeMailPreference: async (chapter: string, kind: MailKind, enabled: boolean, member: string) =>
+    mailPreferencesSchema.parse(
+      await (
+        await ask(
+          `/api/c/${chapter}/notifications/preferences`,
+          'PUT',
+          { kind, enabled },
+          { 'X-Expected-Member': member },
+        )
       ).json(),
     ),
   stopMail: async (token: string) =>
     (await ask('/api/unsubscribe', 'POST', { token })).headers.get('X-Chapter-Slug'),
-  unreadCount: async (chapter: string) => {
-    const { count } = (await (await ask(`/api/c/${chapter}/notifications/count`)).json()) as {
+  unreadCount: async (chapter: string, expected: string) => {
+    const { count } = (await (
+      await ask(`/api/c/${chapter}/notifications/count`, 'GET', undefined, {
+        'X-Expected-Member': expected,
+      })
+    ).json()) as {
       count: number;
     };
     return count;
@@ -438,9 +475,13 @@ export const api = {
       body,
       expectedMember,
     }),
-  notifications: async (chapter: string, unread = false) =>
+  notifications: async (chapter: string, unread: boolean, expected: string) =>
     notificationsSchema.parse(
-      await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json(),
+      await (
+        await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`, 'GET', undefined, {
+          'X-Expected-Member': expected,
+        })
+      ).json(),
     ).notifications,
   /** Opens an invitation with its link's token: the chapter joined, and whether this browser is signed in now. `not-found` is one that no longer works. */
   openInvitation: async (token: string) => {
@@ -475,10 +516,15 @@ type Answer<T> =
  */
 export function useAnswer<T>(
   question: () => Promise<T>,
+  { freshOnOpen = false }: { freshOnOpen?: boolean } = {},
 ): Answer<T> & { retry: () => void; refresh: () => void } {
   const [ask] = useState(() => question);
   const [answer, setAnswer] = useState<Answer<T>>({ state: 'loading' });
   const [attempt, setAttempt] = useState({ count: 0, quiet: false });
+  // A retained view can reconnect with old data. Withdrawable rows need a new answer before paint.
+  useLayoutEffect(() => {
+    if (freshOnOpen) setAnswer({ state: 'loading' });
+  }, [freshOnOpen]);
   useEffect(() => {
     let wanted = true;
     ask().then(

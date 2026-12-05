@@ -45,6 +45,7 @@ const skills = () => text({ mode: 'json' }).$type<string[]>().notNull().default(
  */
 export const members = sqliteTable('members', {
   id,
+  redemptionRef: text(),
   userId: text().notNull().unique(),
   name: text().notNull(),
   role: text({ enum: roles }).notNull(),
@@ -486,24 +487,24 @@ export const settings = sqliteTable('settings', {
   updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 });
 
-/** What an entry of the history holds, by its kind: the setting with its value before and after, or whose comment on which task a lead deleted. */
+/** Settings edits, comment deletions and private receipts for revoked registrations. */
 export type AuditDetail =
-  Pick<SettingChanged, 'setting' | 'from' | 'to'> | { taskId: string; authorId: string };
+  | Pick<SettingChanged, 'setting' | 'from' | 'to'>
+  | { taskId: string; authorId: string }
+  | { targetId: string; reference: string };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
- * says what sort of thing was done and `detail` what exactly, as that kind needs it. Two kinds so
- * far: a change of one setting, with the setting and its value before and after (story 2.8), and a
- * comment a lead deleted that was not their own, with the task and the author (story 3.6, answer
- * A40). Who did it is a member's row, which is never deleted, so a name stays under what its owner
- * did.
+ * identifies the action. Settings and moderation history can be shown to the chapter lead.
+ * A removal receipt keeps the target member and redemption reference without a contact address.
+ * The actor's member row remains present after their membership changes.
  */
 export const auditLog = sqliteTable('audit_log', {
   id,
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({ enum: ['setting', 'comment-deleted'] }).notNull(),
+  kind: text({ enum: ['setting', 'comment-deleted', 'membership-removed'] }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
 });

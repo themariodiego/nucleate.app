@@ -1693,3 +1693,20 @@ it('keeps cheers unique and comments on visible feed items, and groups only othe
     }
   }
 });
+
+it('binds a hand-in to its original member and keeps the holder submission flow', async () => {
+  const holder = await signedIn('alpha.member1');
+  const id = 'demo-task-1';
+  expect((await holder.claim(id)).status).toBe(200);
+  const submit = (expected: string) =>
+    ask('/api/c/alpha/tasks/' + id + '/submit', {
+      method: 'POST',
+      headers: { ...holder.headers, 'X-Expected-Member': expected },
+      body: JSON.stringify(handedIn),
+    });
+  expect((await submit('member-no-longer-current')).status).toBe(412);
+  expect(await submissionsOf(id)).toHaveLength(0);
+  expect((await holder.task(id))?.state).toBe('in progress');
+  expect((await submit(alpha.member1)).status).toBe(200);
+  expect(await submissionsOf(id)).toHaveLength(1);
+});

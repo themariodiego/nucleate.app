@@ -387,3 +387,26 @@ it('tells the open tabs of the chapter that the task changed when a comment is w
   expect((await alma.comment({ body: `Hi ${mention('nobody')}` })).status).toBe(409);
   expect(await quiet).toBe('nothing');
 });
+
+it('binds comment changes to the member who opened the editor', async () => {
+  const original = await signedIn('alpha.member1');
+  const send = (method: string, path: string, expected: string) =>
+    ask(at('/comments' + path), {
+      method,
+      headers: { ...original.headers, 'X-Expected-Member': expected },
+      ...(method !== 'DELETE' && {
+        body: JSON.stringify({ body: 'Ready for the welcome shift.' }),
+      }),
+    });
+  expect((await send('POST', '', alpha.member2)).status).toBe(412);
+  expect(await rows()).toHaveLength(0);
+  const added = await send('POST', '', alpha.member1);
+  expect(added.status).toBe(201);
+  const path = '/' + (await kept(added)).id;
+  for (const method of ['PUT', 'DELETE']) {
+    expect((await send(method, path, alpha.member2)).status).toBe(412);
+  }
+  expect(await rows()).toHaveLength(1);
+  expect((await send('PUT', path, alpha.member1)).status).toBe(200);
+  expect((await send('DELETE', path, alpha.member1)).status).toBe(204);
+});

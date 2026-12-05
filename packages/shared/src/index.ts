@@ -31,6 +31,8 @@ export {
   type PendingInvitations,
 } from './invitation';
 export {
+  awaitingNameSchema,
+  removeAwaitingNameSchema,
   isFoundBy,
   leavesNoLead,
   memberChangeRefusedSchema,

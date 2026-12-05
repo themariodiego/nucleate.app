@@ -22,31 +22,23 @@ import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
-import { Unsubscribe } from './notifications/mail-preferences';
-import {
-  NotificationsScreen,
-  OpenNotification,
-  NotificationDestination,
-} from './notifications/notifications-screen';
+import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
+import { SignInScreen } from './sign-in-screen';
+import { SignInLinkScreen } from './sign-in-link-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
 import { PublicationScreen } from './feed/publication-screen';
-import { PersonScreen, ProfileScreen } from './profile/profile-screens';
-import { OnboardingScreen } from './onboarding-screen';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
-import { SignInLinkScreen } from './sign-in-link-screen';
-import { SignInScreen } from './sign-in-screen';
 import { BoardScreen } from './tasks/board-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
 import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
 import { TitleTakesKeyboard } from './shell/chapter';
-import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
@@ -158,6 +150,7 @@ const place = createRoute({ getParentRoute: () => chapter, path: '$place', compo
 const person = createRoute({
   getParentRoute: () => chapter,
   path: 'people/$id',
+  loader: () => import('./profile/profile-screens'),
   component: Person,
 });
 
@@ -185,6 +178,7 @@ function Task(): ReactNode {
   );
 }
 function StopEmail(): ReactNode {
+  const { Unsubscribe } = getRouteApi('/settings/unsubscribe').useLoaderData();
   const token = useLocation({ select: ({ hash }) => hash });
   return <Unsubscribe key={token} token={token} />;
 }
@@ -201,7 +195,9 @@ function Team(): ReactNode {
   return <TeamScreen key={id} id={id} />;
 }
 function Person(): ReactNode {
-  const { id } = getRouteApi('/$chapter/people/$id').useParams();
+  const route = getRouteApi('/$chapter/people/$id');
+  const { id } = route.useParams();
+  const { PersonScreen } = route.useLoaderData();
   return (
     <NotificationDestination>
       <PersonScreen key={id} id={id} />
@@ -220,6 +216,7 @@ const consent = createRoute({
 const unsubscribe = createRoute({
   getParentRoute: () => root,
   path: 'settings/unsubscribe',
+  loader: () => import('./notifications/mail-preferences'),
   component: StopEmail,
 });
 const signIn = createRoute({
@@ -256,7 +253,11 @@ const chapterHome = createRoute({
 const notificationList = createRoute({
   getParentRoute: () => chapter,
   path: 'notifications',
-  component: NotificationsScreen,
+  loader: () => import('./notifications/inbox-screen'),
+  component: () => {
+    const { NotificationsScreen } = getRouteApi('/$chapter/notifications').useLoaderData();
+    return <NotificationsScreen />;
+  },
 });
 const notification = createRoute({
   getParentRoute: () => chapter,
@@ -274,7 +275,11 @@ const notification = createRoute({
 const profile = createRoute({
   getParentRoute: () => chapter,
   path: 'profile',
-  component: ProfileScreen,
+  loader: () => import('./profile/profile-screens'),
+  component: () => {
+    const { ProfileScreen } = getRouteApi('/$chapter/profile').useLoaderData();
+    return <ProfileScreen />;
+  },
 });
 const invitations = createRoute({
   getParentRoute: () => chapter,
@@ -288,7 +293,11 @@ const invitations = createRoute({
 const onboarding = createRoute({
   getParentRoute: () => chapter,
   path: 'onboarding',
-  component: OnboardingScreen,
+  loader: () => import('./onboarding-screen'),
+  component: () => {
+    const { OnboardingScreen } = getRouteApi('/$chapter/onboarding').useLoaderData();
+    return <OnboardingScreen />;
+  },
 });
 const settings = createRoute({
   getParentRoute: () => chapter,
@@ -421,7 +430,11 @@ const publication = createRoute({
 const peopleOfChapter = createRoute({
   getParentRoute: () => chapter,
   path: 'people',
-  component: PeopleScreen,
+  loader: () => import('./people/people-screen'),
+  component: () => {
+    const { PeopleScreen } = getRouteApi('/$chapter/people').useLoaderData();
+    return <PeopleScreen />;
+  },
 });
 const routes = root.addChildren([
   start,

@@ -39,8 +39,11 @@ it('only the current authenticated chapter read can uncover the tab', async () =
   expect(guard.snapshot()).toEqual({ kind: 'checking' });
   expect(guard.ticket()).toBeUndefined();
   guard.enter();
-  expect(read).toHaveBeenCalledWith('alpha', 'ada');
+  expect(read).toHaveBeenCalledWith('alpha', 'ada', expect.any(Function));
+  const current = read.mock.calls[0]?.[2];
+  expect(current?.()).toBe(true);
   guard.leave();
+  expect(current?.()).toBe(false);
   guard.check();
   expect(read).toHaveBeenCalledTimes(1);
   guard.enter();
@@ -147,3 +150,91 @@ it.each(['owner', 'replacement'] as const)(
     }
   },
 );
+
+it('a sibling’s definitive refusal covers late reads and commits without starting another GET', async () => {
+  const { guard, reads, read } = tab();
+  guard.enter();
+  reads[0]?.resolve(owned('before'));
+  await reads[0]?.promise;
+  const pending = guard.ticket();
+  guard.check();
+  const error = await refusal(401);
+  guard.deny(error);
+  expect(guard.snapshot()).toEqual({ kind: 'refused', error });
+  expect(read).toHaveBeenCalledTimes(2);
+  reads[1]?.resolve(owned('old success'));
+  await reads[1]?.promise;
+  expect(guard.snapshot()).toEqual({ kind: 'refused', error });
+  await expect(pending?.resume(vi.fn())).resolves.toBe(false);
+});
+
+it('reports a verification refusal only for the current visit', async () => {
+  const first = deferred<MemberAnswer<string>>();
+  const second = deferred<MemberAnswer<string>>();
+  const read = vi
+    .fn<ReadMember<string>>()
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise);
+  const report = vi.fn();
+  const guard = createTabMember('alpha', 'ada', read, undefined, report);
+  guard.enter();
+  guard.check();
+  const error = await refusal(404);
+  first.reject(error);
+  await first.promise.catch(() => undefined);
+  expect(report).not.toHaveBeenCalled();
+  second.reject(error);
+  await second.promise.catch(() => undefined);
+  expect(report).toHaveBeenCalledExactlyOnceWith(error);
+});
+
+it('shares the physical visit during immediate effect replay and retires it on session checks or leaving', async () => {
+  const { guard, read } = tab();
+  guard.enter();
+  const first = read.mock.calls[0]?.[2];
+  guard.stop();
+  expect(first?.()).toBe(false);
+  guard.enter();
+  expect(read.mock.calls[1]?.[2]).toBe(first);
+  await Promise.resolve();
+  expect(first?.()).toBe(true);
+  guard.check();
+  const rechecked = read.mock.calls[2]?.[2];
+  expect(rechecked).not.toBe(first);
+  expect(first?.()).toBe(false);
+  expect(rechecked?.()).toBe(true);
+  guard.leave();
+  guard.enter();
+  const returned = read.mock.calls[3]?.[2];
+  expect(returned).not.toBe(rechecked);
+  expect(rechecked?.()).toBe(false);
+  guard.stop();
+  await Promise.resolve();
+  guard.enter();
+  expect(read.mock.calls[4]?.[2]).not.toBe(returned);
+  expect(returned?.()).toBe(false);
+});
+
+it('rechecks a write in the same visit using a fresh read through a retry', async () => {
+  const { guard, read, reads } = tab();
+  guard.enter();
+  reads[0]?.resolve(owned('task'));
+  await reads[0]?.promise;
+  const original = guard.currentVisit();
+  const issued = guard.ticket();
+  guard.recheck();
+  expect(guard.snapshot()).toEqual({ kind: 'checking' });
+  expect(original()).toBe(true);
+  expect(read.mock.calls[1]?.[2]).not.toBe(read.mock.calls[0]?.[2]);
+  const feedback = vi.fn();
+  const pending = issued?.resume(feedback);
+  const unavailable = await refusal(503);
+  reads[1]?.reject(unavailable);
+  await reads[1]?.promise.catch(() => undefined);
+  expect(feedback).not.toHaveBeenCalled();
+  guard.recheck();
+  reads[2]?.resolve(owned('verified task'));
+  await expect(pending).resolves.toBe(true);
+  expect(original()).toBe(true);
+  expect(feedback).toHaveBeenCalledExactlyOnceWith(false, 'verified task');
+});

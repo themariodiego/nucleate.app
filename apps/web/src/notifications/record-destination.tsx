@@ -1,0 +1,143 @@
+import {
+  Activity,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { createPortal } from 'react-dom';
+import type { NotificationTarget } from '@nucleate/shared';
+import { HandInOwner } from '../tasks/hand-in-draft';
+import { ToastScope } from '../ui/toast';
+import { TitleTakesKeyboard } from '../shell/chapter';
+import { giveKeyboardTo, keyboardIsOnPage } from '../ui/keyboard';
+import { RecordEditorReady, useMemberFocus } from '../ui/member-focus';
+
+/** Keep this verified record's React state and native editor selection across a temporary
+ * check. Remove its entire DOM from the document while covered. */
+export function RecordDestination({
+  kind,
+  currentVisit,
+  beforeCover,
+  children,
+  fallback,
+}: {
+  kind: NotificationTarget['kind'] | undefined;
+  currentVisit: (() => boolean) | undefined;
+  beforeCover: RefObject<(() => boolean) | null>;
+  children: ReactNode;
+  fallback: ReactNode;
+}) {
+  const [record] = useState(() => {
+    const node = document.createElement('div');
+    node.className = 'contents';
+    return node;
+  });
+  const scope = useRef(record);
+  const { remember, restore } = useMemberFocus(scope);
+  const [opened, setOpened] = useState(kind);
+  if (kind && opened !== kind) setOpened(kind);
+  const visible = kind !== undefined;
+  const place = useRef<HTMLElement | null>(null);
+  const sheetSelection = useRef(false);
+  const editorReady = useCallback(
+    (field: HTMLTextAreaElement) => {
+      // The first reattached row is still waiting for its activity. Only its verified replacement
+      // may consume the saved selection, and only if the keyboard has stayed on the page.
+      if (
+        field.isConnected &&
+        !document.activeElement?.closest('dialog:modal') &&
+        place.current &&
+        !place.current.isConnected &&
+        Array.from(
+          field.closest('li')?.querySelectorAll<HTMLElement>('[data-member-focus]') ?? [],
+        ).some((control) => control.dataset.memberFocus === place.current?.dataset.memberFocus)
+      )
+        restore('ready');
+    },
+    [restore],
+  );
+  const attach = useCallback(
+    (parent: HTMLDivElement | null) => {
+      // Removing this parent disconnects its whole subtree. Reuse the same portal container
+      // when the member returns, before any reconnected route title can take the keyboard.
+      if (!parent || record.parentNode === parent) return;
+      parent.append(record);
+      if (keyboardIsOnPage()) {
+        if (place.current?.isConnected) {
+          place.current.focus();
+          const key = place.current.dataset.memberFocus;
+          if (sheetSelection.current && (key?.startsWith('hand-in-') || key === 'new-comment')) {
+            restore('ready');
+            sheetSelection.current = false;
+          }
+        }
+        // An inline row can still be awaiting its fresh answer on a second return.
+        // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
+        else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
+      }
+    },
+    [record, restore],
+  );
+  const rememberPlace = useCallback(() => {
+    const active = document.activeElement;
+    if (active?.closest('dialog:modal') && !record.contains(active)) return;
+    remember();
+    // Between two checks the focused row can still be absent. Keep its logical position.
+    if (!keyboardIsOnPage())
+      place.current = active instanceof HTMLElement && record.contains(active) ? active : null;
+  }, [record, remember]);
+  useLayoutEffect(() => {
+    if (!visible) return;
+    beforeCover.current = () => {
+      rememberPlace();
+      return record.contains(document.activeElement);
+    };
+    return () => {
+      beforeCover.current = null;
+    };
+  }, [visible, beforeCover, rememberPlace, record]);
+
+  const contents = (
+    <>
+      {visible ? <div className="contents" ref={attach} /> : fallback}
+      {opened &&
+        createPortal(
+          // A scheduled event already has a member guard and pending signup tickets. Its guard
+          // must follow the real tab while the outer record is detached so it can reconcile.
+          <Activity mode={visible || opened === 'scheduled-event' ? 'visible' : 'hidden'}>
+            <RecordEditorReady value={editorReady}>
+              <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>
+            </RecordEditorReady>
+          </Activity>,
+          record,
+        )}
+    </>
+  );
+  return (
+    <ToastScope current={currentVisit}>
+      {opened === 'task' ? (
+        <HandInOwner
+          focus={{
+            remember: () => {
+              rememberPlace();
+              sheetSelection.current = true;
+            },
+            restore: () => {
+              if (record.isConnected) {
+                restore('ready');
+                sheetSelection.current = false;
+              }
+            },
+          }}
+        >
+          {contents}
+        </HandInOwner>
+      ) : (
+        contents
+      )}
+    </ToastScope>
+  );
+}

@@ -26,6 +26,7 @@ import {
 } from '../ui/keyboard';
 import { Tag } from '../ui/tag';
 import { ChangeSheet } from './change-sheet';
+import { AwaitingName } from './awaiting-name';
 import { usePeople } from './use-people';
 
 const words = text.people;
@@ -269,6 +270,13 @@ export function PeopleScreen() {
           <NotLoaded says={words.notLoaded} retry={loaded.retry} />
         )}
       </Card>
+      {lead && (
+        <AwaitingName
+          chapter={chapter.slug}
+          member={member.id}
+          returnFocus={() => searchField.current?.focus()}
+        />
+      )}
       {about && (
         <ChangeSheet
           key={about.person.id}

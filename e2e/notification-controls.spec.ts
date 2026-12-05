@@ -397,3 +397,47 @@ test('Moving away while opening a notification keeps the chosen focus or page @p
     if (moveDuring === 'read') await bell.press('Enter');
   }
 });
+
+test('a delayed notification module keeps keyboard focus and reload recovers its failed download @phone', async ({
+  page,
+}) => {
+  const { gamma, task, mention } = await notificationActors(page);
+  await mention();
+  await gamma.signInAs('nora');
+  await page.goto('/' + gamma.slug + '/notifications');
+  const row = page.getByRole('list', { name: 'Unread' }).getByRole('link');
+  const bookmark = await row.getAttribute('href');
+  if (!bookmark) throw new Error('Missing notification link');
+  const path = '**/src/notifications/open-notification.tsx*';
+  const held = await holdAnswers(page, path);
+  try {
+    await row.press('Enter');
+    await held.requested;
+    await expect(page.getByRole('heading', { name: 'Opening notification…' })).toBeFocused();
+    held.answer(false);
+    await expectFocusThenTab(
+      page.getByRole('heading', { name: 'This notification could not be opened' }),
+      page.getByRole('button', { name: 'Reload page' }),
+    );
+  } finally {
+    held.answer(true);
+    await page.unroute(path);
+  }
+  await page.getByRole('button', { name: 'Reload page' }).press('Enter');
+  await expect(page.getByRole('heading', { name: task.title })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link')).toHaveAccessibleName(
+    'Notifications, 0 unread',
+  );
+  await page.goBack();
+  await expect(page).toHaveURL('/' + gamma.slug + '/notifications');
+  await expect(page.getByText('You’re all caught up.')).toBeVisible();
+  expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(204);
+  const signedOut = await page.context().newPage();
+  try {
+    await signedOut.goto(bookmark);
+    await expect(signedOut).toHaveURL('/');
+    await expect(signedOut.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+  } finally {
+    await signedOut.close();
+  }
+});

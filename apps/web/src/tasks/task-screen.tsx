@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, photoAt, useAnswer, useLive } from '../api';
 import { CouldNotLoadNotice, Notice } from '../home-screen';
+import { TaskCommentMemory, type CommentDraftMemory } from '../use-comment-draft';
 import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -11,6 +12,7 @@ import { Card } from '../ui/card';
 import { inSentence, titleLink } from '../ui/title-link';
 import { Activity } from './activity';
 import { TaskActions } from './task-actions';
+import { HandInDraft } from './hand-in-draft';
 import { TaskForm } from './task-form';
 import { breakable, HolderLine, standingOf, TaskFacts } from './task-parts';
 import { TaskFormWaiting } from './task-waiting';
@@ -229,7 +231,33 @@ const waiting = (
  */
 export function TaskScreen({ id }: { id?: string }) {
   const { chapter, member } = useMe();
+  const [memory] = useState<CommentDraftMemory>(() => new Map());
   const loaded = useAnswer(() => api.tasks(chapter.slug));
+  const task =
+    loaded.state === 'ready' ? loaded.data.tasks.find((one) => one.id === id) : undefined;
+  const release =
+    loaded.state === 'ready'
+      ? task?.state !== 'in progress' || task.holder?.id !== member.id
+      : loaded.state === 'refused' && loaded.refusal !== 'failed';
+  return (
+    <HandInDraft key={chapter.slug + '/' + member.id + '/' + (id ?? '')} release={release}>
+      <TaskCommentMemory value={memory}>
+        <TaskContents id={id} task={task} loaded={loaded} />
+      </TaskCommentMemory>
+    </HandInDraft>
+  );
+}
+
+function TaskContents({
+  id,
+  task,
+  loaded,
+}: {
+  id: string | undefined;
+  task: Task | undefined;
+  loaded: ReturnType<typeof useAnswer<Tasks>>;
+}) {
+  const { member } = useMe();
   const [refused, setRefused] = useState(false);
   if (refused) return <NotForYourRole action="publish-tasks" saidByTheServer />;
   const mayPublish = can(member, 'publish-tasks');
@@ -246,7 +274,6 @@ export function TaskScreen({ id }: { id?: string }) {
     );
   }
   const board = loaded.data;
-  const task = board.tasks.find((one) => one.id === id);
   if (id !== undefined && !task) {
     return (
       <Card>

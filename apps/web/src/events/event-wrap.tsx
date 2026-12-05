@@ -1,11 +1,10 @@
 import { useRef } from 'react';
 import type { Crew } from '@nucleate/shared/crew';
-import { text } from '../text';
+import { crewWords as w, text } from '../text';
 import { Button } from '../ui/button';
 import { Field, TextArea } from '../ui/field';
 import type { Action, Save, useCrewDrafts } from './crew-forms';
 
-const w = text.crew;
 interface Props {
   crew: Crew;
   save: Save;

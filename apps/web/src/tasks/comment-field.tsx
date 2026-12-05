@@ -132,6 +132,7 @@ export function CommentField({
   error,
   errorNumber,
   autoFocus = false,
+  focusKey,
   ref,
 }: {
   label: string;
@@ -140,6 +141,7 @@ export function CommentField({
   error?: string | undefined;
   errorNumber?: number | undefined;
   autoFocus?: boolean;
+  focusKey?: string;
   ref?: RefObject<HTMLTextAreaElement | null>;
 }) {
   const own = useRef<HTMLTextAreaElement>(null);
@@ -176,6 +178,7 @@ export function CommentField({
         steady
         maxLength={taskLimits.text}
         autoFocus={autoFocus}
+        data-member-focus={focusKey}
         value={draft.text}
         onChange={(event) => {
           onChange({ ...draft, text: event.target.value });

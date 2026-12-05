@@ -9,14 +9,15 @@ export function useTabMember<T>(
   member: string,
   read: ReadMember<T>,
   beforeCover?: () => void,
+  onRefusal?: (error: unknown) => boolean,
 ) {
   const capture = useRef(beforeCover);
   useLayoutEffect(() => {
     capture.current = beforeCover;
   }, [beforeCover]);
   const guard = useMemo(
-    () => createTabMember(chapter, member, read, () => capture.current?.()),
-    [chapter, member, read],
+    () => createTabMember(chapter, member, read, () => capture.current?.(), onRefusal),
+    [chapter, member, read, onRefusal],
   );
   // Commit the covered DOM before the browser can paint. Commit the verified DOM before a
   // waiting receipt gives the keyboard back to one of the owner's freshly restored fields.

@@ -329,11 +329,24 @@ export class ChapterStore extends DurableObject<Env> {
       const invited = tx.delete(invitations).where(named).returning().get();
       if (!invited) return false;
       if (before) {
-        const back = { status: 'active' as const, role: invited.role, email, updatedAt: now };
+        const back = {
+          status: 'active' as const,
+          role: invited.role,
+          email,
+          updatedAt: now,
+          redemptionRef: invited.id,
+        };
         tx.update(members).set(back).where(eq(members.id, before.id)).run();
         return true;
       }
-      const member = { id: crypto.randomUUID(), userId, name: '', email, role: invited.role };
+      const member = {
+        id: crypto.randomUUID(),
+        redemptionRef: invited.id,
+        userId,
+        name: '',
+        email,
+        role: invited.role,
+      };
       tx.insert(members)
         .values({ ...member, createdAt: now })
         .run();
@@ -459,7 +472,10 @@ export class ChapterStore extends DurableObject<Env> {
       if (!itsMark) return false;
       empty(tx);
       writeStartingContent(tx, startingRows(now, demoId));
-      if (people.length > 0) tx.insert(members).values(people).run();
+      if (people.length > 0)
+        tx.insert(members)
+          .values(people.map((person) => ({ ...person, redemptionRef: crypto.randomUUID() })))
+          .run();
       for (const person of people) if (person.name) stepDone(tx, person.id, 'profile', now);
       writeDemoTeams(tx, demoTeams, now);
       if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
@@ -514,10 +530,35 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** A member's own profile here, with their photo's name and never the photo itself. */
   profileOf(userId: string): OwnProfile | undefined {
-    const { id, name, role, status, email, line, work, skills, wants, timeZone, showEmail } =
-      members;
+    const {
+      id,
+      name,
+      role,
+      status,
+      email,
+      line,
+      work,
+      skills,
+      wants,
+      timeZone,
+      showEmail,
+      redemptionRef,
+    } = members;
     const found = this.#db
-      .select({ id, name, role, status, email, line, work, skills, wants, timeZone, showEmail })
+      .select({
+        id,
+        name,
+        role,
+        status,
+        email,
+        line,
+        work,
+        skills,
+        wants,
+        timeZone,
+        showEmail,
+        redemptionRef,
+      })
       .from(members)
       .where(activeMember(userId))
       .get();
@@ -526,7 +567,13 @@ export class ChapterStore extends DurableObject<Env> {
       .select({ id: photos.id })
       .from(photos)
       .where(eq(photos.memberId, found.id));
-    return { ...found, email: found.email ?? '', photo: photo.get()?.id ?? null };
+    const { redemptionRef: reference, ...profile } = found;
+    return {
+      ...profile,
+      email: profile.email ?? '',
+      photo: photo.get()?.id ?? null,
+      ...(!profile.name && reference ? { registrationReference: reference } : {}),
+    };
   }
 
   /** A member's own profile here (`profileOf`), with the accent their chapter's screens are drawn in. */
@@ -574,8 +621,8 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Members as the other members see them (`seen`), with a photo's name and never the photo. */
-  #seen(where: ReturnType<typeof and>, toLead: boolean): Person[] {
-    const named = and(ne(members.name, ''), where);
+  #seen(where: ReturnType<typeof and>, toLead: boolean, includeUnnamed = false): Person[] {
+    const named = includeUnnamed ? where : and(ne(members.name, ''), where);
     const rows = this.#db
       .select(seenColumns)
       .from(members)
@@ -618,6 +665,28 @@ export class ChapterStore extends DurableObject<Env> {
     return people.sort((one, other) => one.name.localeCompare(other.name, 'en'));
   }
 
+  awaitingName(userId: string, expected: string) {
+    return this.#db.transaction((tx) => {
+      const lead = this.#actor(tx, userId);
+      if (!lead) return;
+      if (lead.id !== expected) return 'identity' as const;
+      if (!lead.name || !can(lead, 'manage-members')) return;
+      const waiting = tx
+        .select({ id: members.id, reference: members.redemptionRef })
+        .from(members)
+        .where(and(eq(members.name, ''), ne(members.status, 'removed')))
+        .orderBy(members.createdAt, members.id)
+        .all();
+      return {
+        memberId: lead.id,
+        members: waiting.map(({ id, reference }) => {
+          if (!reference) throw new Error('An unfinished membership needs a redemption reference.');
+          return { id, reference };
+        }),
+      };
+    });
+  }
+
   /**
    * Changes one member's role, or where their membership stands, for a member who may (by the one
    * permissions function), and nothing at all for anybody else. In one transaction, so of two
@@ -634,21 +703,60 @@ export class ChapterStore extends DurableObject<Env> {
     memberId: string,
     change: MemberChange,
     now: Date,
-  ): Promise<{ userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined> {
+    pending?: { expectedMember: string; reference: string },
+  ): Promise<
+    { userId: string; person: Person } | { refused: 'gone' | 'lastLead' | 'identity' } | undefined
+  > {
     type Answer =
       | { userId: string; person: Person; placesChanged: boolean }
-      | { refused: 'gone' | 'lastLead' }
+      | { refused: 'gone' | 'lastLead' | 'identity' }
       | undefined;
     const answer = this.#db.transaction((tx): Answer => {
-      if (!this.#may(tx, actor, 'manage-members')) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead?.name || !can(lead, 'manage-members')) return;
+      if (pending && pending.expectedMember !== lead.id) return { refused: 'identity' };
       let placesChanged = false;
       const everybody = tx.select().from(members).all();
-      // Somebody who has not said their name is shown to nobody, and changed by nobody either.
-      const member = everybody.find(({ id, name }) => id === memberId && name !== '');
+      // Recheck the name inside the removal transaction: a person may have completed setup since the list opened.
+      const member = everybody.find((row) => row.id === memberId);
+      const removeBeforeName = pending !== undefined;
+      if (
+        !member ||
+        (removeBeforeName
+          ? member.name ||
+            member.redemptionRef !== pending.reference ||
+            !('status' in change && change.status === 'removed')
+          : !member.name)
+      )
+        return { refused: 'gone' };
       const again =
-        member?.status === 'removed' && 'status' in change && change.status === 'removed';
-      if (!member || (member.status === 'removed' && !again)) return { refused: 'gone' };
-      if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
+        member.status === 'removed' && 'status' in change && change.status === 'removed';
+      if (member.status === 'removed' && !again) return { refused: 'gone' };
+      if (
+        leavesNoLead(
+          everybody.filter((row) => row.name),
+          member,
+          change,
+        )
+      )
+        return { refused: 'lastLead' };
+      // A repeat may still need to settle the directory, but must keep the first audit and time.
+      if (pending && again) {
+        const [person] = this.#seen(eq(members.id, memberId), true, true);
+        if (!person) throw new Error('The removed membership is missing.');
+        return { userId: member.userId, person, placesChanged: false };
+      }
+      if (pending) {
+        tx.insert(auditLog)
+          .values({
+            id: crypto.randomUUID(),
+            kind: 'membership-removed',
+            memberId: lead.id,
+            detail: { targetId: memberId, reference: pending.reference },
+            createdAt: now,
+          })
+          .run();
+      }
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
         placesChanged = leaveFutureEvents(tx, memberId, now);
@@ -667,7 +775,8 @@ export class ChapterStore extends DurableObject<Env> {
           .where(eq(teams.coordinatorId, memberId))
           .run();
       }
-      const [person] = this.#seen(eq(members.id, memberId), true);
+      // The private removal receipt can include the unnamed row after its contact details were erased.
+      const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
       if (!person) throw new Error('A member who was just changed is not there.');
       return { userId: member.userId, person, placesChanged };
     });
@@ -738,12 +847,14 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
     eventTimesChanged = false,
+    onCommitted?: (answer: Answer) => void,
   ): Promise<Answer | undefined> {
     const [answer, nudged] = this.#withNotices(now, (tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return [undefined, undefined] as const;
       return [change(tx, actor), this.#pass(tx, now, eventTimesChanged)] as const;
     });
+    if (answer !== undefined) onCommitted?.(answer);
     if (nudged) await this.#woken(nudged);
     return answer;
   }
@@ -963,10 +1074,19 @@ export class ChapterStore extends DurableObject<Env> {
    * Hands a task in for review, for the member who holds it (`tasks.ts`), in one transaction: the
    * submission is kept, the task is in review, and its reviewer is told. Nothing for anybody else.
    */
-  async submitTask(userId: string, id: string, asked: Submit, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => submitTask(tx, actor, id, asked, now)),
+  async submitTask(
+    userId: string,
+    id: string,
+    asked: Submit,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    const answer = await this.#write(userId, now, (tx, actor) =>
+      expected === undefined || expected === actor.id
+        ? submitTask(tx, actor, id, asked, now)
+        : ('member-changed' as const),
     );
+    return answer === 'member-changed' ? answer : this.#boardChanged(answer);
   }
 
   /**
@@ -1013,9 +1133,14 @@ export class ChapterStore extends DurableObject<Env> {
     taskId: string,
     body: string,
     now: Date,
-  ): Promise<CommentAnswer> {
+    expected?: string,
+  ): Promise<CommentAnswer | 'member-changed'> {
     return this.#commented(
-      await this.#write(userId, now, (tx, actor) => addComment(tx, actor, taskId, body, now)),
+      await this.#write(userId, now, (tx, actor) =>
+        expected === undefined || actor.id === expected
+          ? addComment(tx, actor, taskId, body, now)
+          : ('member-changed' as const),
+      ),
     );
   }
 
@@ -1026,10 +1151,13 @@ export class ChapterStore extends DurableObject<Env> {
     commentId: string,
     body: string,
     now: Date,
-  ): Promise<CommentAnswer> {
+    expected?: string,
+  ): Promise<CommentAnswer | 'member-changed'> {
     return this.#commented(
       await this.#write(userId, now, (tx, actor) =>
-        changeComment(tx, actor, taskId, commentId, body, now),
+        expected === undefined || actor.id === expected
+          ? changeComment(tx, actor, taskId, commentId, body, now)
+          : ('member-changed' as const),
       ),
     );
   }
@@ -1043,17 +1171,21 @@ export class ChapterStore extends DurableObject<Env> {
     taskId: string,
     commentId: string,
     now: Date,
-  ): Promise<true | { refused: 'noTask' } | undefined> {
+    expected?: string,
+  ): Promise<true | { refused: 'noTask' } | 'member-changed' | undefined> {
     return this.#commented(
       await this.#write(userId, now, (tx, actor) =>
-        deleteComment(tx, actor, taskId, commentId, now),
+        expected === undefined || actor.id === expected
+          ? deleteComment(tx, actor, taskId, commentId, now)
+          : ('member-changed' as const),
       ),
     );
   }
 
   /** Tells the open tabs that a task changed when a comment on it was written, changed or deleted: the one live word, as a move says it. */
-  #commented<Answer extends object | true | undefined>(answer: Answer): Answer {
-    if (answer && (answer === true || !('refused' in answer))) this.broadcast(liveEvents.tasks);
+  #commented<Answer extends object | true | 'member-changed' | undefined>(answer: Answer): Answer {
+    if (answer && answer !== 'member-changed' && (answer === true || !('refused' in answer)))
+      this.broadcast(liveEvents.tasks);
     return answer;
   }
 
@@ -1134,6 +1266,7 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return;
       if (expected !== undefined && actor.id !== expected) return 'identity' as const;
+      if (!actor.name) return;
       return eventCrew(tx, actor, id, change);
     });
     if (
@@ -1212,14 +1345,15 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** A fixed, single-place published event for isolated local browser fixtures. */
-  sampleEvent(userId: string, phase?: 'day' | 'closing' | 'ended') {
+  sampleEvent(userId: string, phase?: 'day' | 'closing' | 'ended' | 'later') {
     if (this.env.ENVIRONMENT !== 'local') return false;
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return false;
       const now = clock.now();
       if (phase) {
-        const start = new Date(+now - (phase === 'ended' ? 7200000 : 0));
+        const offset = phase === 'ended' ? -2 : phase === 'later' ? 8 : 0;
+        const start = new Date(+now + offset * 3_600_000);
         const end = new Date(+start + (phase === 'closing' ? 10_000 : 3600000));
         const row = tx
           .update(events)
@@ -1285,22 +1419,29 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */
-  notificationsFor(userId: string, unread = false): Notifications | undefined {
+  notificationsFor(userId: string, unread = false, expected?: string): Notifications | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && notificationsFor(tx, actor, unread);
+      if (!actor || (expected !== undefined && actor.id !== expected)) return;
+      return notificationsFor(tx, actor, unread);
     });
   }
 
-  mailPreferences(userId: string) {
+  mailPreferences(userId: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && preferences(tx, actor.id);
+      if (!actor || (expected !== undefined && actor.id !== expected)) return;
+      return preferences(tx, actor.id);
     });
   }
 
-  async changeMailPreference(userId: string, kind: MailKind, enabled: boolean) {
-    if (!this.memberOf(userId)) return undefined;
+  async changeMailPreference(userId: string, kind: MailKind, enabled: boolean, expected?: string) {
+    const actor = this.#db
+      .select({ id: members.id })
+      .from(members)
+      .where(activeMember(userId))
+      .get();
+    if (!actor || (expected !== undefined && actor.id !== expected)) return;
     const chapterId = this.ctx.id.name;
     if (!chapterId) throw new Error('Missing chapter identity');
     const intent = await requestMailPreference(this.env, chapterId, userId, kind, enabled);
@@ -1335,10 +1476,10 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  unreadCount(userId: string): number | undefined {
+  unreadCount(userId: string, expected?: string): number | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      if (!actor) return undefined;
+      if (!actor || (expected !== undefined && actor.id !== expected)) return undefined;
       return (
         (tx
           .select({ n: count() })
@@ -1476,6 +1617,15 @@ export class ChapterStore extends DurableObject<Env> {
           : result;
       },
       change.timeZone !== undefined,
+      (answer) => {
+        if (
+          answer &&
+          typeof answer === 'object' &&
+          'changed' in answer &&
+          answer.changed.includes('timeZone')
+        )
+          this.broadcast(liveEvents.events);
+      },
     );
   }
 

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { memberChanged, refusalOf } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
+import { crewWords as w, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
@@ -15,7 +15,6 @@ import { BudgetPanel, RoleForm, useCrewDrafts, type Action, type Save } from './
 
 import { EventProgress } from './event-wrap';
 
-const w = text.crew;
 function SignIn() {
   return (
     <a className={titleLink} href="/" target="_blank" rel="noopener">
@@ -135,7 +134,8 @@ function Workspace({
     const entry = pending.current ?? held.current;
     // A verified closed roster ends the opportunity to retry. Its final count is authoritative
     // even if an individual write succeeded and its reply was lost.
-    if (entry?.change.kind === 'attendance' && crew?.rolesOpen === false) {
+    if (crew?.checkIn) setUnconfirmedCheckIn(false);
+    if (entry?.change.kind === 'attendance' && crew?.checkIn === null) {
       pending.current = undefined;
       held.current = undefined;
       setActive(undefined);
@@ -307,26 +307,30 @@ function Workspace({
         {crew.title}
       </Link>
       {issue}
-      {access.closedRoster && (
+      {access.lostRoster && (
         <p
           role="status"
           tabIndex={-1}
           data-crew-focus="check-in-status"
           className="w-fit text-body-sm"
         >
-          {unconfirmedCheckIn ? w.unconfirmedCheckIn : w.checkInClosed}
+          {unconfirmedCheckIn
+            ? w.unconfirmedCheckIn
+            : crew.rolesOpen
+              ? w.checkInUnavailable
+              : w.checkInClosed}
           {unconfirmedCheckIn && crew.wrapCount !== null && ' ' + w.checked(crew.wrapCount) + '.'}
         </p>
       )}
       <EventProgress crew={crew} save={submit} busy={blocked} saving={active} draft={drafts.wrap} />
       <div className="grid grid-cols-1 gap-24">
         <section
-          aria-label={w.roles}
+          aria-label={text.crew.roles}
           className="grid grid-cols-1 gap-12 border-t border-line pt-16"
         >
-          <h2 className="text-title-sm">{w.roles}</h2>
+          <h2 className="text-title-sm">{text.crew.roles}</h2>
           {crew.roles.length ? (
-            <ul aria-label={w.roles} className="divide-y divide-line">
+            <ul aria-label={text.crew.roles} className="divide-y divide-line">
               {crew.roles.map((role) => (
                 <li
                   key={role.id}
@@ -373,10 +377,10 @@ function Workspace({
           )}
         </section>
         <section
-          aria-label={w.tasks}
+          aria-label={text.crew.tasks}
           className="grid grid-cols-1 justify-items-start gap-12 border-t border-line pt-16"
         >
-          <h2 className="text-title-sm">{w.tasks}</h2>
+          <h2 className="text-title-sm">{text.crew.tasks}</h2>
           {crew.tasks.length ? (
             <>
               <ul>
