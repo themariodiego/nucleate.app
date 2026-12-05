@@ -1,7 +1,7 @@
 import { meSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { wrapWorkshop } from './support/wrap-workshop';
 
 test('Home verifies its member before restoring the crew award and its feed row @phone', async ({
@@ -94,4 +94,47 @@ test('wrap-up cheers and comment drafts stay with the member who opened Home @ph
   });
   await row.getByRole('button', { name: 'Try again' }).press('Enter');
   await expect(row.getByText('Plan another door host.', { exact: true })).toBeVisible();
+});
+
+test('a later Home refresh retires the earlier feed reply @phone', async ({ page }) => {
+  const chapter = await wrapWorkshop(page, 'ended');
+  const { member } = meSchema.parse(await (await chapter.send('GET', chapter.at + '/me')).json());
+  await chapter.send('PUT', chapter.url, {
+    kind: 'wrap',
+    expectedMember: member.id,
+    attended: 9,
+    worked: 'Good signs.',
+    change: 'More chairs.',
+  });
+  const sockets = new Set<import('@playwright/test').WebSocketRoute>();
+  await page.routeWebSocket('**/live?notifications=1', (socket) => {
+    sockets.add(socket);
+    socket.connectToServer();
+  });
+  await page.goto('/' + chapter.slug + '/home');
+  const news = page
+    .getByRole('list', { name: 'Feed' })
+    .getByRole('link', { name: 'Chapter workshop' });
+  await expect(news).toBeVisible();
+  const notify = () => {
+    for (const socket of sockets) socket.send('event-progress.changed');
+  };
+  const url = chapter.at + '/feed';
+  const earlier = await holdMemberResponse(page, url, 'GET', { status: 412 });
+  try {
+    notify();
+    await earlier.held;
+    earlier.letNewThrough();
+    const latest = page.waitForResponse((r) => new URL(r.url()).pathname === url && r.ok());
+    notify();
+    const answer = await latest;
+    expect(await answer.request().headerValue('X-Expected-Member')).toBe(member.id);
+    await answer.finished();
+    earlier.release();
+    await earlier.delivered;
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(news).toBeVisible();
+  } finally {
+    await earlier.remove();
+  }
 });

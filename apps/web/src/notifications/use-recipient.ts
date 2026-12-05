@@ -35,7 +35,7 @@ export function useRecipient<T>(
         if (order === latest.current) ticket.update(answer);
       },
       (error: unknown) => {
-        if (ticket.current() && !report(error) && order === latest.current) guard.check();
+        if (order === latest.current && ticket.current() && !report(error)) guard.check();
       },
     );
   }, [chapter, member, read, guard, report]);

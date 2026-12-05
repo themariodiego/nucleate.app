@@ -165,7 +165,8 @@ function FeedList({
   currentVisit: () => () => boolean;
 }) {
   const { chapter, member } = useMe();
-  const [items, setItems] = useState(first.items);
+  const [olderItems, setOlderItems] = useState<FeedItem[]>([]);
+  const items = [...first.items, ...olderItems];
   const [next, setNext] = useState(first.next);
   const [status, setStatus] = useState<'ready' | 'loading' | 'failed'>('ready');
   const list = useRef<HTMLUListElement>(null);
@@ -174,7 +175,7 @@ function FeedList({
     if (focusAt.current === undefined) return;
     list.current?.children[focusAt.current]?.querySelector('a')?.focus();
     focusAt.current = undefined;
-  }, [items]);
+  }, [olderItems]);
   const button = useRef<HTMLButtonElement>(null);
   const requested = useRef<string | null>(null);
   const load = useCallback(async () => {
@@ -193,7 +194,7 @@ function FeedList({
       if (button.current && document.activeElement === button.current && older.items.length) {
         focusAt.current = list.current?.childElementCount;
       }
-      setItems((shown) => [...shown, ...older.items]);
+      setOlderItems((shown) => [...shown, ...older.items]);
       setNext(older.next);
       setStatus('ready');
     } catch (error) {
@@ -305,7 +306,7 @@ export function FeedCard({
       >
         {(feed) => (
           <FeedList
-            key={feed.items[0]?.id}
+            key={JSON.stringify([feed.items[0]?.id, feed.next])}
             first={feed}
             zone={zone}
             currentVisit={guard.currentVisit}
