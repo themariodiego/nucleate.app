@@ -1,0 +1,126 @@
+import { expect, type Page, type Response } from '@playwright/test';
+import { test } from './support/evidence';
+import { ownPage } from './support/gamma';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
+
+const events = '/alpha/events';
+const detail = events + '/alpha-welcome';
+const title = 'Winter welcome evening';
+const original = 'member-demo-alpha.member1';
+const when = (page: Page) => page.getByRole('main').locator('time');
+
+for (const route of [events, detail]) {
+  const list = route === events;
+  const screen = list ? 'event list' : 'direct detail';
+  const url = '/api/c' + route;
+  for (const account of ['original', 'same chapter', 'Beta only', 'signed out'] as const) {
+    test(`The ${screen} verifies its chapter data for the ${account} account @phone`, async ({
+      page,
+      as,
+    }) => {
+      await as('alpha.member1');
+      await page.goto(route);
+      const fields = list
+        ? [title, 'Poster exchange', 'Team coffee morning']
+        : [
+            title,
+            'Meet the team and find a first task together.',
+            'Commons, room 2',
+            'New and returning members',
+            '3 places left',
+          ];
+      const main = page.getByRole('main');
+      for (const field of fields)
+        await expect(main.getByText(field, { exact: true })).toBeVisible();
+      await expect(when(page)).toHaveCount(list ? 3 : 2);
+      const action = list
+        ? main.getByRole('link', { name: title })
+        : main.getByRole('button', { name: 'Add to calendar' });
+      await action.focus();
+      async function covered() {
+        for (const field of fields)
+          await expect(main.getByText(field, { exact: true })).toHaveCount(0);
+        await expect(when(page)).toHaveCount(0);
+      }
+      const replies: Response[] = [];
+      page.on('response', (r) => {
+        if (new URL(r.url()).pathname === url) replies.push(r);
+      });
+      await returnToMemberTab(page, {
+        url,
+        covered,
+        switchAccount:
+          account === 'same chapter'
+            ? { name: 'Agnes Example', chapter: 'alpha' }
+            : account === 'Beta only'
+              ? { name: 'Birk Sample', chapter: 'beta' }
+              : account === 'signed out'
+                ? async (other) => {
+                    expect(
+                      (await other.request.delete('/api/session', { headers: ownPage() })).status(),
+                    ).toBe(204);
+                  }
+                : undefined,
+        afterRelease: async () => {
+          await expect
+            .poll(() => replies.at(-1)?.status())
+            .toBe(
+              { original: 200, 'same chapter': 412, 'Beta only': 404, 'signed out': 401 }[account],
+            );
+          expect(replies.at(-1)?.request().headers()['x-expected-member']).toBe(original);
+          if (account === 'original') {
+            for (const field of fields)
+              await expect(main.getByText(field, { exact: true })).toBeVisible();
+            await expect(when(page)).toHaveCount(list ? 3 : 2);
+            await expect(action).toBeFocused();
+          } else {
+            await expect(
+              main.getByText(
+                account === 'same chapter'
+                  ? 'Reload page'
+                  : account === 'signed out'
+                    ? 'Sign in again'
+                    : list
+                      ? 'View chapter access'
+                      : 'This event is unavailable',
+                { exact: true },
+              ),
+            ).toBeVisible();
+            await covered();
+          }
+        },
+      });
+    });
+  }
+}
+
+test('A calendar reply from an earlier visit cannot download for a replacement @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto(detail);
+  const files: string[] = [];
+  page.on('download', (file) => files.push(file.suggestedFilename()));
+  const url = '/api/c' + detail;
+  const request = page.waitForRequest(url + '/calendar');
+  const calendar = await holdMemberResponse(page, url + '/calendar', 'GET');
+  try {
+    await page.getByRole('button', { name: 'Add to calendar' }).press('Enter');
+    expect(await calendar.held).toBe(200);
+    await returnToMemberTab(page, {
+      url,
+      switchAccount: { name: 'Agnes Example', chapter: 'alpha' },
+      covered: () => expect(page.getByText(title, { exact: true })).toHaveCount(0),
+      whileHeld: async () => {
+        calendar.release();
+        await calendar.delivered;
+      },
+      afterRelease: () => expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible(),
+    });
+    expect((await request).headers()['x-expected-member']).toBe(original);
+    expect(files).toEqual([]);
+  } finally {
+    await calendar.remove();
+  }
+});
