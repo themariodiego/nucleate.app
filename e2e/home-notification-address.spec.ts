@@ -1,5 +1,7 @@
+import { meSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
+import { gammaWith, ownPage } from './support/gamma';
 import { inbox } from './support/inbox';
 import { returnToMemberTab } from './support/member-tab';
 
@@ -15,12 +17,18 @@ for (const returning of ['original', 'replacement', 'expired'] as const) {
     const binding = new URLSearchParams(address.hash.slice(1));
     expect(binding.get('recipient')).toBe(member.id);
     expect(binding.get('notice')).toBe(await link.getAttribute('data-member-focus'));
-    const tab = await page.context().newPage();
+    const activate = returning === 'original' && test.info().project.name === 'verify';
+    const tab = activate
+      ? await Promise.all([
+          page.context().waitForEvent('page'),
+          link.click({ modifiers: ['Control'] }),
+        ]).then(([opened]) => opened)
+      : await page.context().newPage();
     if (returning === 'expired') {
       binding.set('notice', 'expired-demo-notice');
       address.hash = binding.toString();
     }
-    await tab.goto(address.href);
+    if (!activate) await tab.goto(address.href);
     await tab.bringToFront();
     if (returning === 'expired') {
       await tab.getByRole('link', { name: 'Open Notifications' }).press('Enter');
@@ -58,3 +66,41 @@ for (const returning of ['original', 'replacement', 'expired'] as const) {
     });
   });
 }
+
+test('a withdrawn unread cheer opens the inbox from its saved Home address @phone', async ({
+  page,
+  browser,
+}) => {
+  const chapter = await gammaWith(page, { nora: 'member' });
+  const lead = await browser.newContext({ storageState: await page.context().storageState() });
+  try {
+    await chapter.signInAs('nora');
+    const { member } = meSchema.parse(await (await chapter.send('GET', chapter.at + '/me')).json());
+    const cheer = async (on: boolean) =>
+      expect(
+        (
+          await lead.request.put(chapter.at + '/feed/member-' + member.id + '/cheer', {
+            headers: ownPage(),
+            data: { on },
+          })
+        ).status(),
+      ).toBe(200);
+    await cheer(true);
+    await page.goto('/' + chapter.slug + '/home');
+    const notice = page.getByRole('link', { name: /cheer.*on.*Nora Example/ });
+    await expect(notice).toBeVisible();
+    const address = await notice.evaluate((a: HTMLAnchorElement) => a.href);
+    await cheer(false);
+    await expect(notice).toHaveCount(0);
+    const tab = await page.context().newPage();
+    await tab.goto(address);
+    await tab.bringToFront();
+    await expect(
+      tab.getByText('This notification has expired or is no longer available.'),
+    ).toBeVisible();
+    await tab.getByRole('link', { name: 'Open Notifications' }).press('Enter');
+    await expect(tab).toHaveURL('/' + chapter.slug + '/notifications');
+  } finally {
+    await lead.close();
+  }
+});
