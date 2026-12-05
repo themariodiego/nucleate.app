@@ -298,7 +298,11 @@ export function FeedCard({
         ) : (
           <NotLoaded says={words.notLoaded} retry={guard.check} returnFocus={heading} />
         ))}
-      <VerifiedPanel data={state.kind === 'ready' ? state.data : undefined} fallback={null}>
+      <VerifiedPanel
+        ticket={guard.ticket}
+        data={state.kind === 'ready' ? state.data : undefined}
+        fallback={null}
+      >
         {(feed) => (
           <FeedList
             key={feed.items[0]?.id}

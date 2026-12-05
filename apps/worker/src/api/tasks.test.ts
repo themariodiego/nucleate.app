@@ -1748,3 +1748,20 @@ it('binds the feed and older pages to a verified reader', async () => {
     }
   }
 });
+
+it('checks the member before reading or updating feedback on a feed item', async () => {
+  const reader = await signedIn('alpha.member1');
+  const headers = { ...reader.headers, 'X-Expected-Member': 'a-former-member' };
+  for (const [path, method, body] of [
+    ['comments', 'GET', undefined],
+    ['comments', 'PUT', { id: crypto.randomUUID(), body: 'The room was ready.' }],
+    ['cheer', 'PUT', { on: true }],
+  ] as const) {
+    const response = await ask('/api/c/alpha/feed/missing-item/' + path, {
+      headers,
+      method,
+      ...(body && { body: JSON.stringify(body) }),
+    });
+    expect(response.status, method + ' ' + path).toBe(412);
+  }
+});

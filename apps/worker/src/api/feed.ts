@@ -24,7 +24,9 @@ export const feed = new Hono<InChapter>()
       c.var.userId,
       c.req.param('id'),
       asked,
+      c.req.header('X-Expected-Member'),
     );
+    if (answer === 'member-changed') return c.body(null, 412);
     return answer ? c.json(answer) : c.notFound();
   })
   .get('/:id/comments', async (c) => {
@@ -32,7 +34,9 @@ export const feed = new Hono<InChapter>()
       c.var.userId,
       c.req.param('id'),
       'read',
+      c.req.header('X-Expected-Member'),
     );
+    if (answer === 'member-changed') return c.body(null, 412);
     return answer ? c.json(answer) : c.notFound();
   })
   .put('/:id/comments', async (c) => {
@@ -42,7 +46,9 @@ export const feed = new Hono<InChapter>()
       c.var.userId,
       c.req.param('id'),
       asked,
+      c.req.header('X-Expected-Member'),
     );
+    if (answer === 'member-changed') return c.body(null, 412);
     return answer ? c.json(answer) : c.notFound();
   })
   .get('/publications/:id', async (c) => {

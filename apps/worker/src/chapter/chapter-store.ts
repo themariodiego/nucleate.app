@@ -1271,10 +1271,12 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  feedbackFor(userId: string, id: string, action: FeedbackAction) {
+  feedbackFor(userId: string, id: string, action: FeedbackAction, expected?: string) {
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id)
+        return { answer: 'member-changed' as const };
       const answer = feedbackFor(tx, actor.id, id, action, clock.now());
       return {
         answer,

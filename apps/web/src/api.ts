@@ -365,19 +365,28 @@ export const api = {
         })
       ).json(),
     ),
-  cheer: async (chapter: string, item: string, on: boolean) =>
+  cheer: async (chapter: string, item: string, on: boolean, expectedMember: string) =>
     cheersSchema.parse(
       await (
-        await ask(`/api/c/${chapter}/feed/${encodeURIComponent(item)}/cheer`, 'PUT', { on })
+        await ask(`/api/c/${chapter}/feed/${encodeURIComponent(item)}/cheer`, 'PUT', {
+          on,
+          expectedMember,
+        })
       ).json(),
     ),
-  feedComments: async (chapter: string, item: string, comment?: { id: string; body: string }) =>
+  feedComments: async (
+    chapter: string,
+    item: string,
+    member: string,
+    comment?: { id: string; body: string },
+  ) =>
     feedCommentsSchema.parse(
       await (
         await ask(
           `/api/c/${chapter}/feed/${encodeURIComponent(item)}/comments`,
           comment ? 'PUT' : 'GET',
           comment,
+          { 'X-Expected-Member': member },
         )
       ).json(),
     ),
