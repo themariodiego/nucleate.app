@@ -1,4 +1,4 @@
-name: NA-50 independent design and keyboard review at c17072b
+name: NA-50 keyboard, visible text and tap-target measurements at c17072b
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -108,7 +108,7 @@ jobs:
           n=n.replace("await verify.held;\n        await expect(feedback).toHaveCount(0);","await verify.held;await snap(page,isComment?'80-comment-covered':'81-hand-in-covered');\n        await expect(feedback).toHaveCount(0);")
           n=n.replace("await expect(retry).toBeVisible();\n          await covered(page);","await expect(retry).toBeVisible();await snap(page,'82-retry');await covered(page);")
           n=n.replace("await expect(feedback).toBeVisible();\n        await expect(note)","await expect(feedback).toBeVisible();await snap(page,isComment?'83-comment-local-feedback':'84-hand-in-local-feedback');\n        await expect(note)")
-          n=n.replace("if (elsewhere) await bell.focus();","""if(elsewhere){for(let i=0;i<80 && !await bell.evaluate(el=>el===document.activeElement);i++)await page.keyboard.press('Tab');await expect(bell).toBeFocused();}""")
+          n=n.replace("if (elsewhere) await bell.focus();","""if(elsewhere){for(let i=0;i<80 && !await bell.evaluate(el=>el===document.activeElement);i++)await page.keyboard.press('Shift+Tab');await expect(bell).toBeFocused();}""")
           n=n.replace("expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);","""expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);await snap(page,elsewhere?'85-bell-kept':'86-recovery-focus');await page.keyboard.press('Tab');await snap(page,elsewhere?'87-next-after-bell':'88-next-after-heading');""")
           n=n.replace("  return { ...visit, comment, check:","  return { ...visit, member: (await (await page.request.get(visit.chapter.at+'/me')).json()).member, comment, check:")
           n+="""\nimport {mkdirSync} from 'node:fs';
@@ -124,8 +124,40 @@ jobs:
           """
           Path('e2e/refusal-design.spec.ts').write_text(n)
           PY
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('e2e/independent-design.spec.ts')
+          s=p.read_text()
+          s=s.replace('  const measurements = await page.evaluate',"""  const metrics=await page.evaluate(()=>{
+              const controls=Array.from(document.querySelectorAll<HTMLElement>('main a[href],main button,main input,main textarea,main select')).filter(e=>!!e.getClientRects().length).map(e=>{
+                const target=e instanceof HTMLInputElement && e.type==='checkbox' && e.labels?.[0]?e.labels[0]:e;
+                const r=target.getBoundingClientRect();return {label:(e.getAttribute('aria-label')||(e as HTMLInputElement).labels?.[0]?.textContent||e.innerText||'').trim().slice(0,55),w:Math.round(r.width),h:Math.round(r.height),left:Math.round(r.left),right:Math.round(r.right),top:Math.round(r.top),bottom:Math.round(r.bottom)}
+              });
+              return {wide:document.documentElement.scrollWidth>innerWidth,clip:controls.filter(c=>c.left<0 || c.right>innerWidth+1),small:controls.filter(c=>c.w<44 ||c.h<44),font:getComputedStyle(document.body).fontFamily,ring:document.activeElement?getComputedStyle(document.activeElement).outline:''};
+            });
+            console.log('CONTROL_GEOMETRY',name,JSON.stringify(metrics));
+            const measurements = await page.evaluate""")
+          p.write_text(s)
+          PY
           pnpm seed
-          E2E_OUTPUT=visual-run pnpm exec playwright test --workers=1 --project=verify e2e/independent-design.spec.ts e2e/refusal-design.spec.ts -g 'crew at the door|fresh owner|empty roster, load and retry|fresh edit controls|fresh write mismatch|review editor via real keyboard|review native sheet|an ambiguous .* refusal waits|keyboard refusal respects'
+          E2E_OUTPUT=visual-run pnpm exec playwright test --workers=1 --project=verify e2e/independent-design.spec.ts e2e/refusal-design.spec.ts -g 'crew at the door|fresh owner|empty roster, load and retry|fresh edit controls|fresh write mismatch|review editor via real keyboard|review native sheet|an ambiguous .* refusal waits|keyboard refusal respects|recovery when signed out|recovery when removed|task editor and verified recipient recovery'
+
+      - name: Inspect the rendered demo text and image dimensions on the runner
+        if: ${{ always() && !cancelled() }}
+        run: |
+          if ! command -v tesseract > /dev/null; then sudo apt-get install --yes --no-install-recommends tesseract-ocr tesseract-ocr-eng; fi
+          python - <<'PY'
+          import json, subprocess, struct, unicodedata
+          from pathlib import Path
+          def clean(value):
+              return ' '.join(x for x in value.split() if x not in ('|','_','—'))
+          for f in sorted(Path('test-results/design/NA-50').rglob('*.png')):
+              dims=struct.unpack('>II',f.read_bytes()[16:24])
+              visible=subprocess.check_output(['tesseract',str(f),'stdout','--psm','11'],stderr=subprocess.DEVNULL,text=True).strip()
+              print('PIXEL_TEXT',f.stem, json.dumps({'viewport':dims,'ocr':clean(visible)},ensure_ascii=True))
+          for f in sorted(Path('test-results/design/NA-50').rglob('*-tab-order.txt')):
+              print('TAB_ORDER',f.stem,' / '.join(row.split(':',2)[-1].split(chr(10))[0] for row in f.read_text().splitlines()))
+          PY
       - name: Keep original screenshots and keyboard orders
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
