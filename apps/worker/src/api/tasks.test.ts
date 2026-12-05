@@ -1767,3 +1767,23 @@ it('checks the member before reading or updating feedback on a feed item', async
     expect(response.status, method + ' ' + path).toBe(412);
   }
 });
+
+it('checks the expected member at the task collection and activity reads', async () => {
+  const reader = await signedIn('alpha.member1');
+  const path = '/api/c/alpha';
+  const me = await (
+    await ask(path + '/me', { headers: reader.headers })
+  ).json<{ member: { id: string } }>();
+  const task = (await reader.tasks()).tasks[0];
+  if (!task) throw new Error('No seeded task');
+  for (const resource of ['/tasks', '/tasks/' + task.id + '/activity']) {
+    const read = (expected: string) =>
+      ask(path + resource, {
+        headers: { ...reader.headers, 'X-Expected-Member': expected },
+      });
+    expect((await read(me.member.id)).status).toBe(200);
+    const denied = await read('other-demo-member');
+    expect(denied.status).toBe(412);
+    expect(await denied.text()).toBe('');
+  }
+});

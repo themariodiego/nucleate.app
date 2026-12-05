@@ -834,9 +834,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's tasks as one of its members may see them (`tasks.ts`), and nothing for anybody else. */
-  tasksFor(userId: string): Tasks | undefined {
+  tasksFor(userId: string, expected?: string): Tasks | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && tasksFor(tx, actor);
     });
   }
@@ -1178,9 +1179,14 @@ export class ChapterStore extends DurableObject<Env> {
    * order, for one of the chapter's members, and nothing for anybody else. A task off the board is
    * no task here.
    */
-  activityFor(userId: string, taskId: string): Activity | { refused: 'noTask' } | undefined {
+  activityFor(
+    userId: string,
+    taskId: string,
+    expected?: string,
+  ): Activity | { refused: 'noTask' } | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && activityFor(tx, taskId);
     });
   }

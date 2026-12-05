@@ -1,0 +1,118 @@
+import { expect } from '@playwright/test';
+import { test } from './support/evidence';
+import { holdMemberResponse } from './support/member-tab';
+import { wrapWorkshop } from './support/wrap-workshop';
+
+test.beforeEach(async ({ page }, info) => {
+  if (info.project.name === 'verify') await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test('Board restores rows only after a new member-bound task read @phone', async ({ page, as }) => {
+  await as('alpha.member1');
+  await page.routeWebSocket('**/live*', () => undefined);
+  const first = page.waitForRequest('/api/c/alpha/tasks');
+  await page.goto('/alpha/board');
+  const rows = page
+    .getByRole('main')
+    .getByRole('link', { name: 'Write a welcome post for new members' });
+  await expect(rows).toBeVisible();
+  expect((await first).headers()['x-expected-member']).toBeTruthy();
+  const tasks = await holdMemberResponse(page, '/api/c/alpha/tasks', 'GET');
+  try {
+    await page.route(
+      '/api/c/alpha/notifications/count',
+      (route) => route.fulfill({ status: 412 }),
+      { times: 1 },
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('notification-read')));
+    await tasks.held;
+    await expect(rows).toHaveCount(0);
+    tasks.release();
+    await expect(rows).toBeVisible();
+  } finally {
+    await tasks.remove();
+  }
+});
+
+test('an interrupted Board download keeps chapter navigation and can be reopened @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  const module = await holdMemberResponse(page, '**/tasks/board-screen.tsx*', 'GET', {
+    refuseBeforeCommit: 503,
+  });
+  await page.goto('/alpha/board', { waitUntil: 'domcontentloaded' });
+  try {
+    await module.held;
+    const main = page.getByRole('main');
+    await expect(main.getByRole('status')).toBeVisible();
+    expect((await main.boundingBox())?.height).toBeGreaterThan(400);
+    module.release();
+    const retry = main.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await expect(page.getByRole('button', { name: 'More' })).toBeVisible();
+    await module.remove();
+    await retry.focus();
+    await retry.press('Enter');
+    await expect(
+      main.getByRole('link', { name: 'Write a welcome post for new members' }),
+    ).toBeVisible();
+  } finally {
+    await module.remove();
+  }
+});
+
+for (const [screen, route, endpoint] of [
+  ['proposal form', 'events/proposals/new', 'proposals'],
+  ['proposals', 'events/proposals', 'proposals'],
+  ['events', 'events', 'events'],
+  ['checklist', 'home', 'onboarding'],
+] as const) {
+  test(`the ${screen} collection can report membership loss before the bell @phone`, async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.member1');
+    await page.routeWebSocket('**/live*', () => undefined);
+    await page.route('/api/c/alpha/' + endpoint, (route) => route.fulfill({ status: 404 }));
+    // The first /me opens the chapter. Subsequent identity checks see the test refusal.
+    await page.route('/api/c/alpha/me', (route) =>
+      route.request().headers()['x-expected-member']
+        ? route.fulfill({ status: 404 })
+        : route.continue(),
+    );
+    await page.goto('/alpha/' + route);
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'View chapter access' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0);
+  });
+}
+
+test('public event recovery has a heading and no registration rows while the owner read waits @phone', async ({
+  page,
+}) => {
+  const chapter = await wrapWorkshop(page, 'day');
+  await page.routeWebSocket('**/live*', () => undefined);
+  await page.goto(chapter.event);
+  const roster = page.getByRole('list', { name: 'Who signed up' });
+  await expect(roster).toBeVisible();
+  const event = await holdMemberResponse(page, chapter.url.replace(/\/crew$/, ''), 'GET');
+  const me = await holdMemberResponse(page, chapter.at + '/me', 'GET');
+  try {
+    await page.route(
+      chapter.at + '/notifications/count',
+      (route) => route.fulfill({ status: 412 }),
+      { times: 1 },
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('notification-read')));
+    await me.held;
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(main.locator('li')).toHaveCount(0);
+    await expect(main.getByText('Who signed up', { exact: true })).toHaveCount(0);
+  } finally {
+    await Promise.all([event.remove(), me.remove()]);
+  }
+});

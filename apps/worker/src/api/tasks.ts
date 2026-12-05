@@ -57,7 +57,11 @@ function answered(
  */
 export const tasks = new Hono<InChapter>()
   .get('/', async (c) => {
-    const answer = await chapterStore(c.env, c.var.chapter).tasksFor(c.var.userId);
+    const answer = await chapterStore(c.env, c.var.chapter).tasksFor(
+      c.var.userId,
+      c.req.header('X-Expected-Member'),
+    );
+    if (answer === null) return c.body(null, 412);
     return answer ? c.json<Tasks>(answer) : c.notFound();
   })
   .post('/', async (c) => {
@@ -169,7 +173,12 @@ export const tasks = new Hono<InChapter>()
   .get('/:id/activity', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 400);
-    const answer = await chapterStore(c.env, c.var.chapter).activityFor(c.var.userId, id);
+    const answer = await chapterStore(c.env, c.var.chapter).activityFor(
+      c.var.userId,
+      id,
+      c.req.header('X-Expected-Member'),
+    );
+    if (answer === null) return c.body(null, 412);
     return answer && !('refused' in answer) ? c.json<Activity>(answer) : c.notFound();
   })
   .post('/:id/comments', async (c) => {
