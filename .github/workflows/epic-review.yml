@@ -1,4 +1,4 @@
-name: NA-50 independent story verification
+name: Epic 6 qa recording
 
 on:
   push:
@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   checks:
-    name: Static and Worker checks
+    name: NA-50 qa recording
+    # The system a builder's cloud session has, so both machines draw and cut videos alike.
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -25,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 890646e158dec5e9bdb6abe6e48da25e3451b763
+          ref: 52bb979a3198fe3558e9079720a5a470e3e06551
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -49,7 +50,7 @@ jobs:
       - name: Install the browser, ffmpeg and the font
         run: |
           pnpm exec playwright install --with-deps chromium
-          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation tesseract-ocr
           fc-match Arial | grep --quiet 'Liberation Sans' || {
             echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
             exit 1
@@ -57,179 +58,238 @@ jobs:
       - name: Check the machine
         run: pnpm app:doctor
 
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Lint
-        run: pnpm lint
-      - name: Unit and worker tests
-        run: pnpm test
-  browser:
-    name: Browser shard ${{ matrix.shard }}
-    needs: checks
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
-    runs-on: ubuntu-24.04
-    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
-    # Budget for the remaining phone cases and for uploading failure artifacts.
-    timeout-minutes: 110
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The token is not left in the checkout for the steps that follow.
-          persist-credentials: false
-          ref: 890646e158dec5e9bdb6abe6e48da25e3451b763
-      # The pnpm that package.json names.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-
-      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
-      # runs the directory's migrations on an empty database and loads the demo chapters.
-      - name: Set up the app
-        run: pnpm app:setup
-
-      - name: Find the browser from an earlier run
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
-      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
-      # machine draws Arial with, so that letters measured in a video are the same height here.
-      - name: Install the browser, ffmpeg and the font
+      - name: Confirm this story is in QA
         run: |
-          pnpm exec playwright install --with-deps chromium
-          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
-          fc-match Arial | grep --quiet 'Liberation Sans' || {
-            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
-            exit 1
-          }
-      - name: Check the machine
-        run: pnpm app:doctor
-
-      - name: List both projects
-        run: pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/expected.json"
-      - name: Run this shard of the full suite
-        run: pnpm e2e --shard=${{ matrix.shard }}/8
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-      - name: Save the tested identities and result counts
+          node --input-type=module -e "import fs from 'node:fs'; const s=JSON.parse(fs.readFileSync('docs/tracker/board.json','utf8')).items.find(x=>x.key==='NA-50'); if(s.status!=='In QA') throw Error('Expected In QA');"
+      - name: Reset the demo chapters and record the story
+        run: |
+          pnpm seed
+          pnpm e2e:evidence e2e/na-50.spec.ts
+      - name: Preserve recorder output
+        if: ${{ always() && !cancelled() }}
         run: |
           python - <<'PYTHON'
-          import collections,json,os,subprocess
+          import hashlib, json, re, shutil, subprocess
           from pathlib import Path
-          def identities(suites):
-              values=[]
+          root = Path("test-results").resolve()
+          report_file = root/"results.json"
+          if not report_file.is_file():
+              raise SystemExit("The recorder did not produce a results file.")
+          report = json.loads(report_file.read_text())
+          archive = Path("recording")
+          archive.mkdir()
+          shutil.copy2(report_file, archive/"results.json")
+          meta = {"revision":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
+                  "originalRoot":str(root),"stats":report["stats"],"criteria":{}}
+          def preserve(suites):
               for suite in suites:
                   for spec in suite.get("specs",[]):
-                      values.extend((spec["id"],case["projectName"]) for case in spec["tests"])
-                  values.extend(identities(suite.get("suites",[])))
-              return sorted(values)
-          expected=json.loads((Path(os.environ["RUNNER_TEMP"])/"expected.json").read_text())
-          report=json.loads(Path("test-results/results.json").read_text())
-          actual=identities(report["suites"])
-          stats=report["stats"]
-          assert not report.get("errors") and stats["expected"]==len(actual)
-          assert all(stats[k]==0 for k in ("flaky","skipped","unexpected"))
-          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
-          data={"source":sha,"inventory":identities(expected["suites"]),"observed":actual}
-          Path("shard-${{ matrix.shard }}.json").write_text(json.dumps(data))
-          print(sha,len(actual),"passed",dict(collections.Counter(p for _,p in actual)))
+                      match = re.match(r"^AC(\d+):",spec["title"])
+                      if not match: continue
+                      number = match.group(1)
+                      cases = [t for t in spec["tests"] if t["projectName"]=="evidence"]
+                      if len(cases)!=1: raise RuntimeError("Expected one evidence test per criterion")
+                      result = cases[0]["results"][-1]
+                      entry = {"title":spec["title"],"status":result["status"],"files":{}}
+                      if number in meta["criteria"]: raise RuntimeError("Duplicate criterion")
+                      meta["criteria"][number]=entry
+                      for attachment in result.get("attachments",[]):
+                          if attachment["name"]!="video" or not attachment.get("path"): continue
+                          webm = Path(attachment["path"]).resolve()
+                          for file in [webm,webm.with_suffix(".mp4")]:
+                              relative = file.relative_to(root)
+                              target = archive/relative
+                              if not file.is_file(): continue
+                              target.parent.mkdir(parents=True,exist_ok=True)
+                              shutil.copy2(file,target)
+                              entry["files"][relative.as_posix()]=hashlib.sha256(file.read_bytes()).hexdigest()
+                  preserve(suite.get("suites",[]))
+          preserve(report["suites"])
+          (archive/"manifest.json").write_text(json.dumps(meta,indent=2))
+          print(meta["revision"],meta["stats"],[(n,e["status"]) for n,e in meta["criteria"].items()])
           PYTHON
-      - name: Save the shard receipt
+      - name: Keep original recorder results and criterion films
+        if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: shard-${{ matrix.shard }}
-          path: shard-${{ matrix.shard }}.json
+          name: na-50-qa-originals
+          path: recording/
           if-no-files-found: error
-          retention-days: 7
-      - name: Keep failure diagnostics
-        if: ${{ failure() }}
+          retention-days: 30
+
+      - name: Keep a private trace if a criterion fails in the official recording
+        if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: browser-failures-${{ matrix.shard }}
+          name: na-50-qa-private-traces
           path: |
-            test-results/
-            !test-results/**/*.webm
-            !test-results/**/*.mp4
-          if-no-files-found: ignore
+            test-results/**/trace.zip
+            test-results/**/error-context.md
+          if-no-files-found: warn
           retention-days: 7
-  inventory:
-    name: Complete inventory and production checks
-    needs: browser
-    runs-on: ubuntu-24.04
-    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
-    # Budget for the remaining phone cases and for uploading failure artifacts.
-    timeout-minutes: 110
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The token is not left in the checkout for the steps that follow.
-          persist-credentials: false
-          ref: 890646e158dec5e9bdb6abe6e48da25e3451b763
-      # The pnpm that package.json names.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
 
-      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
-      # runs the directory's migrations on an empty database and loads the demo chapters.
-      - name: Set up the app
-        run: pnpm app:setup
-
-      - name: Find the browser from an earlier run
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
-      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
-      # machine draws Arial with, so that letters measured in a video are the same height here.
-      - name: Install the browser, ffmpeg and the font
+      - name: Stage the exact MP4 for each ticket attachment
         run: |
-          pnpm exec playwright install --with-deps chromium
-          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
-          fc-match Arial | grep --quiet 'Liberation Sans' || {
-            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
-            exit 1
-          }
-      - name: Check the machine
-        run: pnpm app:doctor
-
-      - name: Compare all test identities to the full inventory
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for number in 1 2 3 4 5 6 7 8; do
-            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "shard-$number" --dir "$RUNNER_TEMP/receipts"
-          done
-          python - <<'PYTHON'
-          import collections,json,os,subprocess
+          python - <<'PY'
+          import hashlib,json,shutil
           from pathlib import Path
-          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
-          expected=None
-          seen=collections.Counter()
-          for index in range(1,9):
-              files=list((Path(os.environ["RUNNER_TEMP"])/"receipts").rglob(f"shard-{index}.json"))
-              if len(files)!=1: raise RuntimeError("Expected one receipt for each shard")
-              receipt=json.loads(files[0].read_text())
-              assert receipt["source"]==sha
-              full=collections.Counter(map(tuple,receipt["inventory"]))
-              assert full and set(full.values())=={1}
-              if expected is None: expected=full
-              assert expected==full
-              seen.update(map(tuple,receipt["observed"]))
-          assert seen==expected
-          projects=collections.Counter(p for _,p in seen.elements())
-          message=f"Verified {sha}: {seen.total()} passed, {dict(projects)}. Zero skipped, unexpected or flaky."
-          print(message)
-          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out: print(message,file=out)
-          PYTHON
-      - name: Check backlog, migrations, isolation and production bundles
-        run: pnpm check
+          root=Path('recording')
+          manifest=json.loads((root/'manifest.json').read_text())
+          for number,entry in manifest['criteria'].items():
+              assert number in {'1','2','3'} and entry['status']=='passed'
+              media=[(root/name,digest) for name,digest in entry['files'].items() if name.endswith('.mp4')]
+              assert len(media)==1
+              path,digest=media[0]
+              assert hashlib.sha256(path.read_bytes()).hexdigest()==digest
+              out=Path('private-criterion-films')/('NA-50-AC'+number+'.mp4')
+              out.parent.mkdir(exist_ok=True)
+              shutil.copyfile(path,out)
+          PY
+      - name: Keep the reviewed MP4 for AC1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: NA-50-AC1-film
+          path: private-criterion-films/NA-50-AC1.mp4
+          if-no-files-found: error
+          retention-days: 30
+      - name: Keep the reviewed MP4 for AC2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: NA-50-AC2-film
+          path: private-criterion-films/NA-50-AC2.mp4
+          if-no-files-found: error
+          retention-days: 30
+      - name: Keep the reviewed MP4 for AC3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: NA-50-AC3-film
+          path: private-criterion-films/NA-50-AC3.mp4
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Cut caption and outcome frames from the three recorder originals
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json,subprocess,hashlib,math
+          root=Path('recording')
+          meta=json.loads((root/'manifest.json').read_text())
+          assert meta['revision']=='52bb979a3198fe3558e9079720a5a470e3e06551' and set(meta['criteria'])=={'1','2','3'}
+          for number,crit in meta['criteria'].items():
+              assert crit['status']=='passed' and len(crit['files'])==2
+              media=next((root/k) for k in crit['files'] if k.endswith('.mp4'))
+              for k,h in crit['files'].items():assert hashlib.sha256((root/k).read_bytes()).hexdigest()==h
+              duration=float(subprocess.check_output(['ffprobe','-v','error','-of','default=noprint_wrappers=1:nokey=1','-show_entries','format=duration',str(media)],text=True))
+              times=set(range(0,math.ceil(duration),2))
+              times.update(max(0.,duration-2+i/4) for i in range(8))
+              for t in sorted(x for x in times if x<=max(0.,duration-0.1)):
+                  for size,scale in [('native',[]),('phone',['-vf','scale=390:-2'])]:
+                      frame=Path('qa-frames')/('ac'+number)/size/(f'{t:07.3f}'+'.jpg')
+                      frame.parent.mkdir(exist_ok=True,parents=True)
+                      subprocess.run(['ffmpeg','-nostdin','-v','error','-ss',str(t),'-i',str(media),'-frames:v','1',*scale,'-q:v','2',str(frame)],check=True)
+                      assert frame.is_file()
+              print('QA_FRAMES',number,duration,len(list((Path('qa-frames')/('ac'+number)/'native').glob('*.jpg'))))
+          PY
+      - name: Measure the opening title on the original films at native and phone viewing widths
+        run: |
+          python - <<'PYTITLE'
+          """Measure the original encoded opening cards without sending frame or OCR data to logs."""
+          import json
+          from pathlib import Path
+          import re
+          import subprocess
+          import tempfile
+
+          def words(text):
+              return re.findall(r"[a-z0-9]+", text.casefold())
+
+          def read_card(path):
+              return [
+                  words(subprocess.check_output(
+                      ["tesseract", str(path), "stdout", "--psm", mode],
+                      text=True, stderr=subprocess.DEVNULL
+                  )) for mode in ("6", "11")
+              ]
+
+          root = Path("recording")
+          manifest = json.loads((root / "manifest.json").read_text())
+          measurements = []
+          for criterion, entry in sorted(manifest["criteria"].items()):
+              mp4, = [root / path for path in entry["files"] if path.endswith(".mp4")]
+              title = words(entry["title"])
+              for seconds in (1, 3):
+                  for size, scale in [("native", []), ("390", ["-vf", "scale=390:-2"])]:
+                      with tempfile.TemporaryDirectory() as temp:
+                          card = Path(temp) / "card.png"
+                          subprocess.run(
+                              ["ffmpeg", "-nostdin", "-v", "error", "-ss", str(seconds), "-i", str(mp4),
+                               "-frames:v", "1", *scale, str(card)], check=True
+                          )
+                          attempts = read_card(card)
+                          direct = any(" ".join(title) in " ".join(attempt) for attempt in attempts)
+                          if size == "390":
+                              # Resample the actual phone screenshot to help OCR separate adjoining words.
+                              enlarged = Path(temp) / "phone-enlarged.png"
+                              subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(card),
+                                              "-vf", "scale=iw*2:ih*2:flags=lanczos", str(enlarged)], check=True)
+                              attempts.extend(read_card(enlarged))
+                      full = any(" ".join(title) in " ".join(attempt) for attempt in attempts)
+                      match = max(sum(word in attempt for word in title) for attempt in attempts)
+                      measurements.append(dict(criterion=criterion, seconds=seconds, width=size,
+                                               directFullTitle=direct, fullTitle=full, matchedWords=match,
+                                               titleWords=len(title)))
+                      print("QA_ENCODED_TITLE", criterion, seconds, size, direct, full, match, len(title))
+          Path("qa-frames/title-readability.json").write_text(json.dumps(measurements, indent=2))
+          PYTITLE
+      - name: Retain the encoded title measurements
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: na-50-qa-title-readability
+          path: qa-frames/title-readability.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Save native and phone frames for criterion 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: na-50-qa-frames-ac1
+          path: qa-frames/ac1/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Save native and phone frames for criterion 2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: na-50-qa-frames-ac2
+          path: qa-frames/ac2/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Save native and phone frames for criterion 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: na-50-qa-frames-ac3
+          path: qa-frames/ac3/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify check-in with phone touch
+        run: |
+          pnpm seed
+          E2E_OUTPUT=touch-results pnpm exec playwright test --workers=1 --project=phone e2e/na-50.spec.ts -g 'AC1:'
+      - name: Preserve phone touch result
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: na-50-qa-touch
+          path: touch-results/results.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify private destination, expired notice and signup on the phone project
+        run: |
+          pnpm seed
+          E2E_OUTPUT=recipient-results pnpm exec playwright test --workers=1 --project=phone e2e/notification-destination.spec.ts e2e/notification-visit.spec.ts e2e/event-notification-recipient.spec.ts
+      - name: Preserve phone recipient verification
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: na-50-qa-recipient
+          path: recipient-results/results.json
+          if-no-files-found: error
+          retention-days: 30
