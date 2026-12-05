@@ -214,3 +214,27 @@ it('shares the physical visit during immediate effect replay and retires it on s
   expect(read.mock.calls[4]?.[2]).not.toBe(returned);
   expect(returned?.()).toBe(false);
 });
+
+it('rechecks a write in the same visit using a fresh read through a retry', async () => {
+  const { guard, read, reads } = tab();
+  guard.enter();
+  reads[0]?.resolve(owned('task'));
+  await reads[0]?.promise;
+  const original = guard.currentVisit();
+  const issued = guard.ticket();
+  guard.recheck();
+  expect(guard.snapshot()).toEqual({ kind: 'checking' });
+  expect(original()).toBe(true);
+  expect(read.mock.calls[1]?.[2]).not.toBe(read.mock.calls[0]?.[2]);
+  const feedback = vi.fn();
+  const pending = issued?.resume(feedback);
+  const unavailable = await refusal(503);
+  reads[1]?.reject(unavailable);
+  await reads[1]?.promise.catch(() => undefined);
+  expect(feedback).not.toHaveBeenCalled();
+  guard.recheck();
+  reads[2]?.resolve(owned('verified task'));
+  await expect(pending).resolves.toBe(true);
+  expect(original()).toBe(true);
+  expect(feedback).toHaveBeenCalledExactlyOnceWith(false, 'verified task');
+});
