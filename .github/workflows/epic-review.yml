@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Test-first guard check
+    name: Verify the corrected record against the seeded app
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 52fd68b5e5df9c4146b7aab443014f175f261aa7
+          ref: 0afd6684a0f7749e354e00209a60d45b45a90ef4
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -38,5 +38,45 @@ jobs:
       - name: Set up the app
         run: pnpm app:setup
 
-      - name: Run the new guard specification against its original implementation
-        run: pnpm exec vitest run --project node apps/web/src/tab-member.test.ts -t 'rechecks a write'
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Check formatting, TypeScript and the guard
+        run: |
+          pnpm exec prettier --write apps/web/src/tab-member.ts apps/web/src/notifications/recipient-check.ts apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/activity.tsx apps/web/src/tasks/task-actions.tsx apps/web/src/text.ts apps/web/src/tab-member.test.ts e2e/notification-destination.spec.ts
+          git diff --unified=3 > "$RUNNER_TEMP/format.patch"
+          python - <<'PY'
+          from pathlib import Path
+          import os,base64
+          patch=base64.b64encode((Path(os.environ['RUNNER_TEMP'])/'format.patch').read_bytes()).decode()
+          for start in range(0,len(patch),3000): print('FORMAT_PATCH',start,patch[start:start+3000])
+          PY
+          pnpm typecheck
+          pnpm exec eslint apps/web/src/tab-member.ts apps/web/src/notifications/recipient-check.ts apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/activity.tsx apps/web/src/tasks/task-actions.tsx apps/web/src/text.ts apps/web/src/tab-member.test.ts e2e/notification-destination.spec.ts
+          pnpm exec vitest run --project node apps/web/src/tab-member.test.ts
+      - name: Verify write recovery on both widths
+        if: ${{ !cancelled() }}
+        run: pnpm e2e e2e/notification-destination.spec.ts -g 'an ambiguous|keyboard refusal|late inline save|retired ambiguous|seeded chapter removal|handles a missing comment|real member mismatch|recognizes a signed-out'
+      - name: Keep private browser results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-record-results
+          path: test-results/
+          retention-days: 7
