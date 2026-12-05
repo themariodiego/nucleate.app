@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T03:38",
-      "updates": 72,
+      "updated": "2026-12-05T03:50",
+      "updates": 77,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8222,6 +8222,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Fresh code and design review approved 890646e. All three criteria map to passing tests and their proof is readable at phone width in the corrected originals. The five independent checks passed, including 1,237 unit and Worker tests, 813 browser cases and 220 isolation cases. Design recommends shortening the empty lead-in and dropping the visible @phone tag. Three earlier medium privacy findings remain recorded for the whole-epic review. https://github.com/themariodiego/nucleate.app/actions/runs/47472058833"
+        },
+        {
+          "at": "2026-12-05T03:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew checks an attendee in by phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew checks an attendee in by phone",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 716420,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T03:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — The owner records attendance and lessons after the event: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The owner records attendance and lessons after the event",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1101050,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T03:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing credits the crew and adds the event to the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing credits the crew and adds the event to the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1678374,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-05T03:50",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed all three criteria in the seeded recording of 52bb979a3198fe3558e9079720a5a470e3e06551. I inspected the original MP4s at 1280 × 720 and at 390 pixels wide, sampling every two seconds and every quarter second at the end. All three opening cards show the complete title for over four seconds. All ten named app close-ups held for at least two seconds. The original reporter recorded three passes on the first attempt with no close-up exceptions. [Official run 47474395968](https://github.com/themariodiego/nucleate.app/actions/runs/47474395968)\n\n- AC1 passed. Carl’s phone shows Greta unchecked at 9.48–11.52 s, checked with “1 checked in” at 13.36–15.44 s, and still checked after reopening at 19.00–24.24 s. [Watch check-in](https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4)\n- AC2 passed. The owner records 12 attendees at 9.20–11.24 s and “Name badges helped people meet.” at 13.00–15.04 s, then reopens the form with “Open the doors earlier.” saved at 18.92–21.16 s. [Watch the wrap-up](https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4)\n- AC3 passed. The published wrap-up shows 12 attendees at 9.80–11.88 s, Carl receives one 15 XP crew award at 14.84–17.08 s, and Nora’s feed entry at 18.84–21.16 s opens the workshop lessons at 23.88–26.16 s. [Watch publication](https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4)\n\nThe separate touch check passed 1/1. All 70 phone checks for notification recipients, private destinations, expired notices and signup passed. I verified that each public MP4 matches the original byte-for-byte and plays, seeks to its midpoint and resumes in a 390-pixel browser. [Gallery](https://nucleate-app-evidence.pages.dev/na-50/)\n\nTo record again from fresh demo data, run `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`."
+        },
+        {
+          "at": "2026-12-05T03:50",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
