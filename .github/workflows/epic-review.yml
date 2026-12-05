@@ -26,7 +26,7 @@ jobs:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
           fetch-depth: 2
-          ref: ec19135e3f81e8159f7a60b1728b10ffee5afe6f
+          ref: 118cbba19ccda78ba2431c328643b5f1972af723
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -64,15 +64,15 @@ jobs:
         run: pnpm lint
       - name: Related unit and Worker tests
         run: |
-          pnpm test:related apps/web/src/app.tsx apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/notifications-screen.tsx e2e/notification-destination.spec.ts e2e/playbook-notification.spec.ts docs/ARCHITECTURE.md --reporter=json --outputFile="$RUNNER_TEMP/related.json" > "$RUNNER_TEMP/related.log" 2>&1
+          pnpm test:related apps/web/src/app.tsx apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/notifications-screen.tsx e2e/notification-destination.spec.ts e2e/playbook-notification.spec.ts e2e/crew-layout.spec.ts docs/ARCHITECTURE.md --reporter=json --outputFile="$RUNNER_TEMP/related.json" > "$RUNNER_TEMP/related.log" 2>&1
           node -p "JSON.stringify({related:require(process.env.RUNNER_TEMP+'/related.json').numPassedTests})"
       - name: Story browser criteria
         run: |
           pnpm e2e e2e/na-50.spec.ts > "$RUNNER_TEMP/ac.log" 2>&1
           node -p "JSON.stringify(require('./test-results/results.json').stats)"
-      - name: Verify original and replacement accounts after the bell redirect
+      - name: Verify the bell redirects, native popup and cold crew navigation
         run: |
-          pnpm e2e e2e/notification-destination.spec.ts --grep "the bell’s task editor" --workers=1 > "$RUNNER_TEMP/bell-returns.log" 2>&1
+          pnpm e2e e2e/notification-destination.spec.ts e2e/playbook-notification.spec.ts e2e/crew-layout.spec.ts --grep "the bell’s task editor|A changed sign-in|a cold crew visit" --workers=1 > "$RUNNER_TEMP/bell-returns.log" 2>&1
           node -p "JSON.stringify(require('./test-results/results.json').stats)"
       - name: Keep focused test diagnostics on failure
         if: failure()
@@ -104,7 +104,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: ec19135e3f81e8159f7a60b1728b10ffee5afe6f
+          ref: 118cbba19ccda78ba2431c328643b5f1972af723
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -195,7 +195,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: ec19135e3f81e8159f7a60b1728b10ffee5afe6f
+          ref: 118cbba19ccda78ba2431c328643b5f1972af723
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
