@@ -82,6 +82,7 @@ test('a temporary chapter recheck preserves the proposal draft, selection and ro
     await retry.press('Enter');
     await expect(field).toBeFocused();
     await expect(page).toHaveURL(path);
+    await expect(page.getByRole('banner').getByRole('link')).toHaveAccessibleName(/unread/);
     await expect(page.getByRole('button', { name: 'More' })).toBeVisible();
     await page.keyboard.type('other');
     await expect(field).toHaveValue('Help other volunteers learn.');
@@ -177,10 +178,22 @@ test('an outstanding Home checklist action belongs to the member who pressed it 
   const title = 'Meet the demo welcome team';
   await chapter.send('PATCH', chapter.at + '/onboarding/manage', { kind: 'add', id, title });
   await page.routeWebSocket('**/live*', () => undefined);
+  const steps = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === chapter.at + '/onboarding',
+  );
   await page.goto('/' + chapter.slug + '/home');
+  const member = (await steps).request().headers()['x-expected-member'];
+  expect(member).toBeTruthy();
   const action = page.getByRole('listitem').filter({ hasText: title }).getByRole('button');
   await expect(action).toBeVisible();
   await chapter.signInAs('nora');
+  expect(
+    (
+      await page.request.get(chapter.at + '/onboarding', {
+        headers: { 'X-Expected-Member': member ?? '' },
+      })
+    ).status(),
+  ).toBe(412);
   const reply = page.waitForResponse((r) => r.url().endsWith('/steps/' + id + '/done'));
   await action.press('Enter');
   expect((await reply).status()).toBe(412);

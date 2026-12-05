@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import { responseStatus } from '../api';
+import { memberChanged, responseStatus } from '../api';
 
 /** Whether this notification visit suppresses a write's local feedback, after verifying if needed. */
 export const RecordWriteRefusal = createContext<(error: unknown) => boolean | Promise<boolean>>(
@@ -11,7 +11,7 @@ const checks = new EventTarget();
 
 export function recipientDenied(error: unknown) {
   const status = responseStatus(error);
-  return status === 401 || status === 404 || status === 412;
+  return status === 401 || status === 404 || memberChanged(error);
 }
 
 /** Deliver the authoritative refusal to each matching view without starting another read. */

@@ -47,13 +47,14 @@ export const inChapter = createMiddleware<InChapter>(async (c, next) => {
 
 async function onboarding(c: Context<InChapter>, guide?: string) {
   const store = chapterStore(c.env, c.var.chapter);
-  const steps = await store.onboardingFor(c.var.userId);
+  const expected = c.req.header('X-Expected-Member');
+  const steps = await store.onboardingFor(c.var.userId, expected);
   if (guide && !steps?.some((step) => !step.done && step.playbookId === guide)) return steps;
   if (steps?.some((step) => step.kind === 'claude' && !step.done)) {
     const [connection] = await connectionDates(c.env, c.var.chapter.id, c.var.userId);
     if (connection) {
       await store.connected(c.var.userId, new Date(connection.at));
-      return store.onboardingFor(c.var.userId);
+      return store.onboardingFor(c.var.userId, expected);
     }
   }
   return steps;
@@ -68,6 +69,7 @@ const chapter = new Hono<InChapter>()
   })
   .get('/onboarding', async (c) => {
     const steps = await onboarding(c);
+    if (steps === null) return c.body(null, 412);
     return steps ? c.json(steps) : c.notFound();
   })
   .get('/onboarding/manage', async (c) => {

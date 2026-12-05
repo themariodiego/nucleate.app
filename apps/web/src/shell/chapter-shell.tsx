@@ -119,6 +119,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     return {
       member: memberId,
       restricted,
+      retryRefused: new Set<() => void>(),
       revoke() {
         if (retired) return;
         retired = true;
@@ -244,7 +245,13 @@ export function ChapterShell({ chapter }: { chapter: string }) {
                 <KeepChapter value={keepChapter}>
                   <TitleTakesKeyboard value={namedAt === pathname || pressed}>
                     <ShellProfile value={profile}>
-                      <ChapterRoute denial={withheld} retry={profile.recover}>
+                      <ChapterRoute
+                        denial={withheld}
+                        retry={() => {
+                          profile.recover();
+                          for (const check of live?.retryRefused ?? []) check();
+                        }}
+                      >
                         <Outlet />
                       </ChapterRoute>
                     </ShellProfile>

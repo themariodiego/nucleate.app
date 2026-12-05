@@ -1,4 +1,4 @@
-import { memberChanged, refusalOf } from './api';
+import { differentMember, memberChanged, refusalOf } from './api';
 
 export interface MemberAnswer<T> {
   memberId: string;
@@ -52,6 +52,7 @@ export function createTabMember<T>(
     owner++;
     sameVisit = visitWitness();
     publish({ kind: 'changed' });
+    onMismatch?.(differentMember);
     return false;
   }
   function deny(error: unknown) {

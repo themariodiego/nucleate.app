@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { ask } from './api';
+import { ask, memberChanged } from './api';
 import { createTabMember, type MemberAnswer, type ReadMember } from './tab-member';
 
 function deferred<T>() {
@@ -23,14 +23,14 @@ async function refusal(status: number) {
 
 const owned = (data: string, memberId = 'ada') => ({ data, memberId });
 
-function tab(chapter = 'alpha') {
+function tab(chapter = 'alpha', mismatch?: (error: unknown) => void) {
   const reads: ReturnType<typeof deferred<MemberAnswer<string>>>[] = [];
   const read = vi.fn<ReadMember<string>>(() => {
     const next = deferred<MemberAnswer<string>>();
     reads.push(next);
     return next.promise;
   });
-  const guard = createTabMember(chapter, 'ada', read);
+  const guard = createTabMember(chapter, 'ada', read, undefined, undefined, mismatch);
   return { guard, read, reads };
 }
 
@@ -105,7 +105,8 @@ it.each(['switch', 'refusal', 'unmount'] as const)(
 );
 
 it('checks the returned owner of an in-visit update and cancels other tickets on a mismatch', async () => {
-  const { guard, reads } = tab('beta');
+  const mismatch = vi.fn<(error: unknown) => void>();
+  const { guard, reads } = tab('beta', mismatch);
   guard.enter();
   reads[0]?.resolve(owned('initial'));
   await reads[0]?.promise;
@@ -115,6 +116,8 @@ it('checks the returned owner of an in-visit update and cancels other tickets on
   expect(await ticket?.resume(outcome)).toBe(true);
   expect(outcome).toHaveBeenCalledExactlyOnceWith(true, 'updated');
   expect(ticket?.update(owned('another member', 'ben'))).toBe(false);
+  expect(mismatch).toHaveBeenCalledOnce();
+  expect(memberChanged(mismatch.mock.calls[0]?.[0])).toBe(true);
   expect(guard.snapshot()).toEqual({ kind: 'changed' });
   expect(await ticket?.resume(outcome)).toBe(false);
 });

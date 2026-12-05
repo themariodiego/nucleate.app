@@ -84,13 +84,14 @@ export const conflictOf = (error: unknown) =>
 export const responseStatus = (error: unknown) =>
   error instanceof Refused ? error.said?.status : undefined;
 
+/** A successful read can also identify a different member in its response. */
+export const differentMember = Symbol('different chapter member');
+export const memberChanged = (error: unknown) =>
+  error === differentMember || responseStatus(error) === 412;
+
 /** A write or membership read received a refusal that may mean the member lost access. */
 export const requiresAccessCheck = (error: unknown) =>
-  [401, 403, 404, 412].includes(responseStatus(error) ?? 0);
-
-/** A draft's expected chapter member no longer matches the signed-in member. */
-export const memberChanged = (error: unknown) =>
-  error instanceof Refused && error.said?.status === 412;
+  memberChanged(error) || [401, 403, 404].includes(responseStatus(error) ?? 0);
 
 /** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
@@ -475,8 +476,12 @@ export const api = {
       ).json(),
     ).subject;
   },
-  onboarding: async (chapter: string) =>
-    onboardingSchema.parse(await (await ask(`/api/c/${chapter}/onboarding`)).json()),
+  onboarding: async (chapter: string, member: string) =>
+    onboardingSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/onboarding`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
   onboardingReport: async (chapter: string, change?: ChecklistChange) =>
     onboardingReport.parse(
       await (
@@ -625,6 +630,7 @@ export const ChapterLive = createContext<
   | {
       member: string;
       restricted: Set<() => void>;
+      retryRefused: Set<() => void>;
       revoke: () => void;
     }
   | undefined

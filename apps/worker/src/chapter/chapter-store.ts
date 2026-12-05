@@ -1734,9 +1734,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Only the member sees their checklist. */
-  onboardingFor(userId: string) {
+  onboardingFor(userId: string, expectedMember?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expectedMember !== undefined && actor.id !== expectedMember) return null;
       return actor && checklist(tx, actor.id);
     });
   }

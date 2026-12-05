@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { api, useAnswer } from './api';
+import { denyRecipient } from './notifications/recipient-check';
+import { api, memberChanged, useAnswer } from './api';
 import { useRecipient } from './notifications/use-recipient';
 import { OnboardingCard } from './onboarding-card';
 import { FeedCard } from './feed/feed-card';
@@ -153,8 +154,19 @@ const readFeed = async (chapter: string, memberId: string) => ({
 });
 export function HomeScreen() {
   const { member, chapter } = useMe();
-  const steps = useAnswer(() => api.onboarding(chapter.slug));
   const feed = useRecipient(chapter.slug, member.id, readFeed);
+  const latest = useRef(0);
+  const steps = useAnswer(async () => {
+    const request = ++latest.current;
+    const current = feed.guard.currentVisit();
+    try {
+      return await api.onboarding(chapter.slug, member.id);
+    } catch (error) {
+      if (request === latest.current && current() && memberChanged(error))
+        denyRecipient(chapter.slug, member.id, error);
+      throw error;
+    }
+  });
   const finished =
     steps.state === 'ready' && steps.data.length > 0 && steps.data.every((step) => step.done);
   return (

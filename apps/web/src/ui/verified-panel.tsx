@@ -42,6 +42,7 @@ export function VerifiedPanel<T>({
   const [last, setLast] = useState(data);
   if (data !== undefined && last !== data) setLast(data);
   const focus = useRef<{ control: HTMLElement; top: number }>(undefined);
+  const readingAt = useRef<number>(undefined);
   const cover = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!recovery || !keyboardIsOnPage() || document.hidden) return;
@@ -65,13 +66,15 @@ export function VerifiedPanel<T>({
         if (saved.top >= 0 && saved.top + rect.height <= innerHeight)
           window.scrollBy(0, rect.top - saved.top);
         else saved.control.scrollIntoView({ block: 'nearest' });
-      }
+      } else if (readingAt.current !== undefined && keyboardIsOnPage())
+        window.scrollTo(0, readingAt.current);
       return () => {
         const active = document.activeElement;
         focus.current =
           active instanceof HTMLElement && host.contains(active)
             ? { control: active, top: active.getBoundingClientRect().top }
             : undefined;
+        readingAt.current = keyboardIsOnPage() ? scrollY : undefined;
         host.inert = true;
         host.remove();
       };
