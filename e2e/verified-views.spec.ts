@@ -113,9 +113,7 @@ for (const action of ['suggestion', 'acknowledgement'] as const) {
         } else {
           if (outcome === 'resource')
             await expect(
-              page
-                .getByText(writing ? /could not send|was not sent/i : /could not mark|not marked/i)
-                .first(),
+              page.getByText(writing ? /could not be sent/i : /visit could not be saved/i).first(),
             ).toBeVisible();
           await expect(field).toHaveValue('Use the latest table plan.');
           await expect(page.getByRole('button', { name: 'More' })).toBeVisible();
