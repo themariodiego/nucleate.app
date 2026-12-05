@@ -37,6 +37,15 @@ for (const screen of ['home', 'profile', 'invitations'] as const) {
           ? [page.getByRole('textbox', { name: 'Name', exact: true })]
           : [page.getByText(email, { exact: true }), page.getByText(/^Registration [a-f0-9-]+$/i)];
     for (const field of privateFields) await expect(field).toBeVisible();
+    const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+    if (screen === 'home') await bell.focus();
+    else if (screen === 'profile')
+      await page.getByRole('textbox', { name: 'Name', exact: true }).focus();
+    else
+      await page
+        .getByRole('button', { name: /Send again to/ })
+        .first()
+        .focus();
     const url = chapter.at + '/me';
     const read = await holdMemberResponse(page, url, 'GET', { beforeCommit: true });
     let expectedMember: string | undefined;
@@ -59,8 +68,11 @@ for (const screen of ['home', 'profile', 'invitations'] as const) {
       read.release();
       await read.delivered;
       await expect(
-        page.getByRole('heading', { name: 'There is no chapter here for you' }),
+        page.getByRole('heading', { name: 'You no longer have access to this chapter.' }),
       ).toBeVisible();
+      const recovery = page.getByRole('link', { name: 'View chapter access' });
+      await expect(recovery).toBeVisible();
+      await expect(screen === 'home' ? bell : recovery).toBeFocused();
       for (const field of privateFields) await expect(field).toHaveCount(0);
     } finally {
       await read.remove();

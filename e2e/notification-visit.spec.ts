@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
 import { ownPage } from './support/gamma';
-import { denials, endAccess, inbox, mention } from './support/inbox';
+import { denials, endAccess, inbox, inboxForRefusal, mention } from './support/inbox';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 const openPath = '**/notifications/*/read';
@@ -46,7 +46,7 @@ for (const denial of ['signed out', 'replaced', 'removed'] as const) {
     page,
     browser,
   }) => {
-    const visit = await inbox(page);
+    const visit = await inboxForRefusal(page, denial);
     const { chapter, list, lead } = visit;
     const bell = bellOf(page);
     await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
