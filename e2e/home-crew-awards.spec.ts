@@ -37,7 +37,7 @@ test('Home verifies its member before restoring the crew award and its feed row 
     covered,
     switchAccount: () => chapter.signInAs('greta'),
     afterRelease: async () => {
-      await expect(page.getByRole('link', { name: 'Reload page' }).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Reload page' })).toBeVisible();
       await covered();
     },
   });

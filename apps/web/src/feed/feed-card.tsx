@@ -11,7 +11,6 @@ import { Link, useLocation } from '@tanstack/react-router';
 import { FeedActions } from './feed-actions';
 import type { useRecipient } from '../notifications/use-recipient';
 import { recipientDenied, denyRecipient } from '../notifications/recipient-check';
-import { MemberChanged } from '../ui/member-changed';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { api, photoAt } from '../api';
 import { useMe } from '../shell/chapter';
@@ -268,8 +267,14 @@ export function FeedCard({
       heading.current?.scrollIntoView({ block: 'start' });
     }
   }, [returning, state.kind]);
+  // Home's notification card supplies the shared account recovery link for both panels.
+  const denied =
+    state.kind === 'changed' || (state.kind === 'refused' && recipientDenied(state.error));
   return (
-    <Card className="grid grid-cols-1 gap-16" aria-busy={state.kind === 'checking' || undefined}>
+    <Card
+      className={denied ? 'hidden' : 'grid grid-cols-1 gap-16'}
+      aria-busy={state.kind === 'checking' || undefined}
+    >
       {state.kind === 'checking' && waitingXp}
       {state.kind === 'ready' && (
         <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
@@ -292,13 +297,9 @@ export function FeedCard({
           <p className="sr-only">{text.load.waiting}</p>
         </>
       )}
-      {state.kind === 'changed' && <MemberChanged />}
-      {state.kind === 'refused' &&
-        (recipientDenied(state.error) ? (
-          <MemberChanged error={state.error} />
-        ) : (
-          <NotLoaded says={words.notLoaded} retry={guard.check} returnFocus={heading} />
-        ))}
+      {state.kind === 'refused' && !denied && (
+        <NotLoaded says={words.notLoaded} retry={guard.check} returnFocus={heading} />
+      )}
       <VerifiedPanel
         ticket={guard.ticket}
         data={state.kind === 'ready' ? state.data : undefined}
