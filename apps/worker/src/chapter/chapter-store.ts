@@ -1383,10 +1383,12 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  eventsFor(userId: string) {
+  eventsFor(userId: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && eventsFor(tx, clock.now());
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return eventsFor(tx, actor.id, clock.now());
     });
   }
 

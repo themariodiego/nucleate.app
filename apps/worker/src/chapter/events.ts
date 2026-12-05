@@ -10,7 +10,7 @@ interface Actor {
 }
 
 /** An event stays in Upcoming while it is under way. Past events are newest first. */
-export function eventsFor(tx: Transaction, now: Date): Events {
+export function eventsFor(tx: Transaction, viewerId: string, now: Date): Events {
   const { id, title, startsAt, endsAt } = events;
   const rows = tx
     .select({ id, title, startsAt, endsAt })
@@ -18,7 +18,7 @@ export function eventsFor(tx: Transaction, now: Date): Events {
     .where(isNotNull(events.publishedAt))
     .orderBy(startsAt, id)
     .all();
-  const result: Events = { upcoming: [], past: [] };
+  const result: Events = { viewerId, upcoming: [], past: [] };
   for (const row of rows) {
     const group = row.endsAt > now ? result.upcoming : result.past;
     group.push({
