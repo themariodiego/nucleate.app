@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-05 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** Four Events stories are In Acceptance. The independent gate returned NA-45 for retained event discovery across chapters and NA-50 for a native-tab notification destination and related member-bound writes. GitHub also refused to start Checks and Preview because of an account billing or spending limit. [Gate report](gates/epic-6.md)
+**Current stories:** Four Events stories are In Acceptance. The independent gate returned NA-45 for retained event discovery across chapters and NA-50 for a native-tab notification destination and related member-bound writes. GitHub Checks and Preview resumed on the current gate report. The deployment verified the demo door on `c63da49`. [Checks](https://github.com/themariodiego/nucleate.app/actions/runs/47509622561) · [Preview](https://github.com/themariodiego/nucleate.app/actions/runs/47509618862/job/145641697797) [Gate report](gates/epic-6.md)
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 

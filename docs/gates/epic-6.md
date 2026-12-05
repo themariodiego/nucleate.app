@@ -9,6 +9,8 @@
 - **Hosted checks.** GitHub assigned no runner to either automatic job at `68820b1`. Both stopped before their first step and reported that recent payments had failed or the spending limit needed to increase. The live health endpoint returned 200 and unsigned people and session requests returned 401. An exact-source deployment and its demo-door check remain outstanding. [Checks](https://github.com/themariodiego/nucleate.app/actions/runs/47507016042) · [Preview](https://github.com/themariodiego/nucleate.app/actions/runs/47507012804)
 - **Integrated regression and performance.** The security findings stopped this gate before a clean full-suite rerun or signed-in Lighthouse measurement. Those checks will run on the corrected integration.
 
+GitHub subsequently ran Checks and Preview on the return report at `c63da49`. Checks passed and the deploy job recorded the signed-in demo-door check. The new story corrections still require verification together on the epic branch. [Checks](https://github.com/themariodiego/nucleate.app/actions/runs/47509622561) · [Deployment](https://github.com/themariodiego/nucleate.app/actions/runs/47509618862/job/145641697797)
+
 ## Previous integrated gate
 
 **Gate returned NA-50 on 5 December 2026.** All six stories entered this check on `dceebb1`. NA-50 returned to In Progress. Five stories remain In Acceptance. The Events pull request is open as a draft. [Pull request #13](https://github.com/themariodiego/nucleate.app/pull/13) · [Frozen whole-epic run](https://github.com/themariodiego/nucleate.app/actions/runs/47475543274)
