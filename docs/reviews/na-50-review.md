@@ -1,5 +1,23 @@
 # NA-50 · Check people in and wrap up
 
+**Approved for QA at `890646e`.** Independent code and design reviewers found no must-fix in the recorder change from `cfbfbfe`. The complete check-in criterion stays on screen at phone width, and the recording shows both the tap and the saved result. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/890646e158dec5e9bdb6abe6e48da25e3451b763)
+
+| Criterion | Independent evidence |
+| --- | --- |
+| AC1 · Check in a confirmed attendee on a phone | The test taps a confirmed attendee and reopens the roster to check the tick and count. [AC1 test](../../e2e/na-50.spec.ts#L26) |
+| AC2 · Record turnout and lessons | The owner saves the headcount and two lessons, then reopens the report. [AC2 test](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publish the wrap-up and credit the crew | Publishing adds the chapter feed entry and credits a crew member who held two roles once. [AC3 test](../../e2e/na-50.spec.ts#L88) |
+
+**Previous QA return.** The official recorder on `403069d` passed all three automated cases. Independent QA failed AC1 because no criterion title was visible throughout its opening card. The phone tap and the reopened checkmark were readable. AC2 and AC3 passed. QA attached the three private originals and withheld publication of the failed set. All 70 supplementary recipient and destination checks and the separate touch check passed. [QA return](https://github.com/themariodiego/nucleate.app/commit/cfbfbfe7ee3d4e58de48eda61d954da6df472ef7) · [Original films](https://github.com/themariodiego/nucleate.app/actions/runs/47467236336/artifacts/15909602638)
+
+**Recorder correction.** The test browses the chapter on a touch-enabled 390×844 display at double pixel density. The recorder now measures and draws the opening card and captions on a separate 1280×720 page at one device pixel per CSS pixel. Its regression compares the encoded opening and bottom caption with full-frame references on the same browser. The comparison accommodates the black levels used by the local and hosted encoders. The original clipped recording fails the comparison. [Recorder](../../e2e/support/film.ts) · [Encoded regression](../../e2e/film-compositing.spec.ts)
+
+**Independent findings.** Code review found no must-fix, should-fix or nit. Design approved after inspecting the live check-in, wrap-up, XP and feed at 390×844 and 1440×900, including keyboard focus, loading, empty, validation and retry states. On the original MP4 and WebM, the checked row, all three report fields, the 15 XP award, and the linked feed entry each stayed readable for at least two seconds at 390 pixels. The designer recommends cutting the roughly two seconds of empty canvas between the opening card and the first app state. Its nit was the visible `@phone` test tag on all three cards. [Original films and frames](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919) The three medium privacy findings from the preceding story review remain recorded below for whole-epic triage.
+
+**Independent verification.** The five required checks passed on the reviewed revision. Typecheck and lint passed. All 1,237 unit and Worker tests passed in 92 files. The eight browser shards matched all 813 cases in the unsharded inventory, with 556 desktop and 257 phone executions and zero skipped, flaky or unexpected results. The backlog, migration replay, all 220 chapter-isolation tests and the production bundle checks passed. The shell used 176.5 KB of the 180 KB budget. [Fresh regression run](https://github.com/themariodiego/nucleate.app/actions/runs/47472058833) · [Reviewed film evidence](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910449927)
+
+## Previous reviews
+
 **Approved for QA at `1bac4ac`.** Fresh code and design reviewers approved the change from `a3046d4`. The check-in film now uses a 390×844 touch-enabled browser. The late-save message fits at 320 pixels while the member’s newer edit stays available to save. The privacy reviewer recorded three medium findings already present at the review base. The independent whole-epic security pass covers those paths again. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/1bac4ac931d330a83a94f9773612e83fc4387959)
 
 | Criterion | Independent review |

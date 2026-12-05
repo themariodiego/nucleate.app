@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T03:13",
-      "updates": 71,
+      "updated": "2026-12-05T03:38",
+      "updates": 72,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8216,6 +8216,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "The reported AC1 opening is corrected on a818940e2012d67e9c5ba2cdf5f03e7b8b5f45fb. QA had returned the previous film because the story key was visible while the criterion was outside the encoded frame.\n\nIn e2e/support/film.ts, the recorder now measures and draws its cards and captions in a separate 1280×720 desktop-layout page at one CSS pixel per film pixel. The earlier overlay inherited the phone's device scale of two and FFmpeg cropped it. The subject still uses the 390×844 touch device with scale two. AC1 still taps the confirmed name and reloads. The fast desktop keyboard case and the existing criterion titles and caption copy stay in use.\n\ne2e/film-compositing.spec.ts reproduces the error with a real encoded phone MP4 and independently rendered references. It checks the complete opening, the measured rows of a bottom caption, and the encoded caption itself. I gave its subject a separate recording context, then accounted for full-range and broadcast-range encoder luminance before comparing glyph shapes. The preceding clipped title scores 0.879, below the 0.99 assertion. The corrected cloud phone title scores above 0.99.\n\nFactory rounds\n\n- First, the encoded regression failed against the returned recorder. With the recorder correction, the new regression passed locally. The first hosted attempt was superseded for an isolated recording context.\n- The next hosted attempt passed the story cases and stopped at the regression because the runner encoded black at video level 16. Private comparison found the expected full title in the MP4.\n- Final factory at the frozen source passed typecheck, lint, 710 related tests, 6 story cases, both isolated recorder executions, 1,237 unit/Worker tests, all 813 browser identities in eight shards, and pnpm check. The inventory comprises 556 verify and 257 phone project cases. Zero skipped, flaky or unexpected.\nStage seven passed the backlog, migrations and 220 isolation tests. The compressed JavaScript shells measure 180,699 bytes in production and 183,393 in preview. The largest routes measure 9,800 and 8,865 bytes respectively.\n\nThe official builder recording produced three standard 1280×720 MP4/WebM pairs. I checked both formats against the reporter hashes and fully decoded all six. In the MP4s the 13, 11 and 14 title words were present in order at 1s and 3s at native and 390-wide viewing size. The complete title masks also matched every opening frame at both widths for 4.32s, 4.36s and 4.68s respectively. All ten step captions and their bottom boundaries were verified at both widths. I inspected the opening and app outcome frames. AC1 shows the unchecked confirmed name, checked count and persistence after reload at 11.05s, 15.20s and 21.25s. AC2 shows attendance and both lessons. AC3 shows the published wrap-up, one crew credit, feed entry and reopened lessons.\n\n[Final factory](https://github.com/themariodiego/nucleate.app/actions/runs/47469514241) · [Official recording](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919) · [AC1 originals, 22.72s](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910643041) · [AC2 originals, 21.44s](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910952448) · [AC3 originals, 26.80s](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910618070) · [Native and phone-size inspection frames](https://github.com/themariodiego/nucleate.app/actions/runs/47469531919/artifacts/15910687957)"
+        },
+        {
+          "at": "2026-12-05T03:38",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh code and design review approved 890646e. All three criteria map to passing tests and their proof is readable at phone width in the corrected originals. The five independent checks passed, including 1,237 unit and Worker tests, 813 browser cases and 220 isolation cases. Design recommends shortening the empty lead-in and dropping the visible @phone tag. Three earlier medium privacy findings remain recorded for the whole-epic review. https://github.com/themariodiego/nucleate.app/actions/runs/47472058833"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
