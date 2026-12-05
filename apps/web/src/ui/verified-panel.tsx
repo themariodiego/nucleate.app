@@ -27,6 +27,7 @@ export function VerifiedPanel<T>({
   recovery,
   ticket,
   onAttach,
+  resolveFocus,
   children,
 }: {
   data: T | undefined;
@@ -34,6 +35,8 @@ export function VerifiedPanel<T>({
   recovery?: boolean;
   ticket: Tickets;
   onAttach?: (() => void) | undefined;
+  /** Where a reader continues if their focused directory control is no longer available. */
+  resolveFocus?: (host: HTMLElement, previous?: HTMLElement) => HTMLElement | null | undefined;
   children: (data: T) => ReactNode;
 }) {
   const [host] = useState(() => {
@@ -62,12 +65,14 @@ export function VerifiedPanel<T>({
       host.inert = false;
       slot.append(host);
       const saved = focus.current;
-      if (saved?.control.isConnected && keyboardIsOnPage()) {
-        saved.control.focus({ preventScroll: true });
-        const rect = saved.control.getBoundingClientRect();
+      const restore = keyboardIsOnPage();
+      const place = resolveFocus ? resolveFocus(host, saved?.control) : saved?.control;
+      if (saved && place?.isConnected && restore) {
+        place.focus({ preventScroll: true });
+        const rect = place.getBoundingClientRect();
         if (saved.top >= 0 && saved.top + rect.height <= innerHeight)
           window.scrollBy(0, rect.top - saved.top);
-        else saved.control.scrollIntoView({ block: 'nearest' });
+        else place.scrollIntoView({ block: 'nearest' });
       } else if (readingAt.current !== undefined && keyboardIsOnPage())
         window.scrollTo(0, readingAt.current);
       onAttach?.();
@@ -82,7 +87,7 @@ export function VerifiedPanel<T>({
         host.remove();
       };
     },
-    [host, onAttach],
+    [host, onAttach, resolveFocus],
   );
   return (
     <>

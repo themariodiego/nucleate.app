@@ -26,50 +26,66 @@ export const onTeam =
 export function useTeams(chapter: string, member: string, beforeCover?: () => void) {
   const loaded = useMemberRows(chapter, member, api.teams, true, beforeCover);
   const { guard } = loaded;
-  const [underWay, setUnderWay] = useState<{ id: number; shown: Shown }[]>([]);
+  const [underWay, setUnderWay] = useState<{ id: number; shown: Shown; current: () => boolean }[]>(
+    [],
+  );
   const changes = useRef(0);
   // Every question is numbered as it is sent. An answer is kept only if no question sent after it
   // has been answered already: an older answer that comes back last never replaces a newer one.
   const [sent, kept] = [useRef(0), useRef(0)];
   const showToast = useToast();
   const base = loaded.state === 'ready' ? loaded.data : undefined;
-  const teams = base && underWay.reduce((now, { shown }) => shown(now), base);
+  const teams =
+    base &&
+    underWay.filter((entry) => entry.current()).reduce((now, { shown }) => shown(now), base);
 
-  const numbered = useCallback(
-    <Answer extends Teams | TeamRefused>(question: Promise<Answer>) => {
-      const ticket = guard.ticket();
-      sent.current += 1;
-      const number = sent.current;
-      return question.then((answer) => {
-        if (ticket?.current() && !('refused' in answer) && number > kept.current) {
-          kept.current = number;
-          ticket.update({ data: answer, memberId: member });
-        }
-        return answer;
-      });
-    },
-    [guard, member],
-  );
   const reload = useCallback(() => {
     const ticket = guard.ticket();
     if (!ticket) return;
-    numbered(api.teams(chapter, member)).catch((error: unknown) => {
-      ticket.report(error);
-    });
-  }, [chapter, member, numbered, guard]);
+    const number = ++sent.current;
+    void api.teams(chapter, member).then((answer) => {
+      if (number <= kept.current || !ticket.current()) return;
+      kept.current = number;
+      ticket.update({ data: answer, memberId: member });
+    }, ticket.report);
+  }, [chapter, member, guard]);
 
-  /** Shows `shown` at once and asks the server for it, and says `done` when it is made. */
-  const change = (shown: Shown, asked: Promise<Teams | TeamRefused>, done: string) => {
+  // Only the issuing visit can install its write response. When a commit crosses a
+  // foreground read, reconcile through a post-commit read for the original member.
+  const write = async (request: () => Promise<Teams | TeamRefused>) => {
+    const ticket = guard.ticket();
+    if (!ticket) return;
+    const number = ++sent.current;
+    try {
+      const answer = await request();
+      const delivered = await ticket.resume((sameVisit) => {
+        if (sameVisit && !('refused' in answer) && number > kept.current) {
+          kept.current = number;
+          ticket.update({ data: answer, memberId: member });
+        }
+      }, true);
+      if (delivered) return answer;
+    } catch (error) {
+      ticket.report(error);
+      if (ticket.current()) throw error;
+      await ticket.resume(() => {}, true);
+    }
+  };
+
+  const change = (shown: Shown, request: () => Promise<Teams | TeamRefused>, done: string) => {
+    const ticket = guard.ticket();
+    if (!ticket) return;
     changes.current += 1;
     const id = changes.current;
-    setUnderWay((now) => [...now, { id, shown }]);
+    setUnderWay((now) => [...now, { id, shown, current: ticket.current }]);
     const failed = (message: string) => {
       showToast({ message });
       reload();
     };
-    numbered(asked)
+    write(request)
       .then(
         (answer) => {
+          if (!answer) return;
           if ('refused' in answer) {
             // Somebody answered the request a moment ago, or the team changed under the change.
             failed(answer.refused === 'answered' ? words.answered : words.changedMeanwhile);
@@ -85,5 +101,5 @@ export function useTeams(chapter: string, member: string, beforeCover?: () => vo
         setUnderWay((now) => now.filter((one) => one.id !== id));
       });
   };
-  return { loaded, teams, change, numbered, reload };
+  return { loaded, teams, change, write, reload };
 }

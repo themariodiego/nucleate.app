@@ -1,15 +1,16 @@
-import { can, type Team, type TeamPerson } from '@nucleate/shared';
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { type Team, type TeamPerson, type Teams } from '@nucleate/shared';
+import { useRef, type RefObject } from 'react';
 import { api } from '../api';
 import { CouldNotLoadNotice, Notice } from '../home-screen';
-import { Bar } from '../ui/skeleton';
+import { TeamsWaiting } from './teams-waiting';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
-import { useMemberFocus } from '../ui/member-focus';
+import { directoryFocus } from '../ui/directory-focus';
+import { VerifiedPanel } from '../ui/verified-panel';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { ChooseMember, PeopleCard, PersonRow, Standing } from './team-parts';
 import { onTeam, useTeams } from './use-teams';
@@ -20,21 +21,6 @@ const words = text.teams;
 const inOrder = (people: TeamPerson[], ids: string[]) =>
   people.filter(({ id }) => ids.includes(id)).map(({ id }) => id);
 
-/** A team's page while it is on its way: its name and its line, in grey. */
-const teamWaiting = (
-  <Card aria-busy>
-    <div aria-hidden className="grid grid-cols-1 gap-8">
-      <h1 className="text-title sm:text-title-lg">
-        <Bar>{words.title}</Bar>
-      </h1>
-      <p className="text-body">
-        <Bar>{words.purposeHint}</Bar>
-      </p>
-    </div>
-    <p className="sr-only">{text.load.waiting}</p>
-  </Card>
-);
-
 /**
  * `/<chapter>/teams/<id>`: one team, for every member of the chapter: what it is for, its team
  * coordinator and its members, by name and photo. A member asks to join it, or leaves it. A lead
@@ -43,26 +29,44 @@ const teamWaiting = (
  */
 export function TeamScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
-  const { remember, restore } = useMemberFocus();
-  const { loaded, teams, change } = useTeams(chapter.slug, member.id, remember);
-  useLayoutEffect(() => {
-    restore(loaded.state);
-  }, [loaded.state, restore]);
+  const { loaded, teams, change } = useTeams(chapter.slug, member.id);
+  return (
+    <VerifiedPanel
+      key={member.id}
+      data={teams}
+      ticket={loaded.guard.ticket}
+      resolveFocus={directoryFocus}
+      fallback={
+        loaded.state === 'loading' ? (
+          <TeamsWaiting />
+        ) : (
+          <Card>
+            <CouldNotLoadNotice retry={loaded.retry} />
+          </Card>
+        )
+      }
+    >
+      {(current) => <TeamDirectory id={id} teams={current} change={change} />}
+    </VerifiedPanel>
+  );
+}
+
+function TeamDirectory({
+  id,
+  teams,
+  change,
+}: {
+  id: string;
+  teams: Teams;
+  change: ReturnType<typeof useTeams>['change'];
+}) {
+  const { chapter, member } = useMe();
   const title = useTitleTakesKeyboard();
   const [membersHeading, askingHeading] = [
     useRef<HTMLHeadingElement>(null),
     useRef<HTMLHeadingElement>(null),
   ];
-  const team = teams?.teams.find((one) => one.id === id);
-  if (!teams) {
-    if (loaded.state === 'loading') return teamWaiting;
-    // The whole screen could not be loaded: a card of its own, with the screen's title.
-    return (
-      <Card>
-        <CouldNotLoadNotice retry={loaded.retry} />
-      </Card>
-    );
-  }
+  const team = teams.teams.find((one) => one.id === id);
   if (!team) {
     return (
       <Card>
@@ -72,7 +76,7 @@ export function TeamScreen({ id }: { id: string }) {
       </Card>
     );
   }
-  const lead = can(member, 'manage-teams');
+  const lead = teams.mayManage;
   const person = (one: string) => teams.people.find(({ id: who }) => who === one);
   // The team coordinator first, and only while on the team: nobody else is ever marked so.
   const coordinator =
@@ -100,12 +104,16 @@ export function TeamScreen({ id }: { id: string }) {
   const ask = () => {
     change(
       edit((now) => ({ ...now, request: 'asked' })),
-      api.askToJoin(slug, team.id),
+      () => api.askToJoin(slug, team.id, member.id),
       words.askedToJoin,
     );
   };
   const leave = () => {
-    change(edit(without(member.id)), api.removeFromTeam(slug, team.id, member.id), words.left);
+    change(
+      edit(without(member.id)),
+      () => api.removeFromTeam(slug, team.id, member.id, member.id),
+      words.left,
+    );
   };
   const answer = (one: string, accept: boolean) => (pressed: HTMLElement) => {
     // The last request leaves with its card: the keyboard goes to the members it may have joined.
@@ -116,7 +124,7 @@ export function TeamScreen({ id }: { id: string }) {
     });
     const made = accept ? (now: Team) => withIt(one)(answered(now)) : answered;
     const done = accept ? words.accepted : words.declinedIt;
-    change(edit(made), api.answerRequest(slug, team.id, one, accept), done);
+    change(edit(made), () => api.answerRequest(slug, team.id, one, accept, member.id), done);
   };
 
   return (
@@ -128,7 +136,7 @@ export function TeamScreen({ id }: { id: string }) {
           </h1>
           <p className="text-body wrap-anywhere">{team.purpose}</p>
         </div>
-        <Standing team={team} onAsk={ask} onLeave={leave} />
+        <Standing team={team} lead={lead} onAsk={ask} onLeave={leave} />
       </Card>
       {/* While somebody asks to join, who may answer sees them first. */}
       {asking.length > 0 && (
@@ -168,7 +176,11 @@ export function TeamScreen({ id }: { id: string }) {
                 choices={others}
                 action={words.add}
                 onChoose={(one) => {
-                  change(edit(withIt(one)), api.addToTeam(slug, team.id, one), words.added);
+                  change(
+                    edit(withIt(one)),
+                    () => api.addToTeam(slug, team.id, one, member.id),
+                    words.added,
+                  );
                 }}
               />
             ) : (
@@ -186,7 +198,7 @@ export function TeamScreen({ id }: { id: string }) {
             action={words.nameCoordinator}
             onChoose={(one) => {
               const named = edit((now) => ({ ...now, coordinator: one }));
-              const asked = api.nameTeamCoordinator(slug, team.id, one);
+              const asked = () => api.nameTeamCoordinator(slug, team.id, one, member.id);
               change(named, asked, words.coordinatorNamed);
             }}
           />
@@ -208,7 +220,7 @@ export function TeamScreen({ id }: { id: string }) {
                     aria-label={words.removeNamed(one.name)}
                     {...oncePerGesture((pressed) => {
                       rowLeaves(pressed, membersHeading);
-                      const asked = api.removeFromTeam(slug, team.id, one.id);
+                      const asked = () => api.removeFromTeam(slug, team.id, one.id, member.id);
                       change(edit(without(one.id)), asked, words.removed);
                     })}
                   >

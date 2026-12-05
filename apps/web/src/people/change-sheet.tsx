@@ -74,7 +74,15 @@ export function ChangeSheet({
       setAsked(change);
     });
   const otherRoles = roles.filter((role) => role !== person.role);
-  const question = asked && questionOf(person, asked, isMe, chapter);
+  const available =
+    asked &&
+    ('role' in asked
+      ? asked.role !== person.role
+      : !isMe &&
+        (asked.status === 'removed' ||
+          (asked.status === 'active') === (person.status === 'paused')));
+  if (asked && !available) setAsked(undefined);
+  const question = available && asked && questionOf(person, asked, isMe, chapter);
   const close = () => {
     setAsked(undefined);
     onClose();

@@ -1,5 +1,4 @@
 import {
-  can,
   newTeamSchema,
   teamLimits,
   type NewTeam as NewTeamAsked,
@@ -11,7 +10,9 @@ import { Link } from '@tanstack/react-router';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { api, wasAnswered } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
-import { Bar } from '../ui/skeleton';
+import { directoryFocus } from '../ui/directory-focus';
+import { VerifiedPanel } from '../ui/verified-panel';
+import { TeamsWaiting } from './teams-waiting';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -36,7 +37,7 @@ function NewTeam({
   onUnsure,
 }: {
   /** Asks the server to start the team; its answer is kept by whoever hands this. */
-  create: (team: NewTeamAsked) => Promise<Teams | TeamRefused>;
+  create: (team: NewTeamAsked) => Promise<Teams | TeamRefused | undefined>;
   onUnsure: () => void;
 }) {
   const [typed, setTyped] = useState({ name: '', purpose: '' });
@@ -63,14 +64,20 @@ function NewTeam({
     ask(newTeamSchema.parse(typed))
       .then(
         (answer) => {
+          if (!answer || !fields.name.current?.isConnected) return;
           if ('refused' in answer) {
             setWrong({ name: words.taken });
             fields.name.current?.focus();
             onUnsure();
             return;
           }
-          setTyped({ name: '', purpose: '' });
-          fields.name.current?.focus();
+          if (
+            fields.name.current.value === typed.name &&
+            fields.purpose.current?.value === typed.purpose
+          ) {
+            setTyped({ name: '', purpose: '' });
+            fields.name.current.focus();
+          }
           showToast({ message: words.created });
         },
         (error: unknown) => {
@@ -137,22 +144,6 @@ function TeamRow({ team, people }: { team: Team; people: Teams['people'] }) {
   );
 }
 
-/** Two teams in grey while the list is on its way: a name, a line and who is in it, each. */
-const listWaiting = (
-  <div aria-hidden className="grid grid-cols-1 gap-32">
-    {[0, 1].map((at) => (
-      <div key={at} className="grid grid-cols-1 gap-8">
-        <p className="text-title-sm">
-          <Bar>{words.title}</Bar>
-        </p>
-        <p>
-          <Bar>{words.purposeHint}</Bar>
-        </p>
-      </div>
-    ))}
-  </div>
-);
-
 /**
  * `/<chapter>/teams`: the chapter's teams, for every member, each with what it is for and who is
  * in it, by name. A lead creates a team here; the one permissions function says who may, and the
@@ -160,38 +151,57 @@ const listWaiting = (
  */
 export function TeamsScreen() {
   const { chapter, member } = useMe();
-  const { loaded, teams, numbered, reload } = useTeams(chapter.slug, member.id);
+  const { loaded, teams, write, reload } = useTeams(chapter.slug, member.id);
   const title = useTitleTakesKeyboard();
   return (
-    <>
-      <Card className="grid grid-cols-1 gap-24">
-        <div className="grid grid-cols-1 gap-8">
-          <h1 {...title} className="text-title sm:text-title-lg">
-            {words.title}
-          </h1>
-          <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
-        </div>
-        {can(member, 'manage-teams') && (
-          <NewTeam
-            create={(team) => numbered(api.startTeam(chapter.slug, team))}
-            onUnsure={reload}
-          />
-        )}
-      </Card>
-      <Card aria-busy={loaded.state === 'loading' || undefined}>
-        {teams?.teams.length === 0 && <EmptyState>{words.none}</EmptyState>}
-        {teams && teams.teams.length > 0 && (
-          <ul aria-label={words.title} className="grid grid-cols-1 divide-y divide-line">
-            {teams.teams.map((team) => (
-              <TeamRow key={team.id} team={team} people={teams.people} />
-            ))}
-          </ul>
-        )}
-        {!teams && loaded.state === 'refused' && (
-          <NotLoaded says={words.notLoaded} retry={loaded.retry} />
-        )}
-        {!teams && loaded.state === 'loading' && listWaiting}
-      </Card>
-    </>
+    <VerifiedPanel
+      key={member.id}
+      data={teams}
+      ticket={loaded.guard.ticket}
+      resolveFocus={directoryFocus}
+      fallback={
+        loaded.state === 'loading' ? (
+          <TeamsWaiting />
+        ) : (
+          <Card>
+            <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+          </Card>
+        )
+      }
+    >
+      {(current) => (
+        <>
+          <Card className="grid grid-cols-1 gap-24">
+            <div className="grid grid-cols-1 gap-8">
+              <h1
+                {...title}
+                data-directory-fallback
+                tabIndex={-1}
+                className="text-title sm:text-title-lg"
+              >
+                {words.title}
+              </h1>
+              <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+            </div>
+            {current.mayManage && (
+              <NewTeam
+                create={(team) => write(() => api.startTeam(chapter.slug, team, member.id))}
+                onUnsure={reload}
+              />
+            )}
+          </Card>
+          <Card>
+            {current.teams.length === 0 && <EmptyState>{words.none}</EmptyState>}
+            {current.teams.length > 0 && (
+              <ul aria-label={words.title} className="grid grid-cols-1 divide-y divide-line">
+                {current.teams.map((team) => (
+                  <TeamRow key={team.id} team={team} people={current.people} />
+                ))}
+              </ul>
+            )}
+          </Card>
+        </>
+      )}
+    </VerifiedPanel>
   );
 }

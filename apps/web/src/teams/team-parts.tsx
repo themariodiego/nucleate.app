@@ -1,4 +1,4 @@
-import { can, type Team, type TeamPerson } from '@nucleate/shared';
+import { type Team, type TeamPerson } from '@nucleate/shared';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { photoAt } from '../api';
 import { useMe } from '../shell/chapter';
@@ -66,7 +66,13 @@ export function PeopleCard({
   const id = useId();
   return (
     <Card className="grid grid-cols-1 gap-16">
-      <h2 id={id} ref={heading} tabIndex={-1} className="text-title-sm">
+      <h2
+        data-directory-fallback={title === words.members || undefined}
+        id={id}
+        ref={heading}
+        tabIndex={-1}
+        className="text-title-sm"
+      >
         {title}
       </h2>
       {children}
@@ -81,17 +87,18 @@ export function PeopleCard({
  */
 export function Standing({
   team,
+  lead,
   onAsk,
   onLeave,
 }: {
   team: Team;
+  lead: boolean;
   onAsk: () => void;
   onLeave: () => void;
 }) {
   const { member } = useMe();
   const onIt = team.members.includes(member.id);
   // A lead adds people, themselves among them: asking is for everybody else.
-  const lead = can(member, 'manage-teams');
   const mayAsk = !onIt && team.request !== 'asked' && !lead;
   const notOnIt = lead ? words.leadNotOnIt : null;
   const said = onIt ? words.onIt : team.request ? words[team.request] : notOnIt;
@@ -147,14 +154,11 @@ export function ChooseMember({
   /** Does something with the member chosen; `false` says it did not, and the choice stays. */
   onChoose: (id: string) => unknown;
 }) {
-  const [chosen, setChosen] = useState(chosenFirst);
-  // The control stays where it is when who is chosen first changes, as when the team coordinator
-  // is named: its button keeps the keyboard, and the select follows.
-  const [first, setFirst] = useState(chosenFirst);
-  if (first !== chosenFirst) {
-    setFirst(chosenFirst);
-    setChosen(chosenFirst);
-  }
+  // Keep an eligible unsaved nomination when the verified roster or incumbent changes.
+  const [draft, setDraft] = useState<string>();
+  const eligible = draft === '' || choices.some((option) => option.id === draft);
+  if (draft !== undefined && (!eligible || draft === chosenFirst)) setDraft(undefined);
+  const chosen = eligible ? (draft ?? chosenFirst) : chosenFirst;
   const select = useRef<HTMLSelectElement>(null);
   const id = useId();
   const options = {
@@ -175,7 +179,7 @@ export function ChooseMember({
             options={options}
             value={chosen}
             onChange={(event) => {
-              setChosen(event.target.value);
+              setDraft(event.target.value);
             }}
           />
         </div>
@@ -188,7 +192,7 @@ export function ChooseMember({
               return;
             }
             if (onChoose(chosen) === false) return;
-            if (!chosenFirst) setChosen('');
+            if (!chosenFirst) setDraft(undefined);
           }}
         >
           {action}

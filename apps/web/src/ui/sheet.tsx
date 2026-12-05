@@ -38,8 +38,8 @@ export function Sheet({
       ref={sheet}
       aria-label={label}
       // The browser closed it, on Escape: the caller is told, unless it closed it itself.
-      onClose={() => {
-        if (open) onClose();
+      onClose={(event) => {
+        if (open && !event.currentTarget.open) onClose();
       }}
       // A press on the dimmed page lands on the dialog itself, outside its card.
       onClick={(event) => {

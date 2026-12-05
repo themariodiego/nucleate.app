@@ -199,3 +199,44 @@ for (const result of ['eligible', 'left', 'demoted'] as const) {
     });
   });
 }
+
+for (const outcome of ['local refusal', 'replacement', 'role lost'] as const) {
+  test(`the team form keeps edits only for an eligible original lead after a ${outcome} @phone`, async ({
+    page,
+  }) => {
+    const chapter = await gammaWith(page, { nora: 'lead' });
+    const url = chapter.at + '/teams';
+    const { people } = teamsSchema.parse(await (await chapter.send('GET', url)).json());
+    const greta = people.find((person) => person.name === 'Greta Example')!;
+    await page.goto('/' + chapter.slug + '/teams');
+    const name = page.getByLabel('Team name');
+    const purpose = page.getByLabel('What the team is for');
+    await name.fill('Outreach');
+    await purpose.fill('Invite workshop speakers.');
+    if (outcome === 'local refusal') {
+      await page.route(url, (route) =>
+        route.request().method() === 'POST' ? route.fulfill({ status: 403 }) : route.fallback(),
+      );
+      await page.getByRole('button', { name: 'Create team' }).click();
+      await expect(page.getByText('Not created. Try again.')).toBeVisible();
+      await expect(purpose).toHaveValue('Invite workshop speakers.');
+      await expect(page.getByRole('link', { name: 'Events', exact: true }).last()).toBeVisible();
+      return;
+    }
+    await returnToMemberTab(page, {
+      url,
+      covered: () => expect(purpose).toHaveCount(0),
+      switchAccount: async () => {
+        if (outcome === 'replacement') await chapter.signInAs('nora');
+        else await chapter.send('PATCH', chapter.at + '/people/' + greta.id, { role: 'member' });
+      },
+      afterRelease: async () => {
+        if (outcome === 'replacement')
+          await expect(page.getByRole('link', { name: 'Reload page' })).toBeVisible();
+        else await expect(page.getByRole('heading', { name: 'Teams', exact: true })).toBeVisible();
+        await expect(name).toHaveCount(0);
+        await expect(purpose).toHaveCount(0);
+      },
+    });
+  });
+}

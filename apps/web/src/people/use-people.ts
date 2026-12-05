@@ -48,9 +48,9 @@ function whyNot(error: unknown): string {
 export function usePeople(chapter: string, member: string) {
   const loaded = useMemberRows(chapter, member, readPeople);
   const { guard } = loaded;
-  const [underWay, setUnderWay] = useState<{ id: number; shown: (now: Person[]) => Person[] }[]>(
-    [],
-  );
+  const [underWay, setUnderWay] = useState<
+    { id: number; current: () => boolean; shown: (now: Person[]) => Person[] }[]
+  >([]);
   const showToast = useToast();
   // Who was resumed since the list was last kept: the teams hid them while paused, and say where
   // they stand again only in the next list.
@@ -75,7 +75,9 @@ export function usePeople(chapter: string, member: string) {
     return true;
   };
   const base = loaded.state === 'ready' ? loaded.data : undefined;
-  const people = base && underWay.reduce((now, { shown }) => shown(now), base.people);
+  const people =
+    base &&
+    underWay.filter((entry) => entry.current()).reduce((now, { shown }) => shown(now), base.people);
 
   const reload = useCallback(() => {
     const ticket = guard.ticket();
@@ -97,18 +99,28 @@ export function usePeople(chapter: string, member: string) {
   /** Shows `asked` at once and asks the server for it; answers whether it was made. */
   const change = async (person: Person, asked: MemberChange, done: string) => {
     const ticket = guard.ticket();
-    if (!ticket) return false;
+    if (!ticket) return;
     changes.current += 1;
     const id = changes.current;
     const shown = shownAs(person.id, asked);
-    setUnderWay((now) => [...now, { id, shown }]);
+    setUnderWay((now) => [...now, { id, shown, current: ticket.current }]);
     const number = send();
-    const made = await api.changeMember(chapter, person.id, asked).then(
-      (answer) => {
-        if (!ticket.current()) return false;
+    const made = await api.changeMember(chapter, person.id, asked, member).then(
+      async (answer) => {
+        if (!ticket.current()) {
+          // A returning read can precede the commit. Only its successor may restore these rows.
+          await ticket.resume(() => {}, true);
+          return;
+        }
         if ('refused' in answer) {
           showToast({ message: words.lastLead });
           return false;
+        }
+        if (person.id === member && 'role' in asked) {
+          // A self-demotion also changes which other rows the actor may see.
+          if (!(await guard.verifyNow())) return;
+          showToast({ message: done });
+          return true;
         }
         // The member as the server answered: the change no longer needs to be shown over it.
         const kept = (list: Person[]) =>
@@ -131,7 +143,12 @@ export function usePeople(chapter: string, member: string) {
         showToast({ message: done });
         return true;
       },
-      (error: unknown) => {
+      async (error: unknown) => {
+        ticket.report(error);
+        if (!ticket.current()) {
+          await ticket.resume(() => {}, true);
+          return;
+        }
         showToast({ message: whyNot(error) });
         return false;
       },

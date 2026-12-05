@@ -395,3 +395,20 @@ it('checks the expected member before selecting a directory or its teams', async
     expect((await read('previous-member')).status).toBe(412);
   }
 });
+
+it('binds directory changes to the member who opened the form', async () => {
+  const lead = await signedIn('alpha.lead');
+  for (const [path, method, data] of [
+    ['teams', 'POST', { name: 'Workshop', purpose: 'Plans the next workshop.' }],
+    ['people/' + idOf('alpha.member1'), 'PATCH', { role: 'coordinator' }],
+  ] as const) {
+    const save = (actor: string) =>
+      ask('/api/c/alpha/' + path, {
+        method,
+        headers: { ...lead.headers, 'X-Expected-Member': actor },
+        body: JSON.stringify(data),
+      });
+    expect((await save('previous-member')).status).toBe(412);
+    expect((await save(idOf('alpha.lead'))).status).toBe(200);
+  }
+});

@@ -24,6 +24,8 @@ import {
   oncePerGesture,
   restOfGestureGoesNowhere,
 } from '../ui/keyboard';
+import { directoryFocus } from '../ui/directory-focus';
+import { VerifiedPanel } from '../ui/verified-panel';
 import { Tag } from '../ui/tag';
 import { ChangeSheet } from './change-sheet';
 import { AwaitingName } from './awaiting-name';
@@ -109,6 +111,7 @@ function Row({
             dense
             aria-label={words.changeNamed(name)}
             aria-haspopup="dialog"
+            data-person-change={id}
             ref={changeButton}
             {...oncePerGesture(onChange)}
           >
@@ -153,17 +156,45 @@ const teamsByMember = (teams: Team[]) => (id: string) =>
  */
 export function PeopleScreen() {
   const { chapter, member } = useMe();
-  const keep = useContext(KeepMe);
-  const { loaded, people, answered, teams, teamsKnown, change, reload } = usePeople(
-    chapter.slug,
-    member.id,
+  const directory = usePeople(chapter.slug, member.id);
+  const { loaded } = directory;
+  return (
+    <VerifiedPanel
+      key={member.id}
+      ticket={loaded.guard.ticket}
+      data={loaded.state === 'ready' ? directory : undefined}
+      resolveFocus={directoryFocus}
+      fallback={
+        <Card className="grid gap-24" aria-busy={loaded.state === 'loading' || undefined}>
+          <h1 className="text-title sm:text-title-lg">{words.title}</h1>
+          {loaded.state === 'loading' ? (
+            <>
+              <p role="status" className="sr-only">
+                {text.load.waiting}
+              </p>
+              {waiting}
+            </>
+          ) : (
+            <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+          )}
+        </Card>
+      }
+    >
+      {(current) => <PeopleDirectory directory={current} />}
+    </VerifiedPanel>
   );
+}
+
+function PeopleDirectory({ directory }: { directory: ReturnType<typeof usePeople> }) {
+  const { chapter, member } = useMe();
+  const keep = useContext(KeepMe);
+  const { people, answered, teams, teamsKnown, change } = directory;
   const [typed, setTyped] = useState('');
   const title = useTitleTakesKeyboard();
   const searchField = useRef<HTMLInputElement>(null);
   // Who the sheet is about, whether it is open, and the change it was answered with: the sheet
   // closes first, and the change is made once the keyboard has gone back from it.
-  const [about, setAbout] = useState<{ person: Person; opener: HTMLElement }>();
+  const [about, setAbout] = useState<string>();
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState<MemberChange>();
   // The member whose removal was taken back, whose Change takes the keyboard as their row returns.
@@ -180,17 +211,36 @@ export function PeopleScreen() {
   useEffect(() => {
     if (mine && mine.role !== member.role) keep({ role: mine.role });
   }, [mine, member.role, keep]);
-  const lead = can(mine ?? member, 'manage-members');
+  const lead = Boolean(mine && can(mine, 'manage-members'));
+  const selected = lead && answered?.find(({ id }) => id === about);
+  const eligible =
+    selected &&
+    !(selected.id === member.id && leavesNoLead(answered ?? [], selected, { role: 'member' }));
+  if (open && !eligible) {
+    setOpen(false);
+    setAbout(undefined);
+  }
+
+  const opener = useCallback(
+    () =>
+      about &&
+      document.querySelector<HTMLButtonElement>(`[data-person-change="${CSS.escape(about)}"]`),
+    [about],
+  );
+  useEffect(() => {
+    if (!open && about) (opener() || searchField.current)?.focus();
+  }, [open, about, opener]);
 
   useEffect(() => {
-    if (open || !about || !confirmed) return;
-    const { person, opener } = about;
+    if (open || !about || !confirmed || !selected) return;
+    const pressed = opener();
+    const person = selected;
     setConfirmed(undefined);
     if ('status' in confirmed && confirmed.status === 'removed') {
       // The row leaves with the button that opened the sheet: the keyboard goes to the same
       // button of the row that takes its place, or to the search when there is none.
-      keyboardToNeighbourOf(opener);
-      if (document.activeElement === opener) giveKeyboardTo(searchField.current);
+      if (pressed) keyboardToNeighbourOf(pressed);
+      if (!pressed || document.activeElement === pressed) giveKeyboardTo(searchField.current);
     }
     // Where the keyboard was put: a removal taken back hands it to the row that returns, unless
     // the member has moved it since.
@@ -198,14 +248,13 @@ export function PeopleScreen() {
     const done = 'role' in confirmed ? words.changed.role : words.changed[confirmed.status];
     void change(person, confirmed, done).then((made) => {
       const removal = 'status' in confirmed && confirmed.status === 'removed';
-      if (!made && removal && document.activeElement === putOn) setReturning(person.id);
+      if (made === false && removal && document.activeElement === putOn) setReturning(person.id);
       // Somebody who gave up the lead role changes nobody now, and is no longer told who is
       // paused: the list is asked for anew, and the keyboard goes to the search.
       if (!made || person.id !== member.id) return;
-      reload();
       giveKeyboardTo(searchField.current);
     });
-  }, [open, about, confirmed, change, reload, member.id]);
+  }, [open, about, confirmed, selected, opener, change, member.id]);
 
   const found = people?.filter((person) => isFoundBy(typed, person));
   const teamsOf = teamsByMember(teams ?? []);
@@ -224,6 +273,7 @@ export function PeopleScreen() {
         </div>
         <Field
           ref={searchField}
+          data-directory-fallback
           label={words.search}
           type="search"
           value={typed}
@@ -232,7 +282,7 @@ export function PeopleScreen() {
           }}
         />
       </Card>
-      <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-16">
+      <Card className="grid grid-cols-1 gap-16">
         {/* Said to a screen reader as the list changes under the search. */}
         <p role="status" className="sr-only">
           {found && words.found(found.length)}
@@ -256,8 +306,8 @@ export function PeopleScreen() {
                   onTookKeyboard={tookKeyboard}
                   onChange={
                     lead && !onlyLead
-                      ? (opener) => {
-                          setAbout({ person, opener });
+                      ? () => {
+                          setAbout(person.id);
                           setOpen(true);
                         }
                       : undefined
@@ -268,10 +318,6 @@ export function PeopleScreen() {
           </ul>
         )}
         {found?.length === 0 && <EmptyState>{words.noMatch(typed.trim())}</EmptyState>}
-        {!people && loaded.state === 'loading' && waiting}
-        {!people && loaded.state === 'refused' && (
-          <NotLoaded says={words.notLoaded} retry={loaded.retry} />
-        )}
       </Card>
       {lead && (
         <AwaitingName
@@ -280,11 +326,11 @@ export function PeopleScreen() {
           returnFocus={() => searchField.current?.focus()}
         />
       )}
-      {about && (
+      {about && eligible && selected && (
         <ChangeSheet
-          key={about.person.id}
-          person={about.person}
-          isMe={about.person.id === member.id}
+          key={selected.id}
+          person={selected}
+          isMe={selected.id === member.id}
           chapter={chapter.name}
           open={open}
           onClose={() => {

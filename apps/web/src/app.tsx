@@ -1,3 +1,4 @@
+import { TeamsWaiting } from './teams/teams-waiting';
 import {
   createRootRoute,
   createRoute,
@@ -217,7 +218,7 @@ function Team(): ReactNode {
   const route = getRouteApi('/$chapter/teams/$team');
   const { team: id } = route.useParams();
   return (
-    <Suspense fallback={<LoadingCard />}>
+    <Suspense fallback={<TeamsWaiting />}>
       <TeamScreen key={id} id={id} />
     </Suspense>
   );
@@ -340,7 +341,7 @@ const teams = createRoute({
   getParentRoute: () => chapter,
   path: 'teams',
   component: () => (
-    <Suspense fallback={<LoadingCard />}>
+    <Suspense fallback={<TeamsWaiting />}>
       <TeamsScreen />
     </Suspense>
   ),

@@ -152,9 +152,17 @@ export async function ask(
  * A change to a chapter's teams: the teams as they are now, or why it was not made (a 409). A team
  * that is not there is `not-found`, and a change the member may not make `not-allowed`.
  */
-async function changeTeams(chapter: string, path: string, method: string, body?: unknown) {
+async function changeTeams(
+  chapter: string,
+  path: string,
+  method: string,
+  actor: string,
+  body?: unknown,
+) {
   try {
-    const changed = await ask(`/api/c/${chapter}/teams${path}`, method, body);
+    const changed = await ask(`/api/c/${chapter}/teams${path}`, method, body, {
+      'X-Expected-Member': actor,
+    });
     return teamsSchema.parse(await changed.json());
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -167,9 +175,11 @@ async function changeTeams(chapter: string, path: string, method: string, body?:
  * change would leave the chapter without a lead. Nobody there is `not-found`, and a change the
  * member may not make `not-allowed`.
  */
-async function changeMember(chapter: string, id: string, change: MemberChange) {
+async function changeMember(chapter: string, id: string, change: MemberChange, actor: string) {
   try {
-    const changed = await ask(`/api/c/${chapter}/people/${id}`, 'PATCH', change);
+    const changed = await ask(`/api/c/${chapter}/people/${id}`, 'PATCH', change, {
+      'X-Expected-Member': actor,
+    });
     return personSchema.parse(await changed.json());
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -365,17 +375,19 @@ export const api = {
         await ask(`/api/c/${chapter}/teams`, 'GET', undefined, { 'X-Expected-Member': member })
       ).json(),
     ),
-  startTeam: (chapter: string, team: NewTeam) => changeTeams(chapter, '', 'POST', team),
-  addToTeam: (chapter: string, team: string, member: string) =>
-    changeTeams(chapter, `/${team}/members`, 'POST', { members: [member] }),
+  startTeam: (chapter: string, team: NewTeam, actor: string) =>
+    changeTeams(chapter, '', 'POST', actor, team),
+  addToTeam: (chapter: string, team: string, member: string, actor: string) =>
+    changeTeams(chapter, `/${team}/members`, 'POST', actor, { members: [member] }),
   /** Takes a member off a team: a lead removes them, or the member leaves. */
-  removeFromTeam: (chapter: string, team: string, member: string) =>
-    changeTeams(chapter, `/${team}/members/${member}`, 'DELETE'),
-  nameTeamCoordinator: (chapter: string, team: string, member: string) =>
-    changeTeams(chapter, `/${team}/coordinator`, 'PUT', { member }),
-  askToJoin: (chapter: string, team: string) => changeTeams(chapter, `/${team}/requests`, 'POST'),
-  answerRequest: (chapter: string, team: string, member: string, accept: boolean) =>
-    changeTeams(chapter, `/${team}/requests/${member}`, 'POST', { accept }),
+  removeFromTeam: (chapter: string, team: string, member: string, actor: string) =>
+    changeTeams(chapter, `/${team}/members/${member}`, 'DELETE', actor),
+  nameTeamCoordinator: (chapter: string, team: string, member: string, actor: string) =>
+    changeTeams(chapter, `/${team}/coordinator`, 'PUT', actor, { member }),
+  askToJoin: (chapter: string, team: string, actor: string) =>
+    changeTeams(chapter, `/${team}/requests`, 'POST', actor),
+  answerRequest: (chapter: string, team: string, member: string, accept: boolean, actor: string) =>
+    changeTeams(chapter, `/${team}/requests/${member}`, 'POST', actor, { accept }),
   writeTask,
   moveTask,
   saveTemplate,
