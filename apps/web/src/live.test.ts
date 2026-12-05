@@ -44,7 +44,12 @@ const handlers = {
     return Promise.resolve(allowed);
   },
 };
-const live = () => keepLive('ws://chapter/live', handlers, (url) => new FakeSocket(url));
+const live = (onRevoked?: () => void) =>
+  keepLive(
+    'ws://chapter/live',
+    { ...handlers, ...(onRevoked && { onRevoked }) },
+    (url) => new FakeSocket(url),
+  );
 const latest = () => FakeSocket.made.at(-1);
 
 beforeEach(() => {
@@ -122,9 +127,11 @@ async function fiveRefused() {
 
 it('asks whether it may still open the chapter after five refused opens, and stops only when told it may not, or when the store closed the socket on purpose', async () => {
   allowed = false;
-  live();
+  const revoked = vi.fn();
+  live(revoked);
   await fiveRefused();
   expect(asked).toBe(1);
+  expect(revoked).toHaveBeenCalledOnce();
   expect(FakeSocket.made).toHaveLength(liveTiming.refusalsAllowed);
 
   FakeSocket.made = [];
