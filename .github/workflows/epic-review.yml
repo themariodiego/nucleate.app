@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 6278a27d7c488af4b29b31c0defb004bd1bea4b9
+          ref: a8db39e0b9cb541e7d170b9c4636cf52225205fd
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -97,7 +97,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 6278a27d7c488af4b29b31c0defb004bd1bea4b9
+          ref: a8db39e0b9cb541e7d170b9c4636cf52225205fd
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -188,7 +188,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 6278a27d7c488af4b29b31c0defb004bd1bea4b9
+          ref: a8db39e0b9cb541e7d170b9c4636cf52225205fd
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
