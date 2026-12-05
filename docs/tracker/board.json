@@ -6756,8 +6756,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T10:05",
-      "updates": 16,
+      "updated": "2026-12-05T10:07",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6884,6 +6884,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic gate 68820b1 returned Chapter workspace R1. Cover the event discovery list and every chapter-specific field of direct detail as soon as its tab leaves. Verify the expected signed-in chapter member before displaying event content again, including on a Beta-only replacement, sign-out or denied membership. Preserve ordinary original-member recovery, signup/roster and calendar behavior. Use the shared member guard and existing two-tab fixture; cover list and detail on phone and desktop. See docs/reviews/epic-6-security-review.md."
+        },
+        {
+          "at": "2026-12-05T10:07",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 81d430b"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
