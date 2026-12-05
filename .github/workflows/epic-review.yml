@@ -67,6 +67,18 @@ jobs:
         run: pnpm e2e e2e/na-50.spec.ts
       - name: Focused correction cases
         run: pnpm e2e --workers=1 e2e/home-notification-address.spec.ts e2e/registration-private-fields.spec.ts e2e/home-crew-awards.spec.ts e2e/crew-membership-end.spec.ts e2e/event-notification-recipient.spec.ts e2e/na-21.spec.ts e2e/na-22.spec.ts e2e/na-37.spec.ts
+      - name: Retain private story and correction diagnostics on failure
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: focused-browser-diagnostics
+          path: |
+            test-results/results.json
+            test-results/**/trace.zip
+            test-results/**/error-context.md
+            test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Unit and worker tests
         run: pnpm test
   browser:
