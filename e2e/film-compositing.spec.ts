@@ -23,7 +23,18 @@ async function similarity(movie: string, second: number, reference: string) {
   return Number(score[1]);
 }
 
-test.use(phone);
+test.use({
+  ...phone,
+  // Film a page in its own context so the evidence fixture can never start a second screencast on it.
+  page: async ({ browser }, use) => {
+    const subject = await browser.newPage(phone);
+    try {
+      await use(subject);
+    } finally {
+      await subject.context().close();
+    }
+  },
+});
 
 test('A high-density phone film preserves the full title and the measured caption strip', async ({
   page,
