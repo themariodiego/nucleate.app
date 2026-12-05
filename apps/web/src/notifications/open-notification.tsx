@@ -1,3 +1,4 @@
+import type { NotificationTarget } from '@nucleate/shared';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, memberChanged, responseStatus } from '../api';
@@ -40,12 +41,18 @@ export default function OpenNotification({
   const sameMember = member.id === recipient;
   const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
   const [opened] = useState(() => sameMember && Boolean(openedNotification(receipt)));
+  const verifyingWrite = useRef<{ visit: () => boolean; target: NotificationTarget } | null>(null);
   const open = useCallback(
     async (slug: string, expected: string, current: () => boolean) => {
       if (!current() || !recipient || recipient !== expected)
         return { memberId: expected, data: null };
       // Preferences are a small recipient-bound read independent of the shell's count request.
       const verify = () => api.mailPreferences(slug, expected);
+      const record = verifyingWrite.current;
+      if (record?.visit()) {
+        await verify();
+        return { memberId: expected, data: record.target };
+      }
       const read = async () => {
         // Sharing a previous receipt may have waited through verification and native Back.
         if (!current()) throw new Error('This notification entry has been left');
@@ -129,9 +136,13 @@ export default function OpenNotification({
       return true;
     }
     if (status !== 403 && status !== 404) return false;
-    if (!visit() || !ticket) return true;
-    if (guard.snapshot().kind === 'ready') guard.recheck();
+    if (!visit() || !ticket || !target) return true;
+    // An earlier chapter answer may already be on its way when a second write is refused.
+    const record = { visit, target };
+    verifyingWrite.current = record;
+    guard.recheck();
     const verified = await ticket.resume(() => undefined);
+    if (verifyingWrite.current === record) verifyingWrite.current = null;
     return !verified || !visit();
   };
   const fallback = (
@@ -160,7 +171,8 @@ export default function OpenNotification({
           onClick={() => {
             heading.current?.focus();
             if (changed) window.location.reload();
-            else guard.recheck();
+            else if (verifyingWrite.current?.visit()) guard.recheck();
+            else guard.check();
           }}
         >
           {changed ? words.reload : text.load.retry}
