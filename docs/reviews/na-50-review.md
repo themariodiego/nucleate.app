@@ -1,5 +1,27 @@
 # NA-50 · Check people in and wrap up
 
+**Approved for QA at `1bac4ac`.** Fresh code and design reviewers approved the change from `a3046d4`. The check-in film now uses a 390×844 touch-enabled browser. The late-save message fits at 320 pixels while the member’s newer edit stays available to save. The privacy reviewer recorded three medium findings already present at the review base. The independent whole-epic security pass covers those paths again. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/1bac4ac931d330a83a94f9773612e83fc4387959)
+
+| Criterion | Independent review |
+| --- | --- |
+| Crew checks in a confirmed attendee on the event day | AC1 taps the attendee’s name on the phone, uses Space on desktop, and verifies the checked row and count after reload. The designer used the full 318×52 phone target. |
+| The owner records the headcount and both lessons | AC2 enters the count, what worked and what to change after the event. The designer exercised validation, retry, and reload with the original answers retained. |
+| Publishing shows the wrap-up in the feed and credits the crew | AC3 verifies one 15 XP award for a member holding two roles and follows the feed link back to the published lessons. |
+
+**Design evidence.** The designer inspected 55 original screenshots, including four full-page references. The independent runner repeated the journeys, archived 51 screenshots and passed all seven supplemental cases. Keyboard navigation reached both the award and the published report after pagination added older feed entries. The walkthrough covered check-in, the owner’s draft, its publication, crew XP, the feed, and comment editing from Home. The complete receipt was visible at 320×568, 320×844, 390×844 and 1440×900. [Independent visual evidence](https://github.com/themariodiego/nucleate.app/actions/runs/47465985572/artifacts/15909732504)
+
+**Code follow-ups.** The permanent regression measures text against the visible horizontal space. An independent check also counted one rendered line at 320, 390 and 1440 pixels. The line was 184.28 CSS pixels at all three widths. The reviewer suggests keeping that line-count assertion in the permanent regression. The touch test also has a redundant recording check because the fixture already selects mobile input for the recording. [Receipt regression](../../e2e/notification-destination.spec.ts) · [Story tests](../../e2e/na-50.spec.ts)
+
+**Security and privacy.** Static review found no high or low issue in this revision. The following medium findings were present before the receipt and recording changes. Each concerns an existing screen that is also reachable in an NA-50 journey.
+
+- A retained Home tab can show the former reader’s personal XP and awards after the account changes. Verify the expected chapter member before restoring personal feed data. [Home feed read](../../apps/web/src/home-screen.tsx) · [Personal awards](../../apps/web/src/feed/feed-card.tsx)
+- Revoking crew access while someone is looking at the roster closes its live connection cleanly. The browser leaves the existing roster on screen until another check runs. Cover the roster and verify access when the server ends that subscription. [Live connection](../../apps/web/src/live.ts) · [Crew access](../../apps/web/src/events/crew-access.ts)
+- The Home feed retains a comment draft for the old account, while feedback writes derive their author from the current session. Bind comments and cheers to the member who initiated the action. [Feed controls](../../apps/web/src/feed/feed-actions.tsx) · [Feed endpoint](../../apps/worker/src/api/feed.ts)
+
+**Independent regression.** Types and formatting passed. All 1,237 unit and Worker tests passed. The fresh browser inventory matched all 812 executions (555 desktop and 257 phone), with zero skipped, flaky or unexpected results. Backlog, migrations, all 220 isolation cases and the production bundle budget passed. The shell used 176.5 KB of the 180 KB allowance. [Five checks on the reviewed revision](https://github.com/themariodiego/nucleate.app/actions/runs/47464679866)
+
+## Previous reviews
+
 **Changes requested at `c17072b`.** Code and privacy review approved the verified-access correction. The save receipt fits at 390 pixels but clips the unsaved status on the supported 320-pixel phone.
 
 | Criterion | Review |

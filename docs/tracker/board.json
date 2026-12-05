@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T01:57",
-      "updates": 62,
+      "updated": "2026-12-05T02:23",
+      "updates": 63,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8129,6 +8129,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Built the two returned items on 5b998ee5ea3a5c8e7a494d1284f89cf8ade2905a. The tests were committed first at 6cc3b2b. They reproduced the old 255.14 CSS pixel line in a 240 pixel slot and the evidence project's original 1280 by 720 desktop context.\n\nIn apps/web/src/text.ts the late-save receipt now reads “Edit saved. Save new edits.” In e2e/notification-destination.spec.ts the browser checks the rendered text range against both edges of its visible span at 320, 390 and 1440 pixels. The new line measures 184.28 CSS pixels at each width. The visible span fits the text exactly. Measurements from the local rendered strip and pill give maximum text capacities of 240, 310 and 1,345 pixels respectively. The private screenshots show both clauses in full at all three widths. https://github.com/themariodiego/nucleate.app/actions/runs/47461527688/artifacts/15908392961\n\nIn e2e/na-50.spec.ts only AC1 records with the existing 390 by 844 touch-enabled phone settings. It taps the confirmed attendee's name, checks the tick and count, reloads, and verifies the saved row. Desktop still uses Space and the fast phone test still taps the name. The standard evidence reporter produced one original per criterion. The private individual MP4 and WebM files match the reporter attachments, decode at 1280 by 720 and run 21.24, 21.92 and 24.52 seconds for AC1 through AC3. Direct inspection at 390 pixels confirmed the unchecked attendee, marked attendee and persisted check, the headcount and both lessons, and the single award followed through the feed to the published lessons. The owner can see AC1’s tap result at 14.3 seconds and its reloaded row at 19.5 seconds. https://github.com/themariodiego/nucleate.app/actions/runs/47462313617/artifacts/15908350809 · https://github.com/themariodiego/nucleate.app/actions/runs/47462313617/artifacts/15906959888 · https://github.com/themariodiego/nucleate.app/actions/runs/47462313617/artifacts/15907352249\n\nFactory round 1 passed all seven stages. Types and lint passed, as did 593 related tests, six story cases, 1,237 full unit and Worker tests, 812 browser tests and repository checks including backlog, migrations, 220 isolation tests and the bundles. A separate collection matched all 555 desktop and 257 phone case IDs to the eight shard receipts, with zero skipped, unexpected or flaky results. The ordinary and preview shells used 180,699 and 183,393 gzip bytes. Factory workflow 9377fb2. Recorder workflow fbe28f7. https://github.com/themariodiego/nucleate.app/actions/runs/47461527688 · https://github.com/themariodiego/nucleate.app/actions/runs/47462313617"
+        },
+        {
+          "at": "2026-12-05T02:23",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh code and design review approved 1bac4ac. All three criteria map to passing tests. The phone check-in film uses touch and verifies the count after reload. The late-save receipt fits on one line at 320, 390 and 1440 pixels. Independent checks passed 1,237 unit and Worker tests, 812 browser cases and 220 isolation cases. The code reviewer suggests a permanent line-count assertion and removing a redundant test condition. Three medium privacy findings present at the correction base are recorded in docs/reviews/na-50-review.md for the whole-epic security review."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
