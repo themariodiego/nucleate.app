@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T17:04",
-      "updates": 99,
+      "updated": "2026-12-05T17:05",
+      "updates": 100,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8549,6 +8549,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Cover revoked Home, bell, profiles and invitations; deliver definitive reconnect denial; cover definitive invite refusal; restore visible form focus and scroll; retain the Welcome page structure; focus and announce recovery. See the independent review for all six findings."
+        },
+        {
+          "at": "2026-12-05T17:05",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from e301576. This correction covers the six access and keyboard recovery findings from the independent review."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
