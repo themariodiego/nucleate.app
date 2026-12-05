@@ -1,34 +1,235 @@
-name: Verify the NA-50 In Review handoff
+name: NA-50 independent story verification
+
 on:
   push:
     branches: [chore/epic-6-independent-checks]
+
 permissions:
   contents: read
+  actions: read
+
+# A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
+concurrency:
+  group: epic-6-independent-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  checks:
+    name: Static and Worker checks
     runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: c17072b380182965053941a299aba05bccc5fd94
+          # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-      - name: Read the pushed status and verify both tracker files
+          ref: c17072b380182965053941a299aba05bccc5fd94
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
         run: |
-          node scripts/board.mjs show NA-50
-          node scripts/board.mjs check
-          node scripts/board.mjs render
-          git diff --exit-code -- docs/tracker/board.json docs/tracker/board.md
-          python - <<'PY'
-          import json,subprocess
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit and worker tests
+        run: pnpm test
+  browser:
+    name: Browser shard ${{ matrix.shard }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: c17072b380182965053941a299aba05bccc5fd94
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: List both projects
+        run: pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/expected.json"
+      - name: Run this shard of the full suite
+        run: pnpm e2e --shard=${{ matrix.shard }}/8
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Save the tested identities and result counts
+        run: |
+          python - <<'PYTHON'
+          import collections,json,os,subprocess
           from pathlib import Path
-          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
-          assert git('rev-parse','HEAD')=='c17072b380182965053941a299aba05bccc5fd94'
-          assert git('rev-parse','HEAD^{tree}')=='4ba807b7493c932987a15edfeee4816db75353d7'
-          assert git('hash-object','docs/tracker/board.json')=='eef3d9d9cf5d0d16e0eafca0b0cfccfbeeaf6239'
-          assert git('hash-object','docs/tracker/board.md')=='7ed113ac2c555c4c90fe754e14a2cf958bd15d65'
-          item=next(x for x in json.loads(Path('docs/tracker/board.json').read_text())['items'] if x['key']=='NA-50')
-          assert item['status']=='In Review' and item['updates']==58
-          assert item['comments'][-3]['body']=='Started from fb6b48b.'
-          assert 'b2ac1399ab36ec030448b4ab5386a3f7eaf40489' in item['comments'][-1]['body']
-          print('PUSHED_BOARD',item['key'],item['status'],git('rev-parse','HEAD'),git('rev-parse','HEAD^{tree}'))
-          PY
+          def identities(suites):
+              values=[]
+              for suite in suites:
+                  for spec in suite.get("specs",[]):
+                      values.extend((spec["id"],case["projectName"]) for case in spec["tests"])
+                  values.extend(identities(suite.get("suites",[])))
+              return sorted(values)
+          expected=json.loads((Path(os.environ["RUNNER_TEMP"])/"expected.json").read_text())
+          report=json.loads(Path("test-results/results.json").read_text())
+          actual=identities(report["suites"])
+          stats=report["stats"]
+          assert not report.get("errors") and stats["expected"]==len(actual)
+          assert all(stats[k]==0 for k in ("flaky","skipped","unexpected"))
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          data={"source":sha,"inventory":identities(expected["suites"]),"observed":actual}
+          Path("shard-${{ matrix.shard }}.json").write_text(json.dumps(data))
+          print(sha,len(actual),"passed",dict(collections.Counter(p for _,p in actual)))
+          PYTHON
+      - name: Save the shard receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep failure diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-failures-${{ matrix.shard }}
+          path: |
+            test-results/
+            !test-results/**/*.webm
+            !test-results/**/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+  inventory:
+    name: Complete inventory and production checks
+    needs: browser
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: c17072b380182965053941a299aba05bccc5fd94
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Compare all test identities to the full inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for number in 1 2 3 4 5 6 7 8; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "shard-$number" --dir "$RUNNER_TEMP/receipts"
+          done
+          python - <<'PYTHON'
+          import collections,json,os,subprocess
+          from pathlib import Path
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          expected=None
+          seen=collections.Counter()
+          for index in range(1,9):
+              files=list((Path(os.environ["RUNNER_TEMP"])/"receipts").rglob(f"shard-{index}.json"))
+              if len(files)!=1: raise RuntimeError("Expected one receipt for each shard")
+              receipt=json.loads(files[0].read_text())
+              assert receipt["source"]==sha
+              full=collections.Counter(map(tuple,receipt["inventory"]))
+              assert full and set(full.values())=={1}
+              if expected is None: expected=full
+              assert expected==full
+              seen.update(map(tuple,receipt["observed"]))
+          assert seen==expected
+          projects=collections.Counter(p for _,p in seen.elements())
+          message=f"Verified {sha}: {seen.total()} passed, {dict(projects)}. Zero skipped, unexpected or flaky."
+          print(message)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out: print(message,file=out)
+          PYTHON
+      - name: Check backlog, migrations, isolation and production bundles
+        run: pnpm check
