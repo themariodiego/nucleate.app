@@ -83,6 +83,17 @@ it('shows every member the teams, their team coordinator and their members, by n
   expect(people[0]).toEqual({ id: id('alpha.member3'), name: 'Agnes Example', photo: null });
 });
 
+it('returns the verified team management permission for the viewer', async () => {
+  for (const [person, mayManage] of [
+    ['alpha.lead', true],
+    ['alpha.member1', false],
+  ] as const) {
+    const { headers } = await signedIn(person);
+    const reply = await ask('/api/c/alpha/teams', { headers });
+    expect(await reply.json()).toMatchObject({ mayManage });
+  }
+});
+
 it('lets a lead create a team, and refuses a name of another team, spaces alone, and too long', async () => {
   const asta = await signedIn('alpha.lead');
   const made = await asta.start('  Out   reach ', ' Brings new members in. ');

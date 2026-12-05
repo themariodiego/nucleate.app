@@ -730,6 +730,7 @@ export class ChapterStore extends DurableObject<Env> {
     change: MemberChange,
     now: Date,
     pending?: { expectedMember: string; reference: string },
+    expected?: string,
   ): Promise<
     { userId: string; person: Person } | { refused: 'gone' | 'lastLead' | 'identity' } | undefined
   > {
@@ -739,6 +740,7 @@ export class ChapterStore extends DurableObject<Env> {
       | undefined;
     const answer = this.#db.transaction((tx): Answer => {
       const lead = this.#actor(tx, actor);
+      if (lead && expected !== undefined && lead.id !== expected) return { refused: 'identity' };
       if (!lead?.name || !can(lead, 'manage-members')) return;
       if (pending && pending.expectedMember !== lead.id) return { refused: 'identity' };
       let placesChanged = false;
@@ -830,9 +832,10 @@ export class ChapterStore extends DurableObject<Env> {
    * A change to the chapter's teams, in one transaction, for a member who may (`teams.ts`): nothing
    * for an actor who may not, or who is no member here.
    */
-  changeTeams(userId: string, change: TeamChange, now: Date): TeamAnswer {
+  changeTeams(userId: string, change: TeamChange, now: Date, expected?: string): TeamAnswer | null {
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && changeTeams(tx, actor, change, now);
     });
     if (result && 'teams' in result) {

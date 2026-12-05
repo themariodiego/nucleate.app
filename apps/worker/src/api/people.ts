@@ -91,7 +91,14 @@ export const people = new Hono<InChapter>()
     const store = chapterStore(c.env, chapter);
     const pending = 'awaitingName' in asked.data ? asked.data : undefined;
     const change = 'status' in asked.data ? { status: asked.data.status } : asked.data;
-    const answer = await store.changeMember(actor, id, change, clock.now(), pending);
+    const answer = await store.changeMember(
+      actor,
+      id,
+      change,
+      clock.now(),
+      pending,
+      c.req.header('X-Expected-Member'),
+    );
     if (!answer) return c.body(null, 403);
     if ('refused' in answer) {
       if (answer.refused === 'identity') return c.body(null, 412);

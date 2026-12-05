@@ -28,7 +28,13 @@ const namesIds = (asked: TeamChange) =>
 async function change(c: Context<InChapter>, asked: TeamChange | undefined) {
   if (!asked || !namesIds(asked)) return c.body(null, 400);
   const store = chapterStore(c.env, c.var.chapter);
-  const answer = await store.changeTeams(c.var.userId, asked, clock.now());
+  const answer = await store.changeTeams(
+    c.var.userId,
+    asked,
+    clock.now(),
+    c.req.header('X-Expected-Member'),
+  );
+  if (answer === null) return c.body(null, 412);
   if (!answer) return c.body(null, 403);
   if (!('refused' in answer)) return c.json<Teams>(answer);
   return answer.refused === 'noTeam' ? c.notFound() : c.json(answer, 409);
