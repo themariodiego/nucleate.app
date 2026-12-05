@@ -83,7 +83,7 @@ export const responseStatus = (error: unknown) =>
   error instanceof Refused ? error.said?.status : undefined;
 
 /** A successful read can also identify a different member in its response. */
-export const differentMember = Symbol('different chapter member');
+export const differentMember = new Error('Different chapter member');
 export const memberChanged = (error: unknown) =>
   error === differentMember || responseStatus(error) === 412;
 
@@ -270,8 +270,8 @@ export const api = {
   /** The chapters the signed-in person belongs to. */
   session: async () => sessionSchema.parse(await (await ask('/api/session')).json()),
   /** Who the signed-in person is in a chapter, named as it is in the address, with their profile there. */
-  me: async (chapter: string, member?: string) =>
-    meSchema.parse(
+  me: async (chapter: string, member?: string) => {
+    const me = meSchema.parse(
       await (
         await ask(
           `/api/c/${chapter}/me`,
@@ -280,7 +280,10 @@ export const api = {
           member ? { 'X-Expected-Member': member } : undefined,
         )
       ).json(),
-    ),
+    );
+    if (member !== undefined && me.member.id !== member) throw differentMember;
+    return me;
+  },
   /** Saves the signed-in person's profile in a chapter, whole, and answers it as it is kept. */
   saveProfile: async (chapter: string, profile: Profile, member: string) =>
     ownProfileSchema.parse(
@@ -487,11 +490,17 @@ export const api = {
       { 'X-Expected-Member': member },
     );
   },
-  readPlaybook: async (chapter: string, id: string) => {
-    await ask(`/api/c/${chapter}/playbooks/${encodeURIComponent(id)}/read`, 'POST');
+  readPlaybook: async (chapter: string, id: string, member: string) => {
+    await ask(`/api/c/${chapter}/playbooks/${encodeURIComponent(id)}/read`, 'POST', undefined, {
+      'X-Expected-Member': member,
+    });
   },
-  playbooks: async (chapter: string) =>
-    playbooksSchema.parse(await (await ask(`/api/c/${chapter}/playbooks`)).json()),
+  playbooks: async (chapter: string, member: string) =>
+    playbooksSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/playbooks`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
   publishGuide: async (
     chapter: string,
     id: string,
@@ -515,10 +524,15 @@ export const api = {
         await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/versions')
       ).json(),
     ),
-  guideSuggestions: async (chapter: string, id: string) =>
+  guideSuggestions: async (chapter: string, id: string, member: string) =>
     suggestionsSchema.parse(
       await (
-        await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/suggestions')
+        await ask(
+          '/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/suggestions',
+          'GET',
+          undefined,
+          { 'X-Expected-Member': member },
+        )
       ).json(),
     ),
   suggestGuideChange: (

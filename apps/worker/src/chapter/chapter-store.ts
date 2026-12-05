@@ -1790,9 +1790,10 @@ export class ChapterStore extends DurableObject<Env> {
     if (member) this.#notifyTabs(member, liveEvents.onboarding);
   }
 
-  readPlaybook(userId: string, id: string) {
+  readPlaybook(userId: string, id: string, expected?: string) {
     const read = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       if (
         !actor ||
         !tx.select({ id: playbooks.id }).from(playbooks).where(eq(playbooks.id, id)).get()
@@ -1800,14 +1801,16 @@ export class ChapterStore extends DurableObject<Env> {
         return false;
       return stepDone(tx, actor.id, 'welcome', clock.now(), id) ? actor.id : true;
     });
+    if (read === null) return null;
     if (typeof read === 'string') this.#notifyTabs(read, liveEvents.onboarding);
     return Boolean(read);
   }
 
   /** Published guides belong to this store. Only an active member may read them. */
-  playbooksFor(userId: string) {
+  playbooksFor(userId: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && publishedGuides(tx, actor);
     });
   }
@@ -1857,9 +1860,10 @@ export class ChapterStore extends DurableObject<Env> {
     return result?.status;
   }
 
-  guideSuggestions(userId: string, id: string) {
+  guideSuggestions(userId: string, id: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && suggestionsFor(tx, actor, id);
     });
   }

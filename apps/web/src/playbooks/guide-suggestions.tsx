@@ -1,6 +1,7 @@
+import { useTabMember } from '../use-tab-member';
 import { guideLimits, type CommentDraft, type Playbook } from '@nucleate/shared';
-import { useRef, useState } from 'react';
-import { api, memberChanged, useAnswer } from '../api';
+import { useCallback, useRef, useState } from 'react';
+import { api, memberChanged } from '../api';
 import { useMe } from '../shell/chapter';
 import { useKeptDraft } from '../use-comment-draft';
 import { text } from '../text';
@@ -17,7 +18,14 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
   const [submitted, remember, forget] = useKeptDraft(key + ':submitted');
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const entries = useAnswer(() => api.guideSuggestions(chapter.slug, guide.id));
+  const read = useCallback(
+    async (slug: string, memberId: string) => ({
+      memberId,
+      data: await api.guideSuggestions(slug, guide.id, memberId),
+    }),
+    [guide.id],
+  );
+  const { state: entries, guard } = useTabMember(chapter.slug, member.id, read);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -41,7 +49,7 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
         setOpen(false);
       }
       setSent(true);
-      entries.refresh();
+      guard.check();
     } catch (error) {
       setError(memberChanged(error) ? words.memberChanged : words.suggestFailed);
     } finally {
@@ -115,11 +123,11 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
         </form>
       )}
       <div role="status">{sent && <p>{words.sent}</p>}</div>
-      {entries.state === 'refused' && (
-        <NotLoaded says={words.suggestionsFailed} retry={entries.retry} />
+      {(entries.kind === 'refused' || entries.kind === 'changed') && (
+        <NotLoaded says={words.suggestionsFailed} retry={guard.check} />
       )}
-      {guide.reviewDue && entries.state === 'loading' && <p role="status">{text.load.waiting}</p>}
-      {entries.state === 'ready' && (guide.reviewDue !== null || entries.data.length > 0) && (
+      {guide.reviewDue && entries.kind === 'checking' && <p role="status">{text.load.waiting}</p>}
+      {entries.kind === 'ready' && (guide.reviewDue !== null || entries.data.length > 0) && (
         <>
           <h2 className="text-title-sm">{words.suggestions}</h2>
           {entries.data.length ? (

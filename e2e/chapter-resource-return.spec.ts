@@ -1,8 +1,8 @@
-import { meSchema, tasksSchema } from '@nucleate/shared';
+import { meSchema, playbooksSchema, tasksSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { gammaWith } from './support/gamma';
 import { test } from './support/evidence';
-import { holdMemberResponse } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { wrapWorkshop } from './support/wrap-workshop';
 
 test.beforeEach(async ({ page }, info) => {
@@ -129,5 +129,55 @@ test('public event recovery has a heading and no registration rows while the own
     await expect(main.getByText('Who signed up', { exact: true })).toHaveCount(0);
   } finally {
     await Promise.all([event.remove(), me.remove()]);
+  }
+});
+
+test('a verified guide restores the author’s suggestion while recipient rows reload @phone', async ({
+  page,
+}) => {
+  const chapter = await gammaWith(page, { nora: 'member' });
+  const [guide] = playbooksSchema.parse(
+    await (await chapter.send('GET', chapter.at + '/playbooks')).json(),
+  );
+  if (!guide) throw new Error('Missing example guide');
+  const suggestions = chapter.at + '/playbooks/' + guide.id + '/suggestions';
+  await chapter.signInAs('nora');
+  await chapter.send(
+    'PUT',
+    suggestions,
+    { id: crypto.randomUUID(), body: 'Reserve two tables.' },
+    204,
+  );
+  await chapter.signInAs('greta');
+  await page.goto('/' + chapter.slug + '/notifications');
+  await page.getByRole('list', { name: 'Unread' }).getByRole('link').first().press('Enter');
+  await page.getByRole('button', { name: 'Suggest a change' }).click();
+  const field = page.getByRole('textbox', { name: 'Your suggestion' });
+  await field.fill('Leave space near the door.');
+  await field.evaluate((node: HTMLTextAreaElement) => {
+    node.setSelectionRange(6, 11, 'backward');
+  });
+  const rows = await holdMemberResponse(page, suggestions, 'GET');
+  try {
+    await returnToMemberTab(page, {
+      url: chapter.at + '/notifications/preferences',
+      covered: () => expect(field).toHaveCount(0),
+      afterRelease: async () => {
+        await rows.held;
+        await expect(page.getByText('Reserve two tables.', { exact: true })).toHaveCount(0);
+        rows.release();
+        await expect(field).toBeFocused();
+        await expect(field).toHaveValue('Leave space near the door.');
+        expect(
+          await field.evaluate((node: HTMLTextAreaElement) => [
+            node.selectionStart,
+            node.selectionEnd,
+            node.selectionDirection,
+          ]),
+        ).toEqual([6, 11, 'backward']);
+      },
+    });
+  } finally {
+    await rows.remove();
   }
 });

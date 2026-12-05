@@ -1,5 +1,4 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { reportMemberRefusal } from './notifications/recipient-check';
 import { api, useAnswer } from './api';
 import { useRecipient } from './notifications/use-recipient';
 import { OnboardingCard } from './onboarding-card';
@@ -152,28 +151,18 @@ const readFeed = async (chapter: string, memberId: string) => ({
   memberId,
   data: await api.feed(chapter, memberId),
 });
+const readSteps = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.onboarding(chapter, memberId),
+});
 export function HomeScreen() {
   const { member, chapter } = useMe();
   const feed = useRecipient(chapter.slug, member.id, readFeed);
-  const latest = useRef(0);
-  const steps = useAnswer(async () => {
-    const request = ++latest.current;
-    const current = feed.guard.currentVisit();
-    try {
-      return await api.onboarding(chapter.slug, member.id);
-    } catch (error) {
-      reportMemberRefusal(
-        chapter.slug,
-        member.id,
-        error,
-        () => request === latest.current && current(),
-        true,
-      );
-      throw error;
-    }
-  });
+  const steps = useRecipient(chapter.slug, member.id, readSteps);
   const finished =
-    steps.state === 'ready' && steps.data.length > 0 && steps.data.every((step) => step.done);
+    steps.state.kind === 'ready' &&
+    steps.state.data.length > 0 &&
+    steps.state.data.every((step) => step.done);
   return (
     <>
       <PlaceScreen place="home">
@@ -184,11 +173,7 @@ export function HomeScreen() {
           {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
         </p>
       </PlaceScreen>
-      <OnboardingCard
-        key={`${chapter.slug}:${member.id}`}
-        result={steps}
-        currentVisit={feed.guard.currentVisit}
-      />
+      <OnboardingCard key={`${chapter.slug}:${member.id}`} result={steps} />
       <NotificationsCard refreshSteps={steps.refresh} refreshFeed={feed.refresh} />
       <FeedCard key={member.id} onboarded={finished} loaded={feed} />
     </>

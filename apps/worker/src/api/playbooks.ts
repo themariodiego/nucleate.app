@@ -19,7 +19,8 @@ const writing = (
 };
 export const playbooks = new Hono<InChapter>()
   .get('/', async (c) => {
-    const guides = await store(c).playbooksFor(c.var.userId);
+    const guides = await store(c).playbooksFor(c.var.userId, c.req.header('X-Expected-Member'));
+    if (guides === null) return c.body(null, 412);
     return guides ? c.json(guides) : c.notFound();
   })
   .post('/', async (c) => {
@@ -60,6 +61,11 @@ export const playbooks = new Hono<InChapter>()
   .get('/:id/suggestions', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 400);
-    const entries = await store(c).guideSuggestions(c.var.userId, id);
+    const entries = await store(c).guideSuggestions(
+      c.var.userId,
+      id,
+      c.req.header('X-Expected-Member'),
+    );
+    if (entries === null) return c.body(null, 412);
     return entries ? c.json(entries) : c.notFound();
   });

@@ -107,7 +107,11 @@ export function RecordDestination({
     <>
       {visible ? <div className="contents" ref={attach} /> : fallback}
       {opened &&
-        (visible || opened === 'task' || opened === 'scheduled-event' || opened === 'wrap-up') &&
+        (visible ||
+          opened === 'task' ||
+          opened === 'playbook' ||
+          opened === 'scheduled-event' ||
+          opened === 'wrap-up') &&
         createPortal(
           // The event and its crew have member-bound writes. Keep their guards subscribed to
           // the tab while detached so pending signup and budget results reach the verified owner.

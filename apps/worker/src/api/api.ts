@@ -102,11 +102,14 @@ const chapter = new Hono<InChapter>()
   .post('/playbooks/:id/read', async (c) => {
     // A verified legacy connection can be the member's fifth step even if they never opened Home.
     const steps = await onboarding(c, c.req.param('id'));
+    if (steps === null) return c.body(null, 412);
     if (!steps) return c.notFound();
     const read = await chapterStore(c.env, c.var.chapter).readPlaybook(
       c.var.userId,
       c.req.param('id'),
+      c.req.header('X-Expected-Member'),
     );
+    if (read === null) return c.body(null, 412);
     return read ? c.body(null, 204) : c.notFound();
   })
   .route('/playbooks', playbooks)

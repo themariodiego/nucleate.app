@@ -1768,7 +1768,7 @@ it('checks the member before reading or updating feedback on a feed item', async
   }
 });
 
-it('checks the expected member at the task collection and activity reads', async () => {
+it('checks the expected member for task and guide resources before selecting or marking them', async () => {
   const reader = await signedIn('alpha.member1');
   const path = '/api/c/alpha';
   const me = await (
@@ -1776,12 +1776,19 @@ it('checks the expected member at the task collection and activity reads', async
   ).json<{ member: { id: string } }>();
   const task = (await reader.tasks()).tasks[0];
   if (!task) throw new Error('No seeded task');
-  for (const resource of ['/tasks', '/tasks/' + task.id + '/activity']) {
+  for (const [resource, method, status] of [
+    ['/tasks', 'GET', 200],
+    ['/tasks/' + task.id + '/activity', 'GET', 200],
+    ['/playbooks', 'GET', 200],
+    ['/playbooks/demo-alpha-meetup/suggestions', 'GET', 200],
+    ['/playbooks/demo-alpha-meetup/read', 'POST', 204],
+  ] as const) {
     const read = (expected: string) =>
       ask(path + resource, {
+        method,
         headers: { ...reader.headers, 'X-Expected-Member': expected },
       });
-    expect((await read(me.member.id)).status).toBe(200);
+    expect((await read(me.member.id)).status).toBe(status);
     const denied = await read('other-demo-member');
     expect(denied.status).toBe(412);
     expect(await denied.text()).toBe('');

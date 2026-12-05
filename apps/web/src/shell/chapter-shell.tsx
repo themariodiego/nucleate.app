@@ -233,9 +233,13 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         <ChapterRoute
           // Only routes with a member-verified editor or route-specific recovery keep local state.
           // Other server views start a new resource read when the chapter reopens.
-          retain={/^\/\$chapter\/(events\/|task\/|notifications(?:\/|$)|profile$|invitations$|settings$)/.test(
-            route ?? '',
-          )}
+          retain={
+            place === 'home' ||
+            place === 'board' ||
+            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$)/.test(
+              route ?? '',
+            )
+          }
           className={mainClass}
           busy={me.state === 'loading' || signedOut}
           denial={ready ? withheld : undefined}
