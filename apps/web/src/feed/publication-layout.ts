@@ -7,7 +7,7 @@ export function usePublicationLayout() {
   return {
     card,
     height,
-    measure() {
+    measure: () => {
       if (card.current?.isConnected) setHeight(card.current.getBoundingClientRect().height);
     },
   };
