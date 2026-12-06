@@ -1,5 +1,23 @@
 # NA-45 · See events
 
+**Changes requested at `c9dfe40a`.** The long publication now restores its reader’s scroll position and keyboard focus. The shared waiting card still expands when the verified publication is a short shared session with no Event details link. Both reviewers returned this layout change. Static privacy review passed. [Change set](https://github.com/themariodiego/nucleate.app/compare/cc8bf74fba93b7e2ad0c9f6140d5f58de8033b71...c9dfe40ac3a7cf97e9837d9ecc7aaba4af6236bb)
+
+| Criterion | Coverage |
+| --- | --- |
+| AC1 · Discover upcoming and past events | The list test checks chronological order, then opens a past event by keyboard. [Events list](../../e2e/na-45.spec.ts#L13) |
+| AC2 · Read the event details | The detail test checks the description, the Tokyo date and time across midnight, venue, audience and open places. [Event detail](../../e2e/na-45.spec.ts#L40) |
+| AC3 · Download an importable calendar file | The test downloads and parses the calendar file and compares its event, start, end, location and description. [Download](../../e2e/na-45.spec.ts#L82) |
+
+**Must fix · Keep the cover inside the measured card.** The designer created a real synthetic shared-session entry with a one-line title and body, opened it from Home, then switched tabs and returned as the same member. On phone the card went from 159.9 px to 185.4 px and back. On desktop it went from 174.7 px to 200.2 px and back. Its lower edge moved 25.5 px twice on both screens. The fixed skeleton sets a minimum height, and can exceed the measured content. Constrain the cover and decorative placeholders to the previous height while keeping the accessible loading state. Verify a one-line shared session alongside the scheduled event and long publication coverage. [Publication cover](../../apps/web/src/feed/publication-screen.tsx#L41)
+
+**Verified corrections.** The short scheduled event held its height. In both viewports a long publication restored the reader at 440 px with its offscreen heading focused. The privacy reviewer confirmed that the cover contains fixed placeholders and keeps only the previous height. The current-visit and expected-member checks still govern reattachment. [Tab state](../../apps/web/src/tab-member.ts#L73) · [Panel restoration](../../apps/web/src/ui/verified-panel.tsx#L72)
+
+**Should fix.** The first calendar evidence step frames the pressed button. Show the downloaded filename or combine that step with the existing view of the result parsed from the actual download. [Calendar evidence](../../e2e/na-45.spec.ts#L87)
+
+The builder’s complete run passed 1,086 browser cases, all 1,254 unit and Worker tests, and all 220 isolation checks. Fresh approval checks and QA follow the cover correction. [Build](https://github.com/themariodiego/nucleate.app/actions/runs/47628112435)
+
+## Previous review of the long publication return
+
 **Changes requested at `46671ed3`.** The publication now covers its title, description and publisher on departure. Its read verifies the expected member through the Worker and chapter store. The privacy reviewer approved the correction. Independent code and visual review found that returning to a long publication can still reset the reader to the top. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/46671ed3d57a9d826965c5b1b76aa51d3ae5352b) · [Build](https://github.com/themariodiego/nucleate.app/actions/runs/47624472045)
 
 | Criterion | Test coverage |
