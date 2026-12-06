@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T02:34",
-      "updates": 139,
+      "updated": "2026-12-06T02:36",
+      "updates": 140,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8789,6 +8789,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Keep the People roster and subtitle geometry stable on both native-tab sizes when the verified chapter description wraps, while the unverified description remains chapter-independent."
+        },
+        {
+          "at": "2026-12-06T02:36",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from abb628d. Reproduce the People roster shift with a wrapped chapter description, then verify short and long names through tab return and retry."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
