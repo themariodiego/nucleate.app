@@ -152,7 +152,9 @@ test('A changed sign-in refuses the original notice without recording a receipt 
       }
       if (switchBeforeLoad) {
         await gamma.signInAs('carl');
-        await page.evaluate((key) => localStorage.setItem(key, 'ready'), releaseKey);
+        await page.evaluate((key) => {
+          localStorage.setItem(key, 'ready');
+        }, releaseKey);
       }
     };
     const controller = new AbortController();
@@ -186,7 +188,9 @@ test('A changed sign-in refuses the original notice without recording a receipt 
       controller.abort();
       if (holdAccount) {
         await holdAccount.dispose();
-        await page.evaluate((key) => localStorage.removeItem(key), releaseKey);
+        await page.evaluate((key) => {
+          localStorage.removeItem(key);
+        }, releaseKey);
       }
     }
   };
