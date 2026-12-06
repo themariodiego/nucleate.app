@@ -43,7 +43,8 @@ export function RecordDestination({
   const [opened, setOpened] = useState(kind);
   if (kind && opened !== kind) setOpened(kind);
   const visible = kind !== undefined;
-  const measured = useContext(ReadingLayout) !== undefined;
+  const finishRetry = useContext(ReadingLayout)?.finishRetry;
+  const measured = finishRetry !== undefined;
   const place = useRef<HTMLElement | null>(null);
   const sheetSelection = useRef(false);
   const editorReady = useCallback(
@@ -85,9 +86,12 @@ export function RecordDestination({
       if (!parent || record.parentNode === parent) return;
       parent.append(record);
       restorePlace();
-      if (measured) focusPanelRecovery(record.querySelector('[data-panel-recovery="true"]'));
+      if (finishRetry) {
+        focusPanelRecovery(record.querySelector('[data-panel-recovery="true"]'));
+        finishRetry(record);
+      }
     },
-    [record, restorePlace, measured],
+    [record, restorePlace, finishRetry],
   );
   const rememberPlace = useCallback(() => {
     const active = document.activeElement;

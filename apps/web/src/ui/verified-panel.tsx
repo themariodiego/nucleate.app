@@ -45,7 +45,7 @@ export function VerifiedPanel<T>({
   fallback: ReactNode;
   recovery?: boolean;
   ticket: Tickets;
-  onAttach?: (() => void) | undefined;
+  onAttach?: ((host: HTMLElement) => void) | undefined;
   /** Where a reader continues if their focused directory control is no longer available. */
   resolveFocus?: (host: HTMLElement, previous?: HTMLElement) => HTMLElement | null | undefined;
   children: (data: T) => ReactNode;
@@ -83,7 +83,7 @@ export function VerifiedPanel<T>({
         else place.scrollIntoView({ block: 'nearest' });
       } else if (readingAt.current !== undefined && keyboardIsOnPage())
         window.scrollTo(0, readingAt.current);
-      onAttach?.();
+      onAttach?.(host);
       return () => {
         const active = document.activeElement;
         focus.current = undefined;

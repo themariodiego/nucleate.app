@@ -1,14 +1,29 @@
-import { createContext, useCallback, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from './card';
-import { keyboardIsOnPage } from './keyboard';
+import { RecordResourceReady } from './member-focus';
+import { giveKeyboardTo, keyboardIsOnPage } from './keyboard';
 
 /** The notification and the record may each cover the same card first on departure. */
 export function useReadingLayout() {
   const card = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
+  const pendingRetry = useRef(false);
+  const finishRetry = useCallback((host: HTMLElement) => {
+    if (!pendingRetry.current || !host.isConnected) return;
+    const heading = host.querySelector<HTMLHeadingElement>('[data-reading-title]');
+    if (!heading) return;
+    pendingRetry.current = false;
+    if (keyboardIsOnPage() && !document.hidden) heading.focus({ preventScroll: true });
+  }, []);
   return {
+    retry(check: () => void) {
+      pendingRetry.current = true;
+      giveKeyboardTo(null);
+      check();
+    },
+    finishRetry,
     card,
     height,
     measure: () => {
@@ -41,15 +56,26 @@ export function ReadingWait({
   );
 }
 
-export function useReadingTitle(recovery: boolean) {
-  const { ref: takeKeyboard, tabIndex } = useTitleTakesKeyboard(recovery);
+/** Either host can attach last. A saved control has first claim on the keyboard. */
+export function useReadingAttach(layout: ReturnType<typeof useReadingLayout>) {
+  const onAttach = useContext(RecordResourceReady);
+  const { finishRetry } = layout;
+  return useCallback(
+    (host: HTMLElement) => {
+      onAttach?.();
+      finishRetry(host);
+    },
+    [onAttach, finishRetry],
+  );
+}
+
+export function useReadingTitle() {
+  const { ref: takeKeyboard } = useTitleTakesKeyboard();
   const ref = useCallback(
     (title: HTMLHeadingElement | null) => {
-      if (!keyboardIsOnPage()) return;
-      if (recovery) title?.focus({ preventScroll: true });
-      else takeKeyboard(title);
+      if (keyboardIsOnPage()) takeKeyboard(title);
     },
-    [recovery, takeKeyboard],
+    [takeKeyboard],
   );
-  return { ref, tabIndex };
+  return { ref, tabIndex: -1, 'data-reading-title': true };
 }

@@ -1,19 +1,22 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useCallback, useContext, useState } from 'react';
+import { useCallback } from 'react';
 import { api, refusalOf, responseStatus } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { giveKeyboardTo } from '../ui/keyboard';
 import { useTabMember } from '../use-tab-member';
 import { MemberChanged } from '../ui/member-changed';
-import { RecordResourceReady } from '../ui/member-focus';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { waitingLine } from '../ui/skeleton';
 import { titleLink } from '../ui/title-link';
-import { ReadingWait, useReadingTitle, type useReadingLayout } from '../ui/reading-card';
+import {
+  ReadingWait,
+  useReadingAttach,
+  useReadingTitle,
+  type useReadingLayout,
+} from '../ui/reading-card';
 
 export function PublicationScreen({
   id,
@@ -29,10 +32,10 @@ export function PublicationScreen({
   );
   const { card, height, measure } = layout;
   const { state, guard } = useTabMember(chapter.slug, member.id, read, measure);
-  const onAttach = useContext(RecordResourceReady);
-  const [retried, setRetried] = useState(false);
-  const titleProps = useReadingTitle(retried || state.kind === 'refused');
+  const onAttach = useReadingAttach(layout);
+  const titleProps = useReadingTitle();
   const words = text.feed;
+  let announcement = state.kind === 'checking' ? text.load.waiting : '';
   let fallback = (
     <ReadingWait height={height}>
       <div aria-hidden className="grid grid-cols-1 gap-16">
@@ -55,10 +58,11 @@ export function PublicationScreen({
     // A missing publication and a lost membership both answer 404. The guard checks
     // chapter access separately, so a member can still return to their feed for a missing item.
     const missing = refusalOf(state.error) === 'not-found';
+    announcement = missing ? words.publicationMissing : words.publicationFailed;
     fallback = (
       <Card className="grid grid-cols-1 justify-items-start gap-16">
-        <h1 {...titleProps} className="text-title sm:text-title-lg">
-          {missing ? words.publicationMissing : words.publicationFailed}
+        <h1 tabIndex={-1} className="text-title sm:text-title-lg">
+          {announcement}
         </h1>
         {missing ? (
           <Link
@@ -70,14 +74,7 @@ export function PublicationScreen({
             {words.backToFeed}
           </Link>
         ) : (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              giveKeyboardTo(null);
-              setRetried(true);
-              guard.check();
-            }}
-          >
+          <Button variant="secondary" onClick={() => layout.retry(guard.check)}>
             {text.load.retry}
           </Button>
         )}
@@ -87,13 +84,14 @@ export function PublicationScreen({
   return (
     <>
       <p role="status" className="sr-only">
-        {state.kind === 'checking' && text.load.waiting}
+        {announcement}
       </p>
       <VerifiedPanel
         key={chapter.slug + ':' + member.id + ':' + id}
         data={state.kind === 'ready' ? state.data : undefined}
         ticket={guard.ticket}
         onAttach={onAttach}
+        recovery={state.kind === 'changed' || state.kind === 'refused'}
         fallback={fallback}
       >
         {({ title, body, by, at, kind, scheduled }) => {

@@ -1,6 +1,6 @@
 import type { Me, OwnProfile, Person } from '@nucleate/shared';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { useCallback, useContext, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, type ReactNode, type RefObject } from 'react';
 import { api, photoAt, refusalOf, useLive } from '../api';
 import { Notice, SignOut } from '../home-screen';
 import { Bar } from '../ui/skeleton';
@@ -19,9 +19,12 @@ import { VerifiedPanel } from '../ui/verified-panel';
 import { useRecipient } from '../notifications/use-recipient';
 import { recipientDenied } from '../notifications/recipient-check';
 import { FirstSignInWaiting, WelcomeDetails } from './first-sign-in-waiting';
-import { RecordResourceReady } from '../ui/member-focus';
-import { giveKeyboardTo } from '../ui/keyboard';
-import { ReadingWait, useReadingTitle, type useReadingLayout } from '../ui/reading-card';
+import {
+  ReadingWait,
+  useReadingAttach,
+  useReadingTitle,
+  type useReadingLayout,
+} from '../ui/reading-card';
 import { useTabMember } from '../use-tab-member';
 
 const words = text.profile;
@@ -226,8 +229,7 @@ export function PersonScreen({
     [id],
   );
   const { state, guard } = useTabMember(chapter.slug, member.id, read, layout.measure);
-  const onAttach = useContext(RecordResourceReady);
-  const [retried, setRetried] = useState(false);
+  const onAttach = useReadingAttach(layout);
   const refused = state.kind === 'refused' ? refusalOf(state.error) : undefined;
   let fallback = <ReadingWait height={layout.height}>{personWaiting}</ReadingWait>;
   if (state.kind === 'changed' || refused === 'signed-out') {
@@ -237,16 +239,11 @@ export function PersonScreen({
       </Card>
     );
   } else if (refused === 'failed') {
-    const retry = () => {
-      giveKeyboardTo(null);
-      setRetried(true);
-      guard.check();
-    };
     fallback = (
       <Card>
         <Notice
           title={text.load.failed}
-          action={<Button onClick={retry}>{text.load.retry}</Button>}
+          action={<Button onClick={() => layout.retry(guard.check)}>{text.load.retry}</Button>}
         >
           <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
         </Notice>
@@ -267,23 +264,15 @@ export function PersonScreen({
         recovery={state.kind === 'changed' || state.kind === 'refused'}
         onAttach={onAttach}
       >
-        {(person) => <PersonCard person={person} card={layout.card} retried={retried} />}
+        {(person) => <PersonCard person={person} card={layout.card} />}
       </VerifiedPanel>
     </>
   );
 }
 
-function PersonCard({
-  person,
-  card,
-  retried,
-}: {
-  person: Person;
-  card: RefObject<HTMLDivElement | null>;
-  retried: boolean;
-}) {
+function PersonCard({ person, card }: { person: Person; card: RefObject<HTMLDivElement | null> }) {
   const { chapter } = useMe();
-  const title = useReadingTitle(retried);
+  const title = useReadingTitle();
   const words = text.person;
   return (
     <Card ref={card} className="grid grid-cols-1 gap-24">
