@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   endFocusSchema,
+  focusAfter,
   focusAt,
   focusLengths,
   focusMostMs,
@@ -73,6 +74,37 @@ it.each([
 ] as const)('%s', (_, times, after, state, ms) => {
   expect(focusAt(times, start + after)).toEqual({ state, ms });
 });
+
+it.each([
+  ['a running session counts on', 'running', 50, 10 * minute, 5 * minute, 'running', 15 * minute],
+  [
+    'time that ran backwards counts nothing',
+    'running',
+    50,
+    10 * minute,
+    -500,
+    'running',
+    10 * minute,
+  ],
+  ['it reaches its length', 'running', 25, 24 * minute, minute, 'complete', 25 * minute],
+  [
+    'with no limit it reaches four hours',
+    'running',
+    null,
+    239 * minute,
+    5 * minute,
+    'stopped',
+    240 * minute,
+  ],
+  ['a paused session stands', 'paused', 50, 10 * minute, 600 * minute, 'paused', 10 * minute],
+  ['a complete session stands', 'complete', 25, 25 * minute, minute, 'complete', 25 * minute],
+  ['a stopped session stands', 'stopped', null, 240 * minute, minute, 'stopped', 240 * minute],
+] as const)(
+  'after time has passed on a page, %s',
+  (_, state, minutes, ms, passed, then, counted) => {
+    expect(focusAfter({ state, minutes, ms }, passed)).toEqual({ state: then, ms: counted });
+  },
+);
 
 it('starts on words, on a task, or on both, and on nothing else', () => {
   const sent = { id, label: null, taskId: null, minutes: 25 };

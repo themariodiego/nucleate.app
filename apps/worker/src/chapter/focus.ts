@@ -4,7 +4,7 @@ import {
   type Focus,
   type FocusSession,
   type StartFocus,
-} from '@nucleate/shared';
+} from '@nucleate/shared/focus';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { focusSessions, tasks } from './schema';

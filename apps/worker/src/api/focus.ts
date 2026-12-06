@@ -1,4 +1,4 @@
-import { endFocusSchema, startFocusSchema } from '@nucleate/shared';
+import { endFocusSchema, startFocusSchema } from '@nucleate/shared/focus';
 import { Hono, type Context } from 'hono';
 import { chapterStore } from '../chapter/doors';
 import type { FocusAnswer } from '../chapter/focus';

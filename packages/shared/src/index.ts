@@ -352,7 +352,8 @@ export {
   type StepKind,
 } from './onboarding';
 export * from './proposals';
-export * from './focus';
+// Focus sessions (story 7.1) load with their screens: values come from `@nucleate/shared/focus`.
+export type * from './focus';
 export type * from './event-planning';
 export {
   eventsSchema,

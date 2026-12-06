@@ -1,7 +1,6 @@
 import {
   daysPassSchema,
   minutesPassSchema,
-  sessionMinutesPassSchema,
   signInRequestSchema,
   type ChapterList,
   type DemoInbox,
@@ -9,6 +8,7 @@ import {
   type Outbox,
   type Roster,
 } from '@nucleate/shared';
+import { sessionMinutesPassSchema } from '@nucleate/shared/focus';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { inChapter, type InChapter } from '../api/api';

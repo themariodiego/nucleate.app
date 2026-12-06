@@ -47,6 +47,22 @@ export function focusAt(times: FocusTimes, now: number): { state: FocusState; ms
   return { state: times.pausedAt === null ? 'running' : 'paused', ms: counted };
 }
 
+/**
+ * Where a session stands when time has passed since it was told: a running session has counted
+ * that much more, up to the most it counts; any other stands as it was told. So a page shows the
+ * same end the server will say, without asking it.
+ */
+export function focusAfter(
+  told: { state: FocusState; ms: number; minutes: FocusLength | null },
+  passedMs: number,
+): { state: FocusState; ms: number } {
+  if (told.state !== 'running') return { state: told.state, ms: told.ms };
+  return focusAt(
+    { startedAt: 0, pausedAt: null, pausedMs: 0, minutes: told.minutes },
+    told.ms + Math.max(0, passedMs),
+  );
+}
+
 const length = z.literal(focusLengths);
 
 /**

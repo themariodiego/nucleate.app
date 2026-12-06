@@ -1,7 +1,7 @@
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { focusSchema, type StartFocus } from '@nucleate/shared';
+import { focusSchema, type StartFocus } from '@nucleate/shared/focus';
 import type { ChapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import worker from '../index';
