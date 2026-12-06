@@ -190,3 +190,60 @@ test('A short publication keeps its card height while the member read is pending
     afterRelease: () => expect(heading).toBeFocused(),
   });
 });
+
+for (const first of ['publication', 'recipient'] as const) {
+  test(`A notified publication announces a failed return with the ${first} checked first @phone`, async ({
+    page,
+  }) => {
+    const chapter = await gammaWith(page, { nora: 'member' });
+    const { id, title } = await shortPublication(page, chapter, 'session');
+    await chapter.signInAs('nora');
+    await chapter.send('PUT', chapter.at + '/feed/publication-' + id + '/cheer', {
+      on: true,
+      expectedMember: await editorId(chapter),
+    });
+    await chapter.signInAs('greta');
+    await page.goto('/' + chapter.slug + '/notifications');
+    await page
+      .getByRole('list', { name: 'Unread' })
+      .getByRole('link', { name: new RegExp(title) })
+      .press('Enter');
+    const heading = page.getByRole('heading', { name: title });
+    await expect(heading).toBeFocused();
+    const resource = chapter.at + '/feed/publications/' + id;
+    const refused = await holdMemberResponse(page, resource, 'GET', { status: 503 });
+    const failure = page.getByRole('heading', { name: 'This item could not be loaded' });
+    try {
+      await returnToMemberTab(page, {
+        url: chapter.at + '/notifications/preferences',
+        covered: async () => {
+          await expect(heading).toHaveCount(0);
+          await expect(failure).toHaveCount(0);
+        },
+        whileHeld: async () => {
+          expect(await refused.held).toBe(200);
+          if (first === 'publication') {
+            refused.release();
+            await refused.delivered;
+          }
+        },
+        afterRelease: async () => {
+          if (first === 'recipient') {
+            await expect(page.getByRole('main').locator('[aria-busy="true"]')).toBeVisible();
+            refused.release();
+          }
+          await expect(failure).toBeFocused();
+          await expect(
+            page.getByRole('status').filter({ hasText: 'This item could not be loaded' }),
+          ).toBeAttached();
+          await page.keyboard.press('Tab');
+          await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+          await page.keyboard.press('Enter');
+          await expect(heading).toBeFocused();
+        },
+      });
+    } finally {
+      await refused.remove();
+    }
+  });
+}
