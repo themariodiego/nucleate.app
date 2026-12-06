@@ -1,5 +1,43 @@
 # NA-50 · Check people in and wrap up
 
+**Approved for independent QA at `052749e6`.** Code, design and privacy review passed. A failed retry releases its keyboard focus request. An automatic return preserves the member’s choice, and a fresh successful manual retry focuses the verified title once. There are no must-fix findings. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/052749e6641135ad231ffdd72051b96284ce4884) · [Independent checks](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550)
+
+| Criterion | What independent review checked |
+| --- | --- |
+| AC1 · Crew check in a confirmed attendee | A member of the crew taps the attendee’s name on a phone. Reload shows the saved check-in. [Phone check-in](../../e2e/na-50.spec.ts#L26) |
+| AC2 · The owner saves turnout and lessons | After the event the owner saves attendance, what worked and what to change. All three values survive reload. [Wrap-up](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publication creates a feed entry and credits the crew | A person holding two crew roles receives one 15 XP award. The feed link opens the published lessons. [Feed and award](../../e2e/na-50.spec.ts#L88) |
+
+**Keyboard recovery.** Copied person and publication links and publications reached from the inbox share the same retry behavior. If a manual read fails and the member later chooses the main surface, an automatic return preserves that choice. A new successful manual retry takes the reader to the verified title once. The tests cover a previously focused title as well as a title opened from a copied address. [Shared recovery](../../apps/web/src/ui/reading-card.tsx#L69) · [Copied links](../../e2e/reader-retry.spec.ts#L103) · [Notification](../../e2e/publication-reading.spec.ts#L270) · [Repeated failure](../../e2e/support/reading-retry.ts#L26)
+
+**Privacy.** Fresh static review found zero high, medium or low issues. The server verifies the expected viewer inside the chapter transaction for person and publication reads. Only verified data attaches to the document. Retiring a failed keyboard request does not release protected content. [Person read](../../apps/worker/src/chapter/chapter-store.ts#L666) · [Publication read](../../apps/worker/src/chapter/chapter-store.ts#L1536) · [Verified panel](../../apps/web/src/ui/verified-panel.tsx#L118)
+
+**Code follow-up.** Add a notified publication test that holds outer recipient verification while the manual retry itself fails. The existing cases cover both orders for the initial failure and the visible-record order for the repeated failure. This is an additional test recommendation. [Notification case](../../e2e/publication-reading.spec.ts#L274)
+
+**Build.** The final build passed all seven stages, including 604 related tests, six story cases, 150 focused browser checks, 1,256 unit and Worker tests and all 1,140 browser cases. The builder then inspected 28 phone and desktop journeys, 126 named screenshots, four ordinary route views and all three criterion films. [Build results](https://github.com/themariodiego/nucleate.app/actions/runs/47655366012)
+
+**Design.** At 390 × 844 and 1440 × 900 the reviewer exercised copied profiles and publications, a publication opened from a notification, crew check-in, the owner’s saved report, crew XP and the feed entry. When Try again failed a second time, automatic recovery preserved focus on main. A fresh manual retry focused the title. Check-in and the draft survived reload, the crew member earned 15 XP once and the feed link opened the report. The reviewer inspected 76 screenshots and recorded zero must-fix items, should-fix items or nits.
+
+**Independent checks.** Typecheck and lint passed. All 1,256 unit and Worker tests passed in 92 files. Across eight independent browser jobs, 720 desktop and 420 phone cases matched the local test inventory and passed once each. All eight downloaded archives matched their GitHub SHA-256 values. There were zero skipped, unexpected or flaky results. The backlog covered all 30 Must Haves, the empty-database migrations matched the schema and all 221 isolation tests passed. The production shell used 176.1 KB of its 180 KB gzip budget. The Events and crew routes used 4.1 KB and 8.8 KB of their 60 KB budgets. [Static checks](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146112889837) · [Inventory and production checks](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146119231475)
+
+<details>
+<summary>Verified browser archives</summary>
+
+| Shard | Distinct cases | GitHub archive and verified SHA-256 |
+| --- | ---: | --- |
+| [1](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148531) | 147 | [`6fb96da9a748d5eba6cd578fc6a91a178668b5b1099fc2691ca9bfb68c8cb2e7`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15992356497) |
+| [2](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148519) | 142 | [`0141c3b62e9784823a6a131b4f3019e0563117078e341665452b408f397d1a39`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991649459) |
+| [3](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148511) | 141 | [`7c55117e2a3f6395db67c7d26b7b1177d0be144a6e8bbedd222cd9aaa55689af`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991859879) |
+| [4](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148465) | 152 | [`8ce6bebfb8829bf9bc0404a8080a979b427788d74ebcb679a2433fe43ec84b59`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15992441449) |
+| [5](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148520) | 138 | [`3048821508c1223510862bb3c6ee4bb96608bb5bb8b9aa20d2ef6c4173b03ac6`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991973843) |
+| [6](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148493) | 139 | [`cb65f54924c87c543f98395dc9e9f38fa034c49309596165ac81b733c94d1268`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991749710) |
+| [7](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148461) | 153 | [`9d0b6e96464426605c3b76cfb5d435d3578be49fd1cb8c450e025726d4dd1278`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991724270) |
+| [8](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148488) | 128 | [`2c9d77bfc50b1774befb0c736d3f98697519494ff675e4b016e0080b28c49cd7`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991903389) |
+
+</details>
+
+## Previous review at `12d286c1`
+
 **Changes requested at `12d286c1`.** The three event criteria have substantive browser coverage, and static privacy review passed. Independent code and design review confirmed that a retry which fails a second time can move the reader’s focus during a later visit. [Reviewed changes](https://github.com/themariodiego/nucleate.app/compare/ac692e8ba086c6cba089aa0ff45bef0882f212a4...12d286c18fad7febd68c72c74d94a7776209974a)
 
 | Criterion | Independent assessment |
