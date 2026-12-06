@@ -3,15 +3,17 @@
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
 **Updated:** 2026-12-06 by the orchestrator
-**Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
-**Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** All six Events stories are In Acceptance. The independent whole-epic gate passed. [Gate report](gates/epic-6.md) · [Recordings](https://nucleate-app-evidence.pages.dev/)
-**Waiting for acceptance:** Epic 6, Events. [Pull request #13](https://github.com/themariodiego/nucleate.app/pull/13) · [Demo](https://demo.nucleate.app/demo)
-**Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
+**Phase:** 3. Epics 1–6 have been accepted. The six Events stories reached Done on main in [#13](https://github.com/themariodiego/nucleate.app/pull/13) and [#14](https://github.com/themariodiego/nucleate.app/pull/14).
+**Current epic:** 7, Focus sessions, on `epic/7-focus-sessions`, which starts from accepted main at `6f8ad65`.
+**Current stories:** NA-51 (7.1 Start a focus session) is next. NA-52, NA-53 and NA-54 follow in story order.
+**Waiting for acceptance:** Nothing.
+**Models:** This run uses the Claude stage agents of `docs/ORCHESTRATION.md`, section 7.
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
+
+- [ ] Story 4.5, Find anything (NA-40), is still New. Decision S3 holds it until after Epic 6, which is accepted now. The run of 6 December 2026 was asked for Epic 7 alone and left it: start it with `/implement NA-40` when you want it built.
 
 
 
@@ -54,6 +56,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-06 | Epic 7 | Preflight passed on `6f8ad65`. All 72 stories are linked, all 30 Must Have requirements have coverage, and the backlog has no warnings. App doctor passed and the local app loaded the demo chapters. The session runs in the `nucleate-app` environment. | | |
 | 2026-12-06 | Epic 6 | At `efbe968e`, independent security review returned the ordinary feed publication and the downstream member reads for a notification. A saved proposal sign-in return has a related low finding. All 17 films and 668 accessibility scans passed. Each independent browser run passed 1,069 of 1,070 cases. NA-45 also covers the retry-read count and native crew-tab observation. [Gate](gates/epic-6.md) · [Privacy](reviews/epic-6-security-review.md) | Whole-epic gate | NA-45 and NA-50 |
 | 2026-12-06 | NA-50 | In Acceptance at `ca3a7a5`. A real desktop middle-click and a phone tab open now identify the notice by its rendered address and signed-in member. Independent review passed all 1,070 browser cases and 220 isolation checks. QA passed all three criteria and 438 supplemental cases. Each public MP4 matched its original, decoded fully and played, sought and resumed at phone width. [Review](reviews/na-50-review.md) · [QA](https://github.com/themariodiego/nucleate.app/actions/runs/47620660679) · [Films](https://nucleate-app-evidence.pages.dev/na-50/) | 29 builder handoffs, two factory rounds in the final correction | 23 story reviews, one QA and four whole-epic returns |
 | 2026-12-06 | NA-46 | In Acceptance again at `35a8c90`. Both proposal reads verify the expected member and preserve the replacement sign-in. All 1,070 browser tests passed independent review. QA inspected both films and passed 62 more desktop and phone cases. The two public MP4s matched the reviewed originals and played at phone width. [QA](https://github.com/themariodiego/nucleate.app/actions/runs/47613540960) · [Films](https://nucleate-app-evidence.pages.dev/na-46/) | One product round for the gate correction | One whole-epic return after the three earlier review returns |
