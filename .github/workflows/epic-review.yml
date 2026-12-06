@@ -1,4 +1,4 @@
-name: NA-46 build verification
+name: NA-50 build verification
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 1d421bd0ff849f296ce5d6c9b9ba6bc54b01beb7
+          ref: 907400e8fc1bb8aeb58366f65b4ab2aebede128b
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,11 +62,11 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Related unit and Worker tests
-        run: pnpm test:related apps/web/src/events/proposal-index.tsx apps/web/src/events/proposal-page.tsx apps/worker/src/api/proposals.test.ts apps/worker/src/api/proposals.ts apps/worker/src/chapter/chapter-store.ts docs/tracker/board.json e2e/proposal-recovery.spec.ts
+        run: pnpm test:related docs/tracker/board.json e2e/playbook-notification.spec.ts
       - name: Story browser criteria
-        run: pnpm e2e e2e/na-46.spec.ts
+        run: pnpm e2e e2e/na-50.spec.ts
       - name: Focused correction cases
-        run: pnpm e2e --workers=1 e2e/proposal-tab.spec.ts e2e/proposal-recovery.spec.ts
+        run: pnpm e2e --workers=1 e2e/playbook-notification.spec.ts e2e/home-notification-address.spec.ts e2e/notification-destination.spec.ts
       - name: Retain private story and correction diagnostics on failure
         if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -97,7 +97,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 1d421bd0ff849f296ce5d6c9b9ba6bc54b01beb7
+          ref: 907400e8fc1bb8aeb58366f65b4ab2aebede128b
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -132,7 +132,6 @@ jobs:
       - name: List both projects
         run: pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/expected.json"
       - name: Run this shard of the full suite
-        # Each shard has its own local Worker. Keep chapter setup and browser traffic on that Worker serial.
         run: pnpm e2e --workers=1 --shard=${{ matrix.shard }}/8
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -189,7 +188,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 1d421bd0ff849f296ce5d6c9b9ba6bc54b01beb7
+          ref: 907400e8fc1bb8aeb58366f65b4ab2aebede128b
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
