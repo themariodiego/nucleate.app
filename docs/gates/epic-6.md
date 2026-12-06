@@ -1,5 +1,11 @@
 # Epic 6 · Events
 
+**Gate returned NA-45 and NA-50 at `efbe968e`.** All six stories entered the gate In Acceptance. The independent privacy reviewer found that an event publication opened from Home could remain visible while a returning tab verified its member. Person and publication reads after a notification could also affect the next account’s sign-in cookie. Apply the shared member check to these reads and verify that a returning member can reopen their content. A lower-severity observation concerns the saved proposal return after sign-in. [Privacy findings](../reviews/epic-6-security-review.md) · [Integrated source](https://github.com/themariodiego/nucleate.app/tree/efbe968e9b5dd37e0cca1522a6266bc26bd5e244) · [Independent gate](https://github.com/themariodiego/nucleate.app/actions/runs/47622847750)
+
+NA-50’s latest QA passed all three recordings and 438 supplemental checks. The whole-epic playback check verified all 17 published films at phone width against their reviewed originals. The remaining independent checks are running on the same frozen source. [NA-50 QA](https://github.com/themariodiego/nucleate.app/actions/runs/47620660679) · [Public playback](https://github.com/themariodiego/nucleate.app/actions/runs/47622847750/job/145998519306) · [Gallery](https://nucleate-app-evidence.pages.dev/)
+
+## Previous gate at `8048ab5`
+
 **NA-46 and NA-50 returned from the whole-epic gate at `8048ab5`.** All six stories entered this check In Acceptance, with their 17 recorded criteria published. The four remaining stories stay In Acceptance. PR #13 is open as a draft. [Integrated source](https://github.com/themariodiego/nucleate.app/tree/8048ab5151732c5bcb3ef91feb750b0a0bf35262) · [Whole-epic checks](https://github.com/themariodiego/nucleate.app/actions/runs/47605558890) · [PR](https://github.com/themariodiego/nucleate.app/pull/13)
 
 | Return | Finding |

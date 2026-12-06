@@ -1,5 +1,17 @@
 # Epic 6 · Security and privacy
 
+**Changes requested at `efbe968e`.** An independent static review of accepted main through the six-story integration returned NA-45 and NA-50. No high findings were identified. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/efbe968e9b5dd37e0cca1522a6266bc26bd5e244)
+
+| Severity and story | Finding | Required correction |
+| --- | --- | --- |
+| Medium · NA-45 | A scheduled event opened from the ordinary Home feed uses a publication page. Its title, description and publisher remain visible while the tab rechecks chapter membership, including after a failed check. | Cover the publication on departure. Verify the original member and read the publication again before showing it. [Feed link](../../apps/web/src/feed/feed-card.tsx#L59) · [Publication](../../apps/web/src/feed/publication-screen.tsx#L15) |
+| Medium · NA-50 | Home and inbox verify a notification recipient, then the person or publication detail can issue a read without that recipient. A late response can clear or replace a newer sign-in cookie. The destination cover protects the displayed record. | Bind both reads to the expected member from the client through the chapter store. The publication correction is shared with NA-45. [Person read](../../apps/web/src/api.ts#L323) · [Publication read](../../apps/web/src/api.ts#L448) · [Session response](../../apps/worker/src/auth/session.ts#L86) |
+| Low · NA-46 | After a new sign-in, saved proposal recovery checks the returned identity, but its lookup omits the member already saved alongside the destination. A late refusal can clear a newer sign-in. The proposal form, list and detail already use the expected member. | Pass the saved member to the existing bound lookup. [Saved destination](../../apps/web/src/events/proposal-return.ts#L27) · [Member lookup](../../apps/web/src/api.ts#L283) |
+
+The reviewer traced chapter selection, proposal ownership and approvals, registration and waiting-list promotion, reminders, calendar data, crews, check-in, awards and notification navigation. Fresh server reads enforced chapter and role restrictions on the inspected paths. The earlier low observations about payload-free proposal updates after sign-out and repeat reminder scans on unchanged registrations remain follow-ups. Q91 and Q92 retain their documented working decisions. [Owner questions](../handoff/questions.md)
+
+## Previous review at `8048ab5`
+
 **NA-46 returned for a proposal read that can affect a newer sign-in.** The independent reviewer found one medium issue and two low issues in the six-story change from `ac6c18e` to `8048ab5`. No high findings. [Frozen comparison](https://github.com/themariodiego/nucleate.app/compare/ac6c18e4d18963b783476fe40d812fc18f481b25...8048ab5151732c5bcb3ef91feb750b0a0bf35262)
 
 | Severity | Story | Finding |

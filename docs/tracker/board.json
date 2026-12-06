@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T14:28",
-      "updates": 26,
+      "updated": "2026-12-06T07:32",
+      "updates": 27,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6977,6 +6977,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All three criteria passed independent QA. The published originals have been verified. The films are ready for the product owner."
+        },
+        {
+          "at": "2026-12-06T07:32",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Whole-epic gate efbe968e returned the scheduled event publication reached from Home. Cover its chapter content on departure and during verification or a failed read. Restore the original verified member from a fresh publication read. Bind that read to the expected member through the Worker and chapter actor, preserving a replacement sign-in. Use the shared guard and exercise ordinary desktop and phone return, switch and retry. The bound publication read also serves NA-50."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
@@ -7899,12 +7905,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T07:25",
-      "updates": 160,
+      "updated": "2026-12-06T07:32",
+      "updates": 161,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9063,6 +9069,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All three story films and all 438 supplementary cases passed. The published films matched the originals and played, sought and resumed at phone width."
+        },
+        {
+          "at": "2026-12-06T07:32",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Whole-epic gate efbe968e returned downstream reads from a verified notification. Complete the expected-member binding for person and publication details through the Worker actor. Reuse the publication change from NA-45, preserve the destination cover and ensure a delayed read leaves a replacement sign-in intact. The related saved proposal sign-in return can reuse the member it already stores. Keep the original private edit, replacement recovery, expired inbox and event criteria covered."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
