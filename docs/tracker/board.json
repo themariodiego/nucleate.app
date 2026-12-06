@@ -7817,12 +7817,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T03:27",
-      "updates": 144,
+      "updated": "2026-12-06T03:52",
+      "updates": 149,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8819,6 +8819,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Independent review approved at 2089d98. All 1,070 browser cases and 220 isolation cases passed. QA can record the three event criteria."
+        },
+        {
+          "at": "2026-12-06T03:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew checks an attendee in on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew checks an attendee in on a phone",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 666639,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T03:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Owner records attendance and lessons: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Owner records attendance and lessons",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1055818,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T03:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publication awards crew XP and puts the event in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publication awards crew XP and puts the event in the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1642463,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T03:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA recorded NA-50 once on fresh synthetic demo chapters at 9bbfbca8a2ac1607e7b5b6a82bb7b453a6489d1c. All three recorder cases passed on the first attempt. [Official QA run 47603393213](https://github.com/themariodiego/nucleate.app/actions/runs/47603393213) · [Recorder originals and manifest](https://github.com/themariodiego/nucleate.app/actions/runs/47603393213/artifacts/15968566406)\n\n| Criterion | Result | What the original shows |\n| --- | --- | --- |\n| AC1. On-the-day phone check-in | Pass | Carl ticks Greta Example on the phone. Her empty box and “0 checked in” are visible at 8.68–10.72 s. Her tick and “1 checked in” appear at 12.52–14.56 s and again after reopening at 17.84–20.04 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4) |\n| AC2. Owner records attendance and lessons | Pass | The owner enters 12 under “How many came” at 8.36–10.40 s, then “Name badges helped people meet.” under “What worked” at 12.08–14.08 s. The reloaded draft shows that lesson and “Open the doors earlier.” under “What to change” at 17.60–19.84 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4) |\n| AC3. Publication awards crew XP and posts in the feed | Pass | The report shows “12 people came” at 8.92–11.00 s. Carl’s account shows a single 15 XP crew award at 13.48–15.64 s. The Feed names Nora Example and links “Chapter workshop” at 17.40–19.68 s. Opening the link shows the count and both lessons at 22.28–24.56 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4) |\n\nI inspected frames from the 1280 × 720 MP4s at native size and 390 pixels wide, including the opening cards and the final two seconds at quarter-second intervals. The complete logo, key and title remain on each opening card for at least four seconds. Each proving close-up stayed readable for at least two seconds. The report contains zero “no close-up” notes. AC1’s phone title was readable by eye. The OCR check recovered its full text after enlarging the sampled phone image. [Title measurements](https://github.com/themariodiego/nucleate.app/actions/runs/47603393213/artifacts/15968650649)\n\nThe recording command is `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`.\n\nOriginal SHA-256 digests\n\n| Criterion | MP4 | WebM |\n| --- | --- | --- |\n| AC1 | `2172ba6fa7042edd6ed7f3b029b85e5f10ee972ce69adcb4464454713ef9d4b8` | `2acaae8c59453cd09f509b33f8a53b823e053065a4b2f621cbf29a8dcfce983d` |\n| AC2 | `0889008a2ca00e6235254c47d9807a6e664e91a0ed672b1dd79990a7621bb29f` | `43602aec3942823ab566efe358dd8ad02898838db2e0a981bd898c5bc53defb6` |\n| AC3 | `916d638bddadb8c433610ad008a9f5328bf90e37cdc8c0dca60431106539271b` | `c3fa778576b00f49e00e5423b4fa1c41326e265f02b167687778b1a2fcbcd73f` |\n\nThe separate phone touch case passed (1/1), as did phone recipient and destination checks (88/88) and notification opens and crew loading (5/5). The correction run passed 344/344 tests across 15 files, with 172 desktop and 172 phone results. Every case matched the independently listed inventory. All 438 supplementary checks passed on their first attempt with zero skipped, flaky or unexpected outcomes. [Supplementary results](https://github.com/themariodiego/nucleate.app/actions/runs/47603393213/artifacts/15968478429)\n\nAll three public MP4 downloads matched the originals in byte count and SHA-256. Each decoded through its last frame, played in a 390 × 844 browser, sought to its midpoint and resumed. [Watch all three criteria](https://nucleate-app-evidence.pages.dev/na-50/)"
+        },
+        {
+          "at": "2026-12-06T03:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three story criteria passed visual QA at native and phone viewing widths. All 438 supplementary checks passed. The published originals are ready for the product owner."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
