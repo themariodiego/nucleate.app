@@ -21,7 +21,11 @@ async function profile(
     await page.goto(at + '/home');
     const joined = page.getByRole('listitem').filter({ hasText: 'Nora Example joined' });
     const cheer = joined.getByRole('button', { name: /Cheer/ });
+    const cheered = page.waitForResponse(
+      (response) => response.request().method() === 'PUT' && response.url().endsWith('/cheer'),
+    );
     await cheer.click();
+    expect((await cheered).ok()).toBe(true);
     await expect(cheer).toHaveAttribute('aria-pressed', 'true');
   }
   await chapter.signInAs('nora');

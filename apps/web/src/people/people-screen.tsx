@@ -80,7 +80,7 @@ function Row({
           to="/$chapter/people/$id"
           state={{ pressed: 'ifUnclaimed' }}
           params={{ chapter: chapter.slug, id }}
-          className="w-fit max-w-full text-body wrap-anywhere text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
+          className="flex min-h-control-dense w-fit max-w-full min-w-control-dense items-center text-body wrap-anywhere text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
         >
           {name}
         </Link>
@@ -222,7 +222,7 @@ export function PeopleScreen() {
       </VerifiedPanel>
       {pendingLead === member.id && (
         <AwaitingName
-          key={member.id}
+          key={'awaiting-' + member.id}
           chapter={chapter.slug}
           member={member.id}
           verified={verified && lead === member.id}
