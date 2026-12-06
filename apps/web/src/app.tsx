@@ -30,6 +30,7 @@ import { InvitationScreen, invitedTo } from './invitation-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
+import { PublicationLayout, usePublicationLayout } from './feed/publication-layout';
 import { PublicationScreen } from './feed/publication-screen';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
@@ -39,7 +40,7 @@ import { text } from './text';
 import { BoardOpening } from './tasks/board-waiting';
 import { Centred } from './ui/centred';
 import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
-import { TitleTakesKeyboard } from './shell/chapter';
+import { TitleTakesKeyboard, useMe } from './shell/chapter';
 
 const loadCrewScreen = () => import('./events/crew-screen');
 const CrewScreen = lazy(loadCrewScreen);
@@ -208,10 +209,17 @@ function StopEmail(): ReactNode {
 }
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
+  const { member } = useMe();
+  return <PublicationRecord key={member.id + ':' + id} id={id} />;
+}
+function PublicationRecord({ id }: { id: string }) {
+  const layout = usePublicationLayout();
   return (
-    <NotificationDestination kind="publication" id={id}>
-      <PublicationScreen key={id} id={id} />
-    </NotificationDestination>
+    <PublicationLayout value={layout}>
+      <NotificationDestination kind="publication" id={id}>
+        <PublicationScreen id={id} layout={layout} />
+      </NotificationDestination>
+    </PublicationLayout>
   );
 }
 function Team(): ReactNode {

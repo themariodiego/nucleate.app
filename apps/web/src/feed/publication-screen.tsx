@@ -1,6 +1,6 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useCallback, useContext, useRef, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import { api, refusalOf, responseStatus } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -13,18 +13,22 @@ import { RecordResourceReady } from '../ui/member-focus';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { waitingLine } from '../ui/skeleton';
 import { titleLink } from '../ui/title-link';
+import type { usePublicationLayout } from './publication-layout';
 
-export function PublicationScreen({ id }: { id: string }) {
+export function PublicationScreen({
+  id,
+  layout,
+}: {
+  id: string;
+  layout: ReturnType<typeof usePublicationLayout>;
+}) {
   const { chapter, member } = useMe();
   const read = useCallback(
     (slug: string, expected: string) => api.publication(slug, id, expected),
     [id],
   );
-  const card = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number>();
-  const { state, guard } = useTabMember(chapter.slug, member.id, read, () => {
-    if (card.current?.isConnected) setHeight(card.current.getBoundingClientRect().height);
-  });
+  const { card, height, measure } = layout;
+  const { state, guard } = useTabMember(chapter.slug, member.id, read, measure);
   const onAttach = useContext(RecordResourceReady);
   const [retried, setRetried] = useState(false);
   const { ref: takeKeyboard, tabIndex } = useTitleTakesKeyboard(
@@ -38,13 +42,18 @@ export function PublicationScreen({ id }: { id: string }) {
   );
   const words = text.feed;
   let fallback = (
-    <Card aria-busy style={{ minHeight: height }} className="grid content-start grid-cols-1 gap-16">
-      <div aria-hidden className="grid grid-cols-1 gap-16">
-        {waitingLine(words.publicationMissing, 'text-title sm:text-title-lg')}
-        {waitingLine(words.published(text.home.title), 'text-body-sm max-sm:min-h-two-lines')}
-        {waitingLine(text.home.checkAddress, 'leading-reading max-sm:min-h-two-lines')}
-      </div>
-      <p className="sr-only">{text.load.waiting}</p>
+    <Card aria-busy style={{ height }}>
+      {height === undefined ? (
+        <div aria-hidden className="grid grid-cols-1 gap-16">
+          {waitingLine(words.publicationMissing, 'text-title sm:text-title-lg')}
+          {waitingLine(words.published(text.home.title), 'text-body-sm max-sm:min-h-two-lines')}
+          {waitingLine(text.home.checkAddress, 'leading-reading max-sm:min-h-two-lines')}
+        </div>
+      ) : (
+        <p aria-hidden className="sticky top-16 text-body-sm text-ink-soft">
+          {text.load.waiting}
+        </p>
+      )}
     </Card>
   );
   if (
@@ -90,43 +99,48 @@ export function PublicationScreen({ id }: { id: string }) {
     );
   }
   return (
-    <VerifiedPanel
-      key={chapter.slug + ':' + member.id + ':' + id}
-      data={state.kind === 'ready' ? state.data : undefined}
-      ticket={guard.ticket}
-      onAttach={onAttach}
-      fallback={fallback}
-    >
-      {({ title, body, by, at, kind, scheduled }) => {
-        const moment = new Date(at);
-        const zone = timeZoneOrDevice(member.timeZone);
-        return (
-          <Card ref={card} className="grid grid-cols-1 gap-16">
-            <h1
-              ref={onTitle}
-              tabIndex={tabIndex}
-              className="text-title wrap-anywhere sm:text-title-lg"
-            >
-              {title}
-            </h1>
-            <p className="text-body-sm wrap-anywhere text-ink-soft">
-              {(kind === 'event' ? words.published : words.shared)(by.name)} ·{' '}
-              <time dateTime={at}>{text.when(dayOf(moment, zone), timeOfDay(moment, zone))}</time>
-            </p>
-            <p className="leading-reading whitespace-pre-wrap wrap-anywhere">{body}</p>
-            {scheduled && (
-              <Link
-                className={titleLink}
-                to="/$chapter/events/$id"
-                params={{ chapter: chapter.slug, id }}
-                state={{ pressed: 'ifUnclaimed' }}
+    <>
+      <p role="status" className="sr-only">
+        {state.kind === 'checking' && text.load.waiting}
+      </p>
+      <VerifiedPanel
+        key={chapter.slug + ':' + member.id + ':' + id}
+        data={state.kind === 'ready' ? state.data : undefined}
+        ticket={guard.ticket}
+        onAttach={onAttach}
+        fallback={fallback}
+      >
+        {({ title, body, by, at, kind, scheduled }) => {
+          const moment = new Date(at);
+          const zone = timeZoneOrDevice(member.timeZone);
+          return (
+            <Card ref={card} className="grid grid-cols-1 gap-16">
+              <h1
+                ref={onTitle}
+                tabIndex={tabIndex}
+                className="text-title wrap-anywhere sm:text-title-lg"
               >
-                {text.events.details}
-              </Link>
-            )}
-          </Card>
-        );
-      }}
-    </VerifiedPanel>
+                {title}
+              </h1>
+              <p className="text-body-sm wrap-anywhere text-ink-soft">
+                {(kind === 'event' ? words.published : words.shared)(by.name)} ·{' '}
+                <time dateTime={at}>{text.when(dayOf(moment, zone), timeOfDay(moment, zone))}</time>
+              </p>
+              <p className="leading-reading whitespace-pre-wrap wrap-anywhere">{body}</p>
+              {scheduled && (
+                <Link
+                  className={titleLink}
+                  to="/$chapter/events/$id"
+                  params={{ chapter: chapter.slug, id }}
+                  state={{ pressed: 'ifUnclaimed' }}
+                >
+                  {text.events.details}
+                </Link>
+              )}
+            </Card>
+          );
+        }}
+      </VerifiedPanel>
+    </>
   );
 }

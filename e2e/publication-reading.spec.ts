@@ -56,7 +56,10 @@ async function shortPublication(page: Page, chapter: Gamma, kind: 'session' | 'l
 }
 
 for (const kind of ['long event', 'session', 'legacy event'] as const) {
-  for (const entry of ['Home', 'notification'] as const) {
+  const entries = ['Home', 'notification'];
+  if (kind === 'long event') entries.push('notification with the publication verified first');
+  for (const entry of entries) {
+    const fromNotice = entry !== 'Home';
     const name =
       kind === 'long event' && entry === 'Home'
         ? 'A reader keeps their place below the focused publication heading after a tab return'
@@ -68,7 +71,7 @@ for (const kind of ['long event', 'session', 'legacy event'] as const) {
           ? await longPublication(chapter)
           : await shortPublication(page, chapter, kind);
       await chapter.signInAs('nora');
-      if (entry === 'notification') {
+      if (fromNotice) {
         await chapter.send('PUT', chapter.at + '/feed/publication-' + id + '/cheer', {
           on: true,
           expectedMember: await editorId(chapter),
@@ -78,9 +81,9 @@ for (const kind of ['long event', 'session', 'legacy event'] as const) {
       const member = await editorId(chapter);
       const other = await page.context().newPage();
       await page.bringToFront();
-      await page.goto('/' + chapter.slug + (entry === 'Home' ? '/home' : '/notifications'));
+      await page.goto('/' + chapter.slug + (fromNotice ? '/notifications' : '/home'));
       await page
-        .getByRole('list', { name: entry === 'Home' ? 'Feed' : 'Unread' })
+        .getByRole('list', { name: fromNotice ? 'Unread' : 'Feed' })
         .getByRole('link', { name: new RegExp(title) })
         .press('Enter');
       const heading = page.getByRole('heading', { name: title });
@@ -113,18 +116,17 @@ for (const kind of ['long event', 'session', 'legacy event'] as const) {
         await expect(card).toBeVisible();
         expect(await card.evaluate((node) => node.getBoundingClientRect().height)).toBe(height);
         expect(await scroll()).toBe(distance);
-        const waiting = outer
-          ? opening
-          : page.getByText('Loading', { exact: true }).filter({ visible: true }).first();
+        if (!outer)
+          await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toBeAttached();
+        const waiting = outer ? opening : card.getByText('Loading', { exact: true });
         await expect(waiting).toBeInViewport();
       };
       const resource = chapter.at + '/feed/publications/' + id;
       const response = page.waitForResponse(resource);
       const check = await holdMemberResponse(page, resource, 'GET');
-      const recipient =
-        entry === 'notification'
-          ? await holdMemberResponse(page, chapter.at + '/notifications/preferences', 'GET')
-          : undefined;
+      const recipient = fromNotice
+        ? await holdMemberResponse(page, chapter.at + '/notifications/preferences', 'GET')
+        : undefined;
       try {
         await other.bringToFront();
         await covered(Boolean(recipient));
@@ -132,11 +134,18 @@ for (const kind of ['long event', 'session', 'legacy event'] as const) {
         if (recipient) {
           expect(await recipient.held).toBe(200);
           await covered(true);
-          recipient.release();
         }
         expect(await check.held).toBe(200);
-        await covered(false);
-        check.release();
+        if (entry === 'notification with the publication verified first') {
+          check.release();
+          await check.delivered;
+          await covered(true);
+          recipient?.release();
+        } else {
+          recipient?.release();
+          await covered(false);
+          check.release();
+        }
         expect((await response).request().headers()['x-expected-member']).toBe(member);
         await expect(heading).toBeFocused();
         expect(

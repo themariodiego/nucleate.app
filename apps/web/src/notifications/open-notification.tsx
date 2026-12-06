@@ -1,6 +1,14 @@
 import { ChapterNotice, PrivateRecord } from '../shell/chapter-route';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { api, memberChanged, responseStatus } from '../api';
 import { MemberChanged } from '../ui/member-changed';
 import { useMe } from '../shell/chapter';
@@ -12,6 +20,7 @@ import { titleLink } from '../ui/title-link';
 import { openedNotification, readNotificationOnce, type RecordTarget } from './notification-entry';
 import { denyRecipient, notificationRead, RecordWriteRefusal } from './recipient-check';
 import { useRecipient } from './use-recipient';
+import { PublicationLayout } from '../feed/publication-layout';
 import { RecordDestination } from './record-destination';
 
 class MissingNotification extends Error {}
@@ -95,7 +104,9 @@ export default function OpenNotification({
   );
   const beforeCover = useRef<(() => boolean) | null>(null);
   const recoveryFocus = useRef(false);
+  const publication = useContext(PublicationLayout);
   const { state, guard } = useRecipient(chapter.slug, member.id, open, () => {
+    publication?.measure();
     if (beforeCover.current) recoveryFocus.current = beforeCover.current();
   });
   const changed = Boolean(recipient && (!sameMember || state.kind === 'changed'));
@@ -184,15 +195,18 @@ export default function OpenNotification({
     if (verifyingWrite.current === record) verifyingWrite.current = null;
     return !verified || !visit();
   };
+  const waitingHeight = recipient && !changed && !refused ? publication?.height : undefined;
   const fallback = (
     <ChapterNotice>
-      <Card className="grid justify-items-start gap-16">
+      <Card style={{ minHeight: waitingHeight }} className="grid justify-items-start gap-16">
         <h1
           data-chapter-recovery-focus={changed || refused || undefined}
           ref={heading}
           tabIndex={-1}
           aria-live="polite"
-          className="text-title-sm"
+          className={
+            waitingHeight === undefined ? 'text-title-sm' : 'sticky top-16 self-start text-title-sm'
+          }
         >
           {!recipient || changed || refused ? words.openFailed : words.opening}
         </h1>
