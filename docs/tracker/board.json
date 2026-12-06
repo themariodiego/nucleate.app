@@ -8064,12 +8064,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T13:23",
-      "updates": 177,
+      "updated": "2026-12-06T14:09",
+      "updates": 179,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9330,6 +9330,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 401f2ebe. Cover a failed manual retry followed by automatic verification and a fresh successful manual retry on copied person and publication pages."
+        },
+        {
+          "at": "2026-12-06T14:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T14:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 401f2ebe. On the returned code, three browser tests reproduced the verified heading taking focus from main after a failed manual retry and a later automatic GET. The publication opened from Notifications also kept an older focused heading in its outer record container. A browser focus trace identified that second restoration.\n\nSource a63e95a2 ends a manual retry's keyboard request when the person or publication guard reports a refusal or a changed member. A failure retires the focus saved by both hosts before that gesture. The reading position is stored separately. The new tests cover copied people, copied publications and a publication reached through Notifications, including another successful manual retry and a repeated refusal when the verified title previously held focus. This correction changes the keyboard lifecycle and its tests. Authorization still runs through the original member-bound reads.\n\nChanged files are apps/web/src/ui/{reading-card,verified-panel}.tsx, apps/web/src/profile/profile-screens.tsx, apps/web/src/feed/publication-screen.tsx, apps/web/src/notifications/record-destination.tsx, e2e/{reader-retry,publication-reading}.spec.ts, e2e/support/reading-retry.ts and the tracker.\n\nFactory round 1 passed all seven stages on a63e95a2. Typecheck, lint, 604 related tests, all six story checks, all 150 focused browser cases and all 1,256 unit and Worker tests passed. The eight downloaded full-suite archives matched GitHub's SHA-256 digests and the independent listing of 720 desktop and 420 phone cases. All 1,134 prior identities remain. All 1,140 cases passed once with zero skipped, unexpected or flaky results. All 30 Must Haves are covered, migrations match the schema, 221 isolation tests passed and the 176.1 KB production shell fits its 180 KB budget.\n\nAn initial local lint diagnostic exhausted its default heap. A larger heap identified five older private capture scripts under the ignored look directory. Full local lint passed on a clean archive of the frozen source, and the hosted factory passed lint on the same commit.\n\nAfter the factory passed, all 28 private browser journeys passed at 390 × 844 and 1440 × 900. I inspected the ordinary views and the corrected refusal, automatic read and fresh manual retry states at both widths. The title ring appears on the fresh successful gesture. The long publication and profile still show the same final lines after a repeated failure. Interrupted retries recovered with either the record or the notification recipient verified first, and a subsequent shell choice kept focus.\n\nThe new originals are under /workspace/nucleate-epic6/na50-failed-retry-private, with 126 named browser screenshots, four ordinary views and three private MP4/WebM film pairs. All six video files decoded end to end. At 390 pixels the films show the stored phone check-in, the headcount of 12 and both saved lessons, and one 15 XP award for a member with two roles followed by the published report opened from the feed.\n\nThe product owner's Q90 approval covers this correction. For independent review, open a profile or publication, return to the tab with its read temporarily unavailable, activate Try again with the keyboard, wait for a second refusal, then click main. After a successful automatic check the reader should still have focus on main. After a new successful manual retry the verified title should receive focus once. [Factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47655366012)"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
