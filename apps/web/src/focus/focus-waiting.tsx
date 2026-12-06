@@ -4,8 +4,12 @@ import { waitingBlock, waitingLine } from '../ui/skeleton';
 
 const words = focusWords;
 
-/** The Focus place while the member's focus is asked for: the form's own shape, in grey. */
-export function FocusWaiting() {
+/**
+ * The Focus place while the member's focus is asked for: the form's own shape, in grey. The form
+ * offers the member's tasks only when they hold one, so the skeleton keeps that choice's room when
+ * `tasks` says they do.
+ */
+export function FocusWaiting({ tasks }: { tasks: boolean }) {
   return (
     <Card aria-busy>
       <div aria-hidden className="grid grid-cols-1 gap-24">
@@ -14,6 +18,12 @@ export function FocusWaiting() {
           {waitingLine(words.working)}
           {waitingBlock('h-control rounded-field')}
         </div>
+        {tasks && (
+          <div className="grid gap-8">
+            {waitingLine(words.myTasks)}
+            {waitingBlock('h-control-dense rounded-field')}
+          </div>
+        )}
         <div className="grid gap-8">
           {waitingLine(words.length)}
           <div className="grid grid-cols-2 gap-8">

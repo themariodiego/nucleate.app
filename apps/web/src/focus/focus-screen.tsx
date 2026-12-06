@@ -1,4 +1,4 @@
-import { focusLengths, type Focus, type FocusLength } from '@nucleate/shared/focus';
+import { focusLengths, focusLimits, type Focus, type FocusLength } from '@nucleate/shared/focus';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { requiresAccessCheck } from '../api';
@@ -80,7 +80,7 @@ function Composer({
         ref={field}
         name="working"
         label={words.working}
-        maxLength={80}
+        maxLength={focusLimits.label}
         autoComplete="off"
         value={working}
         error={missing ? words.missing : undefined}
@@ -125,11 +125,18 @@ function Composer({
 }
 
 /**
+ * Whether a member held a task when their focus was last read in this tab, by chapter and member:
+ * what the form's skeleton keeps room for. Before the first answer nothing says which form will
+ * stand there, and the skeleton is the form without the tasks, the shorter of the two.
+ */
+const heldTasks = new Map<string, boolean>();
+
+/**
  * The Focus place (story 7.1): where a session starts. A member who is in a session is taken to
  * it, on whichever device they started it.
  */
 export function FocusScreen() {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
   const navigate = useNavigate();
   const heading = useTitleTakesKeyboard();
   const { view, retry, pending, notSent, change } = useFocus();
@@ -145,7 +152,12 @@ export function FocusScreen() {
       replace: true,
     });
   }, [chapter.slug, inSession, navigate]);
-  if (view.kind === 'checking' || inSession) return <FocusWaiting />;
+  const who = `${chapter.slug}/${member.id}`;
+  useEffect(() => {
+    if (view.kind === 'ready') heldTasks.set(who, view.focus.tasks.length > 0);
+  }, [view, who]);
+  if (view.kind === 'checking' || inSession)
+    return <FocusWaiting tasks={heldTasks.get(who) ?? false} />;
   return (
     <Card className="grid grid-cols-1 gap-24">
       <h1 {...heading} className="text-title sm:text-title-lg">
