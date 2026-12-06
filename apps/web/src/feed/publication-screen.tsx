@@ -74,7 +74,12 @@ export function PublicationScreen({
             {words.backToFeed}
           </Link>
         ) : (
-          <Button variant="secondary" onClick={() => layout.retry(guard.check)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              layout.retry(guard.check);
+            }}
+          >
             {text.load.retry}
           </Button>
         )}

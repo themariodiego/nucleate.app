@@ -243,7 +243,15 @@ export function PersonScreen({
       <Card>
         <Notice
           title={text.load.failed}
-          action={<Button onClick={() => layout.retry(guard.check)}>{text.load.retry}</Button>}
+          action={
+            <Button
+              onClick={() => {
+                layout.retry(guard.check);
+              }}
+            >
+              {text.load.retry}
+            </Button>
+          }
         >
           <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
         </Notice>
