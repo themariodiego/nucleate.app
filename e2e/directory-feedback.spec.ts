@@ -153,6 +153,7 @@ test('a late duplicate name belongs to the submitted name and preserves the next
     await purpose.fill('Prepare the next workshop.');
     write.release();
     await expect(page.getByRole('button', { name: 'Create team' })).toBeEnabled();
+    await expect(page.getByText('The previous name was taken.', { exact: true })).toBeVisible();
     await expect(name).toHaveValue('Outreach');
     await expect(name).not.toHaveAttribute('aria-invalid', 'true');
     await expect(purpose).toBeFocused();
@@ -162,6 +163,87 @@ test('a late duplicate name belongs to the submitted name and preserves the next
   } finally {
     await write.remove();
   }
+});
+
+for (const first of ['role', 'status', 'superseded role'] as const) {
+  test(`a delayed ${first} change reports its own outcome for the same person @phone`, async ({
+    page,
+  }) => {
+    const chapter = await gammaWith(page, { carl: 'member' });
+    const url = chapter.at + '/people';
+    await page.goto('/' + chapter.slug + '/people');
+    const opener = page.getByRole('button', { name: 'Change Carl Example' });
+    const dialog = page.getByRole('dialog');
+    const row = page.getByRole('listitem').filter({ hasText: 'Carl Example' });
+    const change = async (choice: string, confirm: string) => {
+      await opener.click();
+      await dialog.getByRole('button', { name: choice, exact: true }).click();
+      await dialog.getByRole('button', { name: confirm, exact: true }).press('Enter');
+    };
+    const write = await holdMemberResponse(page, url + '/*', 'PATCH', { refuseBeforeCommit: 500 });
+    try {
+      if (first === 'status') await change('Pause membership', 'Pause');
+      else await change('Make lead', 'Make lead');
+      await write.held;
+      write.letNewThrough();
+      if (first === 'role') await change('Pause membership', 'Pause');
+      else await change('Make coordinator', 'Make coordinator');
+      const saved = first === 'role' ? 'Membership paused.' : 'Role changed.';
+      await expect(page.getByText(saved, { exact: true })).toBeVisible();
+      await returnToMemberTab(page, {
+        url,
+        covered: () => expect(opener).toHaveCount(0),
+        whileHeld: async () => {
+          write.release();
+          await write.delivered;
+        },
+        afterRelease: async () => {
+          await expect(row).toContainText(first === 'role' ? 'Member · Paused' : 'Coordinator');
+          await expect(row).not.toContainText(first === 'role' ? 'Lead' : 'Paused');
+          const failure = page.getByText('That did not work. Try again.', { exact: true });
+          if (first === 'superseded role') await expect(failure).toHaveCount(0);
+          else await expect(failure).toBeVisible();
+        },
+      });
+    } finally {
+      await write.remove();
+    }
+  });
+}
+
+test('People keeps its chapter name in the verified directory through a failed tab read and retry @phone', async ({
+  page,
+}) => {
+  const chapter = await gammaWith(page);
+  const chapterName = 'Larch';
+  await chapter.send('PATCH', chapter.at + '/settings', { name: chapterName });
+  await page.goto('/' + chapter.slug + '/people');
+  const main = page.getByRole('main');
+  const roster = main.getByRole('list', { name: 'People in ' + chapterName });
+  const cards = main.locator('.rounded-card');
+  const rosterTop = () => cards.nth(1).evaluate((node) => node.getBoundingClientRect().top);
+  await expect(roster).toBeVisible();
+  const readyTop = await rosterTop();
+  await returnToMemberTab(page, {
+    url: chapter.at + '/people',
+    verificationStatus: 503,
+    covered: () => expect(roster).toHaveCount(0),
+    whileHeld: async () => {
+      await expect(main.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
+      await expect.soft(main).not.toContainText(chapterName);
+      expect(Math.abs((await rosterTop()) - readyTop)).toBeLessThanOrEqual(4);
+    },
+    afterRelease: async () => {
+      const retry = main.getByRole('button', { name: 'Try again' });
+      await expect(main.getByText('The people could not be loaded.')).toBeVisible();
+      await expect.soft(main).not.toContainText(chapterName);
+      await retry.press('Enter');
+      await expect(roster).toBeVisible();
+      await expect(
+        main.getByText(`Everyone in ${chapterName}, and what they are good at.`),
+      ).toBeVisible();
+    },
+  });
 });
 
 for (const screen of ['people', 'detail'] as const) {
