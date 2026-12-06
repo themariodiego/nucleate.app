@@ -1,9 +1,10 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { desktop } from '../scripts/lib/screens.mjs';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
-import { editorId } from './support/planning';
+import { editorId, type Gamma } from './support/planning';
 
 test.use({ channel: 'chromium' });
 
@@ -11,10 +12,7 @@ test.beforeEach(async ({ page }, info) => {
   if (info.project.name === 'verify') await page.setViewportSize(desktop.viewport);
 });
 
-test('A reader keeps their place below the focused publication heading after a tab return @phone', async ({
-  page,
-}) => {
-  const chapter = await gammaWith(page, { nora: 'member' });
+async function longPublication(chapter: Gamma) {
   const draft = crypto.randomUUID();
   const expectedMember = await editorId(chapter);
   const title = 'Volunteer workshop programme';
@@ -44,52 +42,120 @@ test('A reader keeps their place below the focused publication heading after a t
     },
     204,
   );
-  await chapter.signInAs('nora');
-  const other = await page.context().newPage();
-  await page.bringToFront();
-  await page.goto('/' + chapter.slug + '/home');
-  await page.getByRole('list', { name: 'Feed' }).getByRole('link', { name: title }).press('Enter');
-  const heading = page.getByRole('heading', { name: title });
-  await expect(heading).toBeFocused();
-  // Let Chromium move focus between tabs through its native blur and focus events.
-  for (const tab of [other, page]) {
-    const session = await page.context().newCDPSession(tab);
-    await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  return { id: 'draft-' + draft, title, body: 'Station 1.' };
+}
+
+async function shortPublication(page: Page, chapter: Gamma, kind: 'session' | 'legacy event') {
+  const seeded = await page.request.post('/api/demo/c/' + chapter.slug + '/sample-publications', {
+    headers: { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
+  });
+  expect(seeded.status()).toBe(201);
+  return kind === 'session'
+    ? { id: 'agenda', title: 'Agenda ready', body: 'Agenda sent.' }
+    : { id: 'coffee', title: 'Coffee hour', body: 'Meet the hosts.' };
+}
+
+for (const kind of ['long event', 'session', 'legacy event'] as const) {
+  for (const entry of ['Home', 'notification'] as const) {
+    const name =
+      kind === 'long event' && entry === 'Home'
+        ? 'A reader keeps their place below the focused publication heading after a tab return'
+        : `A reader keeps their place in a ${kind} opened from ${entry} after a tab return`;
+    test(name + ' @phone', async ({ page }) => {
+      const chapter = await gammaWith(page, { nora: 'member' });
+      const { id, title, body } =
+        kind === 'long event'
+          ? await longPublication(chapter)
+          : await shortPublication(page, chapter, kind);
+      await chapter.signInAs('nora');
+      if (entry === 'notification') {
+        await chapter.send('PUT', chapter.at + '/feed/publication-' + id + '/cheer', {
+          on: true,
+          expectedMember: await editorId(chapter),
+        });
+        await chapter.signInAs('greta');
+      }
+      const member = await editorId(chapter);
+      const other = await page.context().newPage();
+      await page.bringToFront();
+      await page.goto('/' + chapter.slug + (entry === 'Home' ? '/home' : '/notifications'));
+      await page
+        .getByRole('list', { name: entry === 'Home' ? 'Feed' : 'Unread' })
+        .getByRole('link', { name: new RegExp(title) })
+        .press('Enter');
+      const heading = page.getByRole('heading', { name: title });
+      const details = page.getByRole('link', { name: 'Event details' });
+      await expect(heading).toBeFocused();
+      await expect(details).toHaveCount(kind === 'long event' ? 1 : 0);
+      await page.evaluate(() => document.fonts.ready);
+      const height = await heading.evaluate(
+        (node) => node.parentElement?.getBoundingClientRect().height,
+      );
+      for (const tab of [other, page]) {
+        const session = await page.context().newCDPSession(tab);
+        await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+      }
+      const distance = kind === 'long event' ? 460 : 0;
+      const scroll = () => page.evaluate(() => window.scrollY);
+      if (distance) {
+        await page.mouse.wheel(0, distance);
+        await expect.poll(scroll).toBe(distance);
+        await expect(heading).not.toBeInViewport();
+      }
+      const checking = page.getByRole('main').locator('[aria-busy="true"]');
+      const opening = page.getByRole('heading', { name: 'Opening notification…' });
+      const covered = async (outer: boolean) => {
+        await expect(heading).toHaveCount(0);
+        await expect(page.getByText(body, { exact: false })).toHaveCount(0);
+        await expect(page.getByRole('main').locator('time')).toHaveCount(0);
+        await expect(details).toHaveCount(0);
+        const card = outer ? opening.locator('..') : checking;
+        await expect(card).toBeVisible();
+        expect(await card.evaluate((node) => node.getBoundingClientRect().height)).toBe(height);
+        expect(await scroll()).toBe(distance);
+        const waiting = outer
+          ? opening
+          : page.getByText('Loading', { exact: true }).filter({ visible: true }).first();
+        await expect(waiting).toBeInViewport();
+      };
+      const resource = chapter.at + '/feed/publications/' + id;
+      const response = page.waitForResponse(resource);
+      const check = await holdMemberResponse(page, resource, 'GET');
+      const recipient =
+        entry === 'notification'
+          ? await holdMemberResponse(page, chapter.at + '/notifications/preferences', 'GET')
+          : undefined;
+      try {
+        await other.bringToFront();
+        await covered(Boolean(recipient));
+        await page.bringToFront();
+        if (recipient) {
+          expect(await recipient.held).toBe(200);
+          await covered(true);
+          recipient.release();
+        }
+        expect(await check.held).toBe(200);
+        await covered(false);
+        check.release();
+        expect((await response).request().headers()['x-expected-member']).toBe(member);
+        await expect(heading).toBeFocused();
+        expect(
+          await heading.evaluate((node) => node.parentElement?.getBoundingClientRect().height),
+        ).toBe(height);
+        await expect.poll(scroll).toBe(distance);
+        if (distance) await expect(heading).not.toBeInViewport();
+        await page.keyboard.press('Tab');
+        const next = distance ? details : page.getByRole('link', { name: 'Home', exact: true });
+        await expect(next).toBeFocused();
+        await expect(next).toBeInViewport();
+      } finally {
+        await recipient?.remove();
+        await check.remove();
+        await other.close();
+      }
+    });
   }
-  const distance = 460;
-  await page.mouse.wheel(0, distance);
-  const scroll = () => page.evaluate(() => window.scrollY);
-  await expect.poll(scroll).toBe(distance);
-  expect(await heading.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThan(0);
-  const covered = async () => {
-    await expect(heading).toHaveCount(0);
-    await expect(page.getByText('Station 1.', { exact: false })).toHaveCount(0);
-    expect(await scroll()).toBe(distance);
-  };
-  const check = await holdMemberResponse(
-    page,
-    chapter.at + '/feed/publications/draft-' + draft,
-    'GET',
-  );
-  try {
-    await other.bringToFront();
-    await covered();
-    await page.bringToFront();
-    expect(await check.held).toBe(200);
-    await covered();
-    check.release();
-    await expect(heading).toBeFocused();
-    await expect.poll(scroll).toBe(distance);
-    await expect(heading).not.toBeInViewport();
-    await page.keyboard.press('Tab');
-    const details = page.getByRole('link', { name: 'Event details' });
-    await expect(details).toBeFocused();
-    await expect(details).toBeInViewport();
-  } finally {
-    await check.remove();
-    await other.close();
-  }
-});
+}
 
 test('A short publication keeps its card height while the member read is pending @phone', async ({
   page,

@@ -497,6 +497,7 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/demo/c/:chapter/crew-workshop',
       'PUT /api/c/:chapter/events/:id/signup',
       'POST /api/demo/c/:chapter/sample-event',
+      'POST /api/demo/c/:chapter/sample-publications',
       'POST /api/c/:chapter/playbooks',
       'PUT /api/c/:chapter/playbooks/:id',
       'GET /api/c/:chapter/playbooks/:id/versions',
