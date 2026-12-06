@@ -1,5 +1,23 @@
 # NA-45 · See events
 
+**Approved for independent QA at `08a94013`.** Code, design and privacy reviewers approved the correction. On both phone and desktop, a reader can return to a long event from Home or an inbox notification and continue at the same passage. Short shared-session and legacy event cards keep their original size while the chapter member is checked. [Reviewed changes](https://github.com/themariodiego/nucleate.app/compare/74e4bce9fc620d1b9ec30776412ffb35f0b5f10d...08a940130e0b605aab3aef7d9ca66a78257b5292)
+
+| Criterion | What the independent code reviewer verified |
+| --- | --- |
+| AC1 · Find upcoming and past events | The test checks two upcoming events against their timestamps and opens a past event by keyboard. [Events list](../../e2e/na-45.spec.ts#L13) |
+| AC2 · Read the event details | The detail shows the Tokyo date across midnight, local time, description, venue, audience and available places. [Event detail](../../e2e/na-45.spec.ts#L40) |
+| AC3 · Download a calendar entry | The test downloads the actual `.ics` file and checks its parsed title, start, end, location and description. The film now shows that entry. Importing it in Google Calendar, Outlook and Apple Calendar remains a manual acceptance check. [Calendar download](../../e2e/na-45.spec.ts#L82) |
+
+**Privacy.** The cover keeps the card’s dimensions while the title, author, time, text and event link are detached. Both the notification and the publication verify the expected chapter member. The fixture that creates sample publications requires a local environment, a seed token and an active chapter member. The reviewer found zero high, medium or low issues. [Publication](../../apps/web/src/feed/publication-screen.tsx#L106) · [Recipient](../../apps/web/src/notifications/open-notification.tsx#L107) · [Chapter store](../../apps/worker/src/chapter/chapter-store.ts#L1535)
+
+**Test follow-up.** In the case where the publication check finishes first, the test waits for the browser response and confirms the outer cover is still visible. It could also confirm that React has restored the heading inside the detached record before releasing the recipient response. The code reviewer classified this as a should-fix. [Completion order test](../../e2e/publication-reading.spec.ts#L148)
+
+**Design.** The designer approved the Events list, upcoming and past events, calendar download and publications opened from Home and the inbox at 390 × 844 and 1440 × 900. Across 12 combinations, the measured short and long cards retained their height and the restored heading and next keyboard control remained in sequence. At 625 px into a long publication, the loading label stayed 16 px below the top of the viewport. When focus was moved to Home during the opposite response order, it stayed there at both sizes. The designer inspected loading, empty, unavailable and retry states, captured 106 PNGs, and found zero violations or incomplete checks in the event and publication accessibility scans. No design findings remained. [Events design](../DESIGN.md#events)
+
+**Independent checks.** Typecheck and lint passed. All 1,255 unit and Worker tests across 92 files and all 1,098 browser cases passed, including 699 desktop and 399 phone cases. The eight GitHub archives matched their published digests and the independent case inventory, with zero skipped, flaky or unexpected results. The backlog check, 12 clean migrations, 221 isolation tests and production build passed. Compressed sizes were 175.8 KB of 180 KB for the shell, 4.1 KB for Events and 8.8 KB for the crew route, each within its route limit of 60 KB. [Independent run](https://github.com/themariodiego/nucleate.app/actions/runs/47636011978) · [Inventory and production checks](https://github.com/themariodiego/nucleate.app/actions/runs/47636011978/job/146044485200)
+
+## Previous review at `c9dfe40a`
+
 **Changes requested at `c9dfe40a`.** A long publication opened from Home now restores its reader’s scroll position and keyboard focus. A one-line shared-session card still expands during verification, and a long publication opened through a notification still loses the reader’s position. Static privacy review passed. [Change set](https://github.com/themariodiego/nucleate.app/compare/cc8bf74fba93b7e2ad0c9f6140d5f58de8033b71...c9dfe40ac3a7cf97e9837d9ecc7aaba4af6236bb)
 
 | Criterion | Coverage |
