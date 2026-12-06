@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: c665505cc73c68c232ee2c03fa89d677933223bd
+          ref: f822c849f483417de257c1417f7530198707d923
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,11 +62,11 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Related unit and Worker tests
-        run: pnpm test:related apps/web/src/app.tsx apps/web/src/feed/publication-screen.tsx apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/record-destination.tsx apps/web/src/people/people-screen.tsx apps/web/src/profile/profile-screens.tsx apps/web/src/ui/reading-card.tsx apps/web/src/ui/verified-panel.tsx docs/tracker/board.json e2e/person-notification.spec.ts e2e/person-reading.spec.ts
+        run: pnpm test:related apps/web/src/feed/publication-screen.tsx apps/web/src/notifications/record-destination.tsx apps/web/src/people/people-screen.tsx apps/web/src/profile/profile-screens.tsx apps/web/src/ui/reading-card.tsx apps/web/src/ui/verified-panel.tsx docs/tracker/board.json e2e/person-reading.spec.ts e2e/publication-reading.spec.ts e2e/reader-retry.spec.ts e2e/support/reading-retry.ts
       - name: Story browser criteria
         run: pnpm e2e e2e/na-50.spec.ts
       - name: Focused correction cases
-        run: pnpm e2e --workers=1 e2e/person-reading.spec.ts e2e/person-notification.spec.ts e2e/publication-reading.spec.ts e2e/publication-return.spec.ts e2e/proposal-recovery.spec.ts e2e/notification-destination.spec.ts e2e/home-notification-address.spec.ts e2e/notification-integration.spec.ts
+        run: pnpm e2e --workers=1 e2e/person-reading.spec.ts e2e/person-notification.spec.ts e2e/publication-reading.spec.ts e2e/publication-return.spec.ts e2e/reader-retry.spec.ts e2e/directory-feedback.spec.ts
       - name: Retain private story and correction diagnostics on failure
         if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -97,7 +97,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: c665505cc73c68c232ee2c03fa89d677933223bd
+          ref: f822c849f483417de257c1417f7530198707d923
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -188,7 +188,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: c665505cc73c68c232ee2c03fa89d677933223bd
+          ref: f822c849f483417de257c1417f7530198707d923
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
