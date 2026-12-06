@@ -1,6 +1,6 @@
 # NA-45 · See events
 
-**Changes requested at `c9dfe40a`.** The long publication now restores its reader’s scroll position and keyboard focus. The shared waiting card still expands when the verified publication is a short shared session with no Event details link. Both reviewers returned this layout change. Static privacy review passed. [Change set](https://github.com/themariodiego/nucleate.app/compare/cc8bf74fba93b7e2ad0c9f6140d5f58de8033b71...c9dfe40ac3a7cf97e9837d9ecc7aaba4af6236bb)
+**Changes requested at `c9dfe40a`.** A long publication opened from Home now restores its reader’s scroll position and keyboard focus. A one-line shared-session card still expands during verification, and a long publication opened through a notification still loses the reader’s position. Static privacy review passed. [Change set](https://github.com/themariodiego/nucleate.app/compare/cc8bf74fba93b7e2ad0c9f6140d5f58de8033b71...c9dfe40ac3a7cf97e9837d9ecc7aaba4af6236bb)
 
 | Criterion | Coverage |
 | --- | --- |
@@ -10,7 +10,11 @@
 
 **Must fix · Keep the cover inside the measured card.** The designer created a real synthetic shared-session entry with a one-line title and body, opened it from Home, then switched tabs and returned as the same member. On phone the card went from 159.9 px to 185.4 px and back. On desktop it went from 174.7 px to 200.2 px and back. Its lower edge moved 25.5 px twice on both screens. The fixed skeleton sets a minimum height, and can exceed the measured content. Constrain the cover and decorative placeholders to the previous height while keeping the accessible loading state. Verify a one-line shared session alongside the scheduled event and long publication coverage. [Publication cover](../../apps/web/src/feed/publication-screen.tsx#L41)
 
+**Must fix · Preserve the same position on the notification route.** The designer opened the same persisted long event through a real cheer notification and scrolled to 440 px with its heading focused. The outer notification cover collapsed from 1,444.78 to 62 px on phone and from 1,468.38 to 86 px on desktop. Both tabs scrolled to zero and stayed there after the original member was verified. Preserve the mounted publication’s measured space through both checks, restore the reader’s offset and allow subsequent keyboard movement. The separate content and recipient checks must continue to protect the publication. [Notification destination](../../apps/web/src/notifications/record-destination.tsx) · [Publication restoration](../../apps/web/src/feed/publication-screen.tsx#L93)
+
 **Verified corrections.** The short scheduled event held its height. In both viewports a long publication restored the reader at 440 px with its offscreen heading focused. The privacy reviewer confirmed that the cover contains fixed placeholders and keeps only the previous height. The current-visit and expected-member checks still govern reattachment. [Tab state](../../apps/web/src/tab-member.ts#L73) · [Panel restoration](../../apps/web/src/ui/verified-panel.tsx#L72)
+
+**Design follow-up.** At a 440 px reading position on a long Home publication, the visible part of the waiting card is blank during a delayed response. A quiet loading indicator visible at the reader’s position would explain the wait. The designer also exercised event lists and detail, the crew link, calendar download and retry, and sign-out and account replacement at both widths.
 
 **Should fix.** The first calendar evidence step frames the pressed button. Show the downloaded filename or combine that step with the existing view of the result parsed from the actual download. [Calendar evidence](../../e2e/na-45.spec.ts#L87)
 

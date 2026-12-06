@@ -6756,8 +6756,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T09:10",
-      "updates": 38,
+      "updated": "2026-12-06T09:11",
+      "updates": 39,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -7049,6 +7049,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 74e4bce9."
+        },
+        {
+          "at": "2026-12-06T09:11",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Additional finding from the same independent design pass on c9dfe40a. The long Home publication preserves 440 px, but opening the exact same persisted event through a real cheer notification still loses that position. When the member leaves the tab, the outer notification cover collapses from 1,444.78 to 62 px on phone and from 1,468.38 to 86 px on desktop. Both return at 0 after the successful original-member read. Preserve the space and reading position through the outer notification and inner publication checks; retain privacy, legitimate recovery controls, original heading focus and keyboard continuation. Take this with the one-line shared-session cover correction."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
