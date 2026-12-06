@@ -1,5 +1,11 @@
 # Epic 6 · Design review
 
+**Design approved at `b935be42`.** The independent reviewer inspected 149 screen and state checkpoints at each of 390 × 844 with touch and 1440 × 900 with a keyboard, plus one additional desktop keyboard checkpoint. The 299 screenshots span event browsing and proposals, funding decisions, publication, signup and waiting-list promotion, crew work, event-day check-in, wrap-up, crew XP and the feed. The reviewer also exercised account switching, returning-member drafts, recipient and expired reminders, and reading position and retry recovery on profiles and publications. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/b935be42e90cb1811f61bf5fe7662d05c0a4fcd2) · [Story films](https://nucleate-app-evidence.pages.dev/)
+
+**Should fix · NA-50 wrap-up validation.** With a negative attendance count and both notes empty, the form shows an error at **How many came**, but focus moves to **What worked**. The reviewer reproduced this at both widths and confirmed that correcting all three fields permits publication. Move focus to the first invalid field in reading order. No must-fix items or nits were recorded in this review. [Wrap-up validation](../../apps/web/src/events/event-wrap.tsx#L155)
+
+## Previous review at `efbe968e`
+
 **Design approved at `efbe968e`.** The independent designer inspected 75 states at 390 × 844 and 1440 × 900. All six Events journeys were exercised, including 36 keyboard views at each width, phone touch check-in, event reminders, published wrap-up and budget reconciliation in two tabs. The original proposer regained the focused Goal field and its selection. Returning as a replacement account opened an empty proposal form. None of the visited controls was covered, and the reviewer found no horizontal overflow. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/efbe968e9b5dd37e0cca1522a6266bc26bd5e244)
 
 | Priority | Finding |

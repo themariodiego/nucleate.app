@@ -1,5 +1,19 @@
 # Epic 6 · Security and privacy
 
+**Security gate passed with findings at `b935be42`.** The independent reviewer examined accepted main through the integrated Events branch. No high-severity findings or violations of the owner’s A48 and A49 criteria were found. The reviewed replacement-account paths kept proposal drafts, event rosters, crew budgets and editable notification destinations covered. The findings below come from static review. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/b935be42e90cb1811f61bf5fe7662d05c0a4fcd2) · [Owner decisions](../handoff/questions.md)
+
+| Severity | Finding and user effect | Follow-up |
+| --- | --- | --- |
+| Medium · Shared live connection | A delayed WebSocket handshake may clear a newer session cookie or restore an invalid former cookie, causing the replacement member to lose their sign-in. The shared transport existed on main. Epic 6 adds event, proposal and crew subscriptions. The reviewer identified a session continuity risk and found no disclosure of the protected record. | Keep native upgrade responses cookie-neutral, including refusals. [Middleware](../../apps/worker/src/auth/session.ts#L92) · [Live connection](../../apps/web/src/api.ts#L706) · [Crew subscription](../../apps/web/src/events/crew-access.ts#L54) |
+| Medium · Cached shell identity | On a shared browser the Home greeting and an open More sheet can retain the former member’s name, photo, role or chapter while the new session is being checked. Offline use may prolong the display. The markup and caching predate Events. The current shell withdraws the information on authoritative denial. | Cover the shell’s personal fields until the member is verified. [Home](../../apps/web/src/home-screen.tsx#L173) · [More](../../apps/web/src/shell/navigation.tsx#L279) · [Chapter shell](../../apps/web/src/shell/chapter-shell.tsx#L209) |
+| Low · Proposal review | A demoted lead can continue reading a proposal already delivered to a foreground tab until it rechecks. Fresh reads and decisions enforce the updated role. | Prompt that member’s active tabs to recheck when their role changes. [Role change](../../apps/worker/src/chapter/chapter-store.ts#L813) · [Proposal](../../apps/web/src/events/planning-page.tsx#L142) |
+| Low · Proposal signal | A surviving signed-out socket may receive a payload-free notification that a proposal changed, revealing its timing. | Restrict the event signal to eligible live recipients. [Proposal signal](../../apps/worker/src/chapter/chapter-store.ts#L1433) |
+| Low · Signup retry | Repeating an unchanged signup can schedule a reminder scan and refresh open chapter tabs. | Distinguish a durable registration change from an unchanged retry. [Registration](../../apps/worker/src/chapter/chapter-store.ts#L1513) |
+
+The reviewer traced Worker and chapter-store membership, proposal ownership and two-lead decisions, calendar escaping, signup and reminders, budget and roster access, attendance retention, publication and distinct crew awards. Additional paths included session handling, invitation references, recipient binding, retained editors, migrations, isolation and browser coverage. Q91 and Q92 remain the documented defaults for local drafts and historical signup zones.
+
+## Previous review at `efbe968e`
+
 **Changes requested at `efbe968e`.** An independent static review of accepted main through the six-story integration returned NA-45 and NA-50. No high findings were identified. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/efbe968e9b5dd37e0cca1522a6266bc26bd5e244)
 
 | Severity and story | Finding | Required correction |

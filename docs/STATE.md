@@ -4,9 +4,9 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 **Updated:** 2026-12-06 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
-**Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** All six Events stories are In Acceptance. The independent whole-epic check is in progress. [NA-50 review](reviews/na-50-review.md) · [NA-50 recordings](https://nucleate-app-evidence.pages.dev/na-50/) · [Gate](gates/epic-6.md)
-**Waiting for acceptance:** None.
+**Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
+**Current stories:** All six Events stories are In Acceptance. The independent whole-epic gate passed. [Gate report](gates/epic-6.md) · [Recordings](https://nucleate-app-evidence.pages.dev/)
+**Waiting for acceptance:** Epic 6, Events. [Pull request #13](https://github.com/themariodiego/nucleate.app/pull/13) · [Demo](https://demo.nucleate.app/demo)
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
 ## Needs a human
