@@ -1,11 +1,12 @@
 import {
-  chapterSettingsSchema,
+  liveEvents,
   meSchema,
   sessionSchema,
   startingSettings,
   type SettingsChange,
   type HistoryEntry,
 } from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -104,6 +105,8 @@ it('changes settings for a lead, and lists each change with who made it and when
     }),
   );
   expect(twice.settings).toEqual({
+    budgetLimitMinor: null,
+    currency: 'DKK',
     name: 'Alpha Copenhagen',
     timeZone: 'Europe/Copenhagen',
     weekStart: 'sunday',
@@ -479,4 +482,76 @@ it('goes back to what a chapter starts with when the demo data is loaded again',
     older: false,
     timeZoneSaved: false,
   });
+});
+
+it('binds a settings view and its edits to the authenticated chapter lead', async () => {
+  const greta = await signedIn('alpha.lead');
+  const nora = await signedIn('alpha.coordinator');
+  const first = memberId('alpha.lead');
+  const next = memberId('alpha.coordinator');
+  expect((await greta.changeMember('alpha.coordinator', { role: 'lead' })).status).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/settings', {
+        headers: { ...nora.headers, 'X-Expected-Member': first },
+      })
+    ).status,
+  ).toBe(412);
+  const bound = await ask('/api/c/alpha/settings', {
+    headers: { ...nora.headers, 'X-Expected-Member': next },
+  });
+  expect(await bound.json()).toMatchObject({ memberId: next });
+  for (const change of [{ budgetLimitMinor: 125 }, { currency: 'EUR' }]) {
+    expect((await nora.change(change)).status).toBe(400);
+    expect((await nora.change({ ...change, expectedMember: first })).status).toBe(412);
+  }
+  expect((await nora.change({ name: 'Stale name', expectedMember: first })).status).toBe(412);
+  expect(await nora.settings()).toMatchObject({
+    settings: { currency: 'DKK', budgetLimitMinor: null, name: 'Alpha' },
+    history: [],
+  });
+  const saved = await nora.change({
+    currency: 'EUR',
+    budgetLimitMinor: 12500,
+    expectedMember: next,
+  });
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({
+    memberId: next,
+    settings: { currency: 'EUR', budgetLimitMinor: 12500 },
+  });
+  expect((await nora.change({ name: 'Alpha volunteers' })).status).toBe(200);
+});
+
+it('rejects a combined budget and time-zone change atomically before notifying event tabs', async () => {
+  const lead = await signedIn('alpha.lead');
+  const before = await lead.settings();
+  const opened = await ask('/api/c/alpha/live', {
+    headers: { ...lead.headers, Upgrade: 'websocket' },
+  });
+  const socket = opened.webSocket;
+  if (!socket) throw new Error('Missing chapter socket');
+  socket.accept();
+  const messages: unknown[] = [];
+  const drained = new Promise<void>((resolve) => {
+    socket.addEventListener('message', ({ data }) => {
+      messages.push(data);
+      if (data === liveEvents.tasks) resolve();
+    });
+  });
+  try {
+    const change = { budgetLimitMinor: 12500, timeZone: 'Europe/Copenhagen' };
+    expect((await lead.change(change)).status).toBe(400);
+    expect((await lead.change({ ...change, expectedMember: '' })).status).toBe(400);
+    expect(
+      (await lead.change({ ...change, expectedMember: memberId('alpha.coordinator') })).status,
+    ).toBe(412);
+    expect(await lead.settings()).toEqual(before);
+    // WebSocket frames arrive in order. A later independent word delimits the observation.
+    await env.CHAPTER.getByName('demo-alpha').broadcast(liveEvents.tasks);
+    await drained;
+    expect(messages).toEqual([liveEvents.tasks]);
+  } finally {
+    socket.close();
+  }
 });

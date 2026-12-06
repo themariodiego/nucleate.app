@@ -2,6 +2,8 @@ import {
   accents,
   leaderboards,
   memberStatuses,
+  proposalStatuses,
+  startingCurrency,
   mailKinds,
   type GuideContent,
   type GuidePublication,
@@ -21,6 +23,7 @@ import {
   customType,
   integer,
   primaryKey,
+  index,
   sqliteTable,
   text,
   uniqueIndex,
@@ -42,6 +45,7 @@ const skills = () => text({ mode: 'json' }).$type<string[]>().notNull().default(
  */
 export const members = sqliteTable('members', {
   id,
+  redemptionRef: text(),
   userId: text().notNull().unique(),
   name: text().notNull(),
   role: text({ enum: roles }).notNull(),
@@ -313,10 +317,12 @@ export const xpLedger = sqliteTable(
     amount: integer().notNull(),
     kind: text({ enum: xpKinds }).notNull(),
     taskId: text().references(() => tasks.id),
+    eventId: text().references(() => events.id),
     reason: text().notNull().default(''),
     createdAt,
   },
   (row) => [
+    uniqueIndex('event_crew_xp_once').on(row.kind, row.eventId, row.memberId),
     uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId),
     uniqueIndex('onboarding_xp_once')
       .on(row.memberId)
@@ -471,6 +477,8 @@ export const settings = sqliteTable('settings', {
   name: text().notNull(),
   timeZone: text().notNull(),
   weekStart: text({ enum: weekDays }).notNull(),
+  currency: text().notNull().default(startingCurrency),
+  budgetLimitMinor: integer(),
   accent: text({ enum: accents }).notNull(),
   leaderboard: text({ enum: leaderboards }).notNull(),
   xpSmall: integer().notNull(),
@@ -479,24 +487,172 @@ export const settings = sqliteTable('settings', {
   updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 });
 
-/** What an entry of the history holds, by its kind: the setting with its value before and after, or whose comment on which task a lead deleted. */
+/** Settings edits, comment deletions and private receipts for revoked registrations. */
 export type AuditDetail =
-  Pick<SettingChanged, 'setting' | 'from' | 'to'> | { taskId: string; authorId: string };
+  | Pick<SettingChanged, 'setting' | 'from' | 'to'>
+  | { taskId: string; authorId: string }
+  | { targetId: string; reference: string };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
- * says what sort of thing was done and `detail` what exactly, as that kind needs it. Two kinds so
- * far: a change of one setting, with the setting and its value before and after (story 2.8), and a
- * comment a lead deleted that was not their own, with the task and the author (story 3.6, answer
- * A40). Who did it is a member's row, which is never deleted, so a name stays under what its owner
- * did.
+ * identifies the action. Settings and moderation history can be shown to the chapter lead.
+ * A removal receipt keeps the target member and redemption reference without a contact address.
+ * The actor's member row remains present after their membership changes.
  */
 export const auditLog = sqliteTable('audit_log', {
   id,
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({ enum: ['setting', 'comment-deleted'] }).notNull(),
+  kind: text({ enum: ['setting', 'comment-deleted', 'membership-removed'] }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
 });
+
+/** The proposer and the original currency stay with an idea throughout its review. */
+export const proposals = sqliteTable(
+  'proposals',
+  {
+    id,
+    proposerId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    goal: text().notNull(),
+    audience: text().notNull(),
+    needs: text().notNull(),
+    roughDate: text().notNull(),
+    budgetMinor: integer().notNull(),
+    currency: text().notNull(),
+    version: integer().notNull().default(0),
+    firstLeadId: text().references(() => members.id),
+    lastDecision: text(),
+    status: text({ enum: proposalStatuses }).notNull().default('proposed'),
+    createdAt,
+  },
+  (row) => [index('proposals_by_proposer').on(row.proposerId, row.createdAt)],
+);
+
+export const proposalComments = sqliteTable(
+  'proposal_comments',
+  {
+    id,
+    proposalId: text()
+      .notNull()
+      .references(() => proposals.id, { onDelete: 'cascade' }),
+    authorId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    body: text().notNull(),
+    createdAt,
+  },
+  (row) => [index('comments_by_proposal').on(row.proposalId, row.createdAt)],
+);
+
+/** Scheduled events in this chapter. A draft has no publication time. */
+export const events = sqliteTable('events', {
+  id,
+  creationTitle: text(),
+  approvedBudgetMinor: integer(),
+  budgetCurrency: text().notNull().default(startingCurrency),
+  version: integer().notNull().default(0),
+  ownerId: text()
+    .notNull()
+    .references(() => members.id),
+  title: text().notNull(),
+  description: text().notNull(),
+  location: text().notNull(),
+  audience: text().notNull(),
+  startsAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  endsAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  publishedAt: integer({ mode: 'timestamp_ms' }),
+  capacity: integer().notNull(),
+});
+
+export const signups = sqliteTable(
+  'signups',
+  {
+    eventId: text()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    status: text({ enum: ['confirmed', 'waiting'] }).notNull(),
+    deviceZone: text(),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
+);
+
+/** A recipient's reminder and its read receipt survive retries and a cancelled signup. */
+export const eventReminders = sqliteTable(
+  'event_reminders',
+  {
+    id,
+    eventId: text()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    createdAt,
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+  (r) => [uniqueIndex('event_reminders_once').on(r.memberId, r.eventId)],
+);
+
+/** A person at the door stays counted even if their reservation is later released. */
+export const eventAttendance = sqliteTable(
+  'event_attendance',
+  {
+    eventId: text()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+  },
+  (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
+);
+
+export const eventWraps = sqliteTable('event_wraps', {
+  eventId: text()
+    .primaryKey()
+    .references(() => events.id),
+  attended: integer().notNull(),
+  worked: text().notNull(),
+  change: text().notNull(),
+  publishedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
+
+export const eventRoles = sqliteTable('event_roles', {
+  id,
+  eventId: text()
+    .notNull()
+    .references(() => events.id),
+  name: text().notNull(),
+  holderId: text().references(() => members.id),
+});
+export const eventBudgetLines = sqliteTable('event_budget_lines', {
+  id,
+  eventId: text()
+    .notNull()
+    .references(() => events.id),
+  name: text().notNull(),
+  planned: integer().notNull(),
+  spent: integer().notNull(),
+});
+export const eventTasks = sqliteTable(
+  'event_tasks',
+  {
+    taskId: text()
+      .primaryKey()
+      .references(() => tasks.id),
+    eventId: text()
+      .notNull()
+      .references(() => events.id),
+    item: text().notNull(),
+  },
+  (row) => [uniqueIndex('event_checklist_item').on(row.eventId, row.item)],
+);

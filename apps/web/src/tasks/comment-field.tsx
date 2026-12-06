@@ -99,8 +99,8 @@ function MentionChooser({
   partial: string;
   onChoose: (person: Mention) => void;
 }) {
-  const { chapter } = useMe();
-  const people = useAnswer(() => api.people(chapter.slug));
+  const { chapter, member } = useMe();
+  const people = useAnswer(() => api.people(chapter.slug, member.id));
   if (people.state === 'loading') {
     return (
       <p aria-busy className="text-body-sm">
@@ -132,6 +132,7 @@ export function CommentField({
   error,
   errorNumber,
   autoFocus = false,
+  focusKey,
   ref,
 }: {
   label: string;
@@ -140,6 +141,7 @@ export function CommentField({
   error?: string | undefined;
   errorNumber?: number | undefined;
   autoFocus?: boolean;
+  focusKey?: string;
   ref?: RefObject<HTMLTextAreaElement | null>;
 }) {
   const own = useRef<HTMLTextAreaElement>(null);
@@ -176,6 +178,7 @@ export function CommentField({
         steady
         maxLength={taskLimits.text}
         autoFocus={autoFocus}
+        data-member-focus={focusKey}
         value={draft.text}
         onChange={(event) => {
           onChange({ ...draft, text: event.target.value });

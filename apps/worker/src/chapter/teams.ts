@@ -93,7 +93,11 @@ export function teamsFor(tx: Transaction, actor: Member): Teams {
     ...answer.flatMap((team) => [...team.members, ...(team.asking ?? [])]),
   ]);
   const mayAdd = can(actor, 'manage-teams');
-  return { people: people.filter(({ id }) => mayAdd || named.has(id)), teams: answer };
+  return {
+    mayManage: mayAdd,
+    people: people.filter(({ id }) => mayAdd || named.has(id)),
+    teams: answer,
+  };
 }
 
 /** What every change to one team is handed: the team, who asks, and who can be shown. */

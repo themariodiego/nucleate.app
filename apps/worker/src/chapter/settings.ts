@@ -1,6 +1,6 @@
 import {
   accents,
-  historyShown,
+  displayBudget,
   settingNames,
   startingSettings,
   type Accent,
@@ -12,12 +12,35 @@ import {
   type SettingsRefused,
   xpInOrderSchema,
 } from '@nucleate/shared';
-import { desc, eq, sql } from 'drizzle-orm';
+import { historyShown } from '@nucleate/shared/settings-history';
+import { desc, eq, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { auditLog, members, settings, tasks, type AuditDetail } from './schema';
 
-const { name, timeZone, weekStart, accent, leaderboard, xpSmall, xpMedium, xpLarge } = settings;
-const asSet = { name, timeZone, weekStart, accent, leaderboard, xpSmall, xpMedium, xpLarge };
+const {
+  name,
+  timeZone,
+  weekStart,
+  accent,
+  leaderboard,
+  xpSmall,
+  xpMedium,
+  xpLarge,
+  currency,
+  budgetLimitMinor,
+} = settings;
+const asSet = {
+  name,
+  timeZone,
+  weekStart,
+  accent,
+  leaderboard,
+  xpSmall,
+  xpMedium,
+  xpLarge,
+  currency,
+  budgetLimitMinor,
+};
 /**
  * The settings row, if a lead has changed anything yet. An accent in it that is no longer among
  * the choices reads as the one every chapter starts with: red was a choice while story 2.8 was
@@ -78,6 +101,7 @@ function toldEntry(
   const { id, by, at, detail } = entry;
   const told = { id, by, at: at.toISOString() };
   if ('setting' in detail) return { ...told, ...detail };
+  if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
   return { ...told, kind: 'comment-deleted', author: nameOf(tx, detail.authorId), task };
 }
@@ -98,6 +122,7 @@ export function settingsWithHistory(tx: Transaction, startedAs: string): Chapter
     .select({ id, by: members.name, at: createdAt, kind, detail })
     .from(auditLog)
     .innerJoin(members, eq(members.id, auditLog.memberId))
+    .where(ne(kind, 'membership-removed'))
     .orderBy(newestFirst)
     .limit(historyShown + 1)
     .all();
@@ -118,11 +143,20 @@ export function settingsWithHistory(tx: Transaction, startedAs: string): Chapter
 export function changeSettings(
   tx: Transaction,
   memberId: string,
-  change: SettingsChange,
+  input: SettingsChange,
   startedAs: string,
   now: Date,
 ): SettingsChanged | SettingsRefused {
   const before = settingsOf(tx, startedAs);
+  const { expectedBudgetCurrency, ...change } = input;
+  if (expectedBudgetCurrency !== undefined && expectedBudgetCurrency !== before.currency)
+    return { refused: 'currencyChanged' };
+  if (
+    change.currency &&
+    change.currency !== before.currency &&
+    change.budgetLimitMinor === undefined
+  )
+    change.budgetLimitMinor = null;
   // A change that names a size must leave the three in order, against what the chapter has now.
   const namesASize = settingNames.some((setting) => setting.startsWith('xp') && setting in change);
   if (namesASize && !xpInOrderSchema.safeParse({ ...before, ...change }).success) {
@@ -144,7 +178,22 @@ export function changeSettings(
     tx.update(settings)
       .set({ ...change, updatedAt: now })
       .run();
-    for (const detail of changed) {
+    for (const item of changed) {
+      // Preserve the currency of both amounts even if later settings changes relabel the chapter.
+      const detail =
+        item.setting === 'budgetLimitMinor'
+          ? {
+              ...item,
+              from:
+                typeof item.from === 'number'
+                  ? displayBudget(item.from, before.currency)
+                  : item.from,
+              to:
+                typeof item.to === 'number'
+                  ? displayBudget(item.to, change.currency ?? before.currency)
+                  : item.to,
+            }
+          : item;
       const entry = { id: crypto.randomUUID(), memberId, kind: 'setting' as const, detail };
       tx.insert(auditLog)
         .values({ ...entry, createdAt: now })

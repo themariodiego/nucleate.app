@@ -1,7 +1,7 @@
 import type { Feed, XpKind } from '@nucleate/shared';
 import { and, desc, eq, sql, sum } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { tasks, xpLedger } from './schema';
+import { events, tasks, xpLedger } from './schema';
 
 /**
  * Awards XP to a member (story 3.5; `docs/GAMIFICATION.md`): one row of the ledger, written in the
@@ -11,7 +11,13 @@ import { tasks, xpLedger } from './schema';
  */
 export function credit(
   tx: Transaction,
-  award: { memberId: string; amount: number; kind: XpKind; taskId: string | null },
+  award: {
+    memberId: string;
+    amount: number;
+    kind: XpKind;
+    taskId: string | null;
+    eventId?: string;
+  },
   now: Date,
 ): void {
   tx.insert(xpLedger)
@@ -54,19 +60,26 @@ export function awardsFor(tx: Transaction, memberId: string): Pick<Feed, 'xp' | 
       kind: xpLedger.kind,
       taskId: tasks.id,
       title: tasks.title,
+      eventId: events.id,
+      eventTitle: events.title,
       xp: xpLedger.amount,
       at: xpLedger.createdAt,
     })
     .from(xpLedger)
     .leftJoin(tasks, eq(tasks.id, xpLedger.taskId))
+    .leftJoin(events, eq(events.id, xpLedger.eventId))
     .where(eq(xpLedger.memberId, memberId))
     .orderBy(...newestFirst)
     .limit(personalAwardLimit)
     .all();
   return {
     xp: xpOf(tx, memberId),
-    mine: mine.map(({ id, kind, taskId, title, xp, at }) => {
+    mine: mine.map(({ id, kind, taskId, title, eventId, eventTitle, xp, at }) => {
       const row = { id, xp, at: at.toISOString() };
+      if (kind === 'event-crew') {
+        if (eventId === null || eventTitle === null) throw new Error('Crew award has no event.');
+        return { ...row, kind, event: { id: eventId, title: eventTitle } };
+      }
       if (kind === 'onboarding') return { ...row, kind };
       if (taskId === null || title === null) throw new Error('Task award has no task.');
       return { ...row, kind, task: { id: taskId, title } };

@@ -183,6 +183,97 @@
       "when": 1796127613204,
       "tag": "0025_onboarding_configuration",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796155176830,
+      "tag": "0026_scheduled_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1796167074513,
+      "tag": "0027_member_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1796183992781,
+      "tag": "0028_event_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796193434620,
+      "tag": "0029_signup_device_zone",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1796198527355,
+      "tag": "0030_erase_removed_signup_zones",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1796215973486,
+      "tag": "0031_reconcile_inactive_event_signups",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796237200170,
+      "tag": "0032_proposal_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796245190620,
+      "tag": "0033_direct_draft_receipt",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796259953870,
+      "tag": "0034_event_crew",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1796265096753,
+      "tag": "0035_release_inactive_event_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796281539834,
+      "tag": "0036_event_attendance_and_wrap",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1796297449815,
+      "tag": "0037_preserve_recorded_attendance",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796327422184,
+      "tag": "0038_membership_redemption",
+      "breakpoints": true
     }
   ]
 }

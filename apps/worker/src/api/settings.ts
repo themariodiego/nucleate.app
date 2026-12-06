@@ -1,4 +1,5 @@
 import {
+  idInChapterSchema,
   settingsChangeSchema,
   type ChapterSettings,
   type SettingsChanged,
@@ -39,8 +40,16 @@ async function settleName(env: Env, chapterId: string, kept: () => Promise<strin
  */
 async function answered(
   c: Context<InChapter>,
-  answer: ChapterSettings | SettingsChanged | SettingsRefused | undefined,
+  answer:
+    | ChapterSettings
+    | SettingsChanged
+    | SettingsRefused
+    | undefined
+    | 'member-changed'
+    | 'actor-required',
 ) {
+  if (answer === 'member-changed') return c.body(null, 412);
+  if (answer === 'actor-required') return c.body(null, 400);
   if (!answer) return c.body(null, 403);
   if ('refused' in answer) return c.json<SettingsRefused>(answer, 409);
   const { id, name } = c.var.chapter;
@@ -52,6 +61,10 @@ async function answered(
   }
   return c.json<ChapterSettings | SettingsChanged>(answer);
 }
+
+const patchSchema = settingsChangeSchema.safeExtend({
+  expectedMember: idInChapterSchema.optional(),
+});
 
 /**
  * A chapter's settings (story 2.8), under `/api/c/:chapter/settings`, behind the session and the
@@ -69,12 +82,19 @@ export const settings = new Hono<InChapter>()
   .get('/', async (c) => {
     const { name } = c.var.chapter;
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.settingsFor(c.var.userId, name));
+    return answered(
+      c,
+      await store.settingsFor(c.var.userId, name, c.req.header('X-Expected-Member')),
+    );
   })
   .patch('/', async (c) => {
-    const asked = settingsChangeSchema.safeParse(await c.req.json().catch(() => undefined));
+    const asked = patchSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
     const { name } = c.var.chapter;
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.changeSettings(c.var.userId, asked.data, name, clock.now()));
+    const { expectedMember, ...change } = asked.data;
+    return answered(
+      c,
+      await store.changeSettings(c.var.userId, change, name, clock.now(), expectedMember),
+    );
   });

@@ -9,6 +9,7 @@
 // token signs in; a token is sent in a header and never printed.
 import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -108,7 +109,21 @@ export function refusal(what, { status, body }) {
  */
 export const withoutAccount = (address) => address.replace(/github\.com\/[^/]+\//, 'github.com/…/');
 
-// Run as a program: one request, answered on standard output as JSON.
+/**
+ * GitHub occasionally answers a metadata GET with a brief 503. Make one fresh read inside
+ * the original timeout. Leave explicit server retry instructions to the caller.
+ * @param {string} url
+ * @param {RequestInit} options
+ */
+export async function fetchMetadata(url, options) {
+  const response = await fetch(url, options);
+  if (response.status !== 503 || response.headers.has('retry-after')) return response;
+  await response.body?.cancel();
+  await delay(1000, undefined, { signal: options.signal ?? undefined });
+  return fetch(url, options);
+}
+
+// Run as a program: one resource, answered on standard output as JSON.
 if (process.argv[1] === thisFile) {
   const [url = '', within, saveTo] = process.argv.slice(2);
   const token = process.env.GITHUB_TOKEN;
@@ -116,7 +131,8 @@ if (process.argv[1] === thisFile) {
   /** @type {string | undefined} */
   let store;
   try {
-    let response = await fetch(url, {
+    /** @type {RequestInit} */
+    const options = {
       headers: {
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2026-03-10',
@@ -127,7 +143,8 @@ if (process.argv[1] === thisFile) {
       // not reach is told apart from GitHub not answering. The address signs itself: no token.
       redirect: saveTo ? 'manual' : 'follow',
       signal,
-    });
+    };
+    let response = saveTo ? await fetch(url, options) : await fetchMetadata(url, options);
     const address = saveTo ? response.headers.get('location') : null;
     if (address) {
       store = new URL(address).host;

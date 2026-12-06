@@ -1,5 +1,6 @@
 import {
   memberChangeSchema,
+  removeAwaitingNameSchema,
   type memberStatuses,
   type People,
   type Person,
@@ -69,17 +70,38 @@ async function settle(
  */
 export const people = new Hono<InChapter>()
   .get('/people', async (c) => {
-    const found = await chapterStore(c.env, c.var.chapter).peopleFor(c.var.userId);
+    const store = chapterStore(c.env, c.var.chapter);
+    if (c.req.query('awaitingName') === '1') {
+      const expected = c.req.header('X-Expected-Member');
+      if (!expected) return c.body(null, 400);
+      const list = await store.awaitingName(c.var.userId, expected);
+      if (list === 'identity') return c.body(null, 412);
+      return list ? c.json(list) : c.body(null, 403);
+    }
+    const found = await store.peopleFor(c.var.userId, c.req.header('X-Expected-Member'));
+    if (found === null) return c.body(null, 412);
     return found ? c.json<People>({ people: found }) : c.notFound();
   })
   .patch('/people/:id', async (c) => {
-    const asked = memberChangeSchema.safeParse(await c.req.json().catch(() => undefined));
+    const asked = memberChangeSchema
+      .or(removeAwaitingNameSchema)
+      .safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
     const [chapter, id, actor] = [c.var.chapter, c.req.param('id'), c.var.userId];
     const store = chapterStore(c.env, chapter);
-    const answer = await store.changeMember(actor, id, asked.data, clock.now());
+    const pending = 'awaitingName' in asked.data ? asked.data : undefined;
+    const change = 'status' in asked.data ? { status: asked.data.status } : asked.data;
+    const answer = await store.changeMember(
+      actor,
+      id,
+      change,
+      clock.now(),
+      pending,
+      c.req.header('X-Expected-Member'),
+    );
     if (!answer) return c.body(null, 403);
     if ('refused' in answer) {
+      if (answer.refused === 'identity') return c.body(null, 412);
       return answer.refused === 'gone' ? c.notFound() : c.json({ refused: answer.refused }, 409);
     }
     if ('status' in asked.data) {

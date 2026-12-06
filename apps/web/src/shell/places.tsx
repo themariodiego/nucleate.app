@@ -1,4 +1,4 @@
-import { whoMay, type Action, type AuthorAction, type Me, type TeamAction } from '@nucleate/shared';
+import { whoMay, type Me, type ReviewAction, type RoleAction } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
@@ -9,8 +9,8 @@ import { EmptyState } from '../ui/empty-state';
 import { useMe, useTitleTakesKeyboard } from './chapter';
 import type { Place } from './navigation';
 
-/** A place that has nothing of its own yet. Board and Playbooks have content of their own. */
-type EmptyPlace = Exclude<Place, 'board' | 'playbooks'>;
+/** A place that has nothing of its own yet. Board, Events and Playbooks have content of their own. */
+type EmptyPlace = Exclude<Place, 'board' | 'playbooks' | 'events'>;
 
 /**
  * A place's card while the place has nothing of its own yet: its name, what `children` add, what
@@ -58,7 +58,6 @@ const firstSteps: Record<EmptyPlace, [part: string, done: (member: Member) => bo
   home: ['line', ({ line }) => line !== ''],
   focus: ['timeZone', ({ timeZone }) => timeZone !== null],
   rank: ['photo', ({ photo }) => photo !== null],
-  events: ['work', ({ work }) => work !== ''],
   growth: ['wants', ({ wants }) => wants.length > 0],
 };
 
@@ -108,7 +107,7 @@ export function NotForYourRole({
    * requests is its team coordinator as well as a lead, which no role says. Nor one asked of a
    * comment, which is its author's whatever their role: no page is for that.
    */
-  action: Exclude<Action, TeamAction | AuthorAction>;
+  action: RoleAction | ReviewAction;
   /** The server refused what the shell let through: the role the shell knows is no longer true. */
   saidByTheServer?: boolean;
 }) {

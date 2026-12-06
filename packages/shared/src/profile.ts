@@ -74,6 +74,7 @@ export const ownProfileSchema = personSchema.extend({
   email: z.string(),
   timeZone: z.string().nullable(),
   showEmail: z.boolean(),
+  registrationReference: z.string().optional(),
 });
 export type OwnProfile = z.infer<typeof ownProfileSchema>;
 

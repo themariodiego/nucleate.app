@@ -26,13 +26,21 @@ export const profiles = new Hono<InChapter>()
     const { slug, name } = c.var.chapter;
     const me = await chapterStore(c.env, c.var.chapter).meOf(c.var.userId);
     if (!me) return c.notFound();
+    const expected = c.req.header('X-Expected-Member');
+    if (expected !== undefined && expected !== me.member.id) return c.body(null, 412);
     return c.json<Me>({ chapter: { slug, name, accent: me.accent }, member: me.member });
   })
   .put('/me', async (c) => {
     const asked = profileSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const saved = await store.saveProfile(c.var.userId, asked.data, clock.now());
+    const saved = await store.saveProfile(
+      c.var.userId,
+      asked.data,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
+    if (saved === 'member-changed') return c.body(null, 412);
     return saved ? c.json<OwnProfile>(saved) : c.notFound();
   })
   // A photo is made small in the browser: what arrives here is a JPEG of a few kilobytes, and
@@ -45,17 +53,32 @@ export const profiles = new Hono<InChapter>()
       const jpeg = await c.req.arrayBuffer();
       if (jpeg.byteLength < 3 || !isJpeg(jpeg)) return c.body(null, 400);
       const store = chapterStore(c.env, c.var.chapter);
-      const photo = await store.keepPhoto(c.var.userId, jpeg, clock.now());
+      const photo = await store.keepPhoto(
+        c.var.userId,
+        jpeg,
+        clock.now(),
+        c.req.header('X-Expected-Member'),
+      );
+      if (photo === 'member-changed') return c.body(null, 412);
       return photo ? c.json({ photo }) : c.notFound();
     },
   )
   .delete('/me/photo', async (c) => {
-    const removed = await chapterStore(c.env, c.var.chapter).removePhoto(c.var.userId);
+    const removed = await chapterStore(c.env, c.var.chapter).removePhoto(
+      c.var.userId,
+      c.req.header('X-Expected-Member'),
+    );
+    if (removed === 'member-changed') return c.body(null, 412);
     return removed ? c.body(null, 204) : c.notFound();
   })
   .get('/people/:id', async (c) => {
     const store = chapterStore(c.env, c.var.chapter);
-    const person = await store.personFor(c.var.userId, c.req.param('id'));
+    const person = await store.personFor(
+      c.var.userId,
+      c.req.param('id'),
+      c.req.header('X-Expected-Member'),
+    );
+    if (person === null) return c.body(null, 412);
     return person ? c.json<Person>(person) : c.notFound();
   })
   .get('/photos/:id', async (c) => {

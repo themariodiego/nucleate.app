@@ -1,3 +1,4 @@
+import { TeamsWaiting } from './teams/teams-waiting';
 import {
   createRootRoute,
   createRoute,
@@ -8,7 +9,7 @@ import {
   useNavigate,
   useLocation,
 } from '@tanstack/react-router';
-import { signInLinkSchema } from '@nucleate/shared';
+import { signInLinkSchema, type NotificationTarget } from '@nucleate/shared';
 import {
   lazy,
   Suspense,
@@ -21,33 +22,77 @@ import {
 import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
-import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
-import { Unsubscribe } from './notifications/mail-preferences';
-import {
-  NotificationsScreen,
-  OpenNotification,
-  NotificationDestination,
-} from './notifications/notifications-screen';
+import { CouldNotLoad, CouldNotLoadNotice, HomeScreen, Notice, SignOut } from './home-screen';
+import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
+import { SignInScreen } from './sign-in-screen';
+import { SignInLinkScreen } from './sign-in-link-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
+import { CrewOpening } from './events/crew-waiting';
+import { ProposalWaiting } from './events/proposal-waiting';
+import { EventScreen, EventsScreen } from './events/events-screen';
+import { ReadingLayout, useReadingLayout } from './ui/reading-card';
 import { PublicationScreen } from './feed/publication-screen';
-import { InvitationsScreen } from './invitations/invitations-screen';
-import { PersonScreen, ProfileScreen } from './profile/profile-screens';
-import { OnboardingScreen } from './onboarding-screen';
-import { SettingsScreen } from './settings/settings-screen';
+import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
-import { SignInLinkScreen } from './sign-in-link-screen';
-import { SignInScreen } from './sign-in-screen';
-import { BoardScreen } from './tasks/board-screen';
-import { TaskScreen } from './tasks/task-screen';
 import { text } from './text';
+import { BoardOpening } from './tasks/board-waiting';
 import { Centred } from './ui/centred';
 import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
-import { TitleTakesKeyboard } from './shell/chapter';
-import { PeopleScreen } from './people/people-screen';
-import { TeamScreen } from './teams/team-screen';
-import { TeamsScreen } from './teams/teams-screen';
+import { TitleTakesKeyboard, useMe } from './shell/chapter';
+
+const loadCrewScreen = () => import('./events/crew-screen');
+const CrewScreen = lazy(loadCrewScreen);
+// A full-document retry starts a fresh module map even in browsers that cache import failures.
+const BoardScreen = lazy(() =>
+  import('./tasks/board-screen').then(
+    ({ BoardScreen }) => ({ default: BoardScreen }),
+    () => ({ default: () => <BoardOpening failed /> }),
+  ),
+);
+const TeamsScreen = lazy(() =>
+  import('./teams/teams-screen').then(
+    ({ TeamsScreen }) => ({ default: TeamsScreen }),
+    () => ({ default: ChapterDownloadFailed }),
+  ),
+);
+const TeamScreen = lazy(() =>
+  import('./teams/team-screen').then(
+    ({ TeamScreen }) => ({ default: TeamScreen }),
+    () => ({ default: ChapterDownloadFailed }),
+  ),
+);
+const TaskDetail = lazy(async () => ({
+  default: (await import('./tasks/task-screen')).TaskScreen,
+}));
+function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
+  return (
+    <Suspense fallback={<LoadingCard />}>
+      <TaskDetail {...props} />
+    </Suspense>
+  );
+}
+const SettingsScreen = lazy(async () => ({
+  default: (await import('./settings/settings-screen')).SettingsScreen,
+}));
+const PlanningPage = lazy(() => import('./events/planning-page'));
+function LoadingCard() {
+  return (
+    <Card aria-busy="true">
+      <p role="status">{text.load.waiting}</p>
+    </Card>
+  );
+}
+
+const ProposalPage = lazy(() => import('./events/proposal-page'));
+function ProposalScreen(props: ComponentProps<typeof ProposalPage>) {
+  return (
+    <Suspense fallback={<ProposalWaiting mode={props.mode} />}>
+      <ProposalPage {...props} />
+    </Suspense>
+  );
+}
 
 const Playbooks = lazy(async () => ({
   default: (await import('./playbooks/playbook-screens')).PlaybookScreen,
@@ -125,6 +170,7 @@ const place = createRoute({ getParentRoute: () => chapter, path: '$place', compo
 const person = createRoute({
   getParentRoute: () => chapter,
   path: 'people/$id',
+  loader: () => import('./profile/profile-screens'),
   component: Person,
 });
 
@@ -138,40 +184,74 @@ function Chapter(): ReactNode {
 function Place(): ReactNode {
   const { place: name } = getRouteApi('/$chapter/$place').useParams();
   if (!isPlace(name)) return <NoPageHere />;
+  if (name === 'events') return <EventsScreen />;
   if (name === 'playbooks') return <PlaybookScreen />;
-  if (name === 'board') return <BoardScreen />;
+  if (name === 'board')
+    return (
+      <Suspense fallback={<BoardOpening />}>
+        <BoardScreen />
+      </Suspense>
+    );
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
 }
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
   return (
-    <NotificationDestination>
+    <NotificationDestination kind="task" id={id}>
       <TaskScreen key={id} id={id} />
     </NotificationDestination>
   );
 }
 function StopEmail(): ReactNode {
+  const { Unsubscribe } = getRouteApi('/settings/unsubscribe').useLoaderData();
   const token = useLocation({ select: ({ hash }) => hash });
   return <Unsubscribe key={token} token={token} />;
 }
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
+  const { member } = useMe();
   return (
-    <NotificationDestination>
-      <PublicationScreen key={id} id={id} />
-    </NotificationDestination>
+    <ReadingDestination key={member.id + ':' + id} kind="publication" id={id}>
+      {(layout) => <PublicationScreen id={id} layout={layout} />}
+    </ReadingDestination>
+  );
+}
+function ReadingDestination({
+  kind,
+  id,
+  children,
+}: {
+  kind: 'member' | 'publication';
+  id: string;
+  children: (layout: ReturnType<typeof useReadingLayout>) => ReactNode;
+}) {
+  const layout = useReadingLayout();
+  return (
+    <ReadingLayout value={layout}>
+      <NotificationDestination kind={kind} id={id}>
+        {children(layout)}
+      </NotificationDestination>
+    </ReadingLayout>
   );
 }
 function Team(): ReactNode {
-  const { team: id } = getRouteApi('/$chapter/teams/$team').useParams();
-  return <TeamScreen key={id} id={id} />;
+  const route = getRouteApi('/$chapter/teams/$team');
+  const { team: id } = route.useParams();
+  return (
+    <Suspense fallback={<TeamsWaiting detail />}>
+      <TeamScreen key={id} id={id} />
+    </Suspense>
+  );
 }
 function Person(): ReactNode {
-  const { id } = getRouteApi('/$chapter/people/$id').useParams();
+  const route = getRouteApi('/$chapter/people/$id');
+  const { id } = route.useParams();
+  const { PersonScreen } = route.useLoaderData();
+  const { member } = useMe();
   return (
-    <NotificationDestination>
-      <PersonScreen key={id} id={id} />
-    </NotificationDestination>
+    <ReadingDestination key={member.id + ':' + id} kind="member" id={id}>
+      {(layout) => <PersonScreen id={id} layout={layout} />}
+    </ReadingDestination>
   );
 }
 
@@ -186,6 +266,7 @@ const consent = createRoute({
 const unsubscribe = createRoute({
   getParentRoute: () => root,
   path: 'settings/unsubscribe',
+  loader: () => import('./notifications/mail-preferences'),
   component: StopEmail,
 });
 const signIn = createRoute({
@@ -222,7 +303,11 @@ const chapterHome = createRoute({
 const notificationList = createRoute({
   getParentRoute: () => chapter,
   path: 'notifications',
-  component: NotificationsScreen,
+  loader: () => import('./notifications/inbox-screen'),
+  component: () => {
+    const { NotificationsScreen } = getRouteApi('/$chapter/notifications').useLoaderData();
+    return <NotificationsScreen />;
+  },
 });
 const notification = createRoute({
   getParentRoute: () => chapter,
@@ -240,29 +325,64 @@ const notification = createRoute({
 const profile = createRoute({
   getParentRoute: () => chapter,
   path: 'profile',
-  component: ProfileScreen,
+  loader: () => import('./profile/profile-screens'),
+  component: () => {
+    const { ProfileScreen } = getRouteApi('/$chapter/profile').useLoaderData();
+    return <ProfileScreen />;
+  },
 });
 const invitations = createRoute({
   getParentRoute: () => chapter,
   path: 'invitations',
-  component: InvitationsScreen,
+  loader: () => import('./invitations/invitations-screen'),
+  component: () => {
+    const { InvitationsScreen } = getRouteApi('/$chapter/invitations').useLoaderData();
+    return <InvitationsScreen />;
+  },
 });
 const onboarding = createRoute({
   getParentRoute: () => chapter,
   path: 'onboarding',
-  component: OnboardingScreen,
+  loader: () => import('./onboarding-screen'),
+  component: () => {
+    const { OnboardingScreen } = getRouteApi('/$chapter/onboarding').useLoaderData();
+    return <OnboardingScreen />;
+  },
 });
 const settings = createRoute({
   getParentRoute: () => chapter,
   path: 'settings',
-  component: SettingsScreen,
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <SettingsScreen />
+    </Suspense>
+  ),
 });
 const teams = createRoute({
   getParentRoute: () => chapter,
   path: 'teams',
-  component: TeamsScreen,
+  component: () => (
+    <Suspense fallback={<TeamsWaiting />}>
+      <TeamsScreen />
+    </Suspense>
+  ),
 });
-const team = createRoute({ getParentRoute: () => chapter, path: 'teams/$team', component: Team });
+function ChapterDownloadFailed() {
+  return (
+    <Card>
+      <CouldNotLoadNotice
+        retry={() => {
+          location.reload();
+        }}
+      />
+    </Card>
+  );
+}
+const team = createRoute({
+  getParentRoute: () => chapter,
+  path: 'teams/$team',
+  component: Team,
+});
 // A new task has an address of its own, which the router tries before a task's id.
 const newTask = createRoute({
   getParentRoute: () => chapter,
@@ -276,7 +396,7 @@ const playbook = createRoute({
   component: () => {
     const { id } = getRouteApi('/$chapter/playbooks/$id').useParams();
     return (
-      <NotificationDestination>
+      <NotificationDestination kind="playbook" id={id}>
         <PlaybookScreen key={id} id={id} />
       </NotificationDestination>
     );
@@ -303,6 +423,79 @@ const guideHistory = createRoute({
     return <PlaybookScreen key={id} id={id} mode="history" />;
   },
 });
+const reviews = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/review/{-$id}',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/review/{-$id}').useParams();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <PlanningPage desk="proposal-reviews" id={id} />
+      </Suspense>
+    );
+  },
+});
+const drafts = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/drafts/{-$id}',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/drafts/{-$id}').useParams();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <PlanningPage desk="event-drafts" id={id} />
+      </Suspense>
+    );
+  },
+});
+const myProposals = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/proposals',
+  component: () => <ProposalScreen mode="list" />,
+});
+const newProposal = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/proposals/new',
+  component: () => <ProposalScreen mode="form" />,
+});
+const proposalDetail = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/proposals/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/proposals/$id').useParams();
+    return <ProposalScreen key={id} mode="detail" id={id} />;
+  },
+});
+const event = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/$id').useParams();
+    return (
+      <NotificationDestination kind="scheduled-event" id={id}>
+        <EventScreen key={id} id={id} />
+      </NotificationDestination>
+    );
+  },
+});
+const crew = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/$id/crew',
+  beforeLoad: () => {
+    // Only public code loads alongside the chapter check. The lazy screen handles import
+    // failures on render, and starts the member-bound crew read once mounted.
+    void loadCrewScreen().catch(() => undefined);
+  },
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/$id/crew').useParams();
+    return (
+      <NotificationDestination kind="wrap-up" id={id}>
+        <Suspense fallback={<CrewOpening />}>
+          <CrewScreen key={id} id={id} />
+        </Suspense>
+      </NotificationDestination>
+    );
+  },
+});
 const publication = createRoute({
   getParentRoute: () => chapter,
   path: 'publications/$id',
@@ -311,7 +504,11 @@ const publication = createRoute({
 const peopleOfChapter = createRoute({
   getParentRoute: () => chapter,
   path: 'people',
-  component: PeopleScreen,
+  loader: () => import('./people/people-screen'),
+  component: () => {
+    const { PeopleScreen } = getRouteApi('/$chapter/people').useLoaderData();
+    return <PeopleScreen />;
+  },
 });
 const routes = root.addChildren([
   start,
@@ -332,6 +529,13 @@ const routes = root.addChildren([
     team,
     newTask,
     task,
+    event,
+    crew,
+    myProposals,
+    reviews,
+    drafts,
+    newProposal,
+    proposalDetail,
     publication,
     playbook,
     newGuide,
@@ -354,6 +558,10 @@ declare module '@tanstack/react-router' {
     pressed?: true | 'ifUnclaimed';
     notification?: string;
     notificationMember?: string;
+    /** Router key of the original notice before the bell replaced it with the record. */
+    notificationEntry?: string;
+    /** The destination returned by the first successful inbox acknowledgement. */
+    notificationTarget?: NotificationTarget;
     more?: string | true;
   }
 }

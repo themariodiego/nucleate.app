@@ -2,7 +2,12 @@
   "name": "@nucleate/shared",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./settings-history": "./src/settings-history.ts",
+    "./crew": "./src/crew.ts",
+    "./event-planning": "./src/event-planning.ts"
+  },
   "dependencies": {
     "zod": "4.6.7"
   }

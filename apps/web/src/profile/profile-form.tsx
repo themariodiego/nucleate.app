@@ -20,6 +20,8 @@ import {
   type SubmitEvent,
 } from 'react';
 import { api, photoAt, wasAnswered } from '../api';
+import { denyRecipient } from '../notifications/recipient-check';
+import { useVerifiedTickets } from '../ui/verified-panel';
 import { KeepMe } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -55,34 +57,50 @@ function PhotoField({
   const photoButton = useRef<HTMLButtonElement>(null);
   const note = useId();
   const showToast = useToast();
+  const getTicket = useVerifiedTickets();
+  const picker = useRef<ReturnType<typeof getTicket>>(undefined);
 
   // What the server keeps is told to the chapter's shell, which shows it in the rail and the sheet.
   const keep = useContext(KeepMe);
   const change = (next: string | undefined, send: () => Promise<string | null>) => {
+    const ticket = getTicket();
+    if (!ticket) return;
     const before = shown;
     setShown(next);
     setBusy(true);
     send()
-      .then((photo) => {
-        keep({ photo });
-      })
+      .then((photo) =>
+        ticket.resume(() => {
+          keep({ photo });
+        }),
+      )
       .catch(async (error: unknown) => {
         if (wasAnswered(error)) {
           setShown(before);
+          if (ticket.current() && denyRecipient(chapter.slug, member.id, error)) return;
+          if (!ticket.current()) return;
           showToast({ message: words.photoNotSaved });
           return;
         }
-        const kept = await api.me(chapter.slug).catch(() => undefined);
+        const kept = await api.me(chapter.slug, member.id).catch((error: unknown) => {
+          if (ticket.current()) denyRecipient(chapter.slug, member.id, error);
+          return undefined;
+        });
         setShown(kept ? photoAt(chapter.slug, kept.member.photo) : before);
-        if (kept) keep({ photo: kept.member.photo });
-        showToast({ message: kept ? words.photoAsKept : words.photoUnknown });
+        await ticket.resume(() => {
+          if (kept) keep({ photo: kept.member.photo });
+          showToast({ message: kept ? words.photoAsKept : words.photoUnknown });
+        });
       })
       .finally(() => {
         setBusy(false);
       });
   };
   const choose = async (file: File | undefined) => {
-    if (!file) return;
+    // A native file chooser can take focus while the file is selected and resized.
+    const ticket = picker.current ?? getTicket();
+    picker.current = undefined;
+    if (!file || !ticket) return;
     const jpeg = await smallPhoto(file);
     if (typeof jpeg === 'string') {
       const megabytes = photoLimits.mostChosen / 1_000_000;
@@ -90,7 +108,10 @@ function PhotoField({
       return;
     }
     setProblem(undefined);
-    change(await asDataUrl(jpeg), () => api.sendPhoto(chapter.slug, jpeg));
+    const preview = await asDataUrl(jpeg);
+    await ticket.resume(() => {
+      change(preview, () => api.sendPhoto(chapter.slug, jpeg, member.id));
+    });
   };
 
   return (
@@ -108,7 +129,10 @@ function PhotoField({
             dense
             loading={busy}
             aria-describedby={note}
-            onClick={() => input.current?.click()}
+            onClick={() => {
+              picker.current = getTicket();
+              input.current?.click();
+            }}
           >
             {shown ? words.changePhoto : words.addPhoto}
           </Button>
@@ -119,7 +143,7 @@ function PhotoField({
               onClick={() => {
                 // The button goes as it is pressed: the keyboard goes to the one that adds a photo.
                 photoButton.current?.focus();
-                change(undefined, () => api.removePhoto(chapter.slug).then(() => null));
+                change(undefined, () => api.removePhoto(chapter.slug, member.id).then(() => null));
               }}
             >
               {words.removePhoto}
@@ -203,6 +227,7 @@ export function ProfileForm({
     wants: useRef<HTMLInputElement>(null),
   };
   const showToast = useToast();
+  const getTicket = useVerifiedTickets();
   // On the first sign-in the name is what is asked: the keyboard starts there, and the step stays
   // at its top, with its title and who the person is signed in as.
   useEffect(() => {
@@ -235,7 +260,8 @@ export function ProfileForm({
   });
   const save = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (underWay.current) return;
+    const ticket = getTicket();
+    if (!ticket || underWay.current) return;
     const asked = profileSchema.safeParse({
       ...said,
       skills: skillsFrom(said.skills),
@@ -258,17 +284,19 @@ export function ProfileForm({
     underWay.current = true;
     setSaving(true);
     api
-      .saveProfile(chapter.slug, asked.data)
+      .saveProfile(chapter.slug, asked.data, member.id)
       .then(
-        (saved) => {
-          if (!first) showToast({ message: words.saved });
-          // The fields say what was kept from here on: a name trimmed, each skill once.
-          setSaid(asTyped(saved));
-          setKeptName(saved.name);
-          onSaved(saved);
-        },
+        (saved) =>
+          ticket.resume(() => {
+            if (!first) showToast({ message: words.saved });
+            // The fields say what was kept from here on: a name trimmed, each skill once.
+            setSaid(asTyped(saved));
+            setKeptName(saved.name);
+            onSaved(saved);
+          }),
         (error: unknown) => {
-          showToast({ message: wasAnswered(error) ? words.notSaved : words.noAnswer });
+          if (ticket.current() && !denyRecipient(chapter.slug, member.id, error))
+            showToast({ message: wasAnswered(error) ? words.notSaved : words.noAnswer });
         },
       )
       .finally(() => {

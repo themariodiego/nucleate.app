@@ -31,7 +31,7 @@ import {
   users,
 } from '../directory/schema';
 import { servedIn } from '../environment';
-import { demoPublications, demoChapters } from './demo-data';
+import { demoPublications, demoSchedule, demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
 import { readInbox } from './inbox';
 
@@ -110,14 +110,16 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       createdAt: new Date(now.getTime() - 7 * 86_400_000),
     }));
     const store = storeWithoutMembership(env, chapter.id);
+    const news = demoPublications(chapter.slug, now);
     const loaded = await store.loadDemo(
       rows,
       now,
       chapter.teams,
       chapter.task,
-      demoPublications(chapter.slug, now),
+      news,
       chapter.finished,
       { ...chapter.playbook, createdAt: now },
+      demoSchedule(chapter.slug, now, news),
     );
     if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }
@@ -161,6 +163,27 @@ const withSeedToken = holderOf('SEED_TOKEN');
  */
 const ofAChapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
+  .post('/crew-workshop', async (c) => {
+    const made = await chapterStore(c.env, c.var.chapter).crewWorkshop(c.var.userId, clock.now());
+    return c.body(null, made ? 201 : 403);
+  })
+  .post('/sample-publications', async (c) => {
+    const created = await chapterStore(c.env, c.var.chapter).samplePublications(c.var.userId);
+    return c.body(null, created ? 201 : 403);
+  })
+  .post('/sample-event', async (c) => {
+    const phase = c.req.query('phase');
+    if (
+      phase !== undefined &&
+      phase !== 'day' &&
+      phase !== 'closing' &&
+      phase !== 'ended' &&
+      phase !== 'later'
+    )
+      return c.body(null, 400);
+    const created = await chapterStore(c.env, c.var.chapter).sampleEvent(c.var.userId, phase);
+    return c.body(null, created ? 201 : 403);
+  })
   .post('/days-pass', async (c) => {
     const asked = daysPassSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);

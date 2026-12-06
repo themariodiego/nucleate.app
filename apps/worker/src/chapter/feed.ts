@@ -2,7 +2,7 @@ import type { FeedPage, FeedItem, Publication } from '@nucleate/shared';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { shownMember, shownMembers } from './members';
-import { publications } from './schema';
+import { events, publications } from './schema';
 
 const pageSize = 8;
 
@@ -30,6 +30,9 @@ export const feedSources = sql`(
       UNION ALL
       SELECT 'publication-' || id, kind, member_id, published_at, id, title, 0
       FROM publications WHERE published_at IS NOT NULL
+      UNION ALL
+      SELECT 'wrap-' || e.id, 'wrap-up', e.owner_id, w.published_at, e.id, e.title, 0
+      FROM event_wraps w JOIN events e ON e.id = w.event_id
     )`;
 
 export function feedFor(tx: Transaction, member: string, before?: string): FeedPage {
@@ -72,7 +75,11 @@ export function feedFor(tx: Transaction, member: string, before?: string): FeedP
 }
 
 /** Both the list and direct addresses show only explicitly shared or published records. */
-export function publicationFor(tx: Transaction, id: string): Publication | undefined {
+export function publicationFor(
+  tx: Transaction,
+  id: string,
+  viewerId: string,
+): Publication | undefined {
   const row = tx
     .select()
     .from(publications)
@@ -83,10 +90,17 @@ export function publicationFor(tx: Transaction, id: string): Publication | undef
   if (!by) return undefined;
   return {
     id,
+    viewerId,
     title: row.title,
     body: row.body,
     kind: row.kind,
     at: row.publishedAt.toISOString(),
+    ...(row.kind === 'event' &&
+      tx
+        .select({ id: events.id })
+        .from(events)
+        .where(and(eq(events.id, id), isNotNull(events.publishedAt)))
+        .get() && { scheduled: true as const }),
     by,
   };
 }

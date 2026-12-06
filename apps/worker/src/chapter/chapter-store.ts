@@ -3,13 +3,14 @@ import {
   isOnBoard,
   leavesNoLead,
   liveEvents,
+  membershipEndedReason,
   offBoardStates,
   type Accent,
   type Activity,
   type memberStatuses,
   type ChapterContents,
-  type ChapterSettings,
   type ChecklistChange,
+  type CrewChange,
   type Feed,
   type FeedPage,
   type Publication,
@@ -17,6 +18,7 @@ import {
   type GuideChange,
   type InviteRefused,
   type MemberChange,
+  type NewProposal,
   type NewTask,
   type NewTemplate,
   type Submit,
@@ -56,6 +58,7 @@ import {
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
+import { currentEventReminder, expireEventReminders, remindAboutEvents } from './event-reminders';
 import { needsDigestSchedule, scheduleDigests } from './digest';
 import { connectionDates } from '../connector/records';
 import {
@@ -93,6 +96,16 @@ import {
   playbooks,
   playbookSuggestions,
   publications,
+  eventReminders,
+  proposals,
+  proposalComments,
+  events,
+  eventRoles,
+  eventAttendance,
+  eventWraps,
+  eventBudgetLines,
+  eventTasks,
+  signups,
   settings,
   submissions,
   taskEvents,
@@ -113,6 +126,19 @@ import {
   unreadFeedbackCount,
   type FeedbackAction,
 } from './feedback';
+import { eventCrew, releaseFutureRoles } from './crew';
+import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
+import type { CreateDraft, Decision, EditDraft } from '@nucleate/shared';
+import {
+  planningList,
+  reviewFor,
+  draftFor,
+  decide,
+  createDraft,
+  editDraft,
+  type Desk,
+} from './event-planning';
+import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -175,13 +201,23 @@ function empty(tx: Transaction): void {
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
+    eventAttendance,
+    eventWraps,
+    xpLedger,
+    eventRoles,
+    eventBudgetLines,
+    eventTasks,
+    eventReminders,
+    proposalComments,
+    proposals,
+    signups,
+    events,
     publications,
     mailQueue,
     mailOff,
     mailPreferenceRevisions,
     digestSchedule,
     notifications,
-    xpLedger,
     submissions,
     taskEvents,
     comments,
@@ -193,9 +229,18 @@ function empty(tx: Transaction): void {
   }
 }
 
+function earliest(...times: (Date | undefined)[]) {
+  return times.reduce<Date | undefined>(
+    (first, at) => (at && (!first || at < first) ? at : first),
+    undefined,
+  );
+}
+
 /** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
 export class ChapterStore extends DurableObject<Env> {
   readonly #db;
+  // Undefined until a committed pass, null when no event reminder or expiry is scheduled.
+  #eventWake: Date | null | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -207,14 +252,17 @@ export class ChapterStore extends DurableObject<Env> {
       const alarm = await ctx.storage.getAlarm();
       const now = clock.now();
       if (alarm !== null) {
-        if (!this.#db.transaction(needsDigestSchedule)) return;
         // A chapter upgraded from task nudges can already have an alarm but no weekly schedules.
         // Preserve an earlier outstanding wake, including a retry of a delivery already queued.
-        const digest = this.#db.transaction((tx) => scheduleDigests(tx, now));
-        const wake = this.#nextWake(digest, now);
+        const { digest, event } = this.#withNotices(now, (tx) => ({
+          digest: needsDigestSchedule(tx) ? scheduleDigests(tx, now) : undefined,
+          event: remindAboutEvents(tx, now),
+        }));
+        this.#eventWake = event ?? null;
+        const wake = this.#nextWake(earliest(digest, event), now);
         if (wake && wake.getTime() < alarm) await ctx.storage.setAlarm(wake);
       } else if (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get()) {
-        await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+        await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
       }
     });
   }
@@ -282,24 +330,41 @@ export class ChapterStore extends DurableObject<Env> {
       const invited = tx.delete(invitations).where(named).returning().get();
       if (!invited) return false;
       if (before) {
-        const back = { status: 'active' as const, role: invited.role, email, updatedAt: now };
+        const back = {
+          status: 'active' as const,
+          role: invited.role,
+          email,
+          updatedAt: now,
+          redemptionRef: invited.id,
+        };
         tx.update(members).set(back).where(eq(members.id, before.id)).run();
         return true;
       }
-      const member = { id: crypto.randomUUID(), userId, name: '', email, role: invited.role };
+      const member = {
+        id: crypto.randomUUID(),
+        redemptionRef: invited.id,
+        userId,
+        name: '',
+        email,
+        role: invited.role,
+      };
       tx.insert(members)
         .values({ ...member, createdAt: now })
         .run();
       return true;
     });
-    if (joined) await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+    if (joined) await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     return joined;
   }
 
   /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
-  #may(tx: Transaction, userId: string, action: RoleAction): boolean {
+  #may(tx: Transaction, userId: string, action: RoleAction, expected?: string): boolean {
     const member = this.#actor(tx, userId);
-    return member !== undefined && can(member, action);
+    return (
+      member !== undefined &&
+      (expected === undefined || member.id === expected) &&
+      can(member, action)
+    );
   }
 
   /** This user as a member here, who asks for something: the one reading of who asks. */
@@ -319,9 +384,10 @@ export class ChapterStore extends DurableObject<Env> {
     people: { email: string; role: Role; userId: string | undefined }[],
     now: Date,
     barred: InviteRefused['refused'] = [],
+    expected?: string,
   ): { invited: (typeof invitations.$inferSelect)[] } | InviteRefused | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
       const [here, waiting] = [
         tx.select().from(members).where(ne(members.status, 'removed')).all(),
         tx.select().from(invitations).all(),
@@ -349,9 +415,12 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Who is invited and has not joined, newest first, for a member who may invite. Nothing for anybody else. */
-  invitationsFor(actor: string): (typeof invitations.$inferSelect)[] | undefined {
+  invitationsFor(actor: string, expected?: string) {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead) return;
+      if (expected !== undefined && expected !== lead.id) return 'member-changed' as const;
+      if (!can(lead, 'invite')) return;
       const newestFirst = [desc(invitations.createdAt), invitations.email];
       return tx
         .select()
@@ -366,9 +435,9 @@ export class ChapterStore extends DurableObject<Env> {
    * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
    * its name.
    */
-  cancelInvitations(actor: string, ids: string[]): string[] | undefined {
+  cancelInvitations(actor: string, ids: string[], expected?: string): string[] | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
       const named = (id: string) => eq(invitations.id, id);
       return ids.filter((id) => tx.delete(invitations).where(named(id)).returning().get());
     });
@@ -391,6 +460,13 @@ export class ChapterStore extends DurableObject<Env> {
     news: (typeof publications.$inferInsert)[] = [],
     finished?: FinishedDemoTask,
     demoPlaybook?: typeof playbooks.$inferInsert,
+    schedule?: {
+      events: (typeof events.$inferInsert)[];
+      signups: (typeof signups.$inferInsert)[];
+      roles?: (typeof eventRoles.$inferInsert)[];
+      proposal?: typeof proposals.$inferInsert;
+      comment?: typeof proposalComments.$inferInsert;
+    },
   ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -405,10 +481,18 @@ export class ChapterStore extends DurableObject<Env> {
       if (!itsMark) return false;
       empty(tx);
       writeStartingContent(tx, startingRows(now, demoId));
-      if (people.length > 0) tx.insert(members).values(people).run();
+      if (people.length > 0)
+        tx.insert(members)
+          .values(people.map((person) => ({ ...person, redemptionRef: crypto.randomUUID() })))
+          .run();
       for (const person of people) if (person.name) stepDone(tx, person.id, 'profile', now);
       writeDemoTeams(tx, demoTeams, now);
       if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
+      if (schedule?.proposal) tx.insert(proposals).values(schedule.proposal).run();
+      if (schedule?.comment) tx.insert(proposalComments).values(schedule.comment).run();
+      if (schedule?.events.length) tx.insert(events).values(schedule.events).run();
+      if (schedule?.roles?.length) tx.insert(eventRoles).values(schedule.roles).run();
+      if (schedule?.signups.length) tx.insert(signups).values(schedule.signups).run();
       if (news.length) tx.insert(publications).values(news).run();
       if (finished) {
         writeFinishedDemoTask(tx, finished, now);
@@ -418,7 +502,7 @@ export class ChapterStore extends DurableObject<Env> {
       return true;
     });
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
-    if (loaded) await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+    if (loaded) await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     return loaded;
   }
 
@@ -455,10 +539,35 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** A member's own profile here, with their photo's name and never the photo itself. */
   profileOf(userId: string): OwnProfile | undefined {
-    const { id, name, role, status, email, line, work, skills, wants, timeZone, showEmail } =
-      members;
+    const {
+      id,
+      name,
+      role,
+      status,
+      email,
+      line,
+      work,
+      skills,
+      wants,
+      timeZone,
+      showEmail,
+      redemptionRef,
+    } = members;
     const found = this.#db
-      .select({ id, name, role, status, email, line, work, skills, wants, timeZone, showEmail })
+      .select({
+        id,
+        name,
+        role,
+        status,
+        email,
+        line,
+        work,
+        skills,
+        wants,
+        timeZone,
+        showEmail,
+        redemptionRef,
+      })
       .from(members)
       .where(activeMember(userId))
       .get();
@@ -467,7 +576,13 @@ export class ChapterStore extends DurableObject<Env> {
       .select({ id: photos.id })
       .from(photos)
       .where(eq(photos.memberId, found.id));
-    return { ...found, email: found.email ?? '', photo: photo.get()?.id ?? null };
+    const { redemptionRef: reference, ...profile } = found;
+    return {
+      ...profile,
+      email: profile.email ?? '',
+      photo: photo.get()?.id ?? null,
+      ...(!profile.name && reference ? { registrationReference: reference } : {}),
+    };
   }
 
   /** A member's own profile here (`profileOf`), with the accent their chapter's screens are drawn in. */
@@ -477,22 +592,33 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
-  async saveProfile(userId: string, profile: Profile, now: Date): Promise<OwnProfile | undefined> {
-    await this.#write(userId, now, (tx, actor) => {
-      tx.update(members)
-        .set({ ...profile, updatedAt: now })
-        .where(eq(members.id, actor.id))
-        .run();
-      stepDone(tx, actor.id, 'profile', now);
-    });
-    return this.profileOf(userId);
+  async saveProfile(userId: string, profile: Profile, now: Date, expected?: string) {
+    const changed = await this.#write(
+      userId,
+      now,
+      (tx, actor) => {
+        if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
+        tx.update(members)
+          .set({ ...profile, updatedAt: now })
+          .where(eq(members.id, actor.id))
+          .run();
+        stepDone(tx, actor.id, 'profile', now);
+        return actor.id;
+      },
+      true,
+    );
+    if (changed === undefined) return;
+    if (changed === 'member-changed') return 'member-changed' as const;
+    const saved = this.profileOf(userId);
+    return saved?.id === changed ? saved : undefined;
   }
 
   /** Keeps a member's photo, in place of the one before, and answers the new photo's name. */
-  keepPhoto(userId: string, jpeg: ArrayBuffer, now: Date): string | undefined {
+  keepPhoto(userId: string, jpeg: ArrayBuffer, now: Date, expected?: string): string | undefined {
     return this.#db.transaction((tx) => {
       const member = tx.select().from(members).where(activeMember(userId)).get();
       if (!member) return undefined;
+      if (expected !== undefined && expected !== member.id) return 'member-changed';
       const photo = { memberId: member.id, id: crypto.randomUUID(), jpeg, createdAt: now };
       tx.delete(photos).where(eq(photos.memberId, member.id)).run();
       tx.insert(photos).values(photo).run();
@@ -501,18 +627,24 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Takes a member's photo away. Whether they are a member here. */
-  removePhoto(userId: string): boolean {
+  removePhoto(userId: string, expected?: string): boolean | 'member-changed' {
     return this.#db.transaction((tx) => {
       const member = tx.select().from(members).where(activeMember(userId)).get();
+      if (member && expected !== undefined && expected !== member.id) return 'member-changed';
       if (member) tx.delete(photos).where(eq(photos.memberId, member.id)).run();
       return member !== undefined;
     });
   }
 
   /** Members as the other members see them (`seen`), with a photo's name and never the photo. */
-  #seen(where: ReturnType<typeof and>, toLead: boolean): Person[] {
-    const named = and(ne(members.name, ''), where);
-    const rows = this.#db
+  #seen(
+    where: ReturnType<typeof and>,
+    toLead: boolean,
+    includeUnnamed = false,
+    db: Pick<Transaction, 'select'> = this.#db,
+  ): Person[] {
+    const named = includeUnnamed ? where : and(ne(members.name, ''), where);
+    const rows = db
       .select(seenColumns)
       .from(members)
       .leftJoin(photos, eq(photos.memberId, members.id))
@@ -527,18 +659,16 @@ export class ChapterStore extends DurableObject<Env> {
    * has not said their name yet: there is nothing of them to see. A removed member is still found
    * by their id, by name and nothing else, for what they did here.
    */
-  personFor(actor: string, memberId: string): Person | undefined {
-    const asking = this.#asking(actor);
-    if (!asking) return undefined;
-    // To a member who is no lead, a paused member is nobody (answer A22).
-    const shown = asking.lead ? undefined : ne(members.status, 'paused');
-    return this.#seen(and(eq(members.id, memberId), shown), asking.lead)[0];
-  }
-
-  /** Who asks to see the chapter's people, and whether they are told where memberships stand. */
-  #asking(actor: string) {
-    const member = this.#db.select().from(members).where(activeMember(actor)).get();
-    return member && { lead: can(member, 'manage-members') };
+  personFor(userId: string, memberId: string, expected?: string): Person | null | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return null;
+      const lead = can(actor, 'manage-members');
+      // To a member who is no lead, a paused member is nobody (answer A22).
+      const shown = lead ? undefined : ne(members.status, 'paused');
+      return this.#seen(and(eq(members.id, memberId), shown), lead, false, tx)[0];
+    });
   }
 
   /**
@@ -546,12 +676,39 @@ export class ChapterStore extends DurableObject<Env> {
    * who has said their name and can open the chapter, and, for a lead, who is paused as well.
    * Nothing for anybody else.
    */
-  peopleFor(actor: string): Person[] | undefined {
-    const asking = this.#asking(actor);
-    if (!asking) return undefined;
-    const here = asking.lead ? ne(members.status, 'removed') : isActive;
-    const people = this.#seen(here, asking.lead);
-    return people.sort((one, other) => one.name.localeCompare(other.name, 'en'));
+  peopleFor(userId: string, expected?: string): Person[] | null | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expected !== undefined && actor.id !== expected) return null;
+      const lead = can(actor, 'manage-members');
+      const here = lead ? ne(members.status, 'removed') : isActive;
+      return this.#seen(here, lead, false, tx).sort((one, other) =>
+        one.name.localeCompare(other.name, 'en'),
+      );
+    });
+  }
+
+  awaitingName(userId: string, expected: string) {
+    return this.#db.transaction((tx) => {
+      const lead = this.#actor(tx, userId);
+      if (!lead) return;
+      if (lead.id !== expected) return 'identity' as const;
+      if (!lead.name || !can(lead, 'manage-members')) return;
+      const waiting = tx
+        .select({ id: members.id, reference: members.redemptionRef })
+        .from(members)
+        .where(and(eq(members.name, ''), ne(members.status, 'removed')))
+        .orderBy(members.createdAt, members.id)
+        .all();
+      return {
+        memberId: lead.id,
+        members: waiting.map(({ id, reference }) => {
+          if (!reference) throw new Error('An unfinished membership needs a redemption reference.');
+          return { id, reference };
+        }),
+      };
+    });
   }
 
   /**
@@ -570,23 +727,71 @@ export class ChapterStore extends DurableObject<Env> {
     memberId: string,
     change: MemberChange,
     now: Date,
-  ): Promise<{ userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined> {
-    type Answer = { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined;
+    pending?: { expectedMember: string; reference: string },
+    expected?: string,
+  ): Promise<
+    { userId: string; person: Person } | { refused: 'gone' | 'lastLead' | 'identity' } | undefined
+  > {
+    type Answer =
+      | { userId: string; person: Person; placesChanged: boolean }
+      | { refused: 'gone' | 'lastLead' | 'identity' }
+      | undefined;
     const answer = this.#db.transaction((tx): Answer => {
-      if (!this.#may(tx, actor, 'manage-members')) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (lead && expected !== undefined && lead.id !== expected) return { refused: 'identity' };
+      if (!lead?.name || !can(lead, 'manage-members')) return;
+      if (pending && pending.expectedMember !== lead.id) return { refused: 'identity' };
+      let placesChanged = false;
       const everybody = tx.select().from(members).all();
-      // Somebody who has not said their name is shown to nobody, and changed by nobody either.
-      const member = everybody.find(({ id, name }) => id === memberId && name !== '');
+      // Recheck the name inside the removal transaction: a person may have completed setup since the list opened.
+      const member = everybody.find((row) => row.id === memberId);
+      const removeBeforeName = pending !== undefined;
+      if (
+        !member ||
+        (removeBeforeName
+          ? member.name ||
+            member.redemptionRef !== pending.reference ||
+            !('status' in change && change.status === 'removed')
+          : !member.name)
+      )
+        return { refused: 'gone' };
       const again =
-        member?.status === 'removed' && 'status' in change && change.status === 'removed';
-      if (!member || (member.status === 'removed' && !again)) return { refused: 'gone' };
-      if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
+        member.status === 'removed' && 'status' in change && change.status === 'removed';
+      if (member.status === 'removed' && !again) return { refused: 'gone' };
+      if (
+        leavesNoLead(
+          everybody.filter((row) => row.name),
+          member,
+          change,
+        )
+      )
+        return { refused: 'lastLead' };
+      // A repeat may still need to settle the directory, but must keep the first audit and time.
+      if (pending && again) {
+        const [person] = this.#seen(eq(members.id, memberId), true, true);
+        if (!person) throw new Error('The removed membership is missing.');
+        return { userId: member.userId, person, placesChanged: false };
+      }
+      if (pending) {
+        tx.insert(auditLog)
+          .values({
+            id: crypto.randomUUID(),
+            kind: 'membership-removed',
+            memberId: lead.id,
+            detail: { targetId: memberId, reference: pending.reference },
+            createdAt: now,
+          })
+          .run();
+      }
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
+        placesChanged = leaveFutureEvents(tx, memberId, now);
+        releaseFutureRoles(tx, memberId, now);
         tx.delete(mailQueue).where(eq(mailQueue.memberId, memberId)).run();
         tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
       }
       if ('status' in change && change.status === 'removed') {
+        tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         for (const table of [photos, teamMembers, joinRequests]) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
@@ -596,24 +801,27 @@ export class ChapterStore extends DurableObject<Env> {
           .where(eq(teams.coordinatorId, memberId))
           .run();
       }
-      const [person] = this.#seen(eq(members.id, memberId), true);
+      // The private removal receipt can include the unnamed row after its contact details were erased.
+      const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
       if (!person) throw new Error('A member who was just changed is not there.');
-      return { userId: member.userId, person };
+      return { userId: member.userId, person, placesChanged };
     });
     if (answer && 'person' in answer && 'status' in change) {
-      await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+      await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     }
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
       this.#closeTabsOf(memberId);
+      if (answer.placesChanged) this.broadcast(liveEvents.events);
     }
-    return answer;
+    return answer && 'person' in answer ? { userId: answer.userId, person: answer.person } : answer;
   }
 
   /** The chapter's teams, for one of its members (`teams.ts`), and nothing for anybody else. */
-  teamsFor(userId: string): Teams | undefined {
+  teamsFor(userId: string, expected?: string): Teams | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && teamsFor(tx, actor);
     });
   }
@@ -622,9 +830,10 @@ export class ChapterStore extends DurableObject<Env> {
    * A change to the chapter's teams, in one transaction, for a member who may (`teams.ts`): nothing
    * for an actor who may not, or who is no member here.
    */
-  changeTeams(userId: string, change: TeamChange, now: Date): TeamAnswer {
+  changeTeams(userId: string, change: TeamChange, now: Date, expected?: string): TeamAnswer | null {
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && changeTeams(tx, actor, change, now);
     });
     if (result && 'teams' in result) {
@@ -637,9 +846,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's tasks as one of its members may see them (`tasks.ts`), and nothing for anybody else. */
-  tasksFor(userId: string): Tasks | undefined {
+  tasksFor(userId: string, expected?: string): Tasks | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && tasksFor(tx, actor);
     });
   }
@@ -665,32 +875,40 @@ export class ChapterStore extends DurableObject<Env> {
     userId: string,
     now: Date,
     change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
+    eventTimesChanged = false,
+    onCommitted?: (answer: Answer) => void,
   ): Promise<Answer | undefined> {
-    const [answer, nudged] = this.#withNotices((tx) => {
+    const [answer, nudged] = this.#withNotices(now, (tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return [undefined, undefined] as const;
-      return [change(tx, actor), this.#pass(tx, now)] as const;
+      return [change(tx, actor), this.#pass(tx, now, eventTimesChanged)] as const;
     });
+    if (answer !== undefined) onCommitted?.(answer);
     if (nudged) await this.#woken(nudged);
     return answer;
   }
 
-  /** Only tabs belonging to newly notified members learn that their unread list changed. */
-  #withNotices<Answer>(change: (tx: Transaction) => Answer): Answer {
+  /** Notify only members whose rows were added or whose event reminder receipts expired. */
+  #withNotices<Answer>(now: Date, change: (tx: Transaction) => Answer): Answer {
     const listening = this.ctx.getWebSockets().length > 0;
     const { answer, recipients } = this.#db.transaction((tx) => {
+      // Purge before recording rowids: SQLite may reuse the ID of the last deleted receipt.
+      const expired = this.#eventDue(now) ? expireEventReminders(tx, now) : [];
       const last = listening
-        ? tx.get<{ n: number }>(sql`SELECT coalesce(max(rowid), 0) AS n FROM notifications`).n
-        : 0;
+        ? tx.get<{ notice: number; reminder: number }>(
+            sql`SELECT (SELECT coalesce(max(rowid),0) FROM notifications) AS notice, (SELECT coalesce(max(rowid),0) FROM event_reminders) AS reminder`,
+          )
+        : undefined;
       const answer = change(tx);
-      const recipients = listening
+      const recipients = last
         ? tx.all<{ id: string }>(
-            sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last}`,
+            sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last.notice}
+              UNION SELECT member_id FROM event_reminders WHERE rowid > ${last.reminder}`,
           )
         : [];
-      return { answer, recipients };
+      return { answer, recipients: new Set([...expired, ...recipients].map(({ id }) => id)) };
     });
-    for (const { id } of recipients) this.#notifyTabs(id);
+    for (const id of recipients) this.#notifyTabs(id);
     return answer;
   }
 
@@ -698,13 +916,18 @@ export class ChapterStore extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets('bell:' + id)) socket.send(event);
   }
 
-  #pass(tx: Transaction, now: Date): Nudged {
+  #eventDue(now: Date) {
+    return this.#eventWake === undefined || (this.#eventWake !== null && this.#eventWake <= now);
+  }
+
+  #pass(tx: Transaction, now: Date, eventTimesChanged = true) {
     const nudge = nudgePass(tx, now);
     const digest = scheduleDigests(tx, now);
-    return {
-      moved: nudge.moved,
-      wake: digest && (!nudge.wake || digest < nudge.wake) ? digest : nudge.wake,
-    };
+    const eventWake =
+      eventTimesChanged || this.#eventDue(now)
+        ? remindAboutEvents(tx, now)
+        : (this.#eventWake ?? undefined);
+    return { moved: nudge.moved, wake: earliest(nudge.wake, digest, eventWake), eventWake };
   }
 
   #nextWake(wake: Date | undefined, now: Date) {
@@ -719,7 +942,8 @@ export class ChapterStore extends DurableObject<Env> {
     return mail && (!wake || mail < wake) ? mail : wake;
   }
 
-  async #woken(state: Nudged, now = clock.now()): Promise<void> {
+  async #woken(state: Nudged & { eventWake: Date | undefined }, now = clock.now()): Promise<void> {
+    this.#eventWake = state.eventWake ?? null;
     const { moved } = state;
     const wake = this.#nextWake(state.wake, now);
     if (moved) this.broadcast(liveEvents.tasks);
@@ -740,7 +964,7 @@ export class ChapterStore extends DurableObject<Env> {
   // Only the final membership check and handoff of one email need to be ordered with a
   // change of preferences or a removal. Take the next job afresh after releasing that gate.
   async #deliverAt(now: Date): Promise<void> {
-    const pass = () => this.#withNotices((tx) => this.#pass(tx, now));
+    const pass = () => this.#withNotices(now, (tx) => this.#pass(tx, now));
     const state = pass();
     if (!this.#db.select({ id: mailQueue.id }).from(mailQueue).get()) {
       await this.#woken(state);
@@ -805,14 +1029,33 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#boardChanged(changed?.[0], changed?.[1]);
   }
 
+  /** Check the initiating member inside the same transaction as the move and its XP or notices. */
+  async #moveTask(
+    userId: string,
+    now: Date,
+    expected: string | undefined,
+    move: (tx: Transaction, actor: typeof members.$inferSelect) => TaskAnswer,
+    notifyBoard = true,
+  ) {
+    const answer = await this.#write(userId, now, (tx, actor) =>
+      expected === undefined || expected === actor.id
+        ? move(tx, actor)
+        : ('member-changed' as const),
+    );
+    return answer === 'member-changed' || !notifyBoard ? answer : this.#boardChanged(answer);
+  }
+
   /**
    * Claims an open task for the member who asks, in one transaction (`tasks.ts`): of two who claim
    * at one moment, the second finds it gone. A fourth task is refused.
    */
-  async claimTask(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => claimTask(tx, actor, id, now)),
-    );
+  async claimTask(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => claimTask(tx, actor, id, now));
   }
 
   /**
@@ -826,9 +1069,10 @@ export class ChapterStore extends DurableObject<Env> {
     member: string,
     reason: string | undefined,
     now: Date,
-  ): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => assignTask(tx, actor, id, member, reason, now)),
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      assignTask(tx, actor, id, member, reason, now),
     );
   }
 
@@ -836,10 +1080,13 @@ export class ChapterStore extends DurableObject<Env> {
    * The holder's answer to the question whether they are still on a task (`nudges.ts`, story 3.7):
    * one event, in one transaction, for the holder alone. Nothing for anybody else.
    */
-  async stillOnIt(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => stillOnIt(tx, actor, id, now)),
-    );
+  async stillOnIt(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => stillOnIt(tx, actor, id, now));
   }
 
   /**
@@ -847,8 +1094,19 @@ export class ChapterStore extends DurableObject<Env> {
    * each hold, in one transaction, for the holder alone. Nothing for anybody else, and nothing for
    * the open tabs: nothing on the board or in the activity changed.
    */
-  snoozeNudge(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#write(userId, now, (tx, actor) => snoozeTask(tx, actor, id, now));
+  snoozeNudge(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(
+      userId,
+      now,
+      expected,
+      (tx, actor) => snoozeTask(tx, actor, id, now),
+      false,
+    );
   }
 
   /**
@@ -869,9 +1127,15 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Gives a task back with a reason, for the member who holds it or one who may assign tasks (`tasks.ts`), in one transaction. Nothing for anybody else. */
-  async giveBackTask(userId: string, id: string, reason: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => giveBackTask(tx, actor, id, reason, now)),
+  async giveBackTask(
+    userId: string,
+    id: string,
+    reason: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      giveBackTask(tx, actor, id, reason, now),
     );
   }
 
@@ -879,9 +1143,15 @@ export class ChapterStore extends DurableObject<Env> {
    * Hands a task in for review, for the member who holds it (`tasks.ts`), in one transaction: the
    * submission is kept, the task is in review, and its reviewer is told. Nothing for anybody else.
    */
-  async submitTask(userId: string, id: string, asked: Submit, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => submitTask(tx, actor, id, asked, now)),
+  async submitTask(
+    userId: string,
+    id: string,
+    asked: Submit,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      submitTask(tx, actor, id, asked, now),
     );
   }
 
@@ -890,10 +1160,13 @@ export class ChapterStore extends DurableObject<Env> {
    * the work, in one transaction: it is done, its holder is credited its XP and told, and a fast
    * review earns the reviewer theirs. Nothing for anybody else.
    */
-  async approveTask(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => approveTask(tx, actor, id, now)),
-    );
+  async approveTask(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => approveTask(tx, actor, id, now));
   }
 
   /**
@@ -901,9 +1174,15 @@ export class ChapterStore extends DurableObject<Env> {
    * reviewer or a lead who did not do the work, in one transaction: it is in progress again, the
    * comment is kept with it and the holder is told. Nothing for anybody else.
    */
-  async sendBackTask(userId: string, id: string, comment: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => sendBackTask(tx, actor, id, comment, now)),
+  async sendBackTask(
+    userId: string,
+    id: string,
+    comment: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      sendBackTask(tx, actor, id, comment, now),
     );
   }
 
@@ -912,9 +1191,14 @@ export class ChapterStore extends DurableObject<Env> {
    * order, for one of the chapter's members, and nothing for anybody else. A task off the board is
    * no task here.
    */
-  activityFor(userId: string, taskId: string): Activity | { refused: 'noTask' } | undefined {
+  activityFor(
+    userId: string,
+    taskId: string,
+    expected?: string,
+  ): Activity | { refused: 'noTask' } | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && activityFor(tx, taskId);
     });
   }
@@ -929,9 +1213,14 @@ export class ChapterStore extends DurableObject<Env> {
     taskId: string,
     body: string,
     now: Date,
-  ): Promise<CommentAnswer> {
+    expected?: string,
+  ): Promise<CommentAnswer | 'member-changed'> {
     return this.#commented(
-      await this.#write(userId, now, (tx, actor) => addComment(tx, actor, taskId, body, now)),
+      await this.#write(userId, now, (tx, actor) =>
+        expected === undefined || actor.id === expected
+          ? addComment(tx, actor, taskId, body, now)
+          : ('member-changed' as const),
+      ),
     );
   }
 
@@ -942,10 +1231,13 @@ export class ChapterStore extends DurableObject<Env> {
     commentId: string,
     body: string,
     now: Date,
-  ): Promise<CommentAnswer> {
+    expected?: string,
+  ): Promise<CommentAnswer | 'member-changed'> {
     return this.#commented(
       await this.#write(userId, now, (tx, actor) =>
-        changeComment(tx, actor, taskId, commentId, body, now),
+        expected === undefined || actor.id === expected
+          ? changeComment(tx, actor, taskId, commentId, body, now)
+          : ('member-changed' as const),
       ),
     );
   }
@@ -959,17 +1251,21 @@ export class ChapterStore extends DurableObject<Env> {
     taskId: string,
     commentId: string,
     now: Date,
-  ): Promise<true | { refused: 'noTask' } | undefined> {
+    expected?: string,
+  ): Promise<true | { refused: 'noTask' } | 'member-changed' | undefined> {
     return this.#commented(
       await this.#write(userId, now, (tx, actor) =>
-        deleteComment(tx, actor, taskId, commentId, now),
+        expected === undefined || actor.id === expected
+          ? deleteComment(tx, actor, taskId, commentId, now)
+          : ('member-changed' as const),
       ),
     );
   }
 
   /** Tells the open tabs that a task changed when a comment on it was written, changed or deleted: the one live word, as a move says it. */
-  #commented<Answer extends object | true | undefined>(answer: Answer): Answer {
-    if (answer && (answer === true || !('refused' in answer))) this.broadcast(liveEvents.tasks);
+  #commented<Answer extends object | true | 'member-changed' | undefined>(answer: Answer): Answer {
+    if (answer && answer !== 'member-changed' && (answer === true || !('refused' in answer)))
+      this.broadcast(liveEvents.tasks);
     return answer;
   }
 
@@ -994,19 +1290,26 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's finished work and the member's own XP (`xp.ts`), and nothing for anybody else. */
-  feedFor(userId: string, before?: string): Feed | FeedPage | undefined {
+  feedFor(
+    userId: string,
+    before?: string,
+    expected?: string,
+  ): Feed | FeedPage | 'member-changed' | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed';
       const page = feedFor(tx, actor.id, before);
       return before ? page : { ...page, ...awardsFor(tx, actor.id) };
     });
   }
 
-  feedbackFor(userId: string, id: string, action: FeedbackAction) {
+  feedbackFor(userId: string, id: string, action: FeedbackAction, expected?: string) {
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id)
+        return { answer: 'member-changed' as const };
       const answer = feedbackFor(tx, actor.id, id, action, clock.now());
       return {
         answer,
@@ -1017,27 +1320,248 @@ export class ChapterStore extends DurableObject<Env> {
     return result?.answer;
   }
 
-  publicationFor(userId: string, id: string): Publication | undefined {
-    return this.#db.transaction((tx) => this.#actor(tx, userId) && publicationFor(tx, id));
+  /** Local examples of the two publication kinds with no scheduled event behind them. */
+  samplePublications(userId: string) {
+    if (this.env.ENVIRONMENT !== 'local') return false;
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return false;
+      const shared = { memberId: actor.id, publishedAt: clock.now() };
+      tx.insert(publications)
+        .values([
+          { ...shared, id: 'agenda', kind: 'session', title: 'Agenda ready', body: 'Agenda sent.' },
+          { ...shared, id: 'coffee', kind: 'event', title: 'Coffee hour', body: 'Meet the hosts.' },
+        ])
+        .onConflictDoNothing()
+        .run();
+      return true;
+    });
+  }
+
+  /** Local seed fixture for an isolated chapter, owned by the active member who asks. */
+  crewWorkshop(userId: string, now: Date) {
+    if (this.env.ENVIRONMENT !== 'local') return false;
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return false;
+      tx.insert(events)
+        .values({
+          id: 'crew-workshop',
+          approvedBudgetMinor: 20000,
+          ownerId: actor.id,
+          title: 'Crew workshop',
+          description: 'Plan a chapter workshop together.',
+          location: 'Commons',
+          audience: 'Chapter members',
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 3600000),
+          publishedAt: now,
+          capacity: 12,
+        })
+        .onConflictDoNothing()
+        .run();
+      return true;
+    });
+  }
+
+  crewFor(userId: string, id: string, request?: string | CrewChange) {
+    const change = typeof request === 'string' ? undefined : request;
+    const expected = typeof request === 'string' ? request : change?.expectedMember;
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expected !== undefined && actor.id !== expected) return 'identity' as const;
+      if (!actor.name) return;
+      return eventCrew(tx, actor, id, change);
+    });
+    if (
+      (change?.kind === 'attendance' || change?.kind === 'wrap') &&
+      result &&
+      typeof result !== 'string'
+    )
+      this.broadcast(change.kind === 'wrap' ? liveEvents.eventProgress : liveEvents.events);
+    if (change?.kind === 'checklist' && result && typeof result !== 'string')
+      this.broadcast(liveEvents.tasks);
+    return result;
+  }
+
+  proposalsFor(userId: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return proposalsFor(tx, actor.id);
+    });
+  }
+
+  proposalFor(userId: string, id: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return proposalFor(tx, actor.id, id);
+    });
+  }
+
+  submitProposal(userId: string, input: NewProposal) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && submitProposal(tx, actor.id, input, clock.now());
+    });
+  }
+
+  planning(userId: string, desk: Desk, id?: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
+      if (!id) return planningList(tx, actor, desk);
+      return desk === 'proposal-reviews' ? reviewFor(tx, actor, id) : draftFor(tx, actor, id);
+    });
+  }
+
+  decideProposal(userId: string, id: string, input: Decision) {
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      const answer = decide(tx, actor, id, input, clock.now());
+      const recipient =
+        answer === 'saved' &&
+        tx.select({ id: proposals.proposerId }).from(proposals).where(eq(proposals.id, id)).get();
+      return { answer, recipient };
+    });
+    if (result?.recipient) this.#notifyTabs(result.recipient.id, liveEvents.proposals);
+    return result?.answer;
+  }
+
+  createEventDraft(userId: string, input: CreateDraft) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && createDraft(tx, actor, input, clock.now());
+    });
+  }
+
+  async editEventDraft(userId: string, id: string, input: EditDraft) {
+    const now = clock.now();
+    const result = await this.#write(
+      userId,
+      now,
+      (tx, actor) => editDraft(tx, actor, id, input, now),
+      input.publish,
+    );
+    if (result === 'saved' && input.publish) this.broadcast(liveEvents.events);
+    return result;
+  }
+
+  /** A fixed, single-place published event for isolated local browser fixtures. */
+  sampleEvent(userId: string, phase?: 'day' | 'closing' | 'ended' | 'later') {
+    if (this.env.ENVIRONMENT !== 'local') return false;
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return false;
+      const now = clock.now();
+      if (phase) {
+        const offset = phase === 'ended' ? -2 : phase === 'later' ? 8 : 0;
+        const start = new Date(+now + offset * 3_600_000);
+        const end = new Date(+start + (phase === 'closing' ? 10_000 : 3600000));
+        const row = tx
+          .update(events)
+          .set({ startsAt: start, endsAt: end })
+          .where(and(eq(events.id, 'sample-workshop'), eq(events.ownerId, actor.id)))
+          .returning({ id: events.id })
+          .get();
+        return Boolean(row);
+      }
+      const start = new Date(now.getTime() + 5 * 86_400_000).setUTCHours(0, 30, 0, 0);
+      tx.insert(events)
+        .values({
+          id: 'sample-workshop',
+          ownerId: actor.id,
+          title: 'Chapter workshop',
+          description: 'Meet the team and share your work.',
+          location: 'Commons',
+          audience: 'Members',
+          startsAt: new Date(start),
+          endsAt: new Date(start + 3_600_000),
+          publishedAt: now,
+          capacity: 1,
+        })
+        .onConflictDoNothing()
+        .run();
+      return true;
+    });
+  }
+
+  eventsFor(userId: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return eventsFor(tx, actor.id, clock.now());
+    });
+  }
+
+  eventFor(userId: string, id: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return eventFor(tx, id, actor, clock.now());
+    });
+  }
+
+  async signup(userId: string, id: string, expected: string, joined: boolean, deviceZone?: string) {
+    const now = clock.now();
+    const answer = await this.#write(
+      userId,
+      now,
+      (tx, actor) =>
+        actor.id === expected
+          ? setSignup(tx, id, actor, joined, now, deviceZone)
+          : ('member-changed' as const),
+      true,
+    );
+    if (answer && typeof answer !== 'string') this.broadcast(liveEvents.events);
+    return answer;
+  }
+
+  publicationFor(
+    userId: string,
+    id: string,
+    expected?: string,
+  ): Publication | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return publicationFor(tx, id, actor.id);
+    });
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */
-  notificationsFor(userId: string, unread = false): Notifications | undefined {
+  notificationsFor(userId: string, unread = false, expected?: string): Notifications | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && notificationsFor(tx, actor, unread);
+      if (!actor || (expected !== undefined && actor.id !== expected)) return;
+      return notificationsFor(tx, actor, unread);
     });
   }
 
-  mailPreferences(userId: string) {
+  mailPreferences(userId: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && preferences(tx, actor.id);
+      if (!actor || (expected !== undefined && actor.id !== expected)) return;
+      return preferences(tx, actor.id);
     });
   }
 
-  async changeMailPreference(userId: string, kind: MailKind, enabled: boolean) {
-    if (!this.memberOf(userId)) return undefined;
+  async changeMailPreference(userId: string, kind: MailKind, enabled: boolean, expected?: string) {
+    const actor = this.#db
+      .select({ id: members.id })
+      .from(members)
+      .where(activeMember(userId))
+      .get();
+    if (!actor || (expected !== undefined && actor.id !== expected)) return;
     const chapterId = this.ctx.id.name;
     if (!chapterId) throw new Error('Missing chapter identity');
     const intent = await requestMailPreference(this.env, chapterId, userId, kind, enabled);
@@ -1072,10 +1596,10 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  unreadCount(userId: string): number | undefined {
+  unreadCount(userId: string, expected?: string): number | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      if (!actor) return undefined;
+      if (!actor || (expected !== undefined && actor.id !== expected)) return undefined;
       return (
         (tx
           .select({ n: count() })
@@ -1085,6 +1609,17 @@ export class ChapterStore extends DurableObject<Env> {
           )
           .get()?.n ?? 0) +
         unreadFeedbackCount(tx, actor.id) +
+        (tx
+          .select({ n: count() })
+          .from(eventReminders)
+          .where(
+            and(
+              eq(eventReminders.memberId, actor.id),
+              eq(eventReminders.read, false),
+              currentEventReminder(),
+            ),
+          )
+          .get()?.n ?? 0) +
         (tx
           .select({ n: count() })
           .from(notifications)
@@ -1099,6 +1634,26 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (actor.id !== expectedMember) return 'member-changed' as const;
+      if (id.startsWith('event:')) {
+        const [notice] = tx
+          .update(eventReminders)
+          .set({ read: true })
+          .where(
+            and(
+              eq(eventReminders.memberId, actor.id),
+              eq(eventReminders.id, id.slice(6)),
+              currentEventReminder(),
+            ),
+          )
+          .returning({ id: eventReminders.eventId })
+          .all();
+        return (
+          notice && {
+            subject: { kind: 'scheduled-event' as const, id: notice.id },
+            recipient: actor.id,
+          }
+        );
+      }
       if (id.startsWith('guide:')) {
         const [notice] = tx
           .update(playbookSuggestions)
@@ -1142,10 +1697,16 @@ export class ChapterStore extends DurableObject<Env> {
    * by the one permissions function, and nothing for anybody else. `startedAs` is the chapter's
    * name as the directory has it: its name until a lead has set one here.
    */
-  settingsFor(userId: string, startedAs: string): ChapterSettings | undefined {
-    return this.#db.transaction((tx) =>
-      this.#may(tx, userId, 'change-settings') ? settingsWithHistory(tx, startedAs) : undefined,
-    );
+  settingsFor(userId: string, startedAs: string, expectedMember?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expectedMember !== undefined && actor.id !== expectedMember)
+        return 'member-changed' as const;
+      if (!can(actor, 'change-settings')) return;
+      const data = settingsWithHistory(tx, startedAs);
+      return expectedMember === undefined ? data : { ...data, memberId: actor.id };
+    });
   }
 
   /**
@@ -1158,12 +1719,33 @@ export class ChapterStore extends DurableObject<Env> {
     change: SettingsChange,
     startedAs: string,
     now: Date,
-  ): Promise<SettingsChanged | SettingsRefused | undefined> {
-    // Through `#write`, since a new time zone moves the chapter's morning, and the alarm with it.
-    return this.#write(userId, now, (tx, actor) =>
-      can(actor, 'change-settings')
-        ? changeSettings(tx, actor.id, change, startedAs, now)
-        : undefined,
+    expectedMember?: string,
+  ): Promise<SettingsChanged | SettingsRefused | 'actor-required' | 'member-changed' | undefined> {
+    // The actor, settings version and history entry all belong to this one transaction.
+    return this.#write(
+      userId,
+      now,
+      (tx, actor) => {
+        if (expectedMember !== undefined && expectedMember !== actor.id)
+          return 'member-changed' as const;
+        if (!can(actor, 'change-settings')) return;
+        if (expectedMember === undefined && ('currency' in change || 'budgetLimitMinor' in change))
+          return 'actor-required' as const;
+        const result = changeSettings(tx, actor.id, change, startedAs, now);
+        return expectedMember !== undefined && !('refused' in result)
+          ? { ...result, memberId: actor.id }
+          : result;
+      },
+      change.timeZone !== undefined,
+      (answer) => {
+        if (
+          answer &&
+          typeof answer === 'object' &&
+          'changed' in answer &&
+          answer.changed.includes('timeZone')
+        )
+          this.broadcast(liveEvents.events);
+      },
     );
   }
 
@@ -1201,9 +1783,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Only the member sees their checklist. */
-  onboardingFor(userId: string) {
+  onboardingFor(userId: string, expectedMember?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expectedMember !== undefined && actor.id !== expectedMember) return null;
       return actor && checklist(tx, actor.id);
     });
   }
@@ -1230,11 +1813,14 @@ export class ChapterStore extends DurableObject<Env> {
     return report;
   }
 
-  tickCustom(userId: string, id: string) {
+  tickCustom(userId: string, id: string, expectedMember?: string) {
     const member = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expectedMember !== undefined && expectedMember !== actor.id)
+        return { changed: true };
       return actor && tickCustom(tx, actor.id, id, clock.now()) && actor.id;
     });
+    if (member && typeof member !== 'string') return 'member-changed' as const;
     if (member) this.#notifyTabs(member, liveEvents.onboarding);
     return Boolean(member);
   }
@@ -1247,9 +1833,10 @@ export class ChapterStore extends DurableObject<Env> {
     if (member) this.#notifyTabs(member, liveEvents.onboarding);
   }
 
-  readPlaybook(userId: string, id: string) {
+  readPlaybook(userId: string, id: string, expected?: string) {
     const read = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       if (
         !actor ||
         !tx.select({ id: playbooks.id }).from(playbooks).where(eq(playbooks.id, id)).get()
@@ -1257,14 +1844,16 @@ export class ChapterStore extends DurableObject<Env> {
         return false;
       return stepDone(tx, actor.id, 'welcome', clock.now(), id) ? actor.id : true;
     });
+    if (read === null) return null;
     if (typeof read === 'string') this.#notifyTabs(read, liveEvents.onboarding);
     return Boolean(read);
   }
 
   /** Published guides belong to this store. Only an active member may read them. */
-  playbooksFor(userId: string) {
+  playbooksFor(userId: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && publishedGuides(tx, actor);
     });
   }
@@ -1314,9 +1903,10 @@ export class ChapterStore extends DurableObject<Env> {
     return result?.status;
   }
 
-  guideSuggestions(userId: string, id: string) {
+  guideSuggestions(userId: string, id: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && suggestionsFor(tx, actor, id);
     });
   }
@@ -1380,11 +1970,16 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Tells every open tab of this chapter that something changed. Only this chapter's tabs are here. */
   broadcast(event: string): void {
-    for (const socket of this.ctx.getWebSockets()) socket.send(event);
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(event);
+    }
   }
 
   /** Closes the open tabs of one member, by their row: once they can open the chapter no longer. */
   #closeTabsOf(memberId: string): void {
-    for (const socket of this.ctx.getWebSockets(memberId)) socket.close(1000, 'No longer a member');
+    for (const socket of this.ctx.getWebSockets(memberId)) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(liveEvents.membershipEnded);
+      socket.close(1000, membershipEndedReason);
+    }
   }
 }

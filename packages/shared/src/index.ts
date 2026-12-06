@@ -31,6 +31,8 @@ export {
   type PendingInvitations,
 } from './invitation';
 export {
+  awaitingNameSchema,
+  removeAwaitingNameSchema,
   isFoundBy,
   leavesNoLead,
   memberChangeRefusedSchema,
@@ -89,30 +91,19 @@ export {
 } from './teams';
 export {
   accents,
-  chapterSettingsSchema,
-  commentDeletedSchema,
-  historyEntrySchema,
-  historyShown,
   leaderboards,
   settingNames,
   settingsChangeSchema,
-  settingsChangedSchema,
-  settingsRefusedSchema,
   startingSettings,
   weekDays,
   xpInOrderSchema,
   xpLimits,
   type Accent,
-  type ChapterSettings,
-  type CommentDeleted,
-  type HistoryEntry,
-  type SettingChanged,
   type SettingName,
   type Settings,
   type SettingsChange,
-  type SettingsChanged,
-  type SettingsRefused,
 } from './settings';
+export type * from './settings-history';
 export {
   assignSchema,
   boardFilterSchema,
@@ -126,6 +117,7 @@ export {
   isOffBoard,
   isOnBoard,
   liveEvents,
+  membershipEndedReason,
   mostHeld,
   neededToPublish,
   newTaskSchema,
@@ -188,6 +180,7 @@ export {
   dayOf,
   dayOfDate,
   deviceTimeZone,
+  firstInstantOfDate,
   isTimeZone,
   momentOf,
   timeOfDay,
@@ -203,6 +196,7 @@ export {
   feedCommentSchema,
   feedCommentsSchema,
   onboardingXp,
+  eventCrewXp,
   awardSchema,
   fastReviewHours,
   fastReviewXp,
@@ -357,3 +351,16 @@ export {
   type Onboarding,
   type StepKind,
 } from './onboarding';
+export * from './proposals';
+export type * from './event-planning';
+export {
+  eventsSchema,
+  scheduledEventSchema,
+  signupChangeSchema,
+  eventDetailSchema,
+  type EventDetail,
+  type Events,
+  type ScheduledEvent,
+} from './events';
+
+export type { Crew, CrewChange } from './crew';

@@ -1,3 +1,4 @@
+import { useMemberTasks } from './task-data';
 import {
   boardStates,
   can,
@@ -12,8 +13,9 @@ import {
 } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { UserRound } from 'lucide-react';
-import { useId, useState } from 'react';
-import { api, useAnswer, useLive } from '../api';
+import { useId, useLayoutEffect, useState } from 'react';
+import { useMemberFocus } from '../ui/member-focus';
+import { useLive } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -45,7 +47,19 @@ const none = '';
  */
 export function BoardScreen() {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.tasks(chapter.slug));
+  const { remember, restore } = useMemberFocus();
+  const loaded = useMemberTasks(chapter.slug, member.id, remember);
+  useLayoutEffect(() => {
+    restore(loaded.state, (key) => {
+      if (key.startsWith('board-task:')) {
+        const fallback =
+          document.querySelector<HTMLElement>('[data-member-focus^="board-task:"]') ??
+          document.querySelector<HTMLElement>('main h1');
+        fallback?.focus();
+      }
+      return true;
+    });
+  }, [loaded.state, restore]);
   useLive(chapter.slug, {
     onEvent: (event) => {
       if (event === liveEvents.tasks) loaded.refresh();
@@ -82,7 +96,7 @@ export function BoardScreen() {
     <>
       <Card className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
-          <h1 {...title} className="text-title sm:text-title-lg">
+          <h1 {...title} tabIndex={-1} className="text-title sm:text-title-lg">
             {text.places.board.name}
           </h1>
           <p className="text-body-sm text-ink-soft">{words.whatFor}</p>

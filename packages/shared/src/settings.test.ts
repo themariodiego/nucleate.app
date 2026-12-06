@@ -14,6 +14,8 @@ const takes = (change: unknown) => settingsChangeSchema.safeParse(change).succes
 
 it('starts a chapter with the leaderboard for everyone with an opt-out, a week from Monday, the brand green and the XP of the guide', () => {
   expect(startingSettings).toEqual({
+    currency: 'DKK',
+    budgetLimitMinor: null,
     timeZone: 'UTC',
     weekStart: 'monday',
     accent: 'green',
