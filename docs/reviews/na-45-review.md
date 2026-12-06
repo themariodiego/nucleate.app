@@ -1,5 +1,25 @@
 # NA-45 · See events
 
+**Changes requested at `46671ed3`.** The publication now covers its title, description and publisher on departure. Its read verifies the expected member through the Worker and chapter store. The privacy reviewer approved the correction. Independent code and visual review found that returning to a long publication can still reset the reader to the top. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/46671ed3d57a9d826965c5b1b76aa51d3ae5352b) · [Build](https://github.com/themariodiego/nucleate.app/actions/runs/47624472045)
+
+| Criterion | Test coverage |
+| --- | --- |
+| AC1 · Find upcoming events in date order and open a past event | The test compares the event dates and opens the past event. [Events list](../../e2e/na-45.spec.ts#L13) |
+| AC2 · See time, audience, venue and available places | The test checks the local date and time, audience, venue and place count on event detail. [Event details](../../e2e/na-45.spec.ts#L40) |
+| AC3 · Add the event to a calendar | The test downloads the calendar file, imports it with ical.js and compares the result with the event. [Calendar](../../e2e/na-45.spec.ts#L82) |
+
+**Must fix · Preserve the reader’s place on a long publication.** The designer opened a 36-line publication from Home using Enter, scrolled down while its heading remained focused, switched tabs and returned as the original member. At 390 × 844 the scroll position went from 567 px to zero. At 1440 × 900 it went from 458 px to zero. Both times the heading retained focus. Reattach an offscreen focused heading without scrolling it into view. Restore the reader’s actual position, and preserve existing behavior for visible controls and for someone who moves focus while the content is covered. Add a regression that exercises long content and a real tab return. [Publication panel](../../apps/web/src/feed/publication-screen.tsx#L89) · [Focus and scroll](../../apps/web/src/ui/verified-panel.tsx#L70)
+
+**Security and privacy.** Static review found no high, medium or low issue in the change. Direct, Home and notification publications use the member-bound read. The store checks chapter membership and the expected actor before returning published data, and a member-bound response preserves the current sign-in cookie. [Publication read](../../apps/web/src/api.ts#L456) · [Chapter store](../../apps/worker/src/chapter/chapter-store.ts#L1517) · [Session](../../apps/worker/src/auth/session.ts#L86)
+
+**Code-review follow-up.** The calendar download step’s close-up shows the pressed button. The next step shows the imported event. Showing the filename, or combining the download and import into one outcome-focused step, would make the result easier to follow. [Calendar recording](../../e2e/na-45.spec.ts#L87)
+
+The builder’s seven-stage run passed all 1,082 browser cases, 1,254 unit and Worker tests and 220 isolation checks. Independent approval and fresh QA follow the reading-position correction.
+
+**Design follow-ups.** The short scheduled-publication card shrank by 60 px on phone and 35 px on desktop during a member check. Holding the verified card height would keep its lower edge steady. The changed-account, signed-out and lost-access headings also retain a final full stop, contrary to the heading punctuation guide. The designer checked Home, notifications, shared sessions, upcoming and past events, calendar download, keyboard history, retry and membership loss at both sizes. [Reading-position requirement](../DESIGN.md#navigation-and-focus) · [Design and writing](../DESIGN.md)
+
+## Previous review of Events discovery
+
 **Approved for QA at `8d2d405`.** Independent code, design and privacy reviewers examined the NA-45 correction from `81d430b`. A returning Events tab covers the chapter’s titles, dates, location and audience until the original member’s access is verified. A calendar download initiated on an earlier visit cannot complete for a replacement account. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/8d2d405365fbe28ad3470980913bd700705d04c2) · [Changes reviewed](https://github.com/themariodiego/nucleate.app/compare/81d430bd435b65af51fb2b8a9219bed23dbce3b5...8d2d405365fbe28ad3470980913bd700705d04c2)
 
 | Criterion | What the independent review verified |
