@@ -7,7 +7,7 @@ import {
   type Team,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { photoAt } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
@@ -24,6 +24,7 @@ import {
   oncePerGesture,
   restOfGestureGoesNowhere,
 } from '../ui/keyboard';
+import { useMemberFocus } from '../ui/member-focus';
 import { directoryFocus } from '../ui/directory-focus';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { Tag } from '../ui/tag';
@@ -156,42 +157,68 @@ const teamsByMember = (teams: Team[]) => (id: string) =>
  */
 export function PeopleScreen() {
   const { chapter, member } = useMe();
-  const directory = usePeople(chapter.slug, member.id);
+  const searchField = useRef<HTMLInputElement>(null);
+  const pendingFocus = useMemberFocus();
+  const directory = usePeople(chapter.slug, member.id, pendingFocus.remember);
   const { loaded } = directory;
+  // The registration list verifies independently. Keep its original lead's pending form
+  // mounted through both reads, and let Search receive deliberate focus while that list waits.
+  const [pendingLead, setPendingLead] = useState<string>();
+  const viewer = directory.answered?.find((row) => row.id === member.id);
+  const lead = viewer && can(viewer, 'manage-members') ? member.id : undefined;
+  const verified = loaded.state === 'ready';
+  if (verified && lead !== pendingLead) setPendingLead(lead);
   return (
-    <VerifiedPanel
-      key={member.id}
-      ticket={loaded.guard.ticket}
-      data={loaded.state === 'ready' ? directory : undefined}
-      resolveFocus={directoryFocus}
-      fallback={
-        <Card className="grid gap-24" aria-busy={loaded.state === 'loading' || undefined}>
-          <h1 className="text-title sm:text-title-lg">{words.title}</h1>
-          {loaded.state === 'loading' ? (
-            <>
-              <p role="status" className="sr-only">
-                {text.load.waiting}
-              </p>
-              {waiting}
-            </>
-          ) : (
-            <NotLoaded says={words.notLoaded} retry={loaded.retry} />
-          )}
-        </Card>
-      }
-    >
-      {(current) => <PeopleDirectory directory={current} />}
-    </VerifiedPanel>
+    <>
+      <VerifiedPanel
+        key={member.id}
+        ticket={loaded.guard.ticket}
+        data={loaded.state === 'ready' ? directory : undefined}
+        resolveFocus={directoryFocus}
+        fallback={
+          <Card className="grid gap-24" aria-busy={loaded.state === 'loading' || undefined}>
+            <h1 className="text-title sm:text-title-lg">{words.title}</h1>
+            {loaded.state === 'loading' ? (
+              <>
+                <p role="status" className="sr-only">
+                  {text.load.waiting}
+                </p>
+                {waiting}
+              </>
+            ) : (
+              <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+            )}
+          </Card>
+        }
+      >
+        {(current) => <PeopleDirectory directory={current} searchField={searchField} />}
+      </VerifiedPanel>
+      {pendingLead === member.id && (
+        <AwaitingName
+          key={member.id}
+          chapter={chapter.slug}
+          member={member.id}
+          verified={verified && lead === member.id}
+          focus={pendingFocus}
+          returnFocus={() => searchField.current?.focus()}
+        />
+      )}
+    </>
   );
 }
 
-function PeopleDirectory({ directory }: { directory: ReturnType<typeof usePeople> }) {
+function PeopleDirectory({
+  directory,
+  searchField,
+}: {
+  directory: ReturnType<typeof usePeople>;
+  searchField: RefObject<HTMLInputElement | null>;
+}) {
   const { chapter, member } = useMe();
   const keep = useContext(KeepMe);
   const { people, answered, teams, teamsKnown, change } = directory;
   const [typed, setTyped] = useState('');
   const title = useTitleTakesKeyboard();
-  const searchField = useRef<HTMLInputElement>(null);
   // Who the sheet is about, whether it is open, and the change it was answered with: the sheet
   // closes first, and the change is made once the keyboard has gone back from it.
   const [about, setAbout] = useState<string>();
@@ -230,7 +257,7 @@ function PeopleDirectory({ directory }: { directory: ReturnType<typeof usePeople
   );
   useEffect(() => {
     if (!open && about) (opener() ?? searchField.current)?.focus();
-  }, [open, about, opener]);
+  }, [open, about, opener, searchField]);
 
   useEffect(() => {
     if (open || !about || !confirmed || !selected) return;
@@ -255,7 +282,7 @@ function PeopleDirectory({ directory }: { directory: ReturnType<typeof usePeople
       if (!made || person.id !== member.id) return;
       giveKeyboardTo(searchField.current);
     });
-  }, [open, about, confirmed, selected, opener, change, member.id]);
+  }, [open, about, confirmed, selected, opener, change, member.id, searchField]);
 
   const found = people?.filter((person) => isFoundBy(typed, person));
   const teamsOf = teamsByMember(teams ?? []);
@@ -320,13 +347,6 @@ function PeopleDirectory({ directory }: { directory: ReturnType<typeof usePeople
         )}
         {found?.length === 0 && <EmptyState>{words.noMatch(typed.trim())}</EmptyState>}
       </Card>
-      {lead && (
-        <AwaitingName
-          chapter={chapter.slug}
-          member={member.id}
-          returnFocus={() => searchField.current?.focus()}
-        />
-      )}
       {eligible && (
         <ChangeSheet
           key={selected.id}

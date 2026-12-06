@@ -45,8 +45,8 @@ function whyNot(error: unknown): string {
  * the list with a toast that says why, and the list is asked for anew: somebody else may have
  * changed it, and a change without an answer may have been made.
  */
-export function usePeople(chapter: string, member: string) {
-  const loaded = useMemberRows(chapter, member, readPeople);
+export function usePeople(chapter: string, member: string, beforeCover: () => void) {
+  const loaded = useMemberRows(chapter, member, readPeople, true, beforeCover);
   const { guard } = loaded;
   const [underWay, setUnderWay] = useState<
     { id: number; current: () => boolean; shown: (now: Person[]) => Person[] }[]
