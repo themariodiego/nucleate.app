@@ -6756,8 +6756,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T09:09",
-      "updates": 37,
+      "updated": "2026-12-06T09:10",
+      "updates": 38,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -7043,6 +7043,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Fit the waiting publication card and its decorative contents within the measured height of a one-line shared session. Both viewports grew by 25.5 px and shrank again on a real member return. Retain verified reading position, privacy, and the accessible loading status. Cover the short shared session at both sizes."
+        },
+        {
+          "at": "2026-12-06T09:10",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 74e4bce9."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
