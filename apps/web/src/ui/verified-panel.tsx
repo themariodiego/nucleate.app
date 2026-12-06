@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { TitleTakesKeyboard } from '../shell/chapter';
@@ -39,6 +40,7 @@ export function VerifiedPanel<T>({
   ticket,
   onAttach,
   resolveFocus,
+  focusVersion,
   children,
 }: {
   data: T | undefined;
@@ -48,6 +50,8 @@ export function VerifiedPanel<T>({
   onAttach?: ((host: HTMLElement) => void) | undefined;
   /** Where a reader continues if their focused directory control is no longer available. */
   resolveFocus?: (host: HTMLElement, previous?: HTMLElement) => HTMLElement | null | undefined;
+  /** A later keyboard gesture can retire a control saved before the panel was covered. */
+  focusVersion?: RefObject<number>;
   children: (data: T) => ReactNode;
 }) {
   const [host] = useState(() => {
@@ -57,9 +61,12 @@ export function VerifiedPanel<T>({
   });
   const [last, setLast] = useState(data);
   if (data !== undefined && last !== data) setLast(data);
-  const focus = useRef<{ control: HTMLElement; top: number; offscreenAt: number | undefined }>(
-    undefined,
-  );
+  const focus = useRef<{
+    control: HTMLElement;
+    top: number;
+    offscreenAt: number | undefined;
+    version: number | undefined;
+  }>(undefined);
   const readingAt = useRef<number>(undefined);
   const cover = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -70,7 +77,7 @@ export function VerifiedPanel<T>({
       if (!slot) return;
       host.inert = false;
       slot.append(host);
-      const saved = focus.current;
+      const saved = focus.current?.version === focusVersion?.current ? focus.current : undefined;
       const restore = keyboardIsOnPage();
       const place = resolveFocus ? resolveFocus(host, saved?.control) : saved?.control;
       if (saved && place?.isConnected && restore) {
@@ -92,16 +99,19 @@ export function VerifiedPanel<T>({
           // The reader may have scrolled away from the control that still owns the keyboard.
           focus.current = {
             control: active,
+            version: focusVersion?.current,
             top,
             offscreenAt: bottom <= 0 || top >= innerHeight ? scrollY : undefined,
           };
         }
-        readingAt.current = keyboardIsOnPage() ? scrollY : undefined;
+        // Retiring an old keyboard target still leaves the reader at the same line.
+        readingAt.current =
+          keyboardIsOnPage() || (focusVersion && focus.current) ? scrollY : undefined;
         host.inert = true;
         host.remove();
       };
     },
-    [host, onAttach, resolveFocus],
+    [host, onAttach, resolveFocus, focusVersion],
   );
   return (
     <>

@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from './card';
@@ -10,6 +18,7 @@ export function useReadingLayout() {
   const card = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
   const pendingRetry = useRef(false);
+  const failedRetries = useRef(0);
   const finishRetry = useCallback((host: HTMLElement) => {
     if (!pendingRetry.current || !host.isConnected) return;
     const heading = host.querySelector<HTMLHeadingElement>('[data-reading-title]');
@@ -23,6 +32,8 @@ export function useReadingLayout() {
       giveKeyboardTo(null);
       check();
     },
+    pendingRetry,
+    failedRetries,
     finishRetry,
     card,
     height,
@@ -57,9 +68,16 @@ export function ReadingWait({
 }
 
 /** Either host can attach last. A saved control has first claim on the keyboard. */
-export function useReadingAttach(layout: ReturnType<typeof useReadingLayout>) {
+export function useReadingAttach(layout: ReturnType<typeof useReadingLayout>, recovery: boolean) {
   const onAttach = useContext(RecordResourceReady);
-  const { finishRetry } = layout;
+  const { finishRetry, pendingRetry, failedRetries } = layout;
+  useLayoutEffect(() => {
+    // A refused retry is over even if the notification still covers its recovery.
+    if (recovery && pendingRetry.current) {
+      pendingRetry.current = false;
+      failedRetries.current++;
+    }
+  }, [recovery, pendingRetry, failedRetries]);
   return useCallback(
     (host: HTMLElement) => {
       onAttach?.();

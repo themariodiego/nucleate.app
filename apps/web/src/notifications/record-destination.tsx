@@ -43,9 +43,12 @@ export function RecordDestination({
   const [opened, setOpened] = useState(kind);
   if (kind && opened !== kind) setOpened(kind);
   const visible = kind !== undefined;
-  const finishRetry = useContext(ReadingLayout)?.finishRetry;
+  const layout = useContext(ReadingLayout);
+  const finishRetry = layout?.finishRetry;
+  const failedRetries = layout?.failedRetries;
   const measured = finishRetry !== undefined;
   const place = useRef<HTMLElement | null>(null);
+  const savedFocusVersion = useRef<number>(undefined);
   const sheetSelection = useRef(false);
   const editorReady = useCallback(
     (field: HTMLTextAreaElement) => {
@@ -65,6 +68,7 @@ export function RecordDestination({
     [restore],
   );
   const restorePlace = useCallback(() => {
+    if (savedFocusVersion.current !== failedRetries?.current) place.current = null;
     if (keyboardIsOnPage()) {
       if (place.current?.isConnected) {
         place.current.focus({ preventScroll: measured });
@@ -78,7 +82,7 @@ export function RecordDestination({
       // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
       else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
     }
-  }, [restore, measured]);
+  }, [restore, measured, failedRetries]);
   const attach = useCallback(
     (parent: HTMLDivElement | null) => {
       // Removing this parent disconnects its whole subtree. Reuse the same portal container
@@ -98,9 +102,11 @@ export function RecordDestination({
     if (active?.closest('dialog:modal') && !record.contains(active)) return;
     remember();
     // Between two checks the focused row can still be absent. Keep its logical position.
-    if (!keyboardIsOnPage())
+    if (!keyboardIsOnPage()) {
       place.current = active instanceof HTMLElement && record.contains(active) ? active : null;
-  }, [record, remember]);
+      savedFocusVersion.current = failedRetries?.current;
+    }
+  }, [record, remember, failedRetries]);
   useLayoutEffect(() => {
     if (!visible) return;
     beforeCover.current = () => {

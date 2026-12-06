@@ -229,7 +229,8 @@ export function PersonScreen({
     [id],
   );
   const { state, guard } = useTabMember(chapter.slug, member.id, read, layout.measure);
-  const onAttach = useReadingAttach(layout);
+  const recovery = state.kind === 'changed' || state.kind === 'refused';
+  const onAttach = useReadingAttach(layout, recovery);
   const refused = state.kind === 'refused' ? refusalOf(state.error) : undefined;
   let fallback = <ReadingWait height={layout.height}>{personWaiting}</ReadingWait>;
   if (state.kind === 'changed' || refused === 'signed-out') {
@@ -269,7 +270,8 @@ export function PersonScreen({
         data={state.kind === 'ready' ? state.data : undefined}
         ticket={guard.ticket}
         fallback={fallback}
-        recovery={state.kind === 'changed' || state.kind === 'refused'}
+        focusVersion={layout.failedRetries}
+        recovery={recovery}
         onAttach={onAttach}
       >
         {(person) => <PersonCard person={person} card={layout.card} />}

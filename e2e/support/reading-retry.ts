@@ -68,5 +68,7 @@ export async function retryAfterFailure(page: Page, url: string, heading: Locato
   await expect(retry).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(heading).toBeFocused();
+  // This time the verified title itself held focus before both reads failed.
+  await failTwice();
   await automaticRead();
 }

@@ -32,7 +32,8 @@ export function PublicationScreen({
   );
   const { card, height, measure } = layout;
   const { state, guard } = useTabMember(chapter.slug, member.id, read, measure);
-  const onAttach = useReadingAttach(layout);
+  const recovery = state.kind === 'changed' || state.kind === 'refused';
+  const onAttach = useReadingAttach(layout, recovery);
   const titleProps = useReadingTitle();
   const words = text.feed;
   let announcement = state.kind === 'checking' ? text.load.waiting : '';
@@ -96,7 +97,8 @@ export function PublicationScreen({
         data={state.kind === 'ready' ? state.data : undefined}
         ticket={guard.ticket}
         onAttach={onAttach}
-        recovery={state.kind === 'changed' || state.kind === 'refused'}
+        focusVersion={layout.failedRetries}
+        recovery={recovery}
         fallback={fallback}
       >
         {({ title, body, by, at, kind, scheduled }) => {
