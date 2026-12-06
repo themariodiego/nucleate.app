@@ -180,7 +180,7 @@ export function PeopleScreen() {
             <Card className="grid gap-24" aria-busy={loaded.state === 'loading' || undefined}>
               <div className="grid gap-8">
                 <h1 className="text-title sm:text-title-lg">{words.title}</h1>
-                <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+                <p className="text-body-sm text-ink-soft">{words.aboutDirectory}</p>
               </div>
               {loaded.state === 'loading' ? (
                 <div aria-hidden className="grid gap-8">

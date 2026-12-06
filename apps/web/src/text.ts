@@ -932,6 +932,7 @@ export const text = {
     membershipRemoved: 'Membership removed.',
     removeFailed: 'The membership could not be removed. Try again.',
     whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
+    aboutDirectory: 'Find chapter members and their skills.',
     search: 'Search by name or skill',
     listOf: (chapter: string) => `People in ${chapter}`,
     // Said to a screen reader as the list changes under the search.
