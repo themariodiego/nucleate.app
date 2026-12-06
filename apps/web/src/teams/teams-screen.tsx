@@ -191,7 +191,7 @@ export function TeamsScreen() {
                 create={(team, receive) =>
                   write(
                     () => api.startTeam(chapter.slug, team, member.id),
-                    (roster) => roster.mayManage,
+                    { key: 'new-team', eligible: (roster) => roster.mayManage },
                     receive,
                   )
                 }

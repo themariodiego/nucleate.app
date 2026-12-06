@@ -101,18 +101,23 @@ function TeamDirectory({
   const rowLeaves = (pressed: HTMLElement, heading: RefObject<HTMLHeadingElement | null>) => {
     if (!keyboardToNeighbourOf(pressed)) heading.current?.focus();
   };
-  const onThisTeam =
-    (allowed: (row: Team, roster: Teams, mayHaveChanged: boolean) => boolean) =>
-    (roster: Teams, mayHaveChanged: boolean) => {
+  const onThisTeam = (
+    key: string,
+    allowed: (row: Team, roster: Teams, mayHaveChanged: boolean) => boolean,
+  ) => ({
+    key,
+    eligible: (roster: Teams, mayHaveChanged: boolean) => {
       const row = roster.teams.find((one) => one.id === team.id);
       return Boolean(row && allowed(row, roster, mayHaveChanged));
-    };
+    },
+  });
   const ask = () => {
     change(
       edit((now) => ({ ...now, request: 'asked' })),
       () => api.askToJoin(slug, team.id, member.id),
       words.askedToJoin,
       onThisTeam(
+        member.id,
         (row, roster, mayHaveChanged) =>
           !roster.mayManage &&
           !row.members.includes(member.id) &&
@@ -126,6 +131,7 @@ function TeamDirectory({
       () => api.removeFromTeam(slug, team.id, member.id, member.id),
       words.left,
       onThisTeam(
+        member.id,
         (row, _roster, mayHaveChanged) => mayHaveChanged || row.members.includes(member.id),
       ),
     );
@@ -144,6 +150,7 @@ function TeamDirectory({
       () => api.answerRequest(slug, team.id, one, accept, member.id),
       done,
       onThisTeam(
+        one,
         (row, _roster, mayHaveChanged) =>
           row.asking !== undefined && (mayHaveChanged || row.asking.includes(one)),
       ),
@@ -204,6 +211,7 @@ function TeamDirectory({
                     () => api.addToTeam(slug, team.id, one, member.id),
                     words.added,
                     onThisTeam(
+                      one,
                       (row, roster, mayHaveChanged) =>
                         roster.mayManage &&
                         roster.people.some((person) => person.id === one) &&
@@ -232,7 +240,10 @@ function TeamDirectory({
                 named,
                 asked,
                 words.coordinatorNamed,
-                onThisTeam((row, roster) => roster.mayManage && row.members.includes(one)),
+                onThisTeam(
+                  'coordinator',
+                  (row, roster) => roster.mayManage && row.members.includes(one),
+                ),
               );
             }}
           />
@@ -260,6 +271,7 @@ function TeamDirectory({
                         asked,
                         words.removed,
                         onThisTeam(
+                          one.id,
                           (row, roster, mayHaveChanged) =>
                             roster.mayManage && (mayHaveChanged || row.members.includes(one.id)),
                         ),

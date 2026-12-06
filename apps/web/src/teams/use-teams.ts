@@ -10,7 +10,10 @@ const words = text.teams;
 /** A change as the screen shows it before the server has answered. */
 type Shown = (teams: Teams) => Teams;
 export type TeamWriteResult = { answer: Teams | TeamRefused } | { error: unknown };
-type Eligible = (fresh: Teams, mayHaveChanged: boolean) => boolean;
+interface ActionScope {
+  key: string;
+  eligible: (fresh: Teams, mayHaveChanged: boolean) => boolean;
+}
 
 /** Changes one team of the answer, and leaves the rest as they are. */
 export const onTeam =
@@ -32,6 +35,7 @@ export function useTeams(chapter: string, member: string, beforeCover?: () => vo
     [],
   );
   const changes = useRef(0);
+  const pending = useRef(new Map<string, number>());
   // Every question is numbered as it is sent. An answer is kept only if no question sent after it
   // has been answered already: an older answer that comes back last never replaces a newer one.
   const [sent, kept] = [useRef(0), useRef(0)];
@@ -62,13 +66,14 @@ export function useTeams(chapter: string, member: string, beforeCover?: () => vo
   // foreground read, reconcile through a post-commit read for the original member.
   const write = async (
     request: () => Promise<Teams | TeamRefused>,
-    eligible: Eligible,
+    scope: ActionScope,
     receive: (result: TeamWriteResult) => void,
   ) => {
     const ticket = guard.ticket();
     if (!ticket) return;
     const number = ++sent.current;
     const action = ++changes.current;
+    pending.current.set(scope.key, action);
     let result: TeamWriteResult;
     try {
       result = { answer: await request() };
@@ -85,22 +90,26 @@ export function useTeams(chapter: string, member: string, beforeCover?: () => vo
       }
       if ('error' in result && memberChanged(result.error)) return;
       const mayHaveChanged = confirmed || ('error' in result && !wasAnswered(result.error));
-      if (action === changes.current && (sameVisit || eligible(fresh, mayHaveChanged)))
+      if (
+        pending.current.get(scope.key) === action &&
+        (sameVisit || scope.eligible(fresh, mayHaveChanged))
+      )
         receive(result);
     }, true);
+    if (pending.current.get(scope.key) === action) pending.current.delete(scope.key);
   };
 
   const change = (
     shown: Shown,
     request: () => Promise<Teams | TeamRefused>,
     done: string,
-    eligible: Eligible,
+    scope: ActionScope,
   ) => {
     const ticket = guard.ticket();
     if (!ticket) return;
     const id = changes.current + 1;
     setUnderWay((now) => [...now, { id, shown, current: ticket.current }]);
-    void write(request, eligible, (result) => {
+    void write(request, scope, (result) => {
       if ('error' in result) {
         tell(wasAnswered(result.error) ? words.notChanged : words.noAnswer);
       } else if ('refused' in result.answer) {

@@ -60,6 +60,7 @@ export function usePeople(chapter: string, member: string, beforeCover: () => vo
   // change is kept unless a list sent after it has been kept, which holds it already; another
   // change's answer never drops it, since each changes one member.
   const [sent, listKept, changeKept, changes] = [useRef(0), useRef(0), useRef(0), useRef(0)];
+  const pending = useRef(new Map<string, number>());
   const send = () => {
     sent.current += 1;
     return sent.current;
@@ -102,13 +103,15 @@ export function usePeople(chapter: string, member: string, beforeCover: () => vo
     if (!ticket) return;
     changes.current += 1;
     const id = changes.current;
+    pending.current.set(person.id, id);
     const shown = shownAs(person.id, asked);
     setUnderWay((now) => [...now, { id, shown, current: ticket.current }]);
     const number = send();
     const returned = (message: string, mayHaveChanged: boolean) =>
       ticket.resume((_sameVisit, { people: rows }) => {
         const viewer = rows.find((one) => one.id === member);
-        if (!viewer || !can(viewer, 'manage-members') || changes.current !== id) return;
+        if (!viewer || !can(viewer, 'manage-members') || pending.current.get(person.id) !== id)
+          return;
         const target = rows.find((one) => one.id === person.id);
         // A confirmed or unacknowledged removal can itself account for an absent row.
         if (!target && !(mayHaveChanged && 'status' in asked && asked.status === 'removed')) return;
@@ -167,6 +170,7 @@ export function usePeople(chapter: string, member: string, beforeCover: () => vo
         return false;
       },
     );
+    if (pending.current.get(person.id) === id) pending.current.delete(person.id);
     setUnderWay((now) => now.filter((one) => one.id !== id));
     // A refusal or no answer: somebody else may have changed the list. A resume: the member is on
     // their teams again, which the teams did not show while they were paused.
