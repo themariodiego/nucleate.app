@@ -6756,8 +6756,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T07:32",
-      "updates": 27,
+      "updated": "2026-12-06T07:34",
+      "updates": 28,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6983,6 +6983,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic gate efbe968e returned the scheduled event publication reached from Home. Cover its chapter content on departure and during verification or a failed read. Restore the original verified member from a fresh publication read. Bind that read to the expected member through the Worker and chapter actor, preserving a replacement sign-in. Use the shared guard and exercise ordinary desktop and phone return, switch and retry. The bound publication read also serves NA-50."
+        },
+        {
+          "at": "2026-12-06T07:34",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from d47a421a."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
