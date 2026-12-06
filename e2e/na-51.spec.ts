@@ -150,9 +150,10 @@ test('AC1: from any screen I start a session on my own words or one of my tasks,
       await length(page, name).check();
       await start(page).click();
       await expect(closeUp(time(page))).toHaveText(shown);
-      await button(page, 'End').click();
-      await expect(start(page)).toBeVisible();
     });
+    // Between two lengths she ends the session, which the step above this loop has shown.
+    await button(page, 'End').click();
+    await expect(start(page)).toBeVisible();
   }
 });
 
@@ -196,10 +197,12 @@ test('AC2: the session screen shows the orb, the time, Pause and End, and nothin
     expect(share, 'The orb’s share of the card’s width').toBeGreaterThan(0.4);
     expect(share, 'The orb’s share of the card’s width').toBeLessThanOrEqual(0.5);
   });
-  await test.step('Pause: the time stands still, also while ten minutes pass', async () => {
+  await test.step('Pause: the card says so, and offers Resume', async () => {
     await button(page, 'Pause').click();
     await expect(closeUp(page.getByText('Paused', { exact: true }))).toBeVisible();
     expect(await buttons(page)).toEqual(['Resume', 'End']);
+  });
+  await test.step('Ten minutes pass while it is paused: the time stands still', async () => {
     const held = await time(page).innerText();
     await minutesPass(page, gamma, 10);
     await comeBack(page);
@@ -304,6 +307,8 @@ test('AC4: a session left running stops after four hours and asks me how long I 
   });
   await test.step('Until she answers, Save time cannot be used, and says why', async () => {
     const save = button(page, 'Save time');
+    await expect(closeUp(really(page))).toHaveValue('');
+    await expect(closeUp(page.getByText('Choose how long you worked first.'))).toBeVisible();
     await expect(save).toHaveAttribute('aria-disabled', 'true');
     await expect(save).toHaveAccessibleDescription('Choose how long you worked first.');
     // It keeps its place for the keyboard, and a press on it does nothing.

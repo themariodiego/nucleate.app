@@ -371,12 +371,14 @@ const settings = createRoute({
     </Suspense>
   ),
 });
-// The session a member is in (story 7.1): the one screen of a chapter the shell draws alone.
+// The session a member is in (story 7.1): the one screen of a chapter the shell draws alone. While
+// its code arrives the window stays empty, as the shell leaves it while the chapter is asked for:
+// the first thing drawn is the card's own shape.
 const session = createRoute({
   getParentRoute: () => chapter,
   path: 'session',
   component: () => (
-    <Suspense fallback={<LoadingCard />}>
+    <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
       <SessionScreen />
     </Suspense>
   ),
