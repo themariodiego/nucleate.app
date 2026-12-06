@@ -59,18 +59,16 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-43 | 5.3 Follow my onboarding checklist | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-43/) |
 | NA-44 | 5.4 See who needs help getting started | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-44/) |
 
-## Epic 6: Events (0/6 done)
-
-**Waiting for you: NA-45 ([watch](https://nucleate-app-evidence.pages.dev/na-45/)), NA-46 ([watch](https://nucleate-app-evidence.pages.dev/na-46/)), NA-47 ([watch](https://nucleate-app-evidence.pages.dev/na-47/)), NA-48 ([watch](https://nucleate-app-evidence.pages.dev/na-48/)), NA-49 ([watch](https://nucleate-app-evidence.pages.dev/na-49/)) and NA-50 ([watch](https://nucleate-app-evidence.pages.dev/na-50/)).** Merge this epic’s pull request to accept them, or comment `send back NA-45: your reason` on it to return one.
+## Epic 6: Events (6/6 done)
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-45 | 6.1 See events | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-45/) |
-| NA-46 | 6.2 Propose an event | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-46/) |
-| NA-47 | 6.3 Approve or decline a proposal | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-47/) |
-| NA-48 | 6.4 Sign up for an event | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-48/) |
-| NA-49 | 6.5 Run the event as a crew | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-49/) |
-| NA-50 | 6.6 Check people in and wrap up | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-50/) |
+| NA-45 | 6.1 See events | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-45/) |
+| NA-46 | 6.2 Propose an event | Done | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-46/) |
+| NA-47 | 6.3 Approve or decline a proposal | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-47/) |
+| NA-48 | 6.4 Sign up for an event | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-48/) |
+| NA-49 | 6.5 Run the event as a crew | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-49/) |
+| NA-50 | 6.6 Check people in and wrap up | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-50/) |
 
 ## Epic 7: Focus sessions (0/4 done)
 

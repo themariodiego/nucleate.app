@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T10:37",
-      "updates": 48,
+      "updated": "2026-12-06T16:29",
+      "updates": 49,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -7142,6 +7142,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-06T16:29",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 6."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
@@ -7152,12 +7158,12 @@
       "story": "6.2",
       "title": "Propose an event",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T05:42",
-      "updates": 34,
+      "updated": "2026-12-06T16:29",
+      "updates": 35,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -7406,6 +7412,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. Both proposal criteria passed independent QA. The two published films are ready for the product owner."
+        },
+        {
+          "at": "2026-12-06T16:29",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 6."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-46/"
@@ -7416,12 +7428,12 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T13:49",
-      "updates": 32,
+      "updated": "2026-12-06T16:29",
+      "updates": 33,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7680,6 +7692,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All three criteria passed independent video review. The published originals are ready for the product owner."
+        },
+        {
+          "at": "2026-12-06T16:29",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 6."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"
@@ -7690,12 +7708,12 @@
       "story": "6.4",
       "title": "Sign up for an event",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T18:40",
-      "updates": 25,
+      "updated": "2026-12-06T16:29",
+      "updates": 26,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7879,6 +7897,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All three acceptance criteria passed independent QA. The published recordings are ready for the product owner."
+        },
+        {
+          "at": "2026-12-06T16:29",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 6."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-48/"
@@ -7889,12 +7913,12 @@
       "story": "6.5",
       "title": "Run the event as a crew",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-65-run-the-event-as-a-crew",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T06:57",
-      "updates": 21,
+      "updated": "2026-12-06T16:29",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-12-02T09:31",
@@ -8054,6 +8078,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All three acceptance criteria passed independent QA. The published films are ready for product-owner acceptance."
+        },
+        {
+          "at": "2026-12-06T16:29",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 6."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-49/"
@@ -8064,12 +8094,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T15:05",
-      "updates": 186,
+      "updated": "2026-12-06T16:29",
+      "updates": 187,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9417,6 +9447,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All three original story films passed. The public copies matched the originals and played, sought and resumed at phone width. The independent supplemental run passed all 524 cases. The QA summary records the first run’s setup timeout."
+        },
+        {
+          "at": "2026-12-06T16:29",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 6."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
