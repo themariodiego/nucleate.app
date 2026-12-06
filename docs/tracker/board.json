@@ -8064,12 +8064,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T11:25",
-      "updates": 164,
+      "updated": "2026-12-06T11:31",
+      "updates": 166,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9252,6 +9252,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from cf43984d15ffe8fc5444ca8677c192ede6d1a72b. The verified product is 8d21f04485cc0f4692fd891f9529c6f226207f60.\n\nHome and inbox person reads now carry the opening member through the route, web client, Worker and chapter store. The store checks the active viewer and their permission to see the subject in one transaction. The same route handles ordinary directory visits. Existing callers can still read without the optional header. A current denial uses the established member recovery. Missing subjects retain their usual unavailable state. Saved proposal sign-in recovery submits the member already stored with its destination and rejects an empty stored member before making a request. A native profile image still uses its existing URL and verifies the session and image visibility. Only an ordinary session check may renew or clear the cookie. The architecture guide records that decision.\n\nChanged web files are apps/web/src/app.tsx, api.ts, profile/profile-screens.tsx and events/proposal-return.ts. Worker changes are in api/profiles.ts, auth/session.ts, chapter/chapter-store.ts and their profile and chapter-store tests. Browser coverage is in e2e/person-notification.spec.ts and e2e/proposal-recovery.spec.ts. Tracking and docs/ARCHITECTURE.md complete this return.\n\nBefore implementation, successful reads from Home, inbox and proposal sign-in each failed the new header assertion. In local development the new test initially expected the chapter recovery action to be a button. The browser trace showed its existing Reload page link. The corrected test uses the link and verifies the replacement’s own profile after a real, delayed original-member response. Both entry points passed on desktop and phone. Native image tests verify that an active member can still see the chosen image, an expired session receives 401, and an ordinary session visit can still renew.\n\n[Complete factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47640243453).\n\nFactory round 1 passed all seven stages on the published product. Typecheck and lint passed. Related tests passed 632/632 in 36 files. The story passed 6/6 browser checks and the five focused suites passed 146/146. All 1,256 unit and Worker tests passed in 92 files. The whole browser suite passed 1,102/1,102. Production checks passed all 30 backlog requirements with zero warnings, the migration check found 12 applied versions in sync, all 221 isolation cases passed, and the shell measured 175.8 KB against its 180 KB budget.\n\nThe SHA-256 digests of all eight downloaded browser archives matched their GitHub artifact receipts. The local independently generated inventory matched every test and project exactly once, with 701 desktop and 401 phone cases and zero failed, skipped or flaky cases. The frozen workflow driver was f30044c56e6f4333fb4329ce6a98e215231fb3a4. The five focused suites were person-notification, proposal-recovery, notification-destination, home-notification-address and notification-integration in e2e/.\n\nAfter the factory completed, 14 local demo journeys produced 20 reviewed screenshots at each width, 390 and 1440 pixels, with four additional full-page captures for the person card and proposal form. Two initial Home captures preceded the loaded feed. Repeating that journey at both widths after the feed rendered showed Agnes signed in and her own empty form. The editable task kept the selected word when its owner returned. Expired notices offered the inbox link, and a replacement received the established recovery.\n\nThe three private human-paced criteria passed in one recording run. At a 390-pixel viewing width, the first film shows Greta checked in and still checked after reload. The second shows 12 attendees and both lessons, including the change to open the doors earlier, after reload. The third shows Nora’s published wrap-up, one 15 XP crew award for Carl and the two lessons reopened from Home. All three MP4s and their three source WebMs decoded to the end. The local, ignored evidence index with file names and checksums is look/private-na50/private-index.json in the na50-person-read-build worktree. Q90 covers this return. No new owner decision arose."
+        },
+        {
+          "at": "2026-12-06T11:31",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Code, design and static privacy review returned 1642be3b. (1) Protect direct People detail with the same foreground member check as a notification. Detach the old profile, including lead-only paused records, across tab departure, pending and unavailable responses. Only a freshly verified original member may recover it. (2) Preserve the height, reading position and keyboard sequence of a long person card through both notification and profile reads. The observed phone and desktop scroll positions fell from 448/328 px to zero. (3) A temporary profile read failure must announce the recovery without moving the keyboard from the notification bell if the reader chose it while the request was pending. No other findings. All three event criteria map to tests. The earlier expected-member, saved-proposal and passive-photo fixes stand. Full review in docs/reviews/na-50-review.md; factory https://github.com/themariodiego/nucleate.app/actions/runs/47640243453."
+        },
+        {
+          "at": "2026-12-06T11:31",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Cover the direct People profile through revalidation, preserve long-profile height and reading position from notifications, and keep an explicit keyboard choice when a pending profile read fails."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
