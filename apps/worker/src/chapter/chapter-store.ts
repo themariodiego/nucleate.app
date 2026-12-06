@@ -1509,8 +1509,17 @@ export class ChapterStore extends DurableObject<Env> {
     return answer;
   }
 
-  publicationFor(userId: string, id: string): Publication | undefined {
-    return this.#db.transaction((tx) => this.#actor(tx, userId) && publicationFor(tx, id));
+  publicationFor(
+    userId: string,
+    id: string,
+    expected?: string,
+  ): Publication | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return publicationFor(tx, id, actor.id);
+    });
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */

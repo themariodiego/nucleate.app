@@ -1,5 +1,6 @@
 import { meSchema, publicationSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
 import { gammaWith, ownPage } from './support/gamma';
 import { returnToMemberTab } from './support/member-tab';
@@ -26,7 +27,7 @@ async function covered(page: Page) {
 }
 
 for (const account of ['original', 'same chapter', 'other chapter', 'signed out'] as const) {
-  test(`The Home event publication verifies its reader on an ${account} return @phone`, async ({
+  test(`The Home event publication verifies its reader on return with the ${account} account @phone`, async ({
     page,
     as,
   }) => {
@@ -168,14 +169,35 @@ test('The notification publication reads for its recipient, and a member losing 
     expect((await opening).request().headers()['x-expected-member']).toBe(lead);
     await expect(page.getByRole('heading', { name: event })).toBeVisible();
     await details(page).focus();
+    const time = page.getByRole('main').locator('time');
+    const published = await time.getAttribute('datetime');
+    if (!published) throw new Error('Missing publication date');
     await returnToMemberTab(page, {
       url: resource,
+      switchAccount: async (other) => {
+        // Advance only this isolated demo chapter. The next publication read has a new date.
+        const aged = await other.request.post('/api/demo/c/' + gamma.slug + '/days-pass', {
+          headers: { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
+          data: { days: 1 },
+        });
+        expect(aged.status()).toBe(204);
+      },
       covered: () => expect(page.getByText(event, { exact: true })).toHaveCount(0),
-      afterRelease: () => expect(details(page)).toBeFocused(),
+      afterRelease: async () => {
+        await expect(time).toHaveAttribute(
+          'datetime',
+          new Date(Date.parse(published) - 86_400_000).toISOString(),
+        );
+        await expect(details(page)).toBeFocused();
+      },
     });
 
     await gamma.signInAs('nora');
-    await page.goto('/' + gamma.slug + '/publications/' + id);
+    await page.goto('/' + gamma.slug + '/home');
+    await page
+      .getByRole('list', { name: 'Feed' })
+      .getByRole('link', { name: event })
+      .press('Enter');
     await expect(page.getByRole('heading', { name: event })).toBeVisible();
     const response = await leadContext.request.patch(gamma.at + '/people/' + reader, {
       headers: ownPage(),

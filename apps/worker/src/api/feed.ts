@@ -55,6 +55,8 @@ export const feed = new Hono<InChapter>()
     const answer = await chapterStore(c.env, c.var.chapter).publicationFor(
       c.var.userId,
       c.req.param('id'),
+      c.req.header('X-Expected-Member'),
     );
+    if (answer === 'member-changed') return c.body(null, 412);
     return answer ? c.json(answer) : c.notFound();
   });

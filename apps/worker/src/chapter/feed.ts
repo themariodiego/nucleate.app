@@ -75,7 +75,11 @@ export function feedFor(tx: Transaction, member: string, before?: string): FeedP
 }
 
 /** Both the list and direct addresses show only explicitly shared or published records. */
-export function publicationFor(tx: Transaction, id: string): Publication | undefined {
+export function publicationFor(
+  tx: Transaction,
+  id: string,
+  viewerId: string,
+): Publication | undefined {
   const row = tx
     .select()
     .from(publications)
@@ -86,6 +90,7 @@ export function publicationFor(tx: Transaction, id: string): Publication | undef
   if (!by) return undefined;
   return {
     id,
+    viewerId,
     title: row.title,
     body: row.body,
     kind: row.kind,

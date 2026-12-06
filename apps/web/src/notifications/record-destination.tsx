@@ -103,23 +103,21 @@ export function RecordDestination({
     };
   }, [visible, beforeCover, rememberPlace, record]);
 
+  // These records verify their own content on every tab return. Keep that guard
+  // subscribed even while the outer notification is rechecking its recipient.
+  const verifiesWhileDetached =
+    opened === 'scheduled-event' ||
+    opened === 'wrap-up' ||
+    opened === 'event' ||
+    opened === 'session' ||
+    opened === 'publication';
   const contents = (
     <>
       {visible ? <div className="contents" ref={attach} /> : fallback}
       {opened &&
-        (visible ||
-          opened === 'task' ||
-          opened === 'playbook' ||
-          opened === 'scheduled-event' ||
-          opened === 'wrap-up') &&
+        (visible || opened === 'task' || opened === 'playbook' || verifiesWhileDetached) &&
         createPortal(
-          // The event and its crew have member-bound writes. Keep their guards subscribed to
-          // the tab while detached so pending signup and budget results reach the verified owner.
-          <Activity
-            mode={
-              visible || opened === 'scheduled-event' || opened === 'wrap-up' ? 'visible' : 'hidden'
-            }
-          >
+          <Activity mode={visible || verifiesWhileDetached ? 'visible' : 'hidden'}>
             <RecordResourceReady value={restorePlace}>
               <RecordEditorReady value={editorReady}>
                 <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>
