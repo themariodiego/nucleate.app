@@ -62,6 +62,10 @@ for (const result of ['offline', 'replacement', 'membership ended'] as const) {
   test(
     'A paused profile opened from People verifies the returning lead: ' + result + ' @phone',
     async ({ page }) => {
+      if (result === 'membership ended') {
+        // Exercise the return read when the inactive tab has no live connection.
+        await page.routeWebSocket('**/live*', () => undefined);
+      }
       const { chapter, url, title, covered, email } = await profile(
         page,
         'people',
@@ -78,9 +82,7 @@ for (const result of ['offline', 'replacement', 'membership ended'] as const) {
         switchAccount: async () => {
           if (result === 'replacement') await chapter.signInAs('carl');
           if (result === 'membership ended') {
-            await chapter.signInAs('carl');
             await chapter.send('PATCH', chapter.at + '/people/' + lead.id, { status: 'paused' });
-            await chapter.signInAs('greta');
           }
         },
         afterRelease: async () => {
@@ -116,10 +118,8 @@ for (const [entry, first, long] of [
     const { chapter, url, title, email, covered } = await profile(page, entry, long);
     await expect(title).toBeFocused();
     await page.evaluate(() => document.fonts.ready);
-    const height = await title.evaluate(
-      (node) =>
-        node.closest('main')!.querySelector('dl')!.parentElement!.getBoundingClientRect().height,
-    );
+    const card = page.getByRole('main').locator('dl').locator('..');
+    const height = await card.evaluate((node) => node.getBoundingClientRect().height);
     if (long) {
       await email.scrollIntoViewIfNeeded();
       await expect(title).not.toBeInViewport();
@@ -135,7 +135,7 @@ for (const [entry, first, long] of [
             .getByText('Loading', { exact: true });
       await expect(label).toBeInViewport();
       expect(
-        await label.evaluate((node) => node.parentElement!.getBoundingClientRect().height),
+        await label.locator('..').evaluate((node) => node.getBoundingClientRect().height),
       ).toBe(height);
       expect(await page.evaluate(() => scrollY)).toBe(position);
     };
@@ -171,7 +171,7 @@ for (const [entry, first, long] of [
 test('A notified profile announces a failed read and respects the keyboard on failure and retry @phone', async ({
   page,
 }) => {
-  const { url, title, covered } = await profile(page, 'home');
+  const { chapter, url, title, covered } = await profile(page, 'home');
   const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
   const failure = page.getByRole('heading', { name: 'This screen could not be loaded' });
   await returnToMemberTab(page, {
@@ -197,5 +197,27 @@ test('A notified profile announces a failed read and respects the keyboard on fa
     await expect(bell).toBeFocused();
   } finally {
     await retry.remove();
+  }
+  // The profile can fail while the notification is still detached. When the
+  // reader kept their place in the profile, the exposed recovery owns the keyboard.
+  await title.focus();
+  const earlyFailure = await holdMemberResponse(page, url, 'GET', { status: 503 });
+  try {
+    await returnToMemberTab(page, {
+      url: chapter.at + '/notifications/preferences',
+      covered,
+      whileHeld: async () => {
+        expect(await earlyFailure.held).toBe(200);
+        earlyFailure.release();
+        await earlyFailure.delivered;
+      },
+      afterRelease: async () => {
+        await expect(failure).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+      },
+    });
+  } finally {
+    await earlyFailure.remove();
   }
 });
