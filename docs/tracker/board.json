@@ -8064,12 +8064,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T12:21",
-      "updates": 169,
+      "updated": "2026-12-06T12:29",
+      "updates": 171,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9282,6 +9282,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "The three review findings from dddabac6 are corrected in c665505c. The People link and both notification entries open the same recipient-bound person reader. Leaving the tab detaches the reader. A successful current read restores the member’s current fields. An inconclusive or superseded reply keeps the previous profile off the page.\n\nPerson and publication use the same card measurement and visible waiting cue. Either the recipient check or the person read can finish first. A long reader keeps their scroll position and focus on return. A failure announces itself while the shell bell retains a deliberate keyboard choice. When the reader stayed in the profile, the recovery heading takes focus and Tab reaches Try again, including when the profile failed before the outer notification reattached.\n\nThe implementation changes apps/web/src/profile/profile-screens.tsx, people/people-screen.tsx, app.tsx, feed/publication-screen.tsx, notifications/open-notification.tsx, notifications/record-destination.tsx, ui/verified-panel.tsx and ui/reading-card.tsx (which replaces feed/publication-layout.ts). Browser coverage lives in e2e/person-reading.spec.ts and e2e/person-notification.spec.ts. The tracker records this return. The original three event criteria, member-bound person and saved-proposal responses, and passive-photo behavior retain their coverage.\n\nA successful person GET already validates X-Expected-Member in the Worker, so one fresh read authenticates the viewer and fetches their permitted fields. The ordinary People link requests focus on entry if unclaimed. A card shares only its measured height with the notification. The requested recovery reuses the verified panel’s existing heading/action choice when the outer record reattaches. The earlier-response test now follows the exact request issued before replacement and controls its successor independently. Both requests use the same URL. The lost-membership case disables the test tab’s live connection and pauses its viewer through a real membership change with a second active lead, so it actually exercises the returning read.\n\nFactory round 1 on c665505c passed typecheck and lint, 604 related tests, six story checks, 188 focused browser cases and 1,256 full unit and Worker tests. All 30 Must Haves were covered, the migrations matched the empty-database schema and 221 isolation tests passed. The production shell measured 175.9 KB gzip against 180 KB. Eight downloaded browser receipts matched their GitHub archive SHA-256 values and an independent local listing of 1,116 unique checks (708 verify, 408 phone). All previous 1,102 identities remain. Before the fix, seven desktop cases failed on the three review findings. All 18 local repeats of the earlier-response and keyboard checks passed on the first attempt. Four native Chromium cases confirmed the inactive tab lost focus, the card kept its position across both read orders and Tab reached Home at both widths. At 390 × 844 and 1440 × 900, 18 post-green journeys produced 74 named keyboard and layout screenshots. Four ordinary page screenshots and all three private acceptance films were inspected. Both encodings of each film decoded in full. The films show the check-in after reopening the list, attendance of 12 and both lessons, and a single crew award plus the Home feed link back to the wrap-up. Private builder evidence is in /workspace/nucleate-epic6/na50-verified-person-private. Ready for independent code, privacy and design review. Owner answer Q90 covered the implementation decisions. [Factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47645394940)"
+        },
+        {
+          "at": "2026-12-06T12:29",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Independent code and design review returned cdba0c44. A copied person URL and a copied publication URL both leave the keyboard on main after a previously loaded record fails its tab-return check and the reader presses Try again. Verified at 390 and 1440 pixels; the next Tab goes straight to Home. Restore the actual record heading when the verified card reconnects if the user stayed in the recovery flow. Respect any later keyboard choice and preserve the reading position. Privacy passed with no findings; the earlier direct-profile leakage, long-card and bell issues are corrected. Should-fix items are early publication-error focus through the notification cover, awaiting the real fixture cheer response, and a taller People name tap target without obstructing Change. The direct lead directory also logged a pre-existing React warning from two sibling elements using the same member key. Full report in docs/reviews/na-50-review.md. https://github.com/themariodiego/nucleate.app/actions/runs/47645394940"
+        },
+        {
+          "at": "2026-12-06T12:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Restore heading focus after a successful keyboard retry from a copied profile or publication URL, once the verified card reconnects. Honor any later keyboard choice outside the card."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
