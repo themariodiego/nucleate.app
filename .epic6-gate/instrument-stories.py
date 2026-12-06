@@ -123,8 +123,8 @@ for original,replacement in insertions:
 focus_scans=[
     ("      await expect(crew).toBeFocused();\n      const count",
      "      await expect(crew).toBeFocused();\n      await gateScreen(page, 'Focused crew link stays closed while checking the chapter');\n      const count"),
-    ("  expect(href).toBe(detail + '/crew');",
-     "  expect(href).toBe(detail + '/crew');\n  await gateScreen(page, 'The verified crew link regains its destination and keyboard position');"),
+    ("  const href = await crew.evaluate((link: HTMLAnchorElement) => link.href);",
+     "  const href = await crew.evaluate((link: HTMLAnchorElement) => link.href);\n  await gateScreen(page, 'The verified crew link regains its destination and keyboard position');"),
     ("        await expect(place).toBeFocused();",
      "        await expect(place).toBeFocused();\n        await gateScreen(page, 'Verified event detail restores the focused control');"),
     ("        await expect(next).toBeFocused();",
@@ -405,3 +405,134 @@ for anchor,label in [
     else:
         feedback=feedback.replace(anchor,anchor+'\n        await gateScreen(page,'+label+');')
 write(feedback_name,feedback)
+# Additional observations for the publication page opened from Home or a notification.
+# write() and root come from the unchanged gate instrumenter.
+publication=(root/'publication-return.spec.ts').read_text()
+marker="      ...(account !== 'original' && { switchAccount: changes[account] }),"
+assert publication.count(marker)==1
+publication=publication.replace(marker,marker+"\n      whileHeld: () => gateScreen(page, 'Publication is covered while checking the '+account+' reader'),")
+for anchor,label in [
+    ("await expect(page.getByText(fresh.body)).toBeVisible();","Publication body read again for the original member"),
+    ("await expect(page.getByRole('link', { name: action })).toBeVisible();","Publication has a recovery link for the current account"),
+    ("await expect(again).toBeVisible();","Publication remains covered after a failed read and offers retry"),
+    ("await expect(home).toBeFocused();","Reader keeps their deliberately chosen keyboard focus on publication recovery"),
+    ("if (!published) throw new Error('Missing publication date');","Notification recipient can read the scheduled event publication"),
+    ("await expect(page.getByRole('link', { name: 'View chapter access' })).toBeVisible();","Publication is covered when membership ends"),
+]:
+    assert publication.count(anchor)==1,(anchor,publication.count(anchor))
+    publication=publication.replace(anchor,anchor+'\n      await gateScreen(page, '+repr(label)+');')
+write('publication-return',publication)
+
+
+# The retry journey is shared by copied profiles, copied publications and notified publications.
+# Keep its actual interactions, adding observations only in a temporary copy for this gate.
+retry_helper=(root/'support/reading-retry.ts').read_text()
+for marker,label in [
+    ('      second.release();\n      await expect(failure).toBeFocused();','Recovery remains available after a second failed manual read'),
+    ('        await expect(main).toBeFocused();','The automatic verified read keeps the chosen main focus'),
+    ("  await expect(heading).toBeFocused();\n  // This time the verified title itself held focus before both reads failed.",'A fresh manual retry restores the authorized heading once'),
+]:
+    assert retry_helper.count(marker)==1,marker
+    retry_helper=retry_helper.replace(marker,marker+"\n      await gateScreen(page,"+repr(label)+");")
+gate_func=preamble[preamble.index('async function gateScreen'):]
+gate_import="import { expectNoAccessibilityViolations as gateAxe } from './accessibility';\nconst gateWidth=Number(process.env.EPIC6_GATE_WIDTH);\n"
+(root/'support/epic6-gate-reading-retry.ts').write_text(retry_helper+'\n'+gate_import+gate_func)
+
+reading=(root/'publication-reading.spec.ts').read_text()
+reading=reading.replace("from './support/reading-retry'","from './support/epic6-gate-reading-retry'")
+normal_width='await page.setViewportSize(desktop.viewport);'
+assert reading.count(normal_width)==1
+reading=reading.replace(normal_width,'await page.setViewportSize({ width: gateWidth, height: gateWidth === 390 ? 844 : 900 });')
+for anchor,label in [
+    ('await expect(waiting).toBeInViewport();', "`Covered ${kind}, opened from ${entry}, at the ${outer ? 'recipient' : 'publication'} check`"),
+    ('if (distance) await expect(heading).not.toBeInViewport();', "`Verified ${kind} reopened from ${entry} at its reading position`"),
+    ('await expect(next).toBeInViewport();', "`Next keyboard control in the ${kind} opened from ${entry}`"),
+    ('expect(height).toBeGreaterThan(0);',repr('Short scheduled publication before checking the member again')),
+]:
+    assert reading.count(anchor)==1,(anchor,reading.count(anchor))
+    scan='await gateScreen(page,'+label+');'
+    if anchor=='await expect(waiting).toBeInViewport();':
+        # The same assertion also runs in the background tab before the reader returns.
+        scan="if (await page.evaluate(() => document.visibilityState === 'visible')) "+scan
+    reading=reading.replace(anchor,anchor+'\n    '+scan)
+marker="    afterRelease: () => expect(heading).toBeFocused(),"
+assert reading.count(marker)==1
+reading=reading.replace(marker,"    whileHeld: () => gateScreen(page, 'Short publication holds its card height with private details removed'),\n"+marker)
+for anchor,label in [
+    ('await expect(failure).toBeFocused();','A notified publication announces the read failure'),
+    ("await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();",'The next keyboard action retries a notified publication'),
+    ('          await expect(heading).toBeFocused();','The notified publication title takes focus after an accepted retry'),
+]:
+    assert reading.count(anchor)==1,anchor
+    reading=reading.replace(anchor,anchor+'\n      await gateScreen(page,'+repr(label)+' + " with the " + first + " response first");')
+long_retry_marker="    page.getByRole('heading', { name: title }),\n  );"
+assert reading.count(long_retry_marker)==1
+reading=reading.replace(long_retry_marker,long_retry_marker+"\n  await gateScreen(page, 'The copied long publication keeps its reading position after keyboard retry');")
+write('publication-reading',reading)
+
+# Inspect the notification's own reader, recovery, and successor's profile through the real app.
+person=(root/'person-notification.spec.ts').read_text()
+for marker,label in [
+    ('await checkRead(await first);', 'Person first opened from '),
+    ('        await expect(profile).toBeVisible();', 'Person restored to the verified recipient from '),
+    ('await checkRead(await answer);', 'Person remains covered after a late read from '),
+    ("await expect(page.getByRole('link', { name: 'Reload page' })).toBeVisible();", 'Changed recipient has account recovery from '),
+    ("await expect(page.getByRole('heading', { name: names.greta, exact: true })).toBeVisible();", 'Replacement member opens their own profile after returning from '),
+]:
+    assert person.count(marker)==1,marker
+    person=person.replace(marker,marker+"\n      await gateScreen(page,"+repr(label)+" + entry);")
+marker='      covered,\n      afterRelease: async () => {'
+assert person.count(marker)==1
+person=person.replace(marker,"      covered,\n      whileHeld: () => gateScreen(page, 'Person is covered while its original recipient returns from ' + entry),\n      afterRelease: async () => {")
+write('person-notification',person)
+
+add_scans('proposal-recovery',[
+    ("await expect(page.getByLabel('Budget estimate (DKK)')).toHaveValue('125.50');",'page','The verified proposer recovers their saved estimate after sign-in'),
+    ("await expect(page.getByLabel('Budget estimate (DKK)')).toHaveValue('');",'page','The fresh proposal starts without a saved estimate'),
+    ("await expect(page).toHaveURL('/alpha/home');",'page','A replacement account can use its own Home after proposal sign-in'),
+])
+
+profile_reading=(root/'person-reading.spec.ts').read_text()
+assert profile_reading.count(normal_width)==1
+profile_reading=profile_reading.replace(normal_width,'await page.setViewportSize({ width: gateWidth, height: gateWidth === 390 ? 844 : 900 });')
+profile_marker="        ...(result === 'offline' && { verificationStatus: 503 }),"
+assert profile_reading.count(profile_marker)==1
+profile_reading=profile_reading.replace(profile_marker,profile_marker+"\n        whileHeld: () => gateScreen(page, 'Paused profile from People stays covered for ' + result),")
+for anchor,number,label in [
+    ('            await covered();',2,"'Direct paused profile recovery for ' + result"),
+    ("            await expect(email).toBeVisible();",1,"'The original lead can read the paused profile after retry'"),
+    ("await expect(page.getByRole('link', { name: 'Home', exact: true })).toBeFocused();",1,"'Keyboard after verified profile return from ' + entry"),
+    ('await expect(bell).toBeFocused();',2,"'Person read respects the notification bell keyboard choice'"),
+    ("await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();",1,"'Notified person recovery offers the next keyboard action'"),
+]:
+    assert profile_reading.count(anchor)==number, (anchor,profile_reading.count(anchor))
+    profile_reading=profile_reading.replace(anchor,anchor+'\n      await gateScreen(page,'+label+');')
+profile_marker='await expect(label).toBeInViewport();'
+assert profile_reading.count(profile_marker)==1
+profile_reading=profile_reading.replace(profile_marker,profile_marker+"\n      if (await page.evaluate(() => document.visibilityState === 'visible')) await gateScreen(page,'Visible profile reading position from '+entry+' through '+(outer ? 'recipient' : 'person')+' verification');")
+long_retry_marker='  await retryBelowTitle(page, url, title);'
+assert profile_reading.count(long_retry_marker)==1
+profile_reading=profile_reading.replace(long_retry_marker,long_retry_marker+"\n  await gateScreen(page, 'The copied long profile keeps its reading position after keyboard retry');")
+for marker, label in [
+    ("  expect(link.y).toBe(action.y);", "A member name and its separate Change action align on the same People row"),
+    ("  await expect(change).toBeFocused();", "Keyboard navigation reaches the separate People role action"),
+    ("  await expect(page.getByRole('dialog')).toBeVisible();", "The People role dialogue opens from the focused Change action"),
+]:
+    assert profile_reading.count(marker)==1, marker
+    profile_reading=profile_reading.replace(marker,marker+"\n  await gateScreen(page,"+repr(label)+");")
+write('person-reading',profile_reading)
+
+retry_reader=(root/'reader-retry.spec.ts').read_text()
+retry_reader=retry_reader.replace("from './support/reading-retry'","from './support/epic6-gate-reading-retry'")
+assert retry_reader.count(normal_width)==1
+retry_reader=retry_reader.replace(normal_width,'await page.setViewportSize({ width: gateWidth, height: gateWidth === 390 ? 844 : 900 });')
+for marker,label in [
+    ('await expect(failure).toBeFocused();', 'The failed copied address announces recovery for '),
+    ('await expect(retry).toBeFocused();', 'The keyboard can retry the copied '),
+    ('await expect(heading).toBeFocused();','The reattached heading takes keyboard focus in the copied '),
+    ('pending.release();\n        await expect(heading).toBeVisible();\n        await expect(home).toBeFocused();', 'Chosen Home link keeps keyboard focus after the copied '),
+]:
+    assert retry_reader.count(marker)==1,marker
+    retry_reader=retry_reader.replace(marker,marker+'\n      await gateScreen(page,'+repr(label)+' + kind + " " + when);')
+write('reader-retry',retry_reader)
+
