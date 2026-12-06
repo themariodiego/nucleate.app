@@ -27,7 +27,7 @@ test('A reader keeps their place below the focused publication heading after a t
   );
   await chapter.send(
     'PUT',
-    chapter.at + '/event-drafts/' + draft,
+    chapter.at + '/event-drafts/draft-' + draft,
     {
       base: 0,
       publish: true,
