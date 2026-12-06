@@ -3,6 +3,9 @@ import { test } from './support/evidence';
 import { ownPage } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
+// Exercise native link gestures in full Chromium, including the background tab they open.
+test.use({ channel: 'chromium' });
+
 const events = '/alpha/events';
 const detail = events + '/alpha-welcome';
 const title = 'Winter welcome evening';
@@ -181,17 +184,33 @@ test('The returning member keeps the keyboard on Event crew while its destinatio
     },
   });
   await expect(crew).toBeFocused();
-  const href = await crew.getAttribute('href');
-  expect(href).toBe(detail + '/crew');
-  const opened = page.context().waitForEvent('page');
-  if (hasTouch) {
-    // Open the verified anchor's URL as a phone's native Open in new tab would.
-    const next = await page.context().newPage();
-    if (!href) throw new Error('The verified event crew link has no destination.');
-    await next.goto(href, { waitUntil: 'commit' });
-  } else await crew.click({ button: 'middle' });
-  const tab = await opened;
+  await expect(crew).toHaveAttribute('href', detail + '/crew');
+  const href = await crew.evaluate((link: HTMLAnchorElement) => link.href);
+  const open = async () => {
+    if (hasTouch) {
+      // Open the verified anchor's URL as a phone's native Open in new tab would.
+      const next = await page.context().newPage();
+      await next.goto(href, { waitUntil: 'commit' });
+    } else await crew.click({ button: 'middle' });
+  };
+  // Chromium can load a background tab before announcing its Page. The crew read
+  // identifies the document that actually opened and the member it verified.
+  const [read] = await Promise.all([
+    page.context().waitForEvent('response', {
+      predicate: (response) =>
+        new URL(response.url()).pathname === '/api/c' + detail + '/crew' &&
+        response.request().headers().referer === href,
+    }),
+    open(),
+  ]);
+  expect(read.status()).toBe(200);
+  expect(read.request().headers()['x-expected-member']).toBe(original);
+  await expect(() => read.frame().page()).toPass({ timeout: 5000 });
+  const tab = read.frame().page();
+  expect(tab).not.toBe(page);
+  expect(read.frame()).toBe(tab.mainFrame());
   try {
+    await tab.bringToFront();
     await expect(tab).toHaveURL(detail + '/crew');
     await expect(tab.getByRole('heading', { name: 'Event crew' })).toBeVisible();
   } finally {
