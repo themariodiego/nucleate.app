@@ -1,0 +1,38 @@
+import { focusSchema, type EndFocus, type Focus, type StartFocus } from '@nucleate/shared/focus';
+import { ask, conflictOf } from '../api';
+import type { MemberAnswer } from '../tab-member';
+
+/**
+ * A member's focus as this tab read it, with the moment it arrived on this device's own steady
+ * clock (`performance.now`): the session's time is the server's count then, and what has passed
+ * here since.
+ */
+export interface FocusRead {
+  focus: Focus;
+  readAt: number;
+}
+
+const at = (chapter: string) => `/api/c/${chapter}/sessions`;
+const as = (member: string) => ({ 'X-Expected-Member': member });
+
+async function read(answer: Response): Promise<MemberAnswer<FocusRead>> {
+  const focus = focusSchema.parse(await answer.json());
+  return { memberId: focus.memberId, data: { focus, readAt: performance.now() } };
+}
+
+/** The routes of a member's own focus sessions (story 7.1), each bound to the member the tab was opened as. */
+export const focusApi = {
+  read: async (chapter: string, member: string) =>
+    read(await ask(at(chapter), 'GET', undefined, as(member))),
+  start: async (chapter: string, member: string, session: StartFocus) =>
+    read(await ask(at(chapter), 'POST', session, as(member))),
+  move: async (chapter: string, member: string, id: string, move: 'pause' | 'resume') =>
+    read(await ask(`${at(chapter)}/${encodeURIComponent(id)}/${move}`, 'POST', {}, as(member))),
+  end: async (chapter: string, member: string, id: string, worked: EndFocus = {}) =>
+    read(await ask(`${at(chapter)}/${encodeURIComponent(id)}/end`, 'POST', worked, as(member))),
+  /** What a refused change says the focus is: the answer to a change its state did not allow (409). */
+  stands: async (error: unknown) => {
+    const said = conflictOf(error);
+    return said && read(said);
+  },
+};

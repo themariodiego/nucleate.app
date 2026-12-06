@@ -5,6 +5,7 @@ export { noticeEntryWords } from './text/notification-entry';
 
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
+export { focusWords } from './text/focus';
 
 /**
  * The public catalogue for product wording, including sections that load with their screen.
@@ -161,11 +162,8 @@ export const text = {
     },
     // Board has content of its own since story 3.1: its words are under `tasks`.
     board: { name: 'Board' },
-    focus: {
-      name: 'Focus',
-      toCome: 'Your focus sessions will be here, with who is working now.',
-      firstStep: ['Set your time zone', 'Change your time zone'],
-    },
+    // Focus has content of its own since story 7.1: its words are in `text/focus.ts`.
+    focus: { name: 'Focus' },
     rank: {
       name: 'Rank',
       toCome: 'The week’s ranking will be here, with the XP from finished work.',

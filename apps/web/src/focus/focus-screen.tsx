@@ -1,0 +1,174 @@
+import { focusLengths, type Focus, type FocusLength } from '@nucleate/shared/focus';
+import { useNavigate } from '@tanstack/react-router';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { requiresAccessCheck } from '../api';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { focusWords, text } from '../text';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
+import { Choice } from '../ui/choice';
+import { Field } from '../ui/field';
+import { MemberChanged } from '../ui/member-changed';
+import { NotLoaded } from '../ui/not-loaded';
+import { PillChoice } from '../ui/pill-choice';
+import { focusApi } from './focus-api';
+import { FocusWaiting } from './focus-waiting';
+import { useFocus } from './use-focus';
+
+const words = focusWords;
+
+type LengthChoice = `${FocusLength}` | 'none';
+const lengthOf = (choice: LengthChoice) =>
+  focusLengths.find((minutes) => String(minutes) === choice) ?? null;
+// The pills in the order they are offered: the lengths, shortest first, and then no limit.
+const lengths = Object.fromEntries(
+  Object.entries(words.lengths).map(([choice, name]) => [choice, { name }]),
+) as Record<LengthChoice, { name: string }>;
+
+/**
+ * The form a session starts from: what the member is working on, in their own words or as one of
+ * the tasks they hold, and for how long. Only what the server takes is sent: the words and the
+ * task are read there by the same schema.
+ */
+function Composer({
+  tasks,
+  starting,
+  notSent,
+  onStart,
+}: {
+  tasks: Focus['tasks'];
+  starting: boolean;
+  notSent: number;
+  /** Starts the session, and answers whether the server refused it as it stood. */
+  onStart: (session: {
+    label: string | null;
+    taskId: string | null;
+    minutes: FocusLength | null;
+  }) => Promise<'refused' | undefined>;
+}) {
+  const [working, setWorking] = useState('');
+  const [task, setTask] = useState('');
+  const [length, setLength] = useState<LengthChoice>('25');
+  const [missing, setMissing] = useState(0);
+  const [taskGone, setTaskGone] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const picked = tasks.some(({ id }) => id === task) ? task : '';
+
+  async function start(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setTaskGone(false);
+    if (working.trim() === '' && picked === '') {
+      setMissing((count) => count + 1);
+      field.current?.focus();
+      return;
+    }
+    const refused = await onStart({
+      label: working.trim() === '' ? null : working,
+      taskId: picked === '' ? null : picked,
+      minutes: lengthOf(length),
+    });
+    // Refused with no session to go to: the task is no longer held, and the list is new.
+    if (refused && picked !== '') {
+      setTask('');
+      setTaskGone(true);
+    }
+  }
+
+  return (
+    <form noValidate onSubmit={(event) => void start(event)} className="grid grid-cols-1 gap-24">
+      <Field
+        ref={field}
+        name="working"
+        label={words.working}
+        maxLength={80}
+        autoComplete="off"
+        value={working}
+        error={missing ? words.missing : undefined}
+        errorNumber={missing}
+        onChange={(event) => {
+          setWorking(event.target.value);
+          setMissing(0);
+        }}
+      />
+      {tasks.length > 0 && (
+        <Choice
+          name="task"
+          label={words.myTasks}
+          value={picked}
+          options={{ '': words.noTask, ...Object.fromEntries(tasks.map((t) => [t.id, t.title])) }}
+          onChange={(id) => {
+            setTask(id);
+            setMissing(0);
+          }}
+        />
+      )}
+      <PillChoice
+        name="length"
+        label={words.length}
+        value={length}
+        options={lengths}
+        even
+        onChange={setLength}
+      />
+      <div className="grid grid-cols-1 justify-items-start gap-16">
+        <Button type="submit" loading={starting}>
+          {words.start}
+        </Button>
+        {(taskGone || notSent > 0) && (
+          <p key={notSent} role="alert" className="text-body-sm text-red-ink">
+            {taskGone ? words.taskGone : words.notSent}
+          </p>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/**
+ * The Focus place (story 7.1): where a session starts. A member who is in a session is taken to
+ * it, on whichever device they started it.
+ */
+export function FocusScreen() {
+  const { chapter } = useMe();
+  const navigate = useNavigate();
+  const heading = useTitleTakesKeyboard();
+  const { view, retry, pending, notSent, change } = useFocus();
+  // One id for what this form starts: a start that got no answer and is sent again is one session.
+  const [id, setId] = useState(() => crypto.randomUUID());
+  const inSession = view.kind === 'ready' && view.focus.session !== null;
+  useEffect(() => {
+    if (!inSession) return;
+    void navigate({
+      to: '/$chapter/session',
+      params: { chapter: chapter.slug },
+      state: { pressed: 'ifUnclaimed' },
+      replace: true,
+    });
+  }, [chapter.slug, inSession, navigate]);
+  if (view.kind === 'checking' || inSession) return <FocusWaiting />;
+  return (
+    <Card className="grid grid-cols-1 gap-24">
+      <h1 {...heading} className="text-title sm:text-title-lg">
+        {text.places.focus.name}
+      </h1>
+      {view.kind === 'ready' ? (
+        <Composer
+          tasks={view.focus.tasks}
+          starting={pending === 'start'}
+          notSent={notSent}
+          onStart={async (session) => {
+            const result = await change('start', (slug, member) =>
+              focusApi.start(slug, member, { id, ...session }),
+            );
+            if (result === 'refused') setId(crypto.randomUUID());
+            return result === 'refused' ? result : undefined;
+          }}
+        />
+      ) : view.kind === 'changed' || requiresAccessCheck(view.error) ? (
+        <MemberChanged error={view.kind === 'refused' ? view.error : undefined} />
+      ) : (
+        <NotLoaded says={words.failed} retry={retry} />
+      )}
+    </Card>
+  );
+}

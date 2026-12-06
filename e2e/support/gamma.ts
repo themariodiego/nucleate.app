@@ -84,6 +84,8 @@ export async function gammaWith(page: Page, others: Partial<Record<Who, Role>> =
   return {
     slug,
     at,
+    /** The address one of Gamma's people signs in with. */
+    email: (who: Who) => email(who),
     signInAs,
     send,
     /** The chapter's tasks, as whoever is signed in is told them. */
