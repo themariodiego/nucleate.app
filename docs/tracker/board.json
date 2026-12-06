@@ -7899,12 +7899,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T05:44",
-      "updates": 151,
+      "updated": "2026-12-06T06:29",
+      "updates": 153,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8976,6 +8976,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 9021d3c. Correcting the native notification test observer returned by the whole-epic gate."
+        },
+        {
+          "at": "2026-12-06T06:29",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T06:29",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 9021d3ced5ce4ffdd64f6438bfc9ca2a60ced4cc. The tested revision is 7f417e76aa441a04f4e3632cd17e037727e646a0.\n\nThe gate trace showed two successful reads of Carl Example from the new document after a real middle-click on Greta’s notification. The test timed out waiting for Playwright to announce a page. In e2e/playbook-notification.spec.ts I used full Chromium, as the existing Home notification test does, and selected the main frame that supplied the real member response. The response must refer to the rendered anchor address, and the frame’s original navigation must match it. The observer bounds its waits and disposes the account hold. The test checks the original recipient, the replacement identity, refusal and recovery after reload, each member’s unread count, and the receipt in the successfully opened tab. Desktop retains the middle-click. Phone opens the rendered link’s address in a fresh document. The only other files changed are the tracker files.\n\nFactory round 1 passed typecheck and stopped at two lint errors in test callbacks. Round 2 passed all seven stages. Typecheck and lint passed, along with 602 related tests, 6 story cases, 108 notification and destination cases, and 1,254 unit and Worker tests. I verified the SHA-256 of all eight one-worker shard receipts and matched all 1,070 cases exactly once to a separate listing from the tested revision. Desktop passed 685 and phone passed 385. The suite reported zero skipped, unexpected or flaky results. The backlog covered 30/30 Must Haves with zero warnings. Migrations matched the schema, 220 isolation tests passed, and the production shell was 175.3 KB gzip. A separate local preview build passed its budget at 177.9 KB gzip. [Initial lint round](https://github.com/themariodiego/nucleate.app/actions/runs/47614981286) · [Passing factory](https://github.com/themariodiego/nucleate.app/actions/runs/47615170763)\n\nA working-copy repeat on this two-CPU machine reached the unchanged 30-second test limit on the final phone guide assertion while lint and Worker tests also ran. I kept its trace. On the frozen source with the browser running alone, five desktop and five phone repetitions passed in 12.2–15.9 seconds each. They verified 20 native document visits. Six local story cases and eight Home destination cases also passed.\n\nAfter the factory passed, I inspected ten captures at each of 390 × 844 and 1440 × 900. The original member regained the selected edit, the replacement saw account recovery, and the expired address offered Open Notifications. I recaptured the expired state after its link became visible at both widths. All three human-paced story recordings passed once. I decoded both formats through the final frame and inspected 390-pixel-wide samples. Greta’s check persists after reload. The owner’s attendance count and both lessons are readable. Carl receives one 15 XP award and the feed opens Nora’s published report. The private film hashes, screenshots, frame sheets and shard receipts are indexed in /workspace/nucleate-epic6/na50-observer-private/7f417e76aa441a04f4e3632cd17e037727e646a0/private-index.json."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
