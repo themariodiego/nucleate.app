@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T10:21",
-      "updates": 43,
+      "updated": "2026-12-06T10:37",
+      "updates": 48,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -7079,6 +7079,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-06T10:36",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Upcoming events are in date order and past events open: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Upcoming events are in date order and past events open",
+              "path": "evidence/NA-45/ac1.webm",
+              "bytes": 1056937,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T10:36",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Event purpose, local time, venue, audience and places left: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Event purpose, local time, venue, audience and places left",
+              "path": "evidence/NA-45/ac2.webm",
+              "bytes": 1711129,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T10:36",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Download and read the event from its iCalendar file: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Download and read the event from its iCalendar file",
+              "path": "evidence/NA-45/ac3.webm",
+              "bytes": 384946,
+              "url": "https://nucleate-app-evidence.pages.dev/na-45/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T10:37",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA recorded the three criteria once on fresh demo data at d6b2f443. All three tests passed. I reviewed all 53 sampled frames at 1280 × 720 and their 53 copies at 390 pixels wide, including quarter-second samples through the final two seconds of every film. Each named close-up showed the relevant words for at least two seconds. The recorder reported no missed close-ups.\n\nAC1 passed. The list shows Winter welcome evening on 11 December before Poster exchange on 18 December, then opens the past Team coffee morning on 2 December. https://nucleate-app-evidence.pages.dev/na-45/ac1.mp4\n\nAC2 passed. The welcome evening invites people to meet the team and find a first task. The member sees 12 December, 03:00–04:30 in Tokyo (GMT+9), Commons, room 2, new and returning members, and three places left. https://nucleate-app-evidence.pages.dev/na-45/ac2.mp4\n\nAC3 passed for the downloadable iCalendar file. The test used Add to calendar, parsed the actual .ics bytes with ical.js, and checked iCalendar 2.0, one event, its UID, start, end, title, venue and description. From 10.28 seconds through the end at 13.24 seconds, the film shows Winter welcome evening, 11 December 2026 at 18:00 UTC, in Commons, room 2. Opening this file in Google Calendar, Outlook and Apple Calendar remains a manual acceptance check. https://nucleate-app-evidence.pages.dev/na-45/ac3.mp4\n\nAll 201 supplemental cases passed on their first attempt, 102 desktop and 99 phone. The results matched the independently listed cases, with zero skipped, flaky or unexpected outcomes. https://github.com/themariodiego/nucleate.app/actions/runs/47637992928\n\nAll three public MP4s matched their recorder originals byte for byte, decoded in full, and played, sought to the midpoint and resumed in Chromium at 390 × 844. https://nucleate-app-evidence.pages.dev/na-45/\n\nTo record again, run TZ=UTC pnpm seed && TZ=UTC pnpm e2e:evidence e2e/na-45.spec.ts."
+        },
+        {
+          "at": "2026-12-06T10:37",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
