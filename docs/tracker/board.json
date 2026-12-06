@@ -8064,12 +8064,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T14:33",
-      "updates": 181,
+      "updated": "2026-12-06T15:05",
+      "updates": 186,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9354,6 +9354,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew checks an attendee in on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew checks an attendee in on a phone",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 640399,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Owner records turnout and lessons: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Owner records turnout and lessons",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1052750,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing awards crew XP and posts the event in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing awards crew XP and posts the event in the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1618963,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "The official seeded run at `09763fe6008c1456c3d24e863023a4fe41ba1857` recorded each story criterion once. All three passed on their first attempt. I reviewed the original films at 1280 and 390 pixels wide, sampling every two seconds, every quarter second through the final two seconds, and the final encoded frame. [Original run](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636) · [Recorder results and original films](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636/artifacts/15993126035)\n\n| Criterion | Result | What the film shows |\n| --- | --- | --- |\n| AC1. Crew check-in on a phone | Pass | Greta Example starts unchecked. Carl ticks her in, the count changes to 1, and the reopened phone roster still shows her tick and “1 checked in” at 18.28–20.44 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4) |\n| AC2. Owner records attendance and lessons | Pass | Nora enters 12 and “Name badges helped people meet.” After the draft reloads, that lesson and “Open the doors earlier.” remain readable at 18.88–21.16 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4) |\n| AC3. Publication awards crew XP and adds the event to the feed | Pass | Carl receives one 15 XP award for his two roles at 14.12–16.28 s. Nora’s separate “Chapter workshop” feed entry is readable at 18.04–20.32 s. Opening it shows the count of 12 and both lessons. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4) |\n\nEach named close-up showed the relevant app text for at least two seconds. Each title card held the complete logo, key and criterion for more than four seconds. The recorder logged zero close-up exceptions. The three individually attached GitHub MP4s matched their originals byte for byte. [Title measurements](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636/artifacts/15993346427)\n\nThe first workflow’s phone-touch check passed. Its phone recipient group passed 87 of 88 cases. After opening a Home notification, the test timed out waiting for the “Add a comment” field during setup, before it began the consecutive editor checks. The retained report identifies the timeout but does not establish its cause. The workflow then skipped its last two groups. [Initial recipient report](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636/artifacts/15992792063)\n\nAn independent run on the same source reseeded all four supplemental groups. All 524 cases passed on their first attempt, with zero skipped or flaky cases. The four results matched the expected identities and GitHub archive digests. They cover one phone-touch check, 88 recipient checks, five notification and crew-loading checks, and 430 correction cases split evenly between desktop and phone. The original editor case passed, as did six local phone repetitions each for its editor and bell variants. [Independent supplemental run](https://github.com/themariodiego/nucleate.app/actions/runs/47662761286) · [Recipient results](https://github.com/themariodiego/nucleate.app/actions/runs/47662761286/artifacts/15992539313) · [Correction results](https://github.com/themariodiego/nucleate.app/actions/runs/47662761286/artifacts/15993927658)\n\nRecord on seeded demo data with `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`.\n\nThe three public MP4 downloads matched their original bytes and SHA-256 digests. Each film decoded through the final frame, played at a 390 × 844 viewport, sought to its midpoint and resumed. [Watch all three criteria](https://nucleate-app-evidence.pages.dev/na-50/)\n\n| Public film | Bytes | SHA-256 |\n| --- | ---: | --- |\n| ac1.mp4 | 489,099 | `8b88fb9d86aea5914dfe305ce42eea810f12ab423d55f6393cc417f33d852746` |\n| ac2.mp4 | 743,098 | `3f65d4a9f96320c4662a01c20ff1c2a1560b954858211576f11b066b089781e1` |\n| ac3.mp4 | 1,142,516 | `19ee0cbd15ef39af1d80257f24f2666486c1ec86b6ebe213d04f69e65c90be76` |"
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three original story films passed. The public copies matched the originals and played, sought and resumed at phone width. The independent supplemental run passed all 524 cases. The QA summary records the first run’s setup timeout."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
