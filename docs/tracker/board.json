@@ -6756,8 +6756,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T08:20",
-      "updates": 32,
+      "updated": "2026-12-06T08:21",
+      "updates": 33,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -7013,6 +7013,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Preserve an original reader’s scroll position and focused offscreen heading in a long publication across a real tab return. Independent design measured a jump to the top from 567 px on phone and 458 px on desktop. Keep the publication covered until verification and preserve deliberate keyboard movement. Verify both sizes."
+        },
+        {
+          "at": "2026-12-06T08:21",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from cc8bf74f."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
