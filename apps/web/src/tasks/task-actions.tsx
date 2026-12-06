@@ -16,8 +16,9 @@ import {
   type TaskMove,
   type TaskRefused,
 } from '@nucleate/shared';
-import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
+import { RecordWriteRefusal } from '../notifications/recipient-check';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe } from '../shell/chapter';
 import { ChooseMember } from '../teams/team-parts';
@@ -53,7 +54,8 @@ function saidOf(refused: TaskRefused['refused'], move: TaskMove, holder: string)
  * a time: a press while one is under way does nothing.
  */
 function useMoveTask(task: Task, onChanged: () => void) {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
+  const refusedWrite = useContext(RecordWriteRefusal);
   const [moving, setMoving] = useState<TaskMove>();
   // What was refused, and which move it was, so that it is said near the press.
   const [refused, setRefused] = useState<{ move: TaskMove; said: string }>();
@@ -68,7 +70,7 @@ function useMoveTask(task: Task, onChanged: () => void) {
     setMoving(way);
     setRefused(undefined);
     api
-      .moveTask(chapter.slug, task.id, way, asked)
+      .moveTask(chapter.slug, task.id, way, asked, member.id)
       .then(
         (answer) => {
           if ('refused' in answer) {
@@ -76,7 +78,8 @@ function useMoveTask(task: Task, onChanged: () => void) {
           } else showToast({ message: said });
           onChanged();
         },
-        (error: unknown) => {
+        async (error: unknown) => {
+          if (await refusedWrite(error)) return;
           // Not theirs to move any more, or not their role's: the task is shown as it is now.
           if (refusalOf(error) === 'not-allowed') {
             setRefused({ move: way, said: words.changed });
@@ -140,8 +143,8 @@ function AssignTo({
   /** Assigns to the member chosen, or says with `false` that it did not, so that the choice stays. */
   onAssign: (member: string, name: string) => boolean;
 }) {
-  const { chapter } = useMe();
-  const people = useAnswer(() => api.people(chapter.slug));
+  const { chapter, member } = useMe();
+  const people = useAnswer(() => api.people(chapter.slug, member.id));
   if (people.state === 'loading') {
     return (
       <div aria-hidden className="grid grid-cols-1 gap-8">

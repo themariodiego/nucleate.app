@@ -236,13 +236,49 @@ function LiveToast({ message, onUndo, onDone }: ToastContent & { onDone: () => v
   );
 }
 
-const ToastContext = createContext<((toast: ToastContent) => void) | null>(null);
+const ToastContext = createContext<((toast: ToastContent) => () => void) | null>(null);
 
 /** Answers with the function that shows a toast. A new toast takes the place of the one on screen. */
 export function useToast() {
   const show = useContext(ToastContext);
   if (!show) throw new Error('useToast needs a ToastProvider above it.');
   return show;
+}
+
+/** A confirmation belongs to the verified visit which issued its action. */
+export function ToastScope({
+  current,
+  children,
+}: {
+  current: (() => boolean) | undefined;
+  children: ReactNode;
+}) {
+  const scoped = useVisitToast(current);
+  return <ToastContext value={scoped}>{children}</ToastContext>;
+}
+
+/** A resumed member-bound write can deliver to its newly verified visit explicitly. */
+export function useVisitToast(current: (() => boolean) | undefined) {
+  const show = useToast();
+  const active = useRef<(() => boolean) | undefined>(undefined);
+  const last = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    active.current = current;
+    return () => {
+      active.current = undefined;
+      last.current?.();
+      last.current = undefined;
+    };
+  }, [current]);
+  return useCallback(
+    (content: ToastContent, visit = current) => {
+      if (!visit?.() || active.current !== visit) return () => undefined;
+      const dismiss = show(content);
+      last.current = dismiss;
+      return dismiss;
+    },
+    [show, current],
+  );
 }
 
 /**
@@ -254,7 +290,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const count = useRef(0);
   const show = useCallback((content: ToastContent) => {
     count.current += 1; // a number of its own, so that the same words shown twice are a new toast
-    setShown({ content, shownAs: count.current });
+    const id = count.current;
+    setShown({ content, shownAs: id });
+    return () => {
+      setShown((current) => (current?.shownAs === id ? null : current));
+    };
   }, []);
   const dismiss = useCallback(() => {
     setShown(null);

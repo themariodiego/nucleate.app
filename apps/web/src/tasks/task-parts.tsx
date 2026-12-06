@@ -5,6 +5,9 @@ import {
   type Task,
   type Tasks,
 } from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
+import { useMe } from '../shell/chapter';
+import { inSentence } from '../ui/title-link';
 import { Fragment, type ReactNode, type Ref } from 'react';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -90,11 +93,22 @@ export function TaskFacts({
   board: Tasks;
   full?: boolean;
 }) {
+  const { chapter } = useMe();
   const team = board.teams.find(({ id }) => id === task.teamId);
   const size = words.sizes[task.size];
   const due = task.due && words.due(dayOfDate(task.due, timeZoneOrDevice(board.timeZone)));
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-body-sm text-ink-soft">
+      {task.event && (
+        <Link
+          to="/$chapter/events/$id"
+          params={{ chapter: chapter.slug, id: task.event.id }}
+          state={{ pressed: 'ifUnclaimed' }}
+          className={`inline-flex min-h-control-dense min-w-control-dense max-w-full items-center wrap-anywhere ${inSentence}`}
+        >
+          {task.event.title}
+        </Link>
+      )}
       {team && <Tag>{team.name}</Tag>}
       {task.example && <Tag>{words.example}</Tag>}
       <span>

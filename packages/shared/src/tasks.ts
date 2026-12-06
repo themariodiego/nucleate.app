@@ -321,6 +321,7 @@ export function reviewerOf(
  * the holder snoozed the nudges about it; both null otherwise.
  */
 export const taskSchema = z.object({
+  event: z.object({ id: z.string(), title: z.string() }).optional(),
   id: z.string(),
   title: z.string(),
   why: z.string(),
@@ -369,8 +370,14 @@ export type Tasks = z.infer<typeof tasksSchema>;
  * nothing of the change itself. A tab asks for what it shows anew, through the routes, which tell
  * each member only what they may see.
  */
+export const membershipEndedReason = 'No longer a member';
+
 export const liveEvents = {
+  membershipEnded: 'membership.ended',
   tasks: 'tasks.changed',
+  events: 'events.changed',
+  eventProgress: 'event-progress.changed',
+  proposals: 'proposals.changed',
   notifications: 'notifications.changed',
   onboarding: 'onboarding.changed',
 } as const;
@@ -466,7 +473,7 @@ export type Notification = z.infer<typeof notificationSchema>;
 
 /** The subject reached when its owner opens a task or grouped feed notification. */
 export const notificationTargetSchema = z.object({
-  kind: z.enum(['task', 'session', 'event', 'member', 'playbook']),
+  kind: z.enum(['task', 'session', 'event', 'member', 'playbook', 'scheduled-event', 'wrap-up']),
   id: z.string(),
 });
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
@@ -480,6 +487,16 @@ export const notificationsSchema = z.object({
       notificationSchema,
       z.object({
         id: z.string(),
+        kind: z.literal('event-reminder'),
+        at: z.iso.datetime(),
+        subject: z.object({
+          kind: z.literal('scheduled-event'),
+          id: z.string(),
+          title: z.string(),
+        }),
+      }),
+      z.object({
+        id: z.string(),
         kind: z.literal('suggestion'),
         at: z.iso.datetime(),
         by: z.string(),
@@ -490,7 +507,7 @@ export const notificationsSchema = z.object({
         kind: z.literal('feed'),
         at: z.iso.datetime(),
         subject: z.object({
-          kind: z.enum(['task', 'session', 'event', 'member']),
+          kind: z.enum(['task', 'session', 'event', 'member', 'wrap-up']),
           id: z.string(),
           title: z.string(),
         }),

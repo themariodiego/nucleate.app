@@ -1,4 +1,4 @@
-import type { roles } from '@nucleate/shared';
+import { addDays, dateIn, startingCurrency, type roles } from '@nucleate/shared';
 
 /**
  * The domain of every demo person's email. Its last part is reserved for tests, so no mailbox can
@@ -179,3 +179,110 @@ export const demoChapters = [
     ],
   ),
 ];
+
+/** Resets put two events ahead of today and one in the past, regardless of the reset date. */
+export function demoSchedule(slug: string, now: Date, news: ReturnType<typeof demoPublications>) {
+  const member = (key: string) => 'member-demo-' + slug + '.' + key;
+  const scheduled = (
+    id: string,
+    title: string,
+    description: string,
+    days: number,
+    publishedAt: Date | null,
+  ) => {
+    const startsAt = new Date(now);
+    startsAt.setUTCDate(startsAt.getUTCDate() + days);
+    startsAt.setUTCHours(id.endsWith('-social') ? 8 : 18, 0, 0, 0);
+    return {
+      id,
+      title,
+      description,
+      ownerId: member(id.endsWith('-poster') ? 'member1' : 'lead'),
+      approvedBudgetMinor: id.endsWith('-poster') ? 20_000 : null,
+      location: 'Commons, room 2',
+      audience: 'New and returning members',
+      capacity: 4,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + 90 * 60_000),
+      publishedAt,
+    };
+  };
+  const events = news
+    .filter((item) => item.kind === 'event')
+    .map((item) =>
+      scheduled(
+        item.id,
+        item.title,
+        item.body,
+        item.id.endsWith('-social') ? -4 : 5,
+        item.publishedAt,
+      ),
+    );
+  events.unshift(
+    scheduled(
+      slug + '-poster',
+      slug === 'alpha' ? 'Poster exchange' : 'Volunteer roundtable',
+      'Share work in progress with your chapter.',
+      12,
+      now,
+    ),
+  );
+  const signups = [
+    {
+      eventId: slug + '-welcome',
+      memberId: member('coordinator'),
+      status: 'confirmed' as const,
+      createdAt: now,
+    },
+  ];
+  // Beta has a door to staff on reset day and a finished coffee morning to write about.
+  const roles = [];
+  if (slug === 'beta') {
+    const day = scheduled(
+      'beta-open-house',
+      'Volunteer open house',
+      'Meet volunteers from across the chapter.',
+      0,
+      now,
+    );
+    day.startsAt = new Date(now);
+    day.endsAt = new Date(now);
+    day.endsAt.setUTCHours(24, 0, 0, 0);
+    events.push(day);
+    for (const id of [day.id, 'beta-social']) {
+      roles.push({
+        id: id + '-host',
+        eventId: id,
+        name: 'Welcome desk',
+        holderId: member('coordinator'),
+      });
+      signups.push({
+        eventId: id,
+        memberId: member('member1'),
+        status: 'confirmed',
+        createdAt: now,
+      });
+    }
+  }
+  const proposal = {
+    id: slug + '-lab',
+    proposerId: member('member1'),
+    title: slug === 'alpha' ? 'Open lab afternoon' : 'Volunteer welcome lunch',
+    goal: 'Introduce volunteers to the chapter.',
+    audience: 'New volunteers',
+    needs: 'A meeting room and tables',
+    roughDate: addDays(dateIn(now, 'UTC'), 21),
+    budgetMinor: 25000,
+    currency: startingCurrency,
+    status: 'question' as const,
+    createdAt: now,
+  };
+  const comment = {
+    id: slug + '-lab-question',
+    proposalId: proposal.id,
+    authorId: member('lead'),
+    body: 'How many tables will you need?',
+    createdAt: now,
+  };
+  return { events, signups, roles, proposal, comment };
+}

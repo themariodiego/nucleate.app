@@ -155,6 +155,10 @@ async function asALeadOfAlpha(page) {
   };
   await page.route('**/api/session', (route) => route.fulfill({ json: { chapters: [alpha] } }));
   await page.route('**/api/c/alpha/me', (route) => route.fulfill({ json: me }));
+  // The chapter bell verifies the same lead as the invitation list.
+  await page.route('**/api/c/alpha/notifications/count', (route) =>
+    route.fulfill({ json: { count: 0 } }),
+  );
 }
 
 /**
@@ -206,6 +210,8 @@ async function servedUnderItsHeaders(paths) {
     // the form and the demo page. Asking needs the demo door's code there, and nobody has typed
     // one into this build, which has none: the Worker must refuse, and the screen must say that
     // the preview is closed and promise no email.
+    // The logo also appears while the session is loading. Check the offers on the sign-in form.
+    await page.getByLabel('Email').waitFor({ state: 'visible' });
     const wayIn = await page.getByRole('link', { name: 'Try it with demo data' }).isVisible();
     if (!wayIn || (await page.getByLabel('Email').count()) !== 1) {
       unserved.push('its sign-in screen does not offer a link by email and the demo page');

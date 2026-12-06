@@ -83,6 +83,17 @@ it('shows every member the teams, their team coordinator and their members, by n
   expect(people[0]).toEqual({ id: id('alpha.member3'), name: 'Agnes Example', photo: null });
 });
 
+it('returns the verified team management permission for the viewer', async () => {
+  for (const [person, mayManage] of [
+    ['alpha.lead', true],
+    ['alpha.member1', false],
+  ] as const) {
+    const { headers } = await signedIn(person);
+    const reply = await ask('/api/c/alpha/teams', { headers });
+    expect(await reply.json()).toMatchObject({ mayManage });
+  }
+});
+
 it('lets a lead create a team, and refuses a name of another team, spaces alone, and too long', async () => {
   const asta = await signedIn('alpha.lead');
   const made = await asta.start('  Out   reach ', ' Brings new members in. ');
@@ -312,9 +323,9 @@ it('loads the demo teams again with every reset, and nothing a lead added to the
   await asta.start('Outreach');
   await asta.add(events, id('alpha.member1'));
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
-  const { teams } = await asta.teams();
-  expect(teams.map(({ name }) => name)).toEqual(['Events', 'Partnerships']);
-  expect((await teamIn({ people: [], teams }, events))?.members).not.toContain(id('alpha.member1'));
+  const directory = await asta.teams();
+  expect(directory.teams.map(({ name }) => name)).toEqual(['Events', 'Partnerships']);
+  expect((await teamIn(directory, events))?.members).not.toContain(id('alpha.member1'));
 });
 
 it('answers a member’s request when a lead adds her: she no longer asks, and nobody is told she does', async () => {

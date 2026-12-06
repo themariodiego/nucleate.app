@@ -6,10 +6,13 @@ import {
   type Notifications,
   liveEvents,
 } from '@nucleate/shared';
-import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
-import { api, useAnswer, useLive } from '../api';
-import { NotLoaded } from '../ui/not-loaded';
+import { useLinkProps } from '@tanstack/react-router';
+import { useLayoutEffect, type ReactNode } from 'react';
+import { MemberChanged } from '../ui/member-changed';
+import { useMemberFocus } from '../ui/member-focus';
+import { api, useLive } from '../api';
+import { useRecipient } from './use-recipient';
+import { recipientFocus, RecipientRefused } from './recipient-refused';
 import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -17,7 +20,7 @@ import { Card } from '../ui/card';
 import { inSentence } from '../ui/title-link';
 
 const words = text.notifications;
-type Notice = Notifications['notifications'][number];
+export type Notice = Notifications['notifications'][number];
 
 interface RowDetails {
   told: Omit<Notification, 'id' | 'task'> | Extract<Notice, { subject: unknown }>;
@@ -26,16 +29,18 @@ interface RowDetails {
 }
 
 /** The notification's sentence and time, shared by the Home history and the bell's full-row link. */
-function ToldDetails({ told, title, zone }: RowDetails) {
+export function ToldDetails({ told, title, zone }: RowDetails) {
   const at = new Date(told.at);
   return (
     <>
-      <p className="leading-reading wrap-anywhere">
-        {told.kind === 'feed'
-          ? text.feed.activityOn(told.cheers, told.comments)
-          : told.kind === 'suggestion'
-            ? text.playbooks.suggestedBy(told.by)
-            : words.told[told.kind](told.by)}{' '}
+      <p className="w-fit leading-reading wrap-anywhere">
+        {told.kind === 'event-reminder'
+          ? text.events.reminder
+          : told.kind === 'feed'
+            ? text.feed.activityOn(told.cheers, told.comments)
+            : told.kind === 'suggestion'
+              ? text.playbooks.suggestedBy(told.by)
+              : words.told[told.kind](told.by)}{' '}
         “{title}”{'subject' in told ? '.' : words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
@@ -64,47 +69,29 @@ export function ToldRow({
 }
 
 /** One thing the member was told, with the task's title leading to the task. */
-export function Told({
-  told,
-  zone,
-  fromBell = false,
-}: {
-  told: Notice;
-  zone: string;
-  fromBell?: boolean;
-}) {
+function Told({ told, zone }: { told: Notice; zone: string }) {
   const { chapter, member } = useMe();
   const subject = 'subject' in told ? told.subject : { ...told.task, kind: 'task' };
   const to =
-    subject.kind === 'task'
-      ? '/$chapter/task/$id'
-      : subject.kind === 'playbook'
-        ? '/$chapter/playbooks/$id'
-        : subject.kind === 'member'
-          ? '/$chapter/people/$id'
-          : '/$chapter/publications/$id';
-  if (fromBell)
-    return (
-      <li>
-        <Link
-          to="/$chapter/notifications/$id"
-          params={{ chapter: chapter.slug, id: told.id }}
-          search={{ recipient: member.id }}
-          state={{ pressed: true, notificationMember: member.id }}
-          className="group grid min-h-control-dense grid-cols-1 gap-4 py-8"
-        >
-          <ToldDetails
-            told={told}
-            zone={zone}
-            title={
-              <span className="underline underline-offset-4 group-hover:no-underline">
-                {subject.title}
-              </span>
-            }
-          />
-        </Link>
-      </li>
-    );
+    subject.kind === 'wrap-up'
+      ? '/$chapter/events/$id/crew'
+      : subject.kind === 'scheduled-event'
+        ? '/$chapter/events/$id'
+        : subject.kind === 'task'
+          ? '/$chapter/task/$id'
+          : subject.kind === 'playbook'
+            ? '/$chapter/playbooks/$id'
+            : subject.kind === 'member'
+              ? '/$chapter/people/$id'
+              : '/$chapter/publications/$id';
+  const link = useLinkProps({
+    to,
+    params: { chapter: chapter.slug, id: subject.id },
+    state: { pressed: true, notification: told.id, notificationMember: member.id },
+  });
+  // The router carries state for an in-tab press. A browser opening or copying the address
+  // only carries its href. Keep the binding in the fragment, outside HTTP requests and referrers.
+  const binding = new URLSearchParams({ notice: told.id, recipient: member.id });
   return (
     <ToldRow
       told={told}
@@ -115,14 +102,14 @@ export function Told({
         </span>
       }
       link={(contents) => (
-        <Link
-          to={to}
-          params={{ chapter: chapter.slug, id: subject.id }}
-          state={{ pressed: true, notification: told.id, notificationMember: member.id }}
+        <a
+          {...link}
+          href={link.href && link.href + '#' + binding.toString()}
+          data-member-focus={told.id}
           className="group grid min-h-control-dense grid-cols-1 gap-4 py-16 group-first/notice:pt-0 group-last/notice:pb-0 active:text-ink-soft"
         >
           {contents}
-        </Link>
+        </a>
       )}
     />
   );
@@ -151,23 +138,44 @@ export function WaitingForNotifications({ busy }: { busy?: boolean }) {
   );
 }
 
+const readHistory = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.notifications(chapter, false, memberId),
+});
+
 /**
  * What the member has been told, on Home (story 3.3, answer A4): a plain list, newest first, of
  * the tasks assigned to them and the suggestions of theirs that were published, each leading to
  * the task. The bell, emails, the digest and the settings are story 4.4's.
  */
-export function NotificationsCard({ refreshSteps }: { refreshSteps: () => void }) {
+export function NotificationsCard({
+  refreshSteps,
+  refreshFeed,
+}: {
+  refreshSteps: () => void;
+  refreshFeed: () => void;
+}) {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.notifications(chapter.slug));
+  const { remember, restore } = useMemberFocus();
+  const {
+    state: loaded,
+    guard,
+    refresh,
+  } = useRecipient(chapter.slug, member.id, readHistory, remember);
+  useLayoutEffect(() => {
+    restore(recipientFocus(loaded));
+  }, [loaded, restore]);
   const refreshHome = () => {
-    loaded.refresh();
+    refresh();
     refreshSteps();
+    refreshFeed();
   };
   useLive(
     chapter.slug,
     {
       onEvent: (event) => {
-        if (event === liveEvents.notifications) loaded.refresh();
+        if (event === liveEvents.eventProgress) refreshFeed();
+        if (event === liveEvents.notifications) refresh();
         if (event === liveEvents.onboarding || event === liveEvents.tasks) refreshSteps();
       },
       onFirstOpen: refreshHome,
@@ -176,12 +184,13 @@ export function NotificationsCard({ refreshSteps }: { refreshSteps: () => void }
     true,
   );
   const zone = timeZoneOrDevice(member.timeZone);
-  if (loaded.state === 'loading') return <WaitingForNotifications busy />;
+  if (loaded.kind === 'checking') return <WaitingForNotifications busy />;
   return (
     <Card className="grid grid-cols-1 gap-16">
       <h2 className="text-title-sm">{words.title}</h2>
-      {loaded.state === 'refused' && <NotLoaded says={words.notLoaded} retry={loaded.retry} />}
-      {loaded.state === 'ready' &&
+      {loaded.kind === 'changed' && <MemberChanged />}
+      {loaded.kind === 'refused' && <RecipientRefused error={loaded.error} retry={guard.check} />}
+      {loaded.kind === 'ready' &&
         (loaded.data.length === 0 ? (
           nothingYet
         ) : (

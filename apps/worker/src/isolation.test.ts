@@ -84,6 +84,10 @@ const asked = (as: Record<string, string>, method: string, path: string, body: u
 const ofBeta: Record<string, string> = {
   people: 'member-demo-beta.member1',
   publications: 'beta-welcome',
+  events: 'beta-welcome',
+  proposals: 'beta-lab',
+  'proposal-reviews': 'beta-lab',
+  'event-drafts': 'beta-draft',
   playbooks: 'demo-beta-meetup',
   feed: 'publication-beta-welcome',
   members: 'member-demo-beta.member1',
@@ -97,8 +101,49 @@ const ofBeta: Record<string, string> = {
  * says nothing of its own; one that then answers 400 fails its test, which says to add it.
  */
 const taken: Record<string, () => unknown> = {
+  'PUT /api/c/:chapter/events/:id/crew': () => ({
+    kind: 'checklist',
+    expectedMember: 'member-demo-alpha.lead',
+  }),
+  'POST /api/c/:chapter/proposal-reviews/:id': () => ({
+    expectedMember: 'member-demo-alpha.lead',
+    action: 'approve',
+    base: 0,
+  }),
+  'POST /api/c/:chapter/event-drafts': () => ({
+    expectedMember: 'member-demo-alpha.lead',
+    id: crypto.randomUUID(),
+    title: 'Volunteer welcome',
+  }),
+  'PUT /api/c/:chapter/event-drafts/:id': () => ({
+    expectedMember: 'member-demo-alpha.lead',
+    base: 0,
+    publish: false,
+    title: 'Welcome',
+    description: '',
+    audience: '',
+    location: '',
+    startsAt: '2028-04-15T12:00:00.000Z',
+    endsAt: '2028-04-15T13:00:00.000Z',
+    capacity: 0,
+  }),
+  'PUT /api/c/:chapter/events/:id/signup': () => ({
+    expectedMember: 'member-demo-alpha.lead',
+    joined: true,
+  }),
   'POST /api/c/:chapter/notifications/:id/read': () => ({
     expectedMember: 'member-demo-alpha.lead',
+  }),
+  'POST /api/c/:chapter/proposals': () => ({
+    id: crypto.randomUUID(),
+    expectedMember: 'member-demo-alpha.lead',
+    title: 'Desk',
+    goal: 'Welcome visitors',
+    audience: 'Members',
+    roughDate: '2027-03-12',
+    needs: 'A table',
+    budgetMinor: 0,
+    currency: 'DKK',
   }),
   'POST /api/c/:chapter/playbooks': () => ({
     id: crypto.randomUUID(),
@@ -414,7 +459,7 @@ it('fills every shape of a name’s place in an address: one straight after anot
   );
   expect(addressOf('/api/c/:chapter/files/*', 'beta')).toBe('/api/c/beta/files/anything');
   // A kind of thing the suite has nothing of Beta's for is not asked with a made-up word.
-  expect(() => addressOf('/api/c/:chapter/events/:id', 'beta')).toThrow(/“events”/);
+  expect(() => addressOf('/api/c/:chapter/unknown/:id', 'beta')).toThrow(/“unknown”/);
 });
 
 it('asks the routes of every story so far, and a tool', () => {
@@ -434,6 +479,25 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/tasks/:id/submit',
       'GET /api/c/:chapter/notifications',
       'GET /api/c/:chapter/feed',
+      'GET /api/c/:chapter/proposal-reviews',
+      'GET /api/c/:chapter/proposal-reviews/:id',
+      'POST /api/c/:chapter/proposal-reviews/:id',
+      'GET /api/c/:chapter/event-drafts',
+      'GET /api/c/:chapter/event-drafts/:id',
+      'POST /api/c/:chapter/event-drafts',
+      'PUT /api/c/:chapter/event-drafts/:id',
+      'GET /api/c/:chapter/proposals',
+      'POST /api/c/:chapter/proposals',
+      'GET /api/c/:chapter/proposals/:id',
+      'GET /api/c/:chapter/events',
+      'GET /api/c/:chapter/events/:id',
+      'GET /api/c/:chapter/events/:id/calendar',
+      'GET /api/c/:chapter/events/:id/crew',
+      'PUT /api/c/:chapter/events/:id/crew',
+      'POST /api/demo/c/:chapter/crew-workshop',
+      'PUT /api/c/:chapter/events/:id/signup',
+      'POST /api/demo/c/:chapter/sample-event',
+      'POST /api/demo/c/:chapter/sample-publications',
       'POST /api/c/:chapter/playbooks',
       'PUT /api/c/:chapter/playbooks/:id',
       'GET /api/c/:chapter/playbooks/:id/versions',

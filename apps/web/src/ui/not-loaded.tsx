@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import { text } from '../text';
 import { Button } from './button';
 import { giveKeyboardTo } from './keyboard';
@@ -12,16 +12,27 @@ export function NotLoaded({
   says,
   retry,
   returnFocus,
+  announce,
 }: {
   says: string;
+  announce?: boolean;
   retry: () => void;
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
+  const explanation = useId();
   return (
     <div className="grid grid-cols-1 justify-items-start gap-16">
-      <p className="text-body-sm text-ink-soft">{says}</p>
+      <p
+        id={explanation}
+        role={announce ? 'alert' : undefined}
+        className="text-body-sm text-ink-soft"
+      >
+        {says}
+      </p>
       <Button
         variant="secondary"
+        aria-describedby={announce ? explanation : undefined}
+        data-member-focus={announce ? 'retry' : undefined}
         onClick={() => {
           giveKeyboardTo(returnFocus?.current ?? null);
           retry();

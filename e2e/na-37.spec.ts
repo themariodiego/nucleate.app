@@ -316,7 +316,10 @@ test('AC3: the author gets one notification for each feed item @phone', async ({
       await expect(link).toHaveAccessibleName(
         `${label} ${await notice.locator('time').innerText()}`,
       );
-      await expect(link).toHaveAttribute('href', `/${gamma.slug}/task/${task.id}`);
+      await expect(link).toHaveAttribute(
+        'href',
+        new RegExp(`^/${gamma.slug}/task/${task.id}#notice=.+&recipient=.+$`),
+      );
       const sentence = notice.getByText(label, { exact: true });
       await expect(await seen(sentence)).toBeVisible();
       await link.focus();
@@ -353,7 +356,7 @@ test('AC3: the author gets one notification for each feed item @phone', async ({
     await expect(links.nth(1)).toBeFocused();
     const destination = await links.nth(1).getAttribute('href');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL((url) => url.pathname === destination);
+    await expect(page).toHaveURL((url) => url.pathname === destination?.split('#')[0]);
     await page.setViewportSize(phone.viewport);
     await expect(
       await seen(page.getByRole('heading', { level: 1, name: room.title, exact: true })),

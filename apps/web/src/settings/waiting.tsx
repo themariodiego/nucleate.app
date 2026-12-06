@@ -1,9 +1,7 @@
 import { accents, chapterNameMost, dayOf, timeOfDay, xpLimits } from '@nucleate/shared';
-import { text } from '../text';
+import { settingsWords as words, text } from '../text';
 import { waitingBlock as block, waitingLine as line } from '../ui/skeleton';
 import { sizes } from './change';
-
-const words = text.settings;
 
 /** A menu under its label, with its line of help. */
 const choice = (label: string, hint: string, room = '') => (
@@ -45,6 +43,15 @@ export const formWaiting = (
       {line(words.accentHint)}
     </div>
     {choice(words.leaderboard, words.leaderboardHint)}
+    <div className="grid gap-8">
+      {line(words.currency)}
+      {block('h-control-dense rounded-field')}
+    </div>
+    <div className="grid gap-8">
+      {line(words.budgetLimit('DKK'))}
+      {block('h-control rounded-field')}
+      {line(words.budgetHint, 'text-body-sm')}
+    </div>
     <div className="grid grid-cols-1 gap-16">
       <div className="grid grid-cols-1 gap-4">
         {line(words.xp, 'text-body')}

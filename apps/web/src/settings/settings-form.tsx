@@ -1,5 +1,6 @@
 import {
   accents,
+  budgetFractionDigits,
   chapterNameMost,
   deviceTimeZone,
   isTimeZone,
@@ -14,7 +15,7 @@ import {
   type SettingsChange,
 } from '@nucleate/shared';
 import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
-import { text } from '../text';
+import { settingsWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
 import { ColourChoice } from '../ui/colour-choice';
@@ -23,8 +24,6 @@ import { oncePerGesture } from '../ui/keyboard';
 import { changeFrom, sizes, unsavedIn, type Typed, type Wrong } from './change';
 
 const and = new Intl.ListFormat('en-GB', { type: 'conjunction' });
-
-const words = text.settings;
 
 /** A time zone as the menu and the history name it; one this browser does not know, as it is written. */
 export const zoneWords = (zone: string) => (isTimeZone(zone) ? timeZoneLabel(zone) : zone);
@@ -42,7 +41,9 @@ const accentChoices = Object.fromEntries(
 ) as Record<Accent, { name: string; fill: string }>;
 
 /** What is said under a field whose setting cannot be saved as it stands. */
-function saysWhy(setting: SettingName, why: Wrong[SettingName]) {
+function saysWhy(setting: SettingName, why: Wrong[SettingName], currency: string) {
+  if (why === 'budget')
+    return text.proposals.budgetPrecision(currency, budgetFractionDigits(currency));
   if (why === 'name') return words.noName;
   const ofTheOrder = why === 'order' && (setting === 'xpMedium' || setting === 'xpLarge');
   return ofTheOrder ? words.xpOrder[setting] : words.notXp(xpLimits.least, xpLimits.most);
@@ -55,10 +56,12 @@ function saysWhy(setting: SettingName, why: Wrong[SettingName]) {
  * typed stays whatever the server answers, until it is saved.
  */
 export function SettingsForm({
+  covered,
   kept,
   zoneSaved,
   save,
 }: {
+  covered: boolean;
   kept: Settings;
   /** Whether a lead has saved a time zone. Until one has, the form holds this device's, not saved. */
   zoneSaved: boolean;
@@ -69,9 +72,37 @@ export function SettingsForm({
   save: (change: SettingsChange) => Promise<boolean>;
 }) {
   // What the lead typed or chose and has not saved, as the controls hold it; the rest is as kept.
-  const [typed, setTyped] = useState<Typed>({});
+  const [input, setInput] = useState<{ values: Typed; currencyChoice: number }>({
+    values: {},
+    currencyChoice: 0,
+  });
+  const typed = input.values;
   // What is wrong with a setting as it stands in its control, in the words under its field.
   const [wrong, setWrong] = useState<Partial<Record<SettingName, string>>>({});
+  const [previousCurrency, setPreviousCurrency] = useState(kept.currency);
+  const [submittedBudget, setSubmittedBudget] = useState<{
+    currency?: string | undefined;
+    choice: number;
+  }>({ choice: 0 });
+  if (previousCurrency !== kept.currency) {
+    setPreviousCurrency(kept.currency);
+    // An unexpected chapter currency invalidates entries in the old unit. A choice made
+    // after the request owns its own denomination and amount, regardless of this reply.
+    if (
+      kept.currency !== submittedBudget.currency &&
+      input.currencyChoice === submittedBudget.choice
+    ) {
+      const values = { ...typed };
+      delete values.currency;
+      delete values.budgetLimitMinor;
+      setInput({ ...input, values });
+      setWrong((previous) => {
+        const remaining = { ...previous };
+        delete remaining.budgetLimitMinor;
+        return remaining;
+      });
+    }
+  }
   const [tries, setTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const underWay = useRef(false);
@@ -79,12 +110,26 @@ export function SettingsForm({
   const [xpLabel, xpNote] = [useId(), useId()];
   const device = deviceTimeZone();
   const fresh: Typed = zoneSaved || !isTimeZone(device) ? {} : { timeZone: device };
+  const amount =
+    kept.budgetLimitMinor === null
+      ? ''
+      : String(kept.budgetLimitMinor / 10 ** budgetFractionDigits(kept.currency));
   const control = (setting: SettingName) => ({
     name: setting,
-    value: typed[setting] ?? fresh[setting] ?? String(kept[setting]),
+    value:
+      typed[setting] ??
+      fresh[setting] ??
+      (setting === 'budgetLimitMinor' ? amount : String(kept[setting])),
     onChange: (to: string | { target: { value: string } }) => {
       const value = typeof to === 'string' ? to : to.target.value;
-      setTyped((before) => ({ ...before, [setting]: value }));
+      setInput((before) => ({
+        currencyChoice: setting === 'currency' ? before.currencyChoice + 1 : before.currencyChoice,
+        values: {
+          ...before.values,
+          ...(setting === 'currency' && { budgetLimitMinor: '' }),
+          [setting]: value,
+        },
+      }));
       // What was said of this setting was said of what stood here before.
       setWrong((before) => ({ ...before, [setting]: undefined }));
     },
@@ -112,7 +157,7 @@ export function SettingsForm({
       const found = settingNames.filter((setting) => read.wrong[setting]);
       const sentences = found.map((setting): [SettingName, string] => [
         setting,
-        saysWhy(setting, read.wrong[setting]),
+        saysWhy(setting, read.wrong[setting], typed.currency ?? kept.currency),
       ]);
       setWrong(Object.fromEntries(sentences));
       const first = form.current?.elements.namedItem(found[0] ?? '');
@@ -122,20 +167,34 @@ export function SettingsForm({
     setWrong({});
     underWay.current = true;
     setSaving(true);
+    setSubmittedBudget({ currency: read.change.currency, choice: input.currencyChoice });
     void save(read.change)
       .then((saved) => {
         // The controls show what is kept from here on: a name without its outer spaces.
-        if (saved) setTyped({});
+        if (saved)
+          setInput((current) => ({
+            ...current,
+            values: Object.fromEntries(
+              Object.entries(current.values).filter(
+                ([key, value]) =>
+                  typed[key as SettingName] !== value ||
+                  ((key === 'currency' || key === 'budgetLimitMinor') &&
+                    current.currencyChoice !== input.currencyChoice),
+              ),
+            ),
+          }));
       })
       .finally(() => {
         underWay.current = false;
         setSaving(false);
       });
   };
+  if (covered) return null;
   return (
     <form
       ref={form}
-      aria-label={words.title}
+      data-member-form
+      aria-label={text.settings.title}
       noValidate
       onSubmit={submit}
       className="grid grid-cols-1 gap-24"
@@ -175,6 +234,19 @@ export function SettingsForm({
         options={words.leaderboards}
         {...control('leaderboard')}
       />
+      <Choice
+        label={words.currency}
+        options={Object.fromEntries(Intl.supportedValuesOf('currency').map((code) => [code, code]))}
+        {...control('currency')}
+      />
+      <Field
+        label={words.budgetLimit(typed.currency ?? kept.currency)}
+        hint={words.budgetHint}
+        error={wrong.budgetLimitMinor}
+        errorNumber={tries}
+        inputMode="decimal"
+        {...control('budgetLimitMinor')}
+      />
       <div
         role="group"
         aria-labelledby={xpLabel}
@@ -211,7 +283,7 @@ export function SettingsForm({
             : words.allSaved}
         </p>
         {/* One press for each gesture: a second click would ask again, and say so. */}
-        <Button type="submit" loading={saving} {...oncePerGesture()}>
+        <Button type="submit" name="save" loading={saving} {...oncePerGesture()}>
           {words.save}
         </Button>
       </div>

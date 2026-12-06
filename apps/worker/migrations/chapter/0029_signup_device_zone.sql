@@ -1,0 +1,1 @@
+ALTER TABLE `signups` ADD `device_zone` text;

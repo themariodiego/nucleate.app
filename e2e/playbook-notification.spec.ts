@@ -1,8 +1,12 @@
-import { playbooksSchema } from '@nucleate/shared';
-import { expect } from '@playwright/test';
+import { meSchema, playbooksSchema } from '@nucleate/shared';
+import { expect, type Disposable, type Page } from '@playwright/test';
 import { test } from './support/evidence';
-import { gammaWith } from './support/gamma';
+import { gammaWith, names } from './support/gamma';
 import { holdAnswers } from './support/keyboard';
+import { holdMemberResponse } from './support/member-tab';
+
+// Full Chromium exposes background tabs opened by native link gestures, like the Home notice test.
+test.use({ channel: 'chromium' });
 
 // The guide reader records onboarding through a separate /playbooks/:id/read endpoint.
 const isNotificationRead = (url: string) =>
@@ -34,7 +38,7 @@ test('Home opens the guide in its existing history entry and a delayed suggestio
   const guide = '/' + gamma.slug + '/playbooks/' + id;
   await page.goto(home);
   const link = page.getByRole('link', { name: /suggested a change to.*Prepare the seats/ });
-  await expect(link).toHaveAttribute('href', guide);
+  await expect(link).toHaveAttribute('href', new RegExp('^' + guide + '#notice=.+&recipient=.+$'));
   const path = '**/notifications/*/read';
   const abandoned = await holdAnswers(page, path);
   await link.click();
@@ -96,29 +100,106 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   await gamma.signInAs('greta');
   await page.goto('/' + gamma.slug + '/notifications');
   const row = page.getByRole('list', { name: 'Unread' }).getByRole('link');
-  const openRowInNewTab = async () => {
-    if (hasTouch) {
-      // The phone has no middle button. Open the rendered anchor's URL in a fresh document.
-      const href = await row.evaluate((anchor: HTMLAnchorElement) => anchor.href);
-      const tab = await page.context().newPage();
-      await tab.goto(href);
-      return tab;
+  const receipts = (tab: Page) =>
+    tab.evaluate(() =>
+      Object.keys(sessionStorage).filter((key) => key.startsWith('notification-read:')),
+    );
+  const openRowInNewTab = async (switchBeforeLoad = false) => {
+    const href = await row.evaluate((anchor: HTMLAnchorElement) => anchor.href);
+    const memberPath = gamma.at + '/me';
+    const { member } = meSchema.parse(await (await gamma.send('GET', memberPath)).json());
+    expect(member.name).toBe(switchBeforeLoad ? names.greta : names.carl);
+    expect(new URL(href).searchParams.get('recipient')).toBe(member.id);
+    const releaseKey = 'popup-account-' + gamma.slug;
+    let holdAccount: Disposable | undefined;
+    if (switchBeforeLoad) {
+      // Change accounts after the native activation but before the popup asks who is signed in.
+      // Intercepting its document can strand Chromium's module imports on a blank page.
+      holdAccount = await page.context().addInitScript(
+        ({ href, memberPath, releaseKey }) => {
+          if (location.href !== href) return;
+          const switched = new Promise<void>((resolve) => {
+            if (localStorage.getItem(releaseKey)) {
+              resolve();
+              return;
+            }
+            const resume = (event: StorageEvent) => {
+              if (event.key !== releaseKey || !event.newValue) return;
+              window.removeEventListener('storage', resume);
+              resolve();
+            };
+            window.addEventListener('storage', resume);
+          });
+          const send = window.fetch.bind(window);
+          window.fetch = async (resource, init) => {
+            if (resource === memberPath) {
+              await switched;
+              window.fetch = send;
+            }
+            return send(resource, init);
+          };
+        },
+        { href, memberPath, releaseKey },
+      );
     }
-    const opened = page.context().waitForEvent('page');
-    await row.click({ button: 'middle' });
-    return opened;
+    const activate = async () => {
+      if (hasTouch) {
+        // The phone has no middle button. Open the rendered anchor's URL in a fresh document.
+        const tab = await page.context().newPage();
+        await tab.goto(href, { waitUntil: 'commit' });
+      } else {
+        await row.click({ button: 'middle' });
+      }
+      if (switchBeforeLoad) {
+        await gamma.signInAs('carl');
+        await page.evaluate((key) => {
+          localStorage.setItem(key, 'ready');
+        }, releaseKey);
+      }
+    };
+    const controller = new AbortController();
+    try {
+      // The notification document can read /me before its tab is announced. Its Referer
+      // identifies that document even after the router replaces the notification address.
+      const [reply] = await Promise.all([
+        page.context().waitForEvent('response', {
+          predicate: async (r) =>
+            new URL(r.url()).pathname === memberPath &&
+            (await r.request().headerValue('referer')) === href,
+          timeout: 5000,
+          signal: controller.signal,
+        }),
+        activate(),
+      ]);
+      expect(reply.ok()).toBe(true);
+      expect(meSchema.parse(await reply.json()).member.name).toBe(names.carl);
+      // Playwright can attach the Frame to its Page after delivering the response.
+      await expect(() => reply.frame().page()).toPass({ timeout: 5000 });
+      const frame = reply.frame();
+      const tab = frame.page();
+      expect(tab).not.toBe(page);
+      expect(frame).toBe(tab.mainFrame());
+      await tab.bringToFront();
+      expect(await frame.evaluate(() => performance.getEntriesByType('navigation')[0]?.name)).toBe(
+        href,
+      );
+      return tab;
+    } finally {
+      controller.abort();
+      if (holdAccount) {
+        await holdAccount.dispose();
+        await page.evaluate((key) => {
+          localStorage.removeItem(key);
+        }, releaseKey);
+      }
+    }
   };
   await expect(row).toBeVisible();
-  await gamma.signInAs('carl');
-  const native = await openRowInNewTab();
+  const native = await openRowInNewTab(true);
   await expect(
     native.getByRole('heading', { name: 'This notification could not be opened' }),
   ).toBeVisible();
-  expect(
-    await native.evaluate(() =>
-      Object.keys(sessionStorage).filter((key) => key.startsWith('notification-read:')),
-    ),
-  ).toEqual([]);
+  expect(await receipts(native)).toEqual([]);
   await expect(counts()).resolves.toEqual({ count: 1 });
   await gamma.signInAs('greta');
   await expect(counts()).resolves.toEqual({ count: 1 });
@@ -130,37 +211,47 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   await expect(native.getByRole('link', { name: 'Open Notifications' })).toBeVisible();
   await expect(counts()).resolves.toEqual({ count: 1 });
   await native.close();
-  await gamma.signInAs('carl');
-  const read = () => page.waitForResponse((r) => isNotificationRead(r.url()));
-  const refused = read();
-  await row.press('Enter');
-  expect((await refused).status()).toBe(412);
+  // Returning from the other tab may have already covered Greta's inbox. Start the
+  // independent keyboard case with her verified notice rendered and focused again.
+  await page.bringToFront();
+  await page.reload();
+  await expect(row).toBeVisible();
+  await row.focus();
+  const refresh = await holdMemberResponse(page, gamma.at + '/notifications?unread=1', 'GET', {
+    beforeCommit: true,
+  });
+  try {
+    // Activate before the background inbox refresh can report the changed sign-in.
+    await gamma.signInAs('carl');
+    const refused = page.waitForResponse((r) => isNotificationRead(r.url()));
+    await row.press('Enter');
+    expect((await refused).status()).toBe(412);
+  } finally {
+    await refresh.remove();
+  }
   await expect(
     page.getByRole('heading', { name: 'This notification could not be opened' }),
   ).toBeVisible();
-  const receipts = () =>
-    page.evaluate(() =>
-      Object.keys(sessionStorage).filter((key) => key.startsWith('notification-read:')),
-    );
-  expect(await receipts()).toEqual([]);
+  expect(await receipts(page)).toEqual([]);
   await expect(counts()).resolves.toEqual({ count: 1 });
   await page.reload();
   await expect(
     page.getByRole('heading', { name: 'This notification could not be opened' }),
   ).toBeVisible();
   await expect(counts()).resolves.toEqual({ count: 1 });
-  expect(await receipts()).toEqual([]);
+  expect(await receipts(page)).toEqual([]);
   await gamma.signInAs('greta');
   await expect(counts()).resolves.toEqual({ count: 1 });
   await page.reload();
   await expect(page).toHaveURL('/' + gamma.slug + '/playbooks/' + welcome.id);
   await expect(counts()).resolves.toEqual({ count: 0 });
-  expect(await receipts()).toHaveLength(1);
+  expect(await receipts(page)).toHaveLength(1);
   await gamma.signInAs('carl');
   await expect(counts()).resolves.toEqual({ count: 1 });
   await page.goto('/' + gamma.slug + '/notifications');
   const current = await openRowInNewTab();
   await expect(current).toHaveURL('/' + gamma.slug + '/playbooks/' + welcome.id);
   await expect(counts()).resolves.toEqual({ count: 0 });
+  expect(await receipts(current)).toHaveLength(1);
   await current.close();
 });

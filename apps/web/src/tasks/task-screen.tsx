@@ -1,16 +1,29 @@
+import { useMemberTasks } from './task-data';
 import { can, isOffBoard, isOnBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { api, photoAt, useAnswer, useLive } from '../api';
+import {
+  useCallback,
+  useContext,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { photoAt, useLive } from '../api';
 import { CouldNotLoadNotice, Notice } from '../home-screen';
+import { TaskCommentMemory, type CommentDraftMemory } from '../use-comment-draft';
 import { Bar } from '../ui/skeleton';
+import { RecordEditorReady, RecordResourceReady, useMemberFocus } from '../ui/member-focus';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
 import { Card } from '../ui/card';
+import { VerifiedPanel, useVerifiedTickets } from '../ui/verified-panel';
 import { inSentence, titleLink } from '../ui/title-link';
 import { Activity } from './activity';
 import { TaskActions } from './task-actions';
+import { HandInDraft } from './hand-in-draft';
 import { TaskForm } from './task-form';
 import { breakable, HolderLine, standingOf, TaskFacts } from './task-parts';
 import { TaskFormWaiting } from './task-waiting';
@@ -229,24 +242,68 @@ const waiting = (
  */
 export function TaskScreen({ id }: { id?: string }) {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.tasks(chapter.slug));
+  const [memory] = useState<CommentDraftMemory>(() => new Map());
+  const parentEditor = useContext(RecordEditorReady);
+  const { remember, restore } = useMemberFocus();
+  const restoreRow = useCallback(() => {
+    restore('ready');
+  }, [restore]);
+  const loaded = useMemberTasks(chapter.slug, member.id, parentEditor ? undefined : remember);
+  const ticket = useVerifiedTickets();
+  const onAttach = useContext(RecordResourceReady);
+  const task =
+    loaded.state === 'ready' ? loaded.data.tasks.find((one) => one.id === id) : undefined;
+  // Only an authorized collection can establish that this author no longer holds the task.
+  const release =
+    loaded.state === 'ready' && (task?.state !== 'in progress' || task.holder?.id !== member.id);
+  return (
+    <HandInDraft key={chapter.slug + '/' + member.id + '/' + (id ?? '')} release={release}>
+      <TaskCommentMemory value={memory}>
+        <VerifiedPanel
+          data={loaded.state === 'ready' ? loaded : undefined}
+          ticket={ticket}
+          onAttach={onAttach ?? restoreRow}
+          fallback={
+            loaded.state === 'refused' ? (
+              <Card>
+                <CouldNotLoadNotice retry={loaded.retry} />
+              </Card>
+            ) : id === undefined ? (
+              <TaskFormWaiting mayPublish={can(member, 'publish-tasks')} />
+            ) : (
+              waiting
+            )
+          }
+        >
+          {(answer) => (
+            <RecordEditorReady value={parentEditor ?? restoreRow}>
+              <TaskContents
+                id={id}
+                task={answer.data.tasks.find((one) => one.id === id)}
+                loaded={answer}
+              />
+            </RecordEditorReady>
+          )}
+        </VerifiedPanel>
+      </TaskCommentMemory>
+    </HandInDraft>
+  );
+}
+
+function TaskContents({
+  id,
+  task,
+  loaded,
+}: {
+  id: string | undefined;
+  task: Task | undefined;
+  loaded: Extract<ReturnType<typeof useMemberTasks>, { state: 'ready' }>;
+}) {
+  const { member } = useMe();
   const [refused, setRefused] = useState(false);
   if (refused) return <NotForYourRole action="publish-tasks" saidByTheServer />;
   const mayPublish = can(member, 'publish-tasks');
-  // A new task is always the form, so it waits in the form's shape; a task by its id may be the
-  // form or a page to read, which is not known before the answer.
-  if (loaded.state === 'loading') {
-    return id === undefined ? <TaskFormWaiting mayPublish={mayPublish} /> : waiting;
-  }
-  if (loaded.state === 'refused') {
-    return (
-      <Card>
-        <CouldNotLoadNotice retry={loaded.retry} />
-      </Card>
-    );
-  }
   const board = loaded.data;
-  const task = board.tasks.find((one) => one.id === id);
   if (id !== undefined && !task) {
     return (
       <Card>

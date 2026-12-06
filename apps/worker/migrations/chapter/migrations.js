@@ -25,6 +25,19 @@ import m0022 from './0022_onboarding.sql';
 import m0023 from './0023_playbook_publications.sql';
 import m0024 from './0024_playbook_publication_audit.sql';
 import m0025 from './0025_onboarding_configuration.sql';
+import m0026 from './0026_scheduled_events.sql';
+import m0027 from './0027_member_proposals.sql';
+import m0028 from './0028_event_reminders.sql';
+import m0029 from './0029_signup_device_zone.sql';
+import m0030 from './0030_erase_removed_signup_zones.sql';
+import m0031 from './0031_reconcile_inactive_event_signups.sql';
+import m0032 from './0032_proposal_decisions.sql';
+import m0033 from './0033_direct_draft_receipt.sql';
+import m0034 from './0034_event_crew.sql';
+import m0035 from './0035_release_inactive_event_roles.sql';
+import m0036 from './0036_event_attendance_and_wrap.sql';
+import m0037 from './0037_preserve_recorded_attendance.sql';
+import m0038 from './0038_membership_redemption.sql';
 
   export default {
     journal,
@@ -54,7 +67,20 @@ m0021,
 m0022,
 m0023,
 m0024,
-m0025
+m0025,
+m0026,
+m0027,
+m0028,
+m0029,
+m0030,
+m0031,
+m0032,
+m0033,
+m0034,
+m0035,
+m0036,
+m0037,
+m0038
     }
   }
   

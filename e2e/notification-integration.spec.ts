@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith, names, ownPage } from './support/gamma';
+import { holdMemberResponse } from './support/member-tab';
 
 test('Grouped feedback and task notices share the live bell, read state and Home history @phone', async ({
   page,
@@ -67,7 +68,9 @@ test('Grouped feedback and task notices share the live bell, read state and Home
     // Home retains the native subject link while opening it performs the same read operation.
     await expect(group.getByRole('link')).toHaveAttribute(
       'href',
-      '/' + gamma.slug + '/people/' + member.id,
+      new RegExp(
+        '^/' + gamma.slug + '/people/' + member.id + '#notice=.+&recipient=' + member.id + '$',
+      ),
     );
     await group.getByRole('link').press('Enter');
     await expect(page.getByRole('heading', { name: names.nora, exact: true })).toBeVisible();
@@ -82,14 +85,29 @@ test('Grouped feedback and task notices share the live bell, read state and Home
   }
 });
 
-for (const from of ['home', 'notifications']) {
+for (const [from, storage] of [
+  ['home', 'available'],
+  ['notifications', 'available'],
+  ['notifications', 'cleared'],
+  ['notifications', 'legacy'],
+  ['notifications', 'unavailable'],
+] as const) {
   for (const change of ['a new comment arrives', 'the last cheer is withdrawn']) {
-    test(`Reload and Forward preserve the record opened from ${from} when ${change} @phone`, async ({
+    test(`Reload and Forward preserve the record opened from ${from} when ${change} with ${storage} storage @phone`, async ({
       page,
       browser,
     }) => {
       const gamma = await gammaWith(page, { nora: 'member' });
       const actor = await browser.newContext({ storageState: await page.context().storageState() });
+      if (storage === 'unavailable') {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'sessionStorage', {
+            get() {
+              throw new DOMException('Storage unavailable', 'SecurityError');
+            },
+          });
+        });
+      }
       try {
         const home = '/' + gamma.slug + '/home';
         const other = await actor.newPage();
@@ -125,15 +143,49 @@ for (const from of ['home', 'notifications']) {
         } else {
           await toggle();
         }
+        if (storage === 'legacy') {
+          await page.evaluate(() => {
+            // An existing bell entry from before the resolved subject was saved in history.
+            const previous = { ...(history.state as Record<string, unknown>) };
+            delete previous.notificationTarget;
+            history.replaceState(previous, '');
+          });
+        }
         await page.goBack();
         await expect(page).toHaveURL('/' + gamma.slug + '/' + from);
         if (updated) await expect(group).toContainText('1 cheer and 1 comment');
         else await expect(group).toHaveCount(0);
+        if (storage === 'cleared' || storage === 'legacy')
+          await page.evaluate(() => {
+            sessionStorage.clear();
+          });
         await page.goForward();
         await expect(profile).toBeVisible();
         await expect(bell).toHaveAccessibleName(`Notifications, ${updated ? 1 : 0} unread`);
         expect(reads).toBe(1);
-        await page.reload();
+        if (from === 'notifications') {
+          const member = await holdMemberResponse(
+            page,
+            gamma.at + '/notifications/preferences',
+            'GET',
+          );
+          const person = await holdMemberResponse(
+            page,
+            '/api/c' + new URL(page.url()).pathname,
+            'GET',
+          );
+          try {
+            await page.reload();
+            expect(await member.held).toBe(200);
+            await expect(profile).toHaveCount(0);
+            member.release();
+            expect(await person.held).toBe(200);
+            await expect(profile).toHaveCount(0);
+          } finally {
+            await member.remove();
+            await person.remove();
+          }
+        } else await page.reload();
         await expect(profile).toBeVisible();
         await expect(bell).toHaveAccessibleName(`Notifications, ${updated ? 1 : 0} unread`);
         expect(reads).toBe(1);

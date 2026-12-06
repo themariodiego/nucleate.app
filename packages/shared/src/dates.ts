@@ -137,12 +137,33 @@ function offsetAt(moment: Date, timeZone: string): number {
  * 08:00Z. Asked of the platform twice, so that a day on which the clocks change is read by the
  * offset that holds at that hour and not at midnight.
  */
-export function momentOf(date: string, hour: number, timeZone: string): Date {
+export function momentOf(date: string, hour: number, timeZone: string, minute = 0): Date {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
-  const asUtc = Date.UTC(year, month - 1, day, hour);
+  const asUtc = Date.UTC(year, month - 1, day, hour, minute);
   let moment = new Date(asUtc);
   for (let twice = 0; twice < 2; twice++) {
     moment = new Date(asUtc - offsetAt(moment, timeZone) * 60_000);
   }
   return moment;
+}
+
+/** The first instant of an existing calendar date, even when midnight is skipped or repeated. */
+export function firstInstantOfDate(date: string, timeZone: string): Date {
+  const utc = Date.parse(date + 'T00:00:00Z');
+  const day = 86_400_000;
+  // Use the preceding offset first so that a repeated midnight opens on its first occurrence.
+  const candidate = utc - offsetAt(new Date(utc - day), timeZone) * 60_000;
+  const onOrAfter = (ms: number) => dateIn(new Date(ms), timeZone) >= date;
+  if (onOrAfter(candidate) && !onOrAfter(candidate - 1)) return new Date(candidate);
+
+  // A clock change can cross the date boundary without ever showing midnight. UTC ± one day
+  // brackets that change in every zone. Narrow it to the instant the chapter date changes.
+  let before = utc - day;
+  let after = utc + day;
+  while (after - before > 1) {
+    const middle = Math.floor((before + after) / 2);
+    if (onOrAfter(middle)) after = middle;
+    else before = middle;
+  }
+  return new Date(after);
 }

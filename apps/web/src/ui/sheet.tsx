@@ -18,35 +18,35 @@ export function Sheet({
 }: {
   label: string;
   open: boolean;
-  onClose: () => void;
+  onClose: (result?: string) => void;
   children: ReactNode;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = sheet.current;
-    if (open && !dialog?.open) {
-      dialog?.showModal();
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      dialog.returnValue = '';
+      dialog.showModal();
       // The keyboard starts on its first way somewhere that is drawn, past the title and its Close.
-      [...(dialog?.querySelectorAll('a') ?? [])]
-        .find((link) => link.getClientRects().length > 0)
-        ?.focus();
+      [...dialog.querySelectorAll('a')].find((link) => link.getClientRects().length > 0)?.focus();
     }
-    if (!open && dialog?.open) dialog.close();
+    if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
     <dialog
       ref={sheet}
       aria-label={label}
       // The browser closed it, on Escape: the caller is told, unless it closed it itself.
-      onClose={() => {
-        if (open) onClose();
+      onClose={(event) => {
+        if (open && !event.currentTarget.open) onClose(event.currentTarget.returnValue);
       }}
       // A press on the dimmed page lands on the dialog itself, outside its card.
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
       // A drag inside it goes no further than its own edge, to the page behind.
-      className="m-0 mt-auto max-h-dvh w-full max-w-none overscroll-contain bg-transparent backdrop:bg-ink/30 sm:m-auto sm:max-w-form"
+      className="z-20 m-0 mt-auto max-h-dvh w-full max-w-none overscroll-contain bg-transparent backdrop:bg-ink/30 sm:m-auto sm:max-w-form"
     >
       {/* The card's own room on every side, and under it a phone's home indicator's. */}
       <div className="rounded-t-card bg-surface pb-safe shadow-card sm:rounded-b-card">

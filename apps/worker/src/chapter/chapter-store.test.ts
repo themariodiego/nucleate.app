@@ -41,7 +41,21 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // fourteenth, story 3.8 the fifteenth, story 4.1 the sixteenth, story 4.2 the seventeenth,
   // and story 4.4 adds reads, mail schedules, preference generations and delivery backoff.
   // Epic 5 adds guide metadata, version history, attribution, onboarding progress and checklist configuration.
-  expect(first.applied).toHaveLength(26);
+  // Epic 6 adds scheduled events, proposals and review comments, registration, reminders and event crew.
+  expect(first.schema.map((entry) => entry.name)).toEqual(
+    expect.arrayContaining([
+      'proposals',
+      'proposal_comments',
+      'event_reminders',
+      'event_roles',
+      'event_budget_lines',
+      'event_tasks',
+      'event_wraps',
+      'event_attendance',
+    ]),
+  );
+  // Migration 0038 identifies each unfinished membership by its own redemption.
+  expect(first.applied).toHaveLength(39);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -129,7 +143,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 26 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 36 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
@@ -165,6 +179,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
   ]);
   expect(await chapter.invite(lead.userId, [as('lead', nora)], now)).toHaveProperty('invited');
   const waiting = await chapter.invitationsFor(lead.userId);
+  if (!Array.isArray(waiting)) throw new Error('The verified lead needs an invitation list');
   expect(waiting).toMatchObject([{ id: expect.any(String) as string, email: nora, role: 'lead' }]);
 
   // A coordinator, a member and somebody who is not in the chapter get nothing and change nothing.
@@ -172,7 +187,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
     expect([
       await chapter.invite(actor, [as('lead', 'friend@nucleate.test')], now),
       await chapter.invitationsFor(actor),
-      await chapter.cancelInvitations(actor, [waiting?.[0]?.id ?? '']),
+      await chapter.cancelInvitations(actor, [waiting[0]?.id ?? '']),
     ]).toEqual([undefined, undefined, undefined]);
   }
   // Each address that cannot be invited is named, in the order asked, and the one that could is not.
@@ -191,7 +206,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
   expect(await chapter.invitationsFor(lead.userId)).toEqual(waiting);
 
   // A cancelled invitation makes nobody a member, and is cancelled once.
-  const ids = ['no-such-invitation', waiting?.[0]?.id ?? ''];
+  const ids = ['no-such-invitation', waiting[0]?.id ?? ''];
   expect(await chapter.cancelInvitations(lead.userId, ids)).toEqual(ids.slice(1));
   expect(await chapter.cancelInvitations(lead.userId, ids)).toEqual([]);
   expect(await chapter.join({ ...lead, userId: 'user-nora', email: nora ?? '' }, now)).toBe(false);
@@ -217,7 +232,8 @@ it('lists who is invited newest first, and those invited at one time by their ad
   await invite(new Date(now.getTime() + 120_000), 'ida');
 
   const listed = await chapter.invitationsFor(lead.userId);
-  expect(listed?.map(({ email }) => email.split('@')[0])).toEqual([
+  if (!Array.isArray(listed)) throw new Error('The verified lead needs an invitation list');
+  expect(listed.map(({ email }) => email.split('@')[0])).toEqual([
     ...['ida', 'carl', 'nora'],
     ...['anna', 'mads'],
   ]);
@@ -425,6 +441,11 @@ it.each(['paused', 'removed'] as const)(
       await chapter.contentsFor(anton.userId),
       await chapter.playbooksFor(anton.userId),
     ]).toEqual(Array.from({ length: 9 }, () => undefined));
+    expect(await chapter.personFor(anton.userId, asta.id, anton.id)).toBeUndefined();
+    expect(await chapter.personFor(asta.userId, anton.id, aksel.id)).toBeNull();
+    expect(await chapter.personFor(asta.userId, anton.id, asta.id)).toMatchObject({
+      name: 'Anton Example',
+    });
     expect(await chapter.removePhoto(anton.userId)).toBe(false);
     expect((await chapter.personFor(asta.userId, anton.id))?.name).toBe('Anton Example');
 
@@ -438,6 +459,152 @@ it.each(['paused', 'removed'] as const)(
     ]).toEqual([undefined, undefined, undefined, undefined]);
   },
 );
+
+it('reads and writes mail settings only for the verified recipient and keeps unbound callers working', async () => {
+  const chapter = newChapter();
+  const nora = member('Nora Example');
+  const carl = member('Carl Example');
+  await chapter.loadDemo([nora, carl], now);
+  const before = await chapter.mailPreferences(carl.userId, carl.id);
+  expect(before?.mention).toBe(true);
+  expect(await chapter.mailPreferences(carl.userId, nora.id)).toBeUndefined();
+  expect(
+    await chapter.changeMailPreference(carl.userId, 'mention', false, nora.id),
+  ).toBeUndefined();
+  expect(await chapter.mailPreferences(carl.userId)).toEqual(before);
+  expect(
+    (await chapter.changeMailPreference(nora.userId, 'mention', false, nora.id))?.mention,
+  ).toBe(false);
+  expect((await chapter.mailPreferences(nora.userId))?.mention).toBe(false);
+});
+
+it('keeps redeemed memberships in a separate lead list until they finish naming their profile', async () => {
+  const chapter = newChapter();
+  const lead = leading('Asta Example');
+  const arrival = { ...member(''), email: 'arrival@nucleate.test' };
+  const named = member('Nora Example');
+  await chapter.loadDemo([lead, arrival, named], now);
+  await chapter.crewWorkshop(lead.userId, now);
+  expect(await chapter.crewFor(arrival.userId, 'crew-workshop')).toBeUndefined();
+  expect(await chapter.eventFor(arrival.userId, 'crew-workshop')).toBeUndefined();
+  expect(await chapter.crewFor(named.userId, 'crew-workshop')).toMatchObject({
+    memberId: named.id,
+  });
+  const waiting = () => chapter.awaitingName(lead.userId, lead.id);
+  const list = await waiting();
+  if (!list || list === 'identity') throw new Error('The lead could not see the registration.');
+  const reference = list.members[0]?.reference;
+  expect(reference).toEqual(expect.any(String));
+  if (!reference) throw new Error('The registration reference is missing.');
+  expect(reference).not.toBe(arrival.id);
+  expect(list).toEqual({ memberId: lead.id, members: [{ id: arrival.id, reference }] });
+  const original = { expectedMember: lead.id, reference };
+  expect(await chapter.awaitingName(named.userId, named.id)).toBeUndefined();
+  expect(await chapter.awaitingName(lead.userId, named.id)).toBe('identity');
+  expect(await chapter.peopleFor(named.userId)).not.toContainEqual(
+    expect.objectContaining({ id: arrival.id }),
+  );
+  expect(
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, {
+      ...original,
+      expectedMember: named.id,
+    }),
+  ).toEqual({ refused: 'identity' });
+  // Refusing the audit insert must leave the registration present and usable.
+  await runInDurableObject(chapter, async (store: ChapterStore, { storage }) => {
+    storage.sql.exec(
+      "CREATE TRIGGER refuse_receipt BEFORE INSERT ON audit_log WHEN NEW.kind = 'membership-removed' BEGIN SELECT RAISE(ABORT, 'receipt unavailable'); END",
+    );
+    try {
+      await expect(
+        store.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
+      ).rejects.toThrow('receipt unavailable');
+      expect(store.awaitingName(lead.userId, lead.id)).toEqual(list);
+    } finally {
+      storage.sql.exec('DROP TRIGGER refuse_receipt');
+    }
+  });
+  const removed = await chapter.changeMember(
+    lead.userId,
+    arrival.id,
+    { status: 'removed' },
+    now,
+    original,
+  );
+  expect(removed).toMatchObject({ person: { status: 'removed', name: '' } });
+  expect(await waiting()).toEqual({ memberId: lead.id, members: [] });
+  expect(
+    await chapter.changeMember(
+      lead.userId,
+      arrival.id,
+      { status: 'removed' },
+      new Date(now.getTime() + 60000),
+      original,
+    ),
+  ).toEqual(removed);
+  expect(
+    await chapter.changeMember(lead.userId, named.id, { status: 'removed' }, now, original),
+  ).toEqual({ refused: 'gone' });
+  expect(await chapter.personFor(lead.userId, named.id)).toMatchObject({ name: 'Nora Example' });
+  const result = await chapter.invite(
+    lead.userId,
+    [{ email: arrival.email, role: 'member', userId: arrival.userId }],
+    now,
+  );
+  if (!result || !('invited' in result))
+    throw new Error('A removed demo member could not be invited again.');
+  const invitationId = result.invited[0]?.id ?? null;
+  expect(
+    await chapter.join({ userId: arrival.userId, email: arrival.email, invitationId }, now),
+  ).toBe(true);
+  const next = await waiting();
+  if (!next || next === 'identity') throw new Error('The renewed registration is missing.');
+  expect(next.members).toHaveLength(1);
+  expect(next.members[0]?.reference).not.toBe(reference);
+  expect(next.members[0]?.reference).toBe(invitationId);
+  expect(await chapter.profileOf(arrival.userId)).toHaveProperty(
+    'registrationReference',
+    invitationId,
+  );
+  expect(
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
+  ).toEqual({ refused: 'gone' });
+  expect(await waiting()).toEqual(next);
+  const receipts = await runInDurableObject(chapter, (_, { storage }) =>
+    storage.sql
+      .exec("SELECT member_id, detail, created_at FROM audit_log WHERE kind = 'membership-removed'")
+      .toArray(),
+  );
+  expect(receipts).toHaveLength(1);
+  expect(receipts[0]?.member_id).toBe(lead.id);
+  const detail = receipts[0]?.detail;
+  if (typeof detail !== 'string') throw new Error('The removal receipt has no details.');
+  expect(JSON.parse(detail)).toEqual({ targetId: arrival.id, reference });
+  expect(receipts[0]?.created_at).toBe(now.getTime());
+  await chapter.saveProfile(
+    arrival.userId,
+    {
+      name: 'New Arrival',
+      line: '',
+      work: '',
+      skills: [],
+      wants: [],
+      timeZone: null,
+      showEmail: false,
+    },
+    now,
+  );
+  expect(await waiting()).toEqual({ memberId: lead.id, members: [] });
+  expect(
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
+  ).toEqual({ refused: 'gone' });
+  expect(await chapter.crewFor(arrival.userId, 'crew-workshop')).toMatchObject({
+    memberId: arrival.id,
+  });
+  expect(await chapter.eventFor(arrival.userId, 'crew-workshop')).toMatchObject({
+    viewerId: arrival.id,
+  });
+});
 
 it('changes nobody who has not said their name yet: nothing is written, and the answer is gone', async () => {
   const chapter = newChapter();
@@ -678,6 +845,7 @@ it('keeps marks on the same step, preserves earned awards and limits every actio
   await store.manageOnboarding(greta.userId, now, { kind: 'move', id, before: first.id });
   expect((await store.onboardingFor(nora.userId))?.[0]?.id).toBe(id);
   expect(await store.tickCustom('absent', id)).toBe(false);
+  expect(await store.tickCustom(carl.userId, id, nora.id)).toBe('member-changed');
   await Promise.all([store.tickCustom(nora.userId, id), store.tickCustom(nora.userId, id)]);
   expect((await store.onboardingFor(carl.userId))?.[0]?.done).toBe(false);
   await include(false);

@@ -1,9 +1,10 @@
-import type { Me, OwnProfile } from '@nucleate/shared';
+import type { Me, OwnProfile, Person } from '@nucleate/shared';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { useContext, type ReactNode } from 'react';
-import { api, photoAt, useAnswer } from '../api';
-import { CouldNotLoadNotice, NothingHere, Notice, SignOut } from '../home-screen';
+import { useCallback, useContext, type ReactNode, type RefObject } from 'react';
+import { api, photoAt, refusalOf, useLive } from '../api';
+import { Notice, SignOut } from '../home-screen';
 import { Bar } from '../ui/skeleton';
+import { ShellProfile } from '../shell/profile-visit';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -12,6 +13,19 @@ import { Card } from '../ui/card';
 import { Tag } from '../ui/tag';
 import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
+import { MemberChanged } from '../ui/member-changed';
+import { NotLoaded } from '../ui/not-loaded';
+import { VerifiedPanel } from '../ui/verified-panel';
+import { useRecipient } from '../notifications/use-recipient';
+import { recipientDenied } from '../notifications/recipient-check';
+import { FirstSignInWaiting, WelcomeDetails } from './first-sign-in-waiting';
+import {
+  ReadingWait,
+  useReadingAttach,
+  useReadingTitle,
+  type useReadingLayout,
+} from '../ui/reading-card';
+import { useTabMember } from '../use-tab-member';
 
 const words = text.profile;
 
@@ -22,7 +36,7 @@ function FormCard({
   form,
 }: {
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
   form: ReactNode;
 }) {
   return (
@@ -38,41 +52,95 @@ function FormCard({
   );
 }
 
+function ProfileAccess({
+  me,
+  first,
+  children,
+}: {
+  me: Me;
+  first?: boolean;
+  children: (verified: Me) => ReactNode;
+}) {
+  const profile = useContext(ShellProfile);
+  const { state, guard } = useRecipient(
+    me.chapter.slug,
+    me.member.id,
+    profile.read,
+    profile.forget,
+  );
+  const waiting = first ? (
+    <FirstSignInWaiting />
+  ) : (
+    <Card aria-busy>
+      <p role="status">{text.load.waiting}</p>
+    </Card>
+  );
+  const recovery =
+    state.kind === 'changed' ? (
+      <MemberChanged />
+    ) : state.kind === 'refused' ? (
+      recipientDenied(state.error) ? (
+        <MemberChanged error={state.error} />
+      ) : (
+        <NotLoaded says={text.load.failed} retry={guard.check} announce />
+      )
+    ) : null;
+  const fallback = recovery ? (
+    first ? (
+      <Page>
+        <FormCard title={words.welcome()} form={recovery} />
+      </Page>
+    ) : (
+      <FormCard title={words.title} form={recovery} />
+    )
+  ) : (
+    waiting
+  );
+  return (
+    <VerifiedPanel
+      data={state.kind === 'ready' ? state.data : undefined}
+      fallback={fallback}
+      recovery={state.kind === 'changed' || state.kind === 'refused'}
+      ticket={guard.ticket}
+    >
+      {children}
+    </VerifiedPanel>
+  );
+}
+
 /**
  * The step before Home on a member's first sign-in in a chapter, while they have no name there:
  * who they are signed in as, which is their own email until then, and the profile's form, of
  * which only the name is needed. Nobody is held here: Sign out is on it, and the step comes back
  * at the next visit until a name is saved.
  */
-export function FirstSignIn({
-  me: { chapter, member },
-  onSaved,
-}: {
-  me: Me;
-  onSaved: (saved: OwnProfile) => void;
-}) {
+export function FirstSignIn({ me, onSaved }: { me: Me; onSaved: (saved: OwnProfile) => void }) {
+  // The shell bell subscribes once the member is named. Welcome needs that protection too.
+  useLive(me.chapter.slug, { onEvent: () => undefined, onReopen: () => undefined });
   return (
-    <Page>
-      <FormCard
-        title={words.welcome(chapter.name)}
-        form={
-          <ProfileForm chapter={chapter} member={member} first onSaved={onSaved}>
-            <SignOut />
-          </ProfileForm>
-        }
-      >
-        <p className="text-body break-words">
-          {text.home.signedInAs(member.email, text.role[member.role], chapter.name)}
-        </p>
-        <p className="text-body-sm text-ink-soft">{words.whoYouAre(chapter.name)}</p>
-      </FormCard>
-    </Page>
+    <ProfileAccess key={me.member.id} me={me} first>
+      {({ chapter, member }) => (
+        <Page>
+          <FormCard
+            title={words.welcome(chapter.name)}
+            form={
+              <ProfileForm chapter={chapter} member={member} first onSaved={onSaved}>
+                <SignOut />
+              </ProfileForm>
+            }
+          >
+            <WelcomeDetails chapter={chapter} member={member} />
+          </FormCard>
+        </Page>
+      )}
+    </ProfileAccess>
   );
 }
 
 /** `/<chapter>/profile`: a member's own profile in that chapter, to change whenever they like. */
 export function ProfileScreen() {
-  const { chapter, member } = useMe();
+  const me = useMe();
+  const { chapter, member } = me;
   const keep = useContext(KeepMe);
   const navigate = useNavigate();
   // A place's first step names a part of the form in the address: `#skills`.
@@ -84,18 +152,22 @@ export function ProfileScreen() {
     });
   };
   return (
-    <FormCard
-      title={words.title}
-      form={
-        <ProfileForm chapter={chapter} member={member} start={start} onSaved={keep}>
-          <Button variant="secondary" onClick={asOthersSee}>
-            {words.asOthersSee}
-          </Button>
-        </ProfileForm>
-      }
-    >
-      <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
-    </FormCard>
+    <ProfileAccess key={member.id} me={me}>
+      {({ chapter, member }) => (
+        <FormCard
+          title={words.title}
+          form={
+            <ProfileForm chapter={chapter} member={member} start={start} onSaved={keep}>
+              <Button variant="secondary" onClick={asOthersSee}>
+                {words.asOthersSee}
+              </Button>
+            </ProfileForm>
+          }
+        >
+          <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+        </FormCard>
+      )}
+    </ProfileAccess>
   );
 }
 
@@ -120,25 +192,14 @@ function Said({ label, children }: { label: string; children: string | string[] 
 
 /** A person's card while it is on its way: their round photo, and a bar where their name will be. */
 const personWaiting = (
-  <Card aria-busy>
-    <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
-      <span className="size-96 rounded-control bg-line" />
-      <h1 className="text-title sm:text-title-lg">
-        <Bar>{text.home.title}</Bar>
-      </h1>
-    </div>
-    <p className="sr-only">{text.load.waiting}</p>
-  </Card>
+  <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
+    <span className="size-96 rounded-control bg-line" />
+    <h1 className="text-title sm:text-title-lg">
+      <Bar>{text.home.title}</Bar>
+    </h1>
+  </div>
 );
 
-/**
- * Nobody this person can see, at a member's page, the same card for every case. Outside the
- * chapter's shell, for somebody who is not a member there, with the way to their own chapter; inside
- * it, beside the rail, which is the way on there.
- */
-export const nobodyHere = (
-  <NothingHere title={text.person.nobody} says={text.person.checkAddress} />
-);
 const nobodyInChapter = (
   <Card>
     <Notice title={text.person.nobody}>
@@ -151,24 +212,80 @@ const nobodyInChapter = (
  * `/<chapter>/people/<id>`: another member of the chapter as its members see them, for the members
  * of that chapter and nobody else.
  */
-export function PersonScreen({ id }: { id: string }) {
-  const { chapter } = useMe();
-  const asked = useAnswer(() => api.person(chapter.slug, id));
-  const title = useTitleTakesKeyboard();
-  const words = text.person;
-  if (asked.state === 'loading') return personWaiting;
-  if (asked.state === 'refused' && asked.refusal === 'failed') {
-    return (
+export function PersonScreen({
+  id,
+  layout,
+}: {
+  id: string;
+  layout: ReturnType<typeof useReadingLayout>;
+}) {
+  const { chapter, member } = useMe();
+  const read = useCallback(
+    async (slug: string, expected: string) => ({
+      // A successful person response is bound to this viewer by the Worker.
+      memberId: expected,
+      data: await api.person(slug, id, expected),
+    }),
+    [id],
+  );
+  const { state, guard } = useTabMember(chapter.slug, member.id, read, layout.measure);
+  const recovery = state.kind === 'changed' || state.kind === 'refused';
+  const onAttach = useReadingAttach(layout, recovery);
+  const refused = state.kind === 'refused' ? refusalOf(state.error) : undefined;
+  let fallback = <ReadingWait height={layout.height}>{personWaiting}</ReadingWait>;
+  if (state.kind === 'changed' || refused === 'signed-out') {
+    fallback = (
       <Card>
-        <CouldNotLoadNotice retry={asked.retry} />
+        <MemberChanged error={state.kind === 'refused' ? state.error : undefined} heading />
       </Card>
     );
+  } else if (refused === 'failed') {
+    fallback = (
+      <Card>
+        <Notice
+          title={text.load.failed}
+          action={
+            <Button
+              onClick={() => {
+                layout.retry(guard.check);
+              }}
+            >
+              {text.load.retry}
+            </Button>
+          }
+        >
+          <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
+        </Notice>
+      </Card>
+    );
+  } else if (refused) {
+    fallback = nobodyInChapter;
   }
-  // A member with no name yet, nobody and another chapter's address: one card for all three.
-  if (asked.state === 'refused') return nobodyInChapter;
-  const person = asked.data;
   return (
-    <Card className="grid grid-cols-1 gap-24">
+    <>
+      <p role="status" className="sr-only">
+        {state.kind === 'checking' ? text.load.waiting : refused === 'failed' && text.load.failed}
+      </p>
+      <VerifiedPanel
+        data={state.kind === 'ready' ? state.data : undefined}
+        ticket={guard.ticket}
+        fallback={fallback}
+        focusVersion={layout.failedRetries}
+        recovery={recovery}
+        onAttach={onAttach}
+      >
+        {(person) => <PersonCard person={person} card={layout.card} />}
+      </VerifiedPanel>
+    </>
+  );
+}
+
+function PersonCard({ person, card }: { person: Person; card: RefObject<HTMLDivElement | null> }) {
+  const { chapter } = useMe();
+  const title = useReadingTitle();
+  const words = text.person;
+  return (
+    <Card ref={card} className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 justify-items-start gap-16">
         <Avatar
           size="large"

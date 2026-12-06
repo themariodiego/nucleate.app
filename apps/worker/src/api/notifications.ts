@@ -12,32 +12,40 @@ import type { InChapter } from './api';
  */
 export const notifications = new Hono<InChapter>()
   .get('/', async (c) => {
+    const expected = c.req.header('X-Expected-Member');
     const answer = await chapterStore(c.env, c.var.chapter).notificationsFor(
       c.var.userId,
       c.req.query('unread') === '1',
+      expected,
     );
-    return answer ? c.json<Notifications>(answer) : c.notFound();
+    if (!answer) return expected ? c.body(null, 412) : c.notFound();
+    return c.json<Notifications>(answer);
   })
   .get('/preferences', async (c) => {
     await applyPendingMailStops(c.env, c.var.chapter, c.var.userId);
-    const prefs = await chapterStore(c.env, c.var.chapter).mailPreferences(c.var.userId);
-    return prefs ? c.json(prefs) : c.notFound();
+    const expected = c.req.header('X-Expected-Member');
+    const prefs = await chapterStore(c.env, c.var.chapter).mailPreferences(c.var.userId, expected);
+    return prefs ? c.json(prefs) : expected ? c.body(null, 412) : c.notFound();
   })
   .put('/preferences', async (c) => {
     const value = mailPreferenceSchema.safeParse(await c.req.json().catch(() => null));
     if (!value.success) return c.body(null, 400);
     await applyPendingMailStops(c.env, c.var.chapter, c.var.userId);
     const { kind, enabled } = value.data;
+    const expected = c.req.header('X-Expected-Member');
     const prefs = await chapterStore(c.env, c.var.chapter).changeMailPreference(
       c.var.userId,
       kind,
       enabled,
+      expected,
     );
-    return prefs ? c.json(prefs) : c.notFound();
+    return prefs ? c.json(prefs) : expected ? c.body(null, 412) : c.notFound();
   })
   .get('/count', async (c) => {
-    const count = await chapterStore(c.env, c.var.chapter).unreadCount(c.var.userId);
-    return count === undefined ? c.notFound() : c.json({ count });
+    const expected = c.req.header('X-Expected-Member');
+    const count = await chapterStore(c.env, c.var.chapter).unreadCount(c.var.userId, expected);
+    if (count === undefined) return expected ? c.body(null, 412) : c.notFound();
+    return c.json({ count });
   })
   .post('/:id/read', async (c) => {
     const read = await bodyOf(c, notificationReadSchema);

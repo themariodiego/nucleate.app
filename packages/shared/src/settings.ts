@@ -1,5 +1,6 @@
 import { chapterNameSchema } from './chapter';
 import { timeZoneSchema } from './dates';
+import { proposalLimits, startingCurrency } from './proposals';
 import { z } from './zod';
 
 /** The days a chapter's week can start on, Monday first. */
@@ -50,6 +51,8 @@ const asSet = {
   weekStart: z.enum(weekDays),
   accent: z.enum(accents),
   leaderboard: z.enum(leaderboards),
+  currency: z.string().refine((code) => Intl.supportedValuesOf('currency').includes(code)),
+  budgetLimitMinor: z.int().min(0).max(proposalLimits.budgetMinor).nullable(),
   ...sizes,
 };
 
@@ -71,6 +74,8 @@ export type Settings = z.infer<typeof settingsSchema>;
  * guide's (docs/GAMIFICATION.md).
  */
 export const startingSettings: Omit<Settings, 'name'> = {
+  currency: startingCurrency,
+  budgetLimitMinor: null,
   timeZone: 'UTC',
   weekStart: 'monday',
   accent: 'green',
@@ -87,71 +92,6 @@ export const startingSettings: Omit<Settings, 'name'> = {
 export const settingsChangeSchema = z
   .strictObject(asSet)
   .partial()
-  .refine((change) => Object.keys(change).length > 0);
+  .extend({ expectedBudgetCurrency: z.string().optional() })
+  .refine((change) => settingNames.some((key) => key in change));
 export type SettingsChange = z.infer<typeof settingsChangeSchema>;
-
-const value = z.union([z.string(), z.number()]);
-
-/**
- * One change of one setting, as the history lists it: who made it, by the name they have in the
- * chapter now, when, and what the setting was before and after.
- */
-export const settingChangedSchema = z.object({
-  id: z.string(),
-  by: z.string(),
-  at: z.iso.datetime(),
-  setting: z.keyof(settingsSchema),
-  from: value,
-  to: value,
-});
-export type SettingChanged = z.infer<typeof settingChangedSchema>;
-
-/**
- * A comment a lead deleted that was not their own (story 3.6, answer A40), as the history lists
- * it: who deleted it, whose it was, by the name they have in the chapter now, and on which task,
- * as it is titled now. The words themselves are gone with the comment.
- */
-export const commentDeletedSchema = z.object({
-  id: z.string(),
-  by: z.string(),
-  at: z.iso.datetime(),
-  kind: z.literal('comment-deleted'),
-  author: z.string(),
-  task: z.object({ id: z.string(), title: z.string() }),
-});
-export type CommentDeleted = z.infer<typeof commentDeletedSchema>;
-
-/** One entry of the chapter's history: a setting changed, or a comment a lead deleted. */
-export const historyEntrySchema = z.union([settingChangedSchema, commentDeletedSchema]);
-export type HistoryEntry = z.infer<typeof historyEntrySchema>;
-
-/** Why a change of settings was not made: it would leave the XP of the three sizes out of order. */
-export const settingsRefusedSchema = z.object({ refused: z.literal('xpOrder') });
-export type SettingsRefused = z.infer<typeof settingsRefusedSchema>;
-
-/** How many changes the history answers at most: the newest. */
-export const historyShown = 100;
-
-/**
- * A chapter's settings with their history, newest first, for a lead. `older` says that changes
- * older than those listed are kept. `timeZoneSaved` says whether a lead has saved a time zone:
- * until one has, the chapter is on the zone it starts with, and the settings page offers the
- * lead's own.
- */
-export const chapterSettingsSchema = z.object({
-  settings: settingsSchema,
-  timeZoneSaved: z.boolean(),
-  history: z.array(historyEntrySchema),
-  older: z.boolean(),
-});
-export type ChapterSettings = z.infer<typeof chapterSettingsSchema>;
-
-/**
- * What a change answers: the settings with their history as they are then, and which settings
- * this change changed. None is the answer to a change that asked for what was so already, as a
- * page that is behind asks for what another lead has set meanwhile.
- */
-export const settingsChangedSchema = chapterSettingsSchema.extend({
-  changed: z.array(z.keyof(settingsSchema)),
-});
-export type SettingsChanged = z.infer<typeof settingsChangedSchema>;

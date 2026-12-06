@@ -383,3 +383,32 @@ it('takes a change from a page of the app only', async () => {
   expect(elsewhere.status).toBe(403);
   expect(await namesIn(await asta.people())).toContainEqual(['Anton Example', 'member', 'active']);
 });
+
+it('checks the expected member before selecting a directory or its teams', async () => {
+  const member = await signedIn('alpha.member1');
+  for (const endpoint of ['people', 'teams']) {
+    const read = (expected: string) =>
+      ask('/api/c/alpha/' + endpoint, {
+        headers: { ...member.headers, 'X-Expected-Member': expected },
+      });
+    expect((await read(idOf('alpha.member1'))).status).toBe(200);
+    expect((await read('previous-member')).status).toBe(412);
+  }
+});
+
+it('binds directory changes to the member who opened the form', async () => {
+  const lead = await signedIn('alpha.lead');
+  for (const [path, method, data] of [
+    ['teams', 'POST', { name: 'Workshop', purpose: 'Plans the next workshop.' }],
+    ['people/' + idOf('alpha.member1'), 'PATCH', { role: 'coordinator' }],
+  ] as const) {
+    const save = (actor: string) =>
+      ask('/api/c/alpha/' + path, {
+        method,
+        headers: { ...lead.headers, 'X-Expected-Member': actor },
+        body: JSON.stringify(data),
+      });
+    expect((await save('previous-member')).status).toBe(412);
+    expect((await save(idOf('alpha.lead'))).status).toBe(200);
+  }
+});

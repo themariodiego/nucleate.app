@@ -1,7 +1,13 @@
 import type { NotificationKind, TaskEventKind, XpKind } from '@nucleate/shared';
+export { crewWords } from './text/event-crew';
+export { emailPreferenceWords } from './text/email-preferences';
+export { noticeEntryWords } from './text/notification-entry';
+
+export { settingsWords } from './text/chapter-settings';
+export { planningWords } from './text/event-planning';
 
 /**
- * Every string a person reads, in one place, so the words can be reviewed and translated together.
+ * The public catalogue for product wording, including sections that load with their screen.
  * A heading is a title and ends without a full stop; the sentences under it end with one.
  */
 export const text = {
@@ -167,8 +173,6 @@ export const text = {
     },
     events: {
       name: 'Events',
-      toCome: 'Your chapter’s events will be here, to join or to propose.',
-      firstStep: ['Say what you study', 'Change what you study'],
     },
     playbooks: {
       name: 'Playbooks',
@@ -178,6 +182,121 @@ export const text = {
       toCome: 'Your record, your goals and new opportunities will be here.',
       firstStep: ['Add skills to build', 'Change skills to build'],
     },
+  },
+  crew: {
+    roles: 'Crew roles',
+    tasks: 'Event tasks',
+    budget: 'Budget',
+    item: 'Budget item',
+    planned: 'Planned',
+    spent: 'Spent',
+  },
+  planning: {
+    reviews: 'Review proposals',
+    drafts: 'Event drafts',
+    compare: 'Compare changes',
+    storedValues: 'Currently saved',
+    localValue: 'Your edit',
+    useSaved: 'Use saved values',
+    selectedSaved: 'Using the saved values.',
+    useEdits: 'Use my edits',
+    openDraft: 'Open event draft',
+  },
+  proposals: {
+    mine: 'Your proposals',
+    new: 'Propose an event',
+    detail: 'Event proposal',
+    submit: 'Submit proposal',
+    title: 'Title',
+    goal: 'Goal',
+    audience: 'Who is it for?',
+    roughDate: 'Rough date',
+    needs: 'What does it need?',
+    budget: (currency: string) => `Budget estimate (${currency})`,
+    amount: 'Budget estimate',
+    status: 'Status',
+    statuses: {
+      second: 'Awaiting a second lead',
+      proposed: 'Awaiting review',
+      question: 'Question from a lead',
+      approved: 'Approved',
+      declined: 'Declined',
+    },
+    comments: 'Lead comments',
+    noComments: 'No comments from a lead yet.',
+    empty: 'Your submitted event ideas will appear here.',
+    missing: 'This proposal is unavailable',
+    readFailed: 'Your proposal details could not be loaded.',
+    listFailed: 'Your proposals could not be loaded.',
+    submitted: 'Proposal submitted.',
+    open: 'Open your proposal',
+    currencyFailed: 'The chapter currency could not be loaded.',
+    saveFailed: 'The submission could not be confirmed. Your draft is here. Try again.',
+    memberChanged: 'Your sign-in has changed. Reload this page to continue.',
+    reload: 'Reload page',
+    signInForDraft:
+      'Your session has ended. Sign in with the same account to continue your proposal in this tab.',
+    signInToRead: 'Your session has ended. Sign in again to continue.',
+    budgetMaximum: (maximum: string) => `Enter an estimate of ${maximum} or less.`,
+    budgetPrecision: (currency: string, digits: number) =>
+      digits === 0
+        ? `Enter a whole amount in ${currency}, such as 0 or 12.`
+        : `Enter an amount in ${currency} with up to ${digits} decimal ${digits === 1 ? 'place' : 'places'}, such as 0 or ${(12.5).toFixed(digits)}.`,
+    currencyChanged: (amount: string, code: string) =>
+      `Your draft estimate was ${amount} ${code}. Enter it in the chapter’s current currency.`,
+    required: {
+      title: 'Give the event a title.',
+      goal: 'Describe what you want the event to achieve.',
+      audience: 'Say who the event is for.',
+      roughDate: 'Choose a calendar date.',
+      needs: 'List what the event needs, or enter “None”.',
+      budget: 'Enter an estimate in the stated currency, or 0 if the event has no cost.',
+    },
+  },
+  events: {
+    crew: 'Event crew',
+    upcoming: 'Upcoming events',
+    past: 'Past events',
+    all: 'All events',
+    empty: 'Events published by your chapter will appear here.',
+    noUpcoming: 'No upcoming events.',
+    noPast: 'No past events.',
+    failed: 'Your chapter’s events could not be loaded.',
+    detailFailed: 'This event could not be loaded.',
+    sessionEnded: 'Your session has ended. Sign in to download this event.',
+    signInAgain: 'Sign in again',
+    calendarFailed: 'The calendar file could not be downloaded. Try Add to calendar again.',
+    missing: 'This event is unavailable',
+    when: 'When',
+    where: 'Where',
+    audience: 'Who it’s for',
+    availability: 'Availability',
+    zoneChange: (from: string, to: string) => `${from} to ${to}`,
+    places: (n: number) => (n === 1 ? '1 place left' : `${n} places left`),
+    reminder: 'Event tomorrow:',
+    registration: 'Your signup',
+    checkingSignup: 'Checking your signup…',
+    confirmed: 'You’re going.',
+    waiting: 'You’re on the waiting list.',
+    notSignedUp: 'You haven’t signed up.',
+    cancelled: 'Your signup was cancelled.',
+    left: 'You left the waiting list.',
+    closed: 'Signups are closed.',
+    closedConfirmed: 'Signups are closed. Your place was confirmed.',
+    closedWaiting: 'The waiting list closed before you got a place.',
+    join: 'Sign up',
+    wait: 'Join waiting list',
+    cancel: 'Cancel signup',
+    leave: 'Leave waiting list',
+    attendees: 'Who’s coming',
+    signedUp: 'Who signed up',
+    nobodySignedUp: 'Nobody signed up.',
+    noAttendees: 'Nobody has signed up yet.',
+    unnamed: 'Chapter member',
+    signInForSignup: 'Your session has ended. Sign in again to see your signup.',
+    checked: 'The change could not be confirmed. We checked your signup again.',
+    calendar: 'Add to calendar',
+    details: 'Event details',
   },
   playbooks: {
     search: 'Search playbooks',
@@ -282,6 +401,7 @@ export const text = {
       'publish-tasks': 'write drafts, publish tasks and decide on suggestions',
       'assign-tasks': 'assign tasks',
       'review-tasks': 'approve work or ask for changes',
+      'review-proposals': 'review event proposals',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
@@ -565,6 +685,7 @@ export const text = {
       // Toasts: one line, about thirty letters on the narrowest phone.
       added: 'Comment added.',
       saved: 'Comment saved.',
+      savedEarlier: 'Edit saved. Save new edits.',
       deleted: 'Comment deleted.',
       notKept: 'That did not work. Try again.',
       // No answer came: the server may have kept it. The activity is asked for anew.
@@ -580,24 +701,15 @@ export const text = {
     unread: 'Unread',
     caughtUp: 'You’re all caught up.',
     count: (n: number) => `Notifications, ${n} unread`,
-    preferences: 'Email preferences',
-    kinds: { mention: 'Mentions', review: 'Review results', digest: 'Weekly digest' },
-    preferenceFailed: 'Your email settings could not be saved. Try again.',
-    preferencesFailed: 'Your email settings could not be loaded.',
-    stopped: 'These emails are turned off',
-    stopFailed: 'Email preferences could not be updated. Try again.',
-    stopInvalid: 'This email link is invalid',
-    stopAdvice: 'Open Notifications in your chapter to change your email preferences.',
     opening: 'Opening notification…',
-    openInbox: 'Open Notifications',
-    unbound: 'Open this item from your own notifications.',
-    changedMember:
-      'Switch back to the account that opened this notification, then reload the page.',
+    recipientChanged: 'Your sign-in changed.',
+    sessionEnded: 'Your session has ended.',
+    membershipEnded: 'You no longer have access to this chapter.',
+    viewAccess: 'View chapter access',
     reload: 'Reload page',
     openFailed: 'This notification could not be opened',
-    stopping: 'Updating email preferences…',
     // One line: what will be listed here.
-    none: 'Task updates, cheers and comments on your work will appear here.',
+    none: 'Event reminders, task updates, cheers and comments on your work will appear here.',
     notLoaded: 'The notifications could not be loaded.',
     // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it: for
     // a task given to somebody else, with their name.
@@ -645,6 +757,7 @@ export const text = {
     // a link, and a full stop ends it.
     yourAwards: 'Your XP',
     earned: {
+      'event-crew': (xp: number) => `${xp} XP for crewing`,
       'task-approved': (xp: number) => `${xp} XP for finishing`,
       onboarding: (xp: number) => `${xp} XP for finishing onboarding.`,
       'fast-review': (xp: number) => `${xp} XP for a fast review of`,
@@ -674,6 +787,7 @@ export const text = {
     joined: ' joined the chapter.',
     onboarded: ' finished onboarding.',
     shared: (by: string) => `${by} shared a session`,
+    wrapped: (by: string) => `${by} wrapped up`,
     published: (by: string) => `${by} published an event`,
     backToFeed: 'Back to feed',
     publicationMissing: 'This item is unavailable',
@@ -695,6 +809,7 @@ export const text = {
     create: 'Create team',
     noName: 'Enter the team’s name.',
     noPurpose: 'Say what the team is for.',
+    previousNameTaken: 'The previous name was taken.',
     taken: 'There is a team of this name already. Choose another.',
     none: 'Teams will be listed here, each with what it is for and who is in it.',
     notLoaded: 'The teams could not be loaded.',
@@ -749,104 +864,11 @@ export const text = {
   // A chapter's settings, for its leads, and the history of their changes.
   settings: {
     title: 'Settings',
-    whatFor: (chapter: string) => `How ${chapter} works. Each change is listed in the history.`,
-    name: 'Chapter name',
-    // Two lines at most on the narrowest phone, like the sentence that takes its place.
-    nameHint: (most: number) => `Up to ${most} letters. The chapter’s address stays as it is.`,
-    noName: 'Enter the chapter’s name.',
-    timeZone: 'Time zone',
-    timeZoneHint: 'The chapter’s week starts and ends by its clock.',
-    // Until a lead has saved a time zone, the menu holds the lead's own. As long as the hint above,
-    // so that the two take the same lines.
-    timeZoneNotSaved: 'Not saved yet: this is your device’s time zone.',
-    weekStart: 'Week starts on',
-    // "Rank" is the one word for the week's ranking. Not "board", which is where the tasks are.
-    weekStartHint: 'Rank starts a new week on this day.',
-    days: {
-      monday: 'Monday',
-      tuesday: 'Tuesday',
-      wednesday: 'Wednesday',
-      thursday: 'Thursday',
-      friday: 'Friday',
-      saturday: 'Saturday',
-      sunday: 'Sunday',
-    },
-    accent: 'Accent',
-    // What it does today, and no more: it is a colour of details.
-    accentHint: 'From the Nucleate palette. It colours small details, such as people’s initials.',
-    accents: { green: 'Green', blue: 'Blue', purple: 'Purple', yellow: 'Yellow' },
-    leaderboard: 'Leaderboard',
-    leaderboardHint: 'Who is listed on Rank.',
-    leaderboards: {
-      'opt-out': 'Everyone, with an opt-out',
-      'opt-in': 'Only members who opt in',
-      off: 'Off',
-    },
-    xp: 'XP for a finished task',
-    // What may be entered, said before any mistake.
-    xpHint: (least: number, most: number) =>
-      `What an approved task earns, by its size. A whole number from ${least} to ${most}; a larger task earns at least as much as a smaller one.`,
-    sizes: { xpSmall: 'Small task', xpMedium: 'Medium task', xpLarge: 'Large task' },
-    notXp: (least: number, most: number) => `Enter a whole number from ${least} to ${most}.`,
-    // Under the size that earns too little: the larger of two that are out of order.
-    xpOrder: {
-      xpMedium: 'A medium task earns at least as much as a small one.',
-      xpLarge: 'A large task earns at least as much as a medium one.',
-    },
-    save: 'Save changes',
-    // Above the button, and said to a screen reader as it changes: what the form holds that is not
-    // saved, so that a chosen accent or a typed name is never taken for the chapter's own.
-    notSavedYet: (what: string) => `Not saved yet: ${what}.`,
-    allSaved: 'No changes to save.',
-    notLoaded: 'The settings could not be loaded.',
-    // Toasts: one line, about thirty letters on the narrowest phone.
-    saved: 'Settings saved.',
-    // Said only once the server has been asked: this browser's copy may be behind.
-    nothingChanged: 'Nothing has changed.',
-    // Nor could the server be asked whether anything has.
-    notChecked: 'No answer. Try again.',
-    notSaved: 'Not saved. Try again.',
-    // The server holds the order of the three sizes against what the chapter has now, which this
-    // page did not know: the settings are asked for anew.
-    xpRefused: 'Not saved. Check the XP.',
-    // No answer came: the server may have saved it. The history, asked for anew, says whether.
-    noAnswer: 'No answer. Check the history.',
-    history: 'History',
-    noHistory:
-      'No setting has been changed yet. Each change will be listed here, with who made it and when.',
-    // "Greta Example changed the accent from “Green” to “Purple”."
-    changed: (who: string, what: string, from: string, to: string) =>
-      `${who} changed ${what} from ${from} to ${to}.`,
-    // The first time zone a lead saves, where it is the one the chapter started on.
-    set: (who: string, what: string, to: string) => `${who} set ${what} to ${to}.`,
-    // A value that is words, not a number, as it stands in that sentence.
-    quoted: (value: string) => `“${value}”`,
-    // Whoever changed something through the server before saying their name.
-    someone: 'A lead',
-    // A comment a lead deleted that was not their own (story 3.6, answer A40).
-    deletedComment: (who: string, author: string, task: string) =>
-      `${who} deleted a comment by ${author} on “${task}”.`,
-    what: {
-      name: 'the chapter’s name',
-      timeZone: 'the time zone',
-      weekStart: 'the week’s first day',
-      accent: 'the accent',
-      leaderboard: 'the leaderboard',
-      xpSmall: 'the XP for a small task',
-      xpMedium: 'the XP for a medium task',
-      xpLarge: 'the XP for a large task',
-    },
-    // "Tue 24 Nov, 14:05", in the reader's own time zone.
-    // The newest twenty are shown; this shows twenty more, of the hundred the server answers.
-    showOlder: 'Show older changes',
-    // Under the hundredth: there are more, and this page has no way to them yet.
-    older: (shown: number) =>
-      `These are the ${shown} newest changes. Older ones are kept, and cannot be read here yet.`,
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
   profile: {
-    welcome: (chapter: string) => `Welcome to ${chapter}`,
+    welcome: (chapter?: string) => (chapter ? `Welcome to ${chapter}` : 'Welcome'),
     whoYouAre: (chapter: string) =>
       `Tell the members of ${chapter} who you are. Only your name is needed now; the rest can wait.`,
     title: 'Your profile',
@@ -899,7 +921,18 @@ export const text = {
   // A chapter's people, for its members, and what a lead changes of one of them.
   people: {
     title: 'People',
+    awaitingName: 'Awaiting a name',
+    awaitingHelp: 'These members opened their invitation and have yet to finish their profile.',
+    registration: (reference: string) => `Registration ${reference}`,
+    removeAwaiting: (label: string) => `Remove ${label}`,
+    awaitingReadFailed: 'The list of members awaiting a name could not be loaded.',
+    removeMembership: 'Remove',
+    confirmAwaiting: 'Confirm removal',
+    cancelAwaiting: 'Cancel',
+    membershipRemoved: 'Membership removed.',
+    removeFailed: 'The membership could not be removed. Try again.',
     whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
+    aboutDirectory: 'Find chapter members and their skills.',
     search: 'Search by name or skill',
     listOf: (chapter: string) => `People in ${chapter}`,
     // Said to a screen reader as the list changes under the search.

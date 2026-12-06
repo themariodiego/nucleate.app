@@ -26,10 +26,11 @@ import { bodyOf, idIn } from './body';
  */
 function answered(
   c: Context<InChapter>,
-  answer: TaskAnswer | CommentAnswer | true | { refused: 'noTask' },
+  answer: TaskAnswer | CommentAnswer | 'member-changed' | true | { refused: 'noTask' },
   made: 200 | 201,
 ) {
   if (!answer) return c.body(null, 403);
+  if (answer === 'member-changed') return c.body(null, 412);
   // A deletion has nothing to answer with.
   if (answer === true) return c.body(null, 204);
   if (!('refused' in answer)) return c.json<Task | CommentEntry>(answer, made);
@@ -56,7 +57,11 @@ function answered(
  */
 export const tasks = new Hono<InChapter>()
   .get('/', async (c) => {
-    const answer = await chapterStore(c.env, c.var.chapter).tasksFor(c.var.userId);
+    const answer = await chapterStore(c.env, c.var.chapter).tasksFor(
+      c.var.userId,
+      c.req.header('X-Expected-Member'),
+    );
+    if (answer === null) return c.body(null, 412);
     return answer ? c.json<Tasks>(answer) : c.notFound();
   })
   .post('/', async (c) => {
@@ -75,13 +80,23 @@ export const tasks = new Hono<InChapter>()
     const id = idIn(c);
     if (!id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.claimTask(c.var.userId, id, clock.now()), 200);
+    return answered(
+      c,
+      await store.claimTask(c.var.userId, id, clock.now(), c.req.header('X-Expected-Member')),
+      200,
+    );
   })
   .post('/:id/give-back', async (c) => {
     const [id, asked] = [idIn(c), await bodyOf(c, giveBackSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.giveBackTask(c.var.userId, id, asked.reason, clock.now());
+    const answer = await store.giveBackTask(
+      c.var.userId,
+      id,
+      asked.reason,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .post('/:id/assign', async (c) => {
@@ -89,63 +104,123 @@ export const tasks = new Hono<InChapter>()
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
     const { member, reason } = asked;
-    const answer = await store.assignTask(c.var.userId, id, member, reason, clock.now());
+    const answer = await store.assignTask(
+      c.var.userId,
+      id,
+      member,
+      reason,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .post('/:id/submit', async (c) => {
     const [id, asked] = [idIn(c), await bodyOf(c, submitSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.submitTask(c.var.userId, id, asked, clock.now()), 200);
+    const answer = await store.submitTask(
+      c.var.userId,
+      id,
+      asked,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
+    return answered(c, answer, 200);
   })
   .post('/:id/approve', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.approveTask(c.var.userId, id, clock.now()), 200);
+    return answered(
+      c,
+      await store.approveTask(c.var.userId, id, clock.now(), c.req.header('X-Expected-Member')),
+      200,
+    );
   })
   .post('/:id/send-back', async (c) => {
     const [id, asked] = [idIn(c), await bodyOf(c, sendBackSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.sendBackTask(c.var.userId, id, asked.comment, clock.now());
+    const answer = await store.sendBackTask(
+      c.var.userId,
+      id,
+      asked.comment,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .post('/:id/still-on-it', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.stillOnIt(c.var.userId, id, clock.now()), 200);
+    return answered(
+      c,
+      await store.stillOnIt(c.var.userId, id, clock.now(), c.req.header('X-Expected-Member')),
+      200,
+    );
   })
   .post('/:id/snooze', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.snoozeNudge(c.var.userId, id, clock.now()), 200);
+    return answered(
+      c,
+      await store.snoozeNudge(c.var.userId, id, clock.now(), c.req.header('X-Expected-Member')),
+      200,
+    );
   })
   .get('/:id/activity', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 400);
-    const answer = await chapterStore(c.env, c.var.chapter).activityFor(c.var.userId, id);
+    const answer = await chapterStore(c.env, c.var.chapter).activityFor(
+      c.var.userId,
+      id,
+      c.req.header('X-Expected-Member'),
+    );
+    if (answer === null) return c.body(null, 412);
     return answer && !('refused' in answer) ? c.json<Activity>(answer) : c.notFound();
   })
   .post('/:id/comments', async (c) => {
     const [id, asked] = [idIn(c), await bodyOf(c, commentSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.addComment(c.var.userId, id, asked.body, clock.now()), 201);
+    return answered(
+      c,
+      await store.addComment(
+        c.var.userId,
+        id,
+        asked.body,
+        clock.now(),
+        c.req.header('X-Expected-Member'),
+      ),
+      201,
+    );
   })
   .put('/:id/comments/:comment', async (c) => {
     const [id, comment, asked] = [idIn(c), idIn(c, 'comment'), await bodyOf(c, commentSchema)];
     if (!asked || !id || !comment) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.changeComment(c.var.userId, id, comment, asked.body, clock.now());
+    const answer = await store.changeComment(
+      c.var.userId,
+      id,
+      comment,
+      asked.body,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .delete('/:id/comments/:comment', async (c) => {
     const [id, comment] = [idIn(c), idIn(c, 'comment')];
     if (!id || !comment) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.deleteComment(c.var.userId, id, comment, clock.now());
+    const answer = await store.deleteComment(
+      c.var.userId,
+      id,
+      comment,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   });
