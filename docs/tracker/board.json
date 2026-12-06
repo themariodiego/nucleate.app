@@ -7817,12 +7817,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T03:06",
-      "updates": 142,
+      "updated": "2026-12-06T03:27",
+      "updates": 144,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8807,6 +8807,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from abb628d. The frozen product is d0fb9b162a06d44bc545c9dc8f54409ed4fef406.\n\nThe People directory measures its verified subtitle just before it covers the roster. The neutral sentence uses that height during verification and after a failed read. The first visit uses the neutral sentence at its natural height. The verified chapter description wraps normally, including a permitted name of 60 characters without spaces. Only the height passes to the fallback.\n\nBefore the fix, the new multiword regression measured an 18 px roster jump on both 390 and 1440 px screens. The unbroken name overflowed its paragraph by 199 px on phone and 141 px on desktop. Both short-name cases passed at baseline. All six corrected cases passed locally. They check genuine text wrapping, horizontal fit, roster position on ready, held and returned views, chapter-independent markup during verification and failure, and keyboard retry.\n\nFactory round 1 passed all seven stages. Typecheck, lint, 600 related unit and Worker tests, six original story cases, 40 targeted directory cases and all 1,252 unit and Worker tests passed. The eight downloaded shard archives matched GitHub’s published hashes and the frozen local inventory. Each of the 685 desktop and 385 phone cases passed exactly once, with zero skipped, unexpected or flaky. The backlog, migrations and 220 isolation checks passed. The compiled shells were 175.3 KB gzip for production and 177.9 KB for preview, below the 180 KB limit. The People route was 4.9 KB in both builds. [Factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47599472432)\n\nAfter the factory passed, six real Chromium journeys used phone touch at 390 × 844 and desktop keyboard at 1440 × 900. The short name took one line, the multiword name two, and the unbroken name four on phone and three on desktop. For every name the subtitle, Search card and roster moved 0 px from ready to held to returned and after retry. The 360 and 768 px checks also measured 0 px roster displacement after resizing the verified screen and switching tabs. Search retained the typed query and focus on return. Retry restored the filtered member and the full chapter description. The initial, held and failed reads showed the neutral description.\n\nThe private evidence includes 36 state screenshots, both ordinary People views and all three original AC films. The phone-sized frames show the saved check-in after reload, turnout and both lessons, and the single 15 XP crew award and feed link. All WebM and MP4 originals decoded. The private evidence index is /workspace/nucleate-epic6/na50-native-builder-private/d0fb9b162a06d44bc545c9dc8f54409ed4fef406/private-index.json.\n\nThis return changes apps/web/src/people/people-screen.tsx, e2e/directory-feedback.spec.ts and the tracker. The existing continuously visible People write-order issue and the Team member picker retry suggestion remain separate follow-ups."
+        },
+        {
+          "at": "2026-12-06T03:27",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Approved the exact story source 2089d9860f08d32c05810c696f64f9357b5a6969 for independent QA. Fresh code and design reviewers approved all three event criteria and the directory return correction. Static privacy review found no high, medium or low issues. At 390 and 1440 px, the roster kept its position for short, multiword and 60-character unbroken names. Resizing the window from phone to desktop while verification is pending can move the returned roster by 18 px. Both reviewers classified this as a follow-up.\n\nFresh typecheck and lint passed, as did all 1,252 unit and Worker tests, 685 desktop and 385 phone cases, and 220 isolation checks. The eight downloaded inventory archives matched their published checksums and an independent list of the same 1,070 cases. Migrations and backlog checks passed. Production shell 175.3 KB of 180 KB. Full report in docs/reviews/na-50-review.md. https://github.com/themariodiego/nucleate.app/actions/runs/47601907359"
+        },
+        {
+          "at": "2026-12-06T03:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent review approved at 2089d98. All 1,070 browser cases and 220 isolation cases passed. QA can record the three event criteria."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

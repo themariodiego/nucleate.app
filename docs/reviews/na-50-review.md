@@ -1,5 +1,30 @@
 # NA-50 · Check people in and wrap up
 
+**Approved for independent QA at `2089d98`.** The code and design reviewers approved the correction. Static privacy review found no security or privacy issues. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/2089d9860f08d32c05810c696f64f9357b5a6969) · [Change set](https://github.com/themariodiego/nucleate.app/compare/abb628d90e158ffab19b547f15d418e8862d75ba...2089d9860f08d32c05810c696f64f9357b5a6969)
+
+| Criterion | Evidence |
+| --- | --- |
+| AC1 · Crew check in an attendee on the event day | A crew member taps Greta’s name on the phone. Reload confirms the saved check-in and count. [Check-in](../../e2e/na-50.spec.ts#L26) |
+| AC2 · The owner records turnout and lessons | The owner records 12 attendees and both lessons after the event. Reload confirms all three fields. [Wrap-up](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publication creates a feed entry and credits each crew member | Carl receives one 15 XP award for two crew roles. Nora opens the published lessons from the feed entry. [Feed and XP](../../e2e/na-50.spec.ts#L88) |
+| Q90 · Only the original verified member recovers an editable notification destination | Native Home and inbox links preserve the original record, unsaved edit, selection and intended account. An expired notification offers the inbox. [Home link](../../e2e/home-notification-address.spec.ts) · [Editable destinations](../../e2e/notification-destination.spec.ts) · [Expiry](../../e2e/event-notification-recipient.spec.ts) |
+| Directory outcomes and private recovery | Separate role and status writes for the same person retain independent feedback. A newer write to the same field supersedes the earlier outcome. The People fallback omits the original chapter name during verification and a failed read, and retry restores it for the authorized member. [People outcomes](../../e2e/directory-feedback.spec.ts) · [Directory actions](../../e2e/directory-actions.spec.ts) |
+| Directory layout during verification | The directory records the height of the current description before covering the roster. It uses neutral text during checking and after a failed read. Short, long multiword and 60-character unbroken names have browser coverage on phone and desktop. [Regression cases](../../e2e/directory-feedback.spec.ts) · [Cover](../../apps/web/src/people/people-screen.tsx#L167) |
+
+**Code and design.** All three event criteria have browser assertions for the persisted result. The design reviewer checked the filled directory, initial load, native tab return, empty search, read failure, keyboard focus and retry at 390 × 844 and 1440 × 900. For short, multiword and 60-character unbroken names, the roster stayed in place at both widths. Both reviewers approved. [Directory tests](../../e2e/directory-feedback.spec.ts) · [Story tests](../../e2e/na-50.spec.ts)
+
+**Privacy.** The verified chapter name stays in the detached panel while the tab checks the member. The neutral fallback receives the subtitle height. The new test inspects the covered directory during the check and after a failed read. The reviewer found no high, medium or low issues in the change. [Panel](../../apps/web/src/ui/verified-panel.tsx#L87) · [Measurement](../../apps/web/src/people/people-screen.tsx#L167) · [Checking state](../../e2e/directory-feedback.spec.ts#L248)
+
+**Should fix.** If someone changes the viewport from 390 to 1440 px while verification is already pending, the cover keeps the previous width’s measurement. The design reviewer observed Search and the roster move up 18 px on return when “Pacific Coast” fit on one line. Both reviewers classified resizing mid-check as a follow-up. [Cover height](../../apps/web/src/people/people-screen.tsx#L190)
+
+**Builder checks.** The factory passed 600 related unit and Worker tests, six story cases, 40 focused browser cases, 1,252 full unit and Worker tests, 1,070 desktop and phone browser cases and 220 isolation checks. The production and preview shells measured 175.3 and 177.9 KB gzip against 180 KB. Independent QA records the published evidence after review. [Build run](https://github.com/themariodiego/nucleate.app/actions/runs/47599472432)
+
+**Independent checks.** Typecheck and lint passed. All 1,252 unit and Worker tests passed across 92 files. The eight downloaded browser archives matched their GitHub checksums and a separately generated list of 1,070 tests. All 685 desktop and 385 phone cases passed exactly once with zero skipped, flaky or unexpected results. The backlog covered 30 of 30 Must Haves. Empty-database migrations matched the schema, all 220 isolation cases passed and the production shell measured 175.3 KB gzip against 180 KB. [Independent run](https://github.com/themariodiego/nucleate.app/actions/runs/47601907359) · [Inventory and production checks](https://github.com/themariodiego/nucleate.app/actions/runs/47601907359/job/145935519200)
+
+**Disposition.** All independent reviewers approved. No must-fix findings or nits. Mid-check viewport resizing and the previously recorded People row and Team picker suggestions remain follow-ups.
+
+## Previous review at `eafbaf6`
+
 **Changes requested at `eafbaf6` for one layout issue.** The independent code and privacy reviewers approved the correction. The design reviewer confirmed that the private chapter name stays covered and reproduced an 18 px roster jump when the verified description wraps. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/eafbaf62e9df733b94e0fee497dd960a51f6175d) · [Change set](https://github.com/themariodiego/nucleate.app/compare/3b2900311f1ebecbecd5ec6fed26e1aac8b9770b...eafbaf62e9df733b94e0fee497dd960a51f6175d)
 
 | Criterion | Evidence |
