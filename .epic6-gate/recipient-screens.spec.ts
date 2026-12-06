@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { inbox, endAccess } from './support/inbox';
+import { inbox, endAccess, inboxForRefusal } from './support/inbox';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 const width=Number(process.env.EPIC6_GATE_WIDTH);
@@ -76,7 +76,7 @@ test('gate screen: task recovery and the native unsaved-work dialog',async({page
 
 for (const reason of ['signed out','replaced','removed'] as const) {
  test('gate screen: notification return after '+reason,async({page,browser})=>{
-  const visit=await inbox(page), {chapter,lead}=visit;
+  const visit=await inboxForRefusal(page,reason), {chapter,lead}=visit;
   const actor=await browser.newContext({storageState:lead});
   try {
    await page.goto('/'+chapter.slug+'/home');

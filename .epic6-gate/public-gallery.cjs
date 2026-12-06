@@ -1,6 +1,7 @@
 const {chromium,expect}=require('@playwright/test');
 const fs=require('node:fs');
 const {createHash}=require('node:crypto');
+const {spawnSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 async function run() {
   const include50=process.env.INCLUDE_NA50==='1';
@@ -26,12 +27,22 @@ async function run() {
         const bytes=Buffer.from(await remote.arrayBuffer());
         const data={file,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
         if(matches){assert.deepEqual(data,matches[key][ac-1],key+' '+file+' changed');}
+        const decoded=spawnSync('ffmpeg',['-nostdin','-v','error','-xerror','-i','pipe:0','-map','0:v:0','-f','null','-'],{input:bytes,timeout:60000});
+        assert.equal(decoded.status,0,key+' '+file+' failed to decode');
         await video.scrollIntoViewIfNeeded();
         await video.evaluate(async e=>{e.muted=true;await e.play()});
         await expect.poll(()=>video.evaluate(e=>e.currentTime),{timeout:20000}).toBeGreaterThan(.25);
         const when=await video.evaluate(e=>{e.pause();const t=e.duration/2;e.currentTime=t;return t});
         await expect.poll(()=>video.evaluate((e,t)=>!e.seeking&&e.readyState>=2&&Math.abs(e.currentTime-t)<.3,when),{timeout:20000}).toBe(true);
-        result[key].push(data);console.log('FILM_VERIFIED',key,JSON.stringify(data));
+        await video.evaluate(async e=>{await e.play()});
+        await expect.poll(()=>video.evaluate(e=>e.currentTime),{timeout:20000}).toBeGreaterThan(when+.25);
+        const playback=await video.evaluate(e=>{
+          e.pause();
+          return {durationSeconds:e.duration,width:e.videoWidth,height:e.videoHeight,positionAfterResume:e.currentTime};
+        });
+        assert(playback.width>0&&playback.height>0&&playback.durationSeconds>0);
+        result[key].push({...data,decoded:true,seekSeconds:when,...playback});
+        console.log('FILM_VERIFIED',key,file,data.sha256,'decoded, played, sought and resumed');
       }
     }
   } finally {await browser.close()}

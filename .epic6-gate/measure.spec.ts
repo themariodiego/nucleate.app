@@ -20,7 +20,9 @@ test('measure warm signed-in reads and a mobile budget edit', async({page}) => {
   }
   for(const [i,[name]] of reads.entries()) {
     const values=samples[i].sort((a,b)=>a-b);
-    console.log('LOCAL_READ_ROUND_TRIP',name,JSON.stringify({n:values.length,p95ms:values[Math.ceil(.95*values.length)-1],maxms:values.at(-1)}));
+    const p95ms=values[Math.ceil(.95*values.length)-1];
+    console.log('LOCAL_READ_ROUND_TRIP',name,JSON.stringify({n:values.length,p95ms,maxms:values.at(-1)}));
+    expect.soft(p95ms,`Warm ${name} reads at the 95th percentile`).toBeLessThan(150);
   }
   await chapter.visit('nora');
   await page.getByLabel('Budget item').fill('Name badges');
@@ -41,6 +43,8 @@ test('measure warm signed-in reads and a mobile budget edit', async({page}) => {
   await edit.click();
   await expect(page.getByLabel('Budget item')).toHaveValue('Name badges');
   await page.waitForFunction(()=>performance.getEntriesByName('crew-edit-frame').length>0);
-  console.log('BUDGET_EDIT_LOCAL_FEEDBACK_MS',await page.evaluate(()=>performance.measure('crew-edit-feedback','crew-edit-input','crew-edit-frame').duration));
+  const feedback=await page.evaluate(()=>performance.measure('crew-edit-feedback','crew-edit-input','crew-edit-frame').duration);
+  console.log('BUDGET_EDIT_LOCAL_FEEDBACK_MS',feedback);
+  expect(feedback,'Visible feedback after editing the budget').toBeLessThan(100);
   await cdp.detach();
 });

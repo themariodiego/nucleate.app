@@ -2,18 +2,18 @@
   "NA-45": [
     {
       "file": "ac1.mp4",
-      "bytes": 623925,
-      "sha256": "d2e2f072b32cd57f7da7f56423e6b8f41bf69e8d5de4e8c37df60ce4af69807b"
+      "bytes": 784130,
+      "sha256": "cf1cb0b29babbe5d1ef906fbc3ea886dbe38ebee7de1dd62031e85726174f5f2"
     },
     {
       "file": "ac2.mp4",
-      "bytes": 1009066,
-      "sha256": "56efcebc19ec13559512e2b3f46bfb50b280f9f046808f9b9471b1b2478bb00a"
+      "bytes": 1283646,
+      "sha256": "1dfe8b1ede2f5ab86ce598d65447304c05e73440c799de5cdd7e89916e694e07"
     },
     {
       "file": "ac3.mp4",
-      "bytes": 354037,
-      "sha256": "ab980f1112a2f82aa606a07de73226693162c70ea2d2725def9cff94b5c3cb33"
+      "bytes": 401507,
+      "sha256": "34dbd97aec3827cfadb948d0a92008cc69d22b0cb2b05c000cc69f0d4aba7141"
     }
   ],
   "NA-46": [
