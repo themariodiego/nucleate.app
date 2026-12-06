@@ -2,8 +2,10 @@ import { expect } from '@playwright/test';
 import { desktop } from '../scripts/lib/screens.mjs';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { editorId } from './support/planning';
+
+test.use({ channel: 'chromium' });
 
 test.beforeEach(async ({ page }, info) => {
   if (info.project.name === 'verify') await page.setViewportSize(desktop.viewport);
@@ -43,31 +45,50 @@ test('A reader keeps their place below the focused publication heading after a t
     204,
   );
   await chapter.signInAs('nora');
+  const other = await page.context().newPage();
+  await page.bringToFront();
   await page.goto('/' + chapter.slug + '/home');
   await page.getByRole('list', { name: 'Feed' }).getByRole('link', { name: title }).press('Enter');
   const heading = page.getByRole('heading', { name: title });
   await expect(heading).toBeFocused();
+  // Let Chromium move focus between tabs through its native blur and focus events.
+  for (const tab of [other, page]) {
+    const session = await page.context().newCDPSession(tab);
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  }
   const distance = 460;
   await page.mouse.wheel(0, distance);
   const scroll = () => page.evaluate(() => window.scrollY);
   await expect.poll(scroll).toBe(distance);
   expect(await heading.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThan(0);
-  await returnToMemberTab(page, {
-    url: chapter.at + '/feed/publications/draft-' + draft,
-    covered: async () => {
-      await expect(heading).toHaveCount(0);
-      await expect(page.getByText('Station 1.', { exact: false })).toHaveCount(0);
-    },
-    afterRelease: async () => {
-      await expect(heading).toBeFocused();
-      await expect.poll(scroll).toBe(distance);
-      await expect(heading).not.toBeInViewport();
-      await page.keyboard.press('Tab');
-      const details = page.getByRole('link', { name: 'Event details' });
-      await expect(details).toBeFocused();
-      await expect(details).toBeInViewport();
-    },
-  });
+  const covered = async () => {
+    await expect(heading).toHaveCount(0);
+    await expect(page.getByText('Station 1.', { exact: false })).toHaveCount(0);
+    expect(await scroll()).toBe(distance);
+  };
+  const check = await holdMemberResponse(
+    page,
+    chapter.at + '/feed/publications/draft-' + draft,
+    'GET',
+  );
+  try {
+    await other.bringToFront();
+    await covered();
+    await page.bringToFront();
+    expect(await check.held).toBe(200);
+    await covered();
+    check.release();
+    await expect(heading).toBeFocused();
+    await expect.poll(scroll).toBe(distance);
+    await expect(heading).not.toBeInViewport();
+    await page.keyboard.press('Tab');
+    const details = page.getByRole('link', { name: 'Event details' });
+    await expect(details).toBeFocused();
+    await expect(details).toBeInViewport();
+  } finally {
+    await check.remove();
+    await other.close();
+  }
 });
 
 test('A short publication keeps its card height while the member read is pending @phone', async ({

@@ -1,6 +1,6 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useContext, useRef, useState } from 'react';
 import { api, refusalOf, responseStatus } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -20,7 +20,11 @@ export function PublicationScreen({ id }: { id: string }) {
     (slug: string, expected: string) => api.publication(slug, id, expected),
     [id],
   );
-  const { state, guard } = useTabMember(chapter.slug, member.id, read);
+  const card = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  const { state, guard } = useTabMember(chapter.slug, member.id, read, () => {
+    if (card.current?.isConnected) setHeight(card.current.getBoundingClientRect().height);
+  });
   const onAttach = useContext(RecordResourceReady);
   const [retried, setRetried] = useState(false);
   const { ref: takeKeyboard, tabIndex } = useTitleTakesKeyboard(
@@ -34,7 +38,7 @@ export function PublicationScreen({ id }: { id: string }) {
   );
   const words = text.feed;
   let fallback = (
-    <Card aria-busy className="grid grid-cols-1 gap-16">
+    <Card aria-busy style={{ minHeight: height }} className="grid content-start grid-cols-1 gap-16">
       <div aria-hidden className="grid grid-cols-1 gap-16">
         {waitingLine(words.publicationMissing, 'text-title sm:text-title-lg')}
         {waitingLine(words.published(text.home.title), 'text-body-sm max-sm:min-h-two-lines')}
@@ -97,7 +101,7 @@ export function PublicationScreen({ id }: { id: string }) {
         const moment = new Date(at);
         const zone = timeZoneOrDevice(member.timeZone);
         return (
-          <Card className="grid grid-cols-1 gap-16">
+          <Card ref={card} className="grid grid-cols-1 gap-16">
             <h1
               ref={onTitle}
               tabIndex={tabIndex}

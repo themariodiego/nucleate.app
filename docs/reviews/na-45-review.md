@@ -16,7 +16,7 @@
 
 The builder’s seven-stage run passed all 1,082 browser cases, 1,254 unit and Worker tests and 220 isolation checks. Independent approval and fresh QA follow the reading-position correction.
 
-**Design follow-ups.** The short scheduled-publication card shrank by 60 px on phone and 35 px on desktop during a member check. Holding the verified card height would keep its lower edge steady. The changed-account, signed-out and lost-access headings also retain a final full stop, contrary to the heading punctuation guide. The designer checked Home, notifications, shared sessions, upcoming and past events, calendar download, keyboard history, retry and membership loss at both sizes. [Reading-position requirement](../DESIGN.md#navigation-and-focus) · [Design and writing](../DESIGN.md)
+**Design follow-ups.** The short scheduled-publication card shrank by 60 px on phone and 35 px on desktop during a member check. Holding the verified card height would keep its lower edge steady. The changed-account, signed-out and lost-access headings also retain a final full stop, contrary to the heading punctuation guide. The designer checked Home, notifications, shared sessions, upcoming and past events, calendar download, keyboard history, retry and membership loss at both sizes. [Reading-position requirement](../DESIGN.md#events) · [Design and writing](../DESIGN.md)
 
 ## Previous review of Events discovery
 

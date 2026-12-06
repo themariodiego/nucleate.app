@@ -46,7 +46,9 @@ export function VerifiedPanel<T>({
   });
   const [last, setLast] = useState(data);
   if (data !== undefined && last !== data) setLast(data);
-  const focus = useRef<{ control: HTMLElement; top: number }>(undefined);
+  const focus = useRef<{ control: HTMLElement; top: number; offscreenAt: number | undefined }>(
+    undefined,
+  );
   const readingAt = useRef<number>(undefined);
   const cover = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -70,7 +72,9 @@ export function VerifiedPanel<T>({
       if (saved && place?.isConnected && restore) {
         place.focus({ preventScroll: true });
         const rect = place.getBoundingClientRect();
-        if (saved.top >= 0 && saved.top + rect.height <= innerHeight)
+        if (place === saved.control && saved.offscreenAt !== undefined)
+          window.scrollTo(0, saved.offscreenAt);
+        else if (saved.top >= 0 && saved.top + rect.height <= innerHeight)
           window.scrollBy(0, rect.top - saved.top);
         else place.scrollIntoView({ block: 'nearest' });
       } else if (readingAt.current !== undefined && keyboardIsOnPage())
@@ -78,10 +82,16 @@ export function VerifiedPanel<T>({
       onAttach?.();
       return () => {
         const active = document.activeElement;
-        focus.current =
-          active instanceof HTMLElement && host.contains(active)
-            ? { control: active, top: active.getBoundingClientRect().top }
-            : undefined;
+        focus.current = undefined;
+        if (active instanceof HTMLElement && host.contains(active)) {
+          const { top, bottom } = active.getBoundingClientRect();
+          // The reader may have scrolled away from the control that still owns the keyboard.
+          focus.current = {
+            control: active,
+            top,
+            offscreenAt: bottom <= 0 || top >= innerHeight ? scrollY : undefined,
+          };
+        }
         readingAt.current = keyboardIsOnPage() ? scrollY : undefined;
         host.inert = true;
         host.remove();
