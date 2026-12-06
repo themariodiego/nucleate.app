@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T01:58",
-      "updates": 134,
+      "updated": "2026-12-06T01:59",
+      "updates": 135,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8759,6 +8759,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Track independent role and status changes on the same member, and keep the former chapter name out of the unverified People view."
+        },
+        {
+          "at": "2026-12-06T01:59",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 3b29003."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
