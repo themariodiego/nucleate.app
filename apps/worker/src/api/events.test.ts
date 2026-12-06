@@ -79,7 +79,7 @@ async function session(who: string) {
   return { Cookie: res.headers.getSetCookie()[0]?.split(';')[0] ?? '', Origin: origin };
 }
 const route = path + '/alpha-welcome';
-it('binds event discovery and calendar reads to the opening member without changing session cookies', async () => {
+it('binds event discovery, publications and calendar reads to the opening member without changing session cookies', async () => {
   const expected = { 'X-Expected-Member': member('member1') };
   const same = { ...headers, ...expected };
   const other = { ...(await session('member2')), ...expected };
@@ -87,7 +87,15 @@ it('binds event discovery and calendar reads to the opening member without chang
   expect(await (await ask(path, { headers: same })).json()).toMatchObject({
     viewerId: member('member1'),
   });
-  for (const url of [path, route, route + '/calendar']) {
+  const publications = ['alpha-welcome', 'alpha-outline'].map(
+    (id) => '/api/c/alpha/feed/publications/' + id,
+  );
+  for (const url of publications) {
+    expect(await (await ask(url, { headers: same })).json()).toMatchObject({
+      viewerId: member('member1'),
+    });
+  }
+  for (const url of [path, route, route + '/calendar', ...publications]) {
     const read = await ask(url, { headers: same });
     expect(read.status).toBe(200);
     expect(read.headers.get('Set-Cookie')).toBeNull();
@@ -98,7 +106,7 @@ it('binds event discovery and calendar reads to the opening member without chang
   expect(
     (await ask('/api/session', { method: 'DELETE', headers: { ...same, Origin: origin } })).status,
   ).toBe(204);
-  for (const url of [path, route, route + '/calendar']) {
+  for (const url of [path, route, route + '/calendar', ...publications]) {
     const retired = await ask(url, { headers: same });
     expect(retired.status).toBe(401);
     expect(retired.headers.get('Set-Cookie')).toBeNull();
