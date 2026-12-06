@@ -8064,12 +8064,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T13:15",
-      "updates": 174,
+      "updated": "2026-12-06T13:22",
+      "updates": 176,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9312,6 +9312,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "A member opening a copied profile or publication can now recover the keyboard after a temporary read failure. Try again returns focus to the verified heading when the card reconnects. A saved control such as Event details keeps its place, and selecting Home or Notifications during the wait keeps that later choice. Long records return to the original scroll position, including when the recovered heading is above the viewport. Publication refusals also announce their error and put Try again next in the tab order when the recipient check finishes after the publication read.\n\nThe correction is on 37d42c7a. The Person and Publication screens use one reading-card retry request, consumed by the first connected verified host after the existing focus and scroll restoration. An ordinary copied address keeps its original focus behavior on entry. The guard still removes private details until the current member and record have verified. In People, the name and Change have separate 44-pixel minimum targets on the same line. The name uses matching margins and padding to retain the avatar-height row. The awaiting-name list and directory panel have distinct member keys. The profile fixture awaits the successful cheer PUT before changing the member.\n\nFiles changed are apps/web/src/ui/{reading-card,verified-panel}.tsx, apps/web/src/profile/profile-screens.tsx, apps/web/src/feed/publication-screen.tsx, apps/web/src/notifications/record-destination.tsx, apps/web/src/people/people-screen.tsx, e2e/{reader-retry,person-reading,publication-reading}.spec.ts, e2e/support/reading-retry.ts and the tracker.\n\nRound 1 passed typecheck and stopped at lint on two shorthand void event handlers. Round 2 passed typecheck, lint, related tests and story criteria. The row-layout preflight found an 8 px mismatch and the final push superseded that run. Round 3 on 37d42c7a passed typecheck, lint, 604 related tests, all six story checks, 104 focused browser checks and all 1,256 unit and Worker tests. The full browser run passed. All 30 Must Haves were covered, database migrations matched the schema, 221 isolation checks passed and the 176.0 KB production shell met its 180 KB budget.\n\nInventory and private builder evidence are under /workspace/nucleate-epic6/na50-reader-retry-private. All 1,116 previous browser identities remain. The new inventory adds nine desktop and nine phone cases. The downloaded eight shard archives matched their published SHA-256 digests, the frozen source and the independent listing of 717 desktop plus 417 phone checks. All 1,134 ran once and passed.\n\nAt 390 × 844 and 1440 × 900, all 22 private browser journeys passed and produced 68 named screenshots. The six ordinary page captures and the focused recovery states show the ring on the verified heading, the separate next action, and Home retaining a later choice. The refusal announces itself in either completion order. Interrupting a retry with another tab return also passed with either host reconnecting first for both person and publication. The long records returned to the same final lines and the name and Change targets were both 44 px high with matching top edges. No duplicate-key warning appeared on the lead directory. I inspected 390-pixel frames from all three private films and decoded both formats in full. They show the persisted phone check-in, 12 attendees and both saved lessons, and one 15 XP crew award with the feed entry opening the wrap-up.\n\nThe owner’s Q90 decision covered this correction. The fresh review should check the keyboard after a copied URL retries and the reading position near the end of a long card. [Final factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47650935633)"
+        },
+        {
+          "at": "2026-12-06T13:22",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Review at 12d286c1. All three event criteria have substantive tests and privacy review passed. Code and design confirmed a repeated failed keyboard retry can move focus to the publication title during a later automatic tab check, even after the reader has clicked the main surface. At both widths the separate notification-announcement concern produced a native accessibility text-insert event for both response orders, with focus still on the bell. The build passed 1,134 browser cases, 1,256 unit and Worker tests and 221 isolation checks. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-06T13:22",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Expire the shared keyboard focus request when a retry itself fails. A later automatic read must respect the reader's current focus, and a new successful manual retry must still restore the verified heading once. Cover profiles and publications."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

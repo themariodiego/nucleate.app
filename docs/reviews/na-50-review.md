@@ -1,5 +1,25 @@
 # NA-50 · Check people in and wrap up
 
+**Changes requested at `12d286c1`.** The three event criteria have substantive browser coverage, and static privacy review passed. Independent code and design review confirmed that a retry which fails a second time can move the reader’s focus during a later visit. [Reviewed changes](https://github.com/themariodiego/nucleate.app/compare/ac692e8ba086c6cba089aa0ff45bef0882f212a4...12d286c18fad7febd68c72c74d94a7776209974a)
+
+| Criterion | Independent assessment |
+| --- | --- |
+| AC1 · Check in a confirmed attendee on the event day | A crew member checks in an attendee on a phone, then reloads and sees the saved check-in. [Crew check-in](../../e2e/na-50.spec.ts#L26) |
+| AC2 · Save attendance and lessons after an event | After a reload the owner can read the saved count and both lessons. [Wrap-up](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publish the report and credit the crew | The member who held two roles receives one award and a feed entry opens the published report. [Publication and XP](../../e2e/na-50.spec.ts#L88) |
+
+**Must fix · End a failed retry’s focus request.** At both 390 and 1440 px, the reviewer activated Try again, received a second failure and clicked the main surface. When an automatic tab check later succeeded, focus moved from main to the publication heading, “Agenda ready.” The shared reader clears its pending request when a verified title attaches. Complete that request when its read fails, while preserving one-time restoration for a successful retry, the reading position and any later keyboard choice. [Shared retry](../../apps/web/src/ui/reading-card.tsx#L14) · [Copied-address coverage](../../e2e/reader-retry.spec.ts#L70)
+
+**Assistive-technology observation.** Static review questioned whether a publication failure would be announced when it arrived before recipient verification and the reader kept focus on the notification bell. The designer tested both response orders on Chromium at both widths. All four native accessibility recordings emitted a text insertion of “This item could not be loaded” on the status object, with focus still on the bell. The publication-first order attaches a prepopulated status. Actual speech in other browser and screen-reader combinations remains unmeasured. [Publication status](../../apps/web/src/feed/publication-screen.tsx#L91) · [Notification attachment](../../apps/web/src/notifications/record-destination.tsx#L87)
+
+**Other design checks.** The designer exercised all three event criteria, verified the People name and Change controls had separate 44-pixel targets, and confirmed an ordinary successful retry and the reader’s chosen shell focus on both phone and desktop.
+
+**Privacy.** The reviewer found zero high, medium or low issues. A private record remains detached while its chapter member is checked. The notification destination requires the current recipient, and both person and publication reads verify the viewer in their transaction. [Verified panel](../../apps/web/src/ui/verified-panel.tsx#L100) · [Recipient check](../../apps/web/src/notifications/open-notification.tsx#L244) · [Chapter reads](../../apps/worker/src/chapter/chapter-store.ts#L662)
+
+**Build.** All 1,134 browser cases, 1,256 unit and Worker tests, and 221 isolation tests passed. All eight browser archives matched their published checksums and the 717 desktop and 417 phone cases in the independently listed inventory. The covered error paths need another correction before official QA. [Hosted build](https://github.com/themariodiego/nucleate.app/actions/runs/47650935633)
+
+## Previous review at `cdba0c44`
+
 **Changes requested at `cdba0c44`.** Direct People profiles now protect the previous viewer’s details while the returning member is verified. The independent privacy review passed. Code and design review found one remaining keyboard problem when retrying a profile opened from a copied link. [Reviewed changes](https://github.com/themariodiego/nucleate.app/compare/dddabac66f25226ec602f50b60e5cdf35fc6f962...cdba0c444be665249fc22e39e35cb07994af4cb6)
 
 | Criterion | Independent code review |
