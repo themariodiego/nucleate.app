@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { desktop } from '../scripts/lib/screens.mjs';
+import { retryAfterFailure } from './support/reading-retry';
 import { test } from './support/evidence';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
@@ -98,4 +99,18 @@ for (const [kind, path, resource, title, error] of [
       }
     });
   }
+
+  test(`A failed retry on a copied ${kind} ends its keyboard request @phone`, async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.member1');
+    await page.goto('/alpha/' + path);
+    await retryAfterFailure(
+      page,
+      '/api/c/alpha/' + resource,
+      page.getByRole('heading', { name: title, exact: true }),
+      error,
+    );
+  });
 }

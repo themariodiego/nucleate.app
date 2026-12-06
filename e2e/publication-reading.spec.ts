@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { desktop } from '../scripts/lib/screens.mjs';
 import { test } from './support/evidence';
-import { retryBelowTitle } from './support/reading-retry';
+import { retryAfterFailure, retryBelowTitle } from './support/reading-retry';
 import { gammaWith } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { editorId, type Gamma } from './support/planning';
@@ -192,26 +192,31 @@ test('A short publication keeps its card height while the member read is pending
   });
 });
 
+async function openNotifiedPublication(page: Page) {
+  const chapter = await gammaWith(page, { nora: 'member' });
+  const { id, title } = await shortPublication(page, chapter, 'session');
+  await chapter.signInAs('nora');
+  await chapter.send('PUT', chapter.at + '/feed/publication-' + id + '/cheer', {
+    on: true,
+    expectedMember: await editorId(chapter),
+  });
+  await chapter.signInAs('greta');
+  await page.goto('/' + chapter.slug + '/notifications');
+  await page
+    .getByRole('list', { name: 'Unread' })
+    .getByRole('link', { name: new RegExp(title) })
+    .press('Enter');
+  const heading = page.getByRole('heading', { name: title });
+  await expect(heading).toBeFocused();
+  const resource = chapter.at + '/feed/publications/' + id;
+  return { chapter, heading, resource };
+}
+
 for (const first of ['publication', 'recipient'] as const) {
   test(`A notified publication announces a failed return with the ${first} checked first @phone`, async ({
     page,
   }) => {
-    const chapter = await gammaWith(page, { nora: 'member' });
-    const { id, title } = await shortPublication(page, chapter, 'session');
-    await chapter.signInAs('nora');
-    await chapter.send('PUT', chapter.at + '/feed/publication-' + id + '/cheer', {
-      on: true,
-      expectedMember: await editorId(chapter),
-    });
-    await chapter.signInAs('greta');
-    await page.goto('/' + chapter.slug + '/notifications');
-    await page
-      .getByRole('list', { name: 'Unread' })
-      .getByRole('link', { name: new RegExp(title) })
-      .press('Enter');
-    const heading = page.getByRole('heading', { name: title });
-    await expect(heading).toBeFocused();
-    const resource = chapter.at + '/feed/publications/' + id;
+    const { chapter, heading, resource } = await openNotifiedPublication(page);
     const refused = await holdMemberResponse(page, resource, 'GET', { status: 503 });
     const failure = page.getByRole('heading', { name: 'This item could not be loaded' });
     try {
@@ -260,4 +265,11 @@ test('A copied long publication keeps the reading position when its keyboard ret
     chapter.at + '/feed/publications/' + id,
     page.getByRole('heading', { name: title }),
   );
+});
+
+test('A failed retry on a notified publication ends its keyboard request @phone', async ({
+  page,
+}) => {
+  const { heading, resource } = await openNotifiedPublication(page);
+  await retryAfterFailure(page, resource, heading, 'This item could not be loaded');
 });
