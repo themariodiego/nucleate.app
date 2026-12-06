@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 11029ade5da589e398f4113b9d896abab3ebcc56
+          ref: 4d6467ec271cbcfef50e260f1c57944680da70eb
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,11 +62,11 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Related unit and Worker tests
-        run: pnpm test:related apps/worker/src/api/events.test.ts docs/tracker/board.json e2e/publication-return.spec.ts
+        run: pnpm test:related apps/web/src/api.ts apps/web/src/feed/publication-screen.tsx apps/web/src/notifications/record-destination.tsx apps/worker/src/api/events.test.ts apps/worker/src/api/feed.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/chapter/feed.ts docs/ARCHITECTURE.md docs/DESIGN.md docs/tracker/board.json e2e/event-loading.spec.ts e2e/publication-return.spec.ts packages/shared/src/xp.ts
       - name: Story browser criteria
         run: pnpm e2e e2e/na-45.spec.ts
       - name: Focused correction cases
-        run: pnpm e2e --workers=1 e2e/publication-return.spec.ts
+        run: pnpm e2e --workers=1 e2e/publication-return.spec.ts e2e/event-loading.spec.ts e2e/event-promotion-recovery.spec.ts e2e/na-36.spec.ts
       - name: Retain private story and correction diagnostics on failure
         if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -97,7 +97,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 11029ade5da589e398f4113b9d896abab3ebcc56
+          ref: 4d6467ec271cbcfef50e260f1c57944680da70eb
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -188,7 +188,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 11029ade5da589e398f4113b9d896abab3ebcc56
+          ref: 4d6467ec271cbcfef50e260f1c57944680da70eb
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
