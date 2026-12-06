@@ -158,8 +158,15 @@ const teamsByMember = (teams: Team[]) => (id: string) =>
 export function PeopleScreen() {
   const { chapter, member } = useMe();
   const searchField = useRef<HTMLInputElement>(null);
+  const description = useRef<HTMLParagraphElement>(null);
+  const [descriptionHeight, setDescriptionHeight] = useState<number>();
   const pendingFocus = useMemberFocus();
-  const directory = usePeople(chapter.slug, member.id, pendingFocus.remember);
+  const directory = usePeople(chapter.slug, member.id, () => {
+    pendingFocus.remember();
+    // Only its size passes to the cover. A first visit uses the neutral sentence's own height.
+    if (description.current?.isConnected)
+      setDescriptionHeight(description.current.getBoundingClientRect().height);
+  });
   const { loaded } = directory;
   // The registration list verifies independently. Keep its original lead's pending form
   // mounted through both reads, and let Search receive deliberate focus while that list waits.
@@ -180,7 +187,9 @@ export function PeopleScreen() {
             <Card className="grid gap-24" aria-busy={loaded.state === 'loading' || undefined}>
               <div className="grid gap-8">
                 <h1 className="text-title sm:text-title-lg">{words.title}</h1>
-                <p className="text-body-sm text-ink-soft">{words.aboutDirectory}</p>
+                <p style={{ minHeight: descriptionHeight }} className="text-body-sm text-ink-soft">
+                  {words.aboutDirectory}
+                </p>
               </div>
               {loaded.state === 'loading' ? (
                 <div aria-hidden className="grid gap-8">
@@ -202,7 +211,13 @@ export function PeopleScreen() {
           </>
         }
       >
-        {(current) => <PeopleDirectory directory={current} searchField={searchField} />}
+        {(current) => (
+          <PeopleDirectory
+            directory={current}
+            searchField={searchField}
+            description={description}
+          />
+        )}
       </VerifiedPanel>
       {pendingLead === member.id && (
         <AwaitingName
@@ -221,9 +236,11 @@ export function PeopleScreen() {
 function PeopleDirectory({
   directory,
   searchField,
+  description,
 }: {
   directory: ReturnType<typeof usePeople>;
   searchField: RefObject<HTMLInputElement | null>;
+  description: RefObject<HTMLParagraphElement | null>;
 }) {
   const { chapter, member } = useMe();
   const keep = useContext(KeepMe);
@@ -304,7 +321,9 @@ function PeopleDirectory({
           <h1 {...title} className="text-title sm:text-title-lg">
             {words.title}
           </h1>
-          <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+          <p ref={description} className="text-body-sm wrap-anywhere text-ink-soft">
+            {words.whatFor(chapter.name)}
+          </p>
         </div>
         <Field
           ref={searchField}

@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { teamsSchema } from '@nucleate/shared';
+import { desktop } from '../scripts/lib/screens.mjs';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
@@ -216,10 +217,10 @@ for (const [kind, chapterName] of [
   ['multiword', 'Greater Larch Valley and Southern Juniper Coast'],
   ['unbroken', 'Wide'.repeat(15)],
 ] as const) {
-  test(`People keeps a ${kind} description and its roster in place through verification and retry @phone`, async ({
+  test(`People keeps its ${kind} chapter description and its roster in place through verification and retry @phone`, async ({
     page,
   }, info) => {
-    if (info.project.name === 'verify') await page.setViewportSize({ width: 1440, height: 900 });
+    if (info.project.name === 'verify') await page.setViewportSize(desktop.viewport);
     const chapter = await gammaWith(page);
     await chapter.send('PATCH', chapter.at + '/settings', { name: chapterName });
     const url = chapter.at + '/people';
@@ -235,16 +236,14 @@ for (const [kind, chapterName] of [
     await expect(roster).toBeVisible();
     await expect(description).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const lines = await description.evaluate((node) => {
+    const lineOverflow = await description.evaluate((node) => {
       const words = document.createRange();
       words.selectNodeContents(node);
-      return Array.from(
-        words.getClientRects(),
-        (rect) => rect.right - node.getBoundingClientRect().right,
-      );
+      const right = node.getBoundingClientRect().right;
+      return Array.from(words.getClientRects(), (rect) => rect.right - right);
     });
-    if (kind !== 'short') expect(lines.length).toBeGreaterThan(1);
-    expect(Math.max(...lines)).toBeLessThanOrEqual(1);
+    if (kind !== 'short') expect(lineOverflow.length).toBeGreaterThan(1);
+    expect(Math.max(...lineOverflow)).toBeLessThanOrEqual(1);
     const readyTop = await rosterTop();
     const expectCovered = async () => {
       await expect(roster).toHaveCount(0);
