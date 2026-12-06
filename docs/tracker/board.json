@@ -7903,8 +7903,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T04:10",
-      "updates": 150,
+      "updated": "2026-12-06T05:44",
+      "updates": 151,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8970,6 +8970,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic gate at 8048ab5. Fix the native notification account-switch test observer in e2e/playbook-notification.spec.ts. In browser shard 5 the first real desktop middle-click opened the right document and fetched the replacement identity, but the generic page-event wait timed out before recovery and receipt assertions. Verify the actual opened native document reliably and retain all original identity, navigation, recovery, receipt and phone assertions. See docs/gates/epic-6.md and run 47605558890."
+        },
+        {
+          "at": "2026-12-06T05:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 9021d3c. Correcting the native notification test observer returned by the whole-epic gate."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
