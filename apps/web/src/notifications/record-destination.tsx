@@ -40,6 +40,7 @@ export function RecordDestination({
   const [opened, setOpened] = useState(kind);
   if (kind && opened !== kind) setOpened(kind);
   const visible = kind !== undefined;
+  const publication = opened === 'event' || opened === 'session' || opened === 'publication';
   const place = useRef<HTMLElement | null>(null);
   const sheetSelection = useRef(false);
   const editorReady = useCallback(
@@ -62,7 +63,7 @@ export function RecordDestination({
   const restorePlace = useCallback(() => {
     if (keyboardIsOnPage()) {
       if (place.current?.isConnected) {
-        place.current.focus();
+        place.current.focus({ preventScroll: publication });
         const key = place.current.dataset.memberFocus;
         if (sheetSelection.current && (key?.startsWith('hand-in-') || key === 'new-comment')) {
           restore('ready');
@@ -73,7 +74,7 @@ export function RecordDestination({
       // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
       else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
     }
-  }, [restore]);
+  }, [restore, publication]);
   const attach = useCallback(
     (parent: HTMLDivElement | null) => {
       // Removing this parent disconnects its whole subtree. Reuse the same portal container
@@ -103,23 +104,16 @@ export function RecordDestination({
     };
   }, [visible, beforeCover, rememberPlace, record]);
 
+  // These records verify their own content on every tab return. Keep that guard
+  // subscribed even while the outer notification is rechecking its recipient.
+  const verifiesWhileDetached = opened === 'scheduled-event' || opened === 'wrap-up' || publication;
   const contents = (
     <>
       {visible ? <div className="contents" ref={attach} /> : fallback}
       {opened &&
-        (visible ||
-          opened === 'task' ||
-          opened === 'playbook' ||
-          opened === 'scheduled-event' ||
-          opened === 'wrap-up') &&
+        (visible || opened === 'task' || opened === 'playbook' || verifiesWhileDetached) &&
         createPortal(
-          // The event and its crew have member-bound writes. Keep their guards subscribed to
-          // the tab while detached so pending signup and budget results reach the verified owner.
-          <Activity
-            mode={
-              visible || opened === 'scheduled-event' || opened === 'wrap-up' ? 'visible' : 'hidden'
-            }
-          >
+          <Activity mode={visible || verifiesWhileDetached ? 'visible' : 'hidden'}>
             <RecordResourceReady value={restorePlace}>
               <RecordEditorReady value={editorReady}>
                 <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>

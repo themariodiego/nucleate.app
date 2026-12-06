@@ -445,10 +445,21 @@ export const api = {
         )
       ).json(),
     ),
-  publication: async (chapter: string, id: string) =>
-    publicationSchema.parse(
-      await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
-    ),
+  publication: async (chapter: string, id: string, member: string) => {
+    const data = publicationSchema.parse(
+      await (
+        await ask(
+          `/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`,
+          'GET',
+          undefined,
+          {
+            'X-Expected-Member': member,
+          },
+        )
+      ).json(),
+    );
+    return { memberId: data.viewerId, data };
+  },
   /** What the signed-in member has been told in a chapter, newest first. */
   mailPreferences: async (chapter: string, member: string) =>
     mailPreferencesSchema.parse(

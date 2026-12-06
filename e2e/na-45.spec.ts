@@ -82,9 +82,9 @@ test('AC2: the event in my time zone with its audience, venue and available plac
 test('AC3: download an importable calendar file for the event', async ({ page, as }) => {
   await as('alpha.member1');
   await page.goto(detail);
-  const event = await test.step('Download the calendar file', async () => {
+  await test.step('Download the calendar file and read its event', async () => {
     const button = page.getByRole('button', { name: 'Add to calendar' });
-    await expect(closeUp(button)).toBeVisible();
+    await expect(button).toBeVisible();
     const downloading = page.waitForEvent('download');
     await button.click();
     const file = await downloading;
@@ -108,9 +108,7 @@ test('AC3: download an importable calendar file for the event', async ({ page, a
     expect(event.summary).toBe(welcome);
     expect(event.location).toBe('Commons, room 2');
     expect(event.description).toContain('Meet the team and find a first task together.');
-    return event;
-  });
-  await test.step('Read the event imported from the file', async () => {
+
     await openEvidencePage(page, 'Calendar file');
     await page.addStyleTag({ content: 'h2, pre { width: fit-content; font-size: 24px; }' });
     const start = new Intl.DateTimeFormat('en-GB', {

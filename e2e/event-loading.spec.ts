@@ -6,6 +6,26 @@ test('The event list and detail reserve their space, and the detail can recover 
   page,
   as,
 }) => {
+  // The first live subscription must catch up with promotions missed during the initial GET.
+  // Let that real subscription open before measuring the reader's separate keyboard retry.
+  await page.addInitScript(() => {
+    const NativeSocket = window.WebSocket;
+    window.WebSocket = class extends NativeSocket {
+      constructor(...args: ConstructorParameters<typeof NativeSocket>) {
+        super(...args);
+        const url = new URL(this.url);
+        if (url.pathname === '/api/c/alpha/live' && !url.search) {
+          this.addEventListener(
+            'open',
+            () => {
+              document.documentElement.dataset.eventSubscription = 'open';
+            },
+            { once: true },
+          );
+        }
+      }
+    };
+  });
   await as('alpha.member1');
   const card = page.getByRole('main').locator(':scope > .rounded-card');
   const height = () => card.evaluate((element) => element.getBoundingClientRect().height);
@@ -17,6 +37,8 @@ test('The event list and detail reserve their space, and the detail can recover 
     await expect(card.locator('[aria-busy="true"]')).toBeVisible();
     const waiting = await height();
     const detail = route.endsWith('alpha-welcome');
+    if (detail)
+      await expect(page.locator('html')).toHaveAttribute('data-event-subscription', 'open');
     held.answer(!detail);
     if (detail) {
       await expect(card.getByText('This event could not be loaded.')).toBeVisible();

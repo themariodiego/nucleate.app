@@ -1322,6 +1322,24 @@ export class ChapterStore extends DurableObject<Env> {
     return result?.answer;
   }
 
+  /** Local examples of the two publication kinds with no scheduled event behind them. */
+  samplePublications(userId: string) {
+    if (this.env.ENVIRONMENT !== 'local') return false;
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return false;
+      const shared = { memberId: actor.id, publishedAt: clock.now() };
+      tx.insert(publications)
+        .values([
+          { ...shared, id: 'agenda', kind: 'session', title: 'Agenda ready', body: 'Agenda sent.' },
+          { ...shared, id: 'coffee', kind: 'event', title: 'Coffee hour', body: 'Meet the hosts.' },
+        ])
+        .onConflictDoNothing()
+        .run();
+      return true;
+    });
+  }
+
   /** Local seed fixture for an isolated chapter, owned by the active member who asks. */
   crewWorkshop(userId: string, now: Date) {
     if (this.env.ENVIRONMENT !== 'local') return false;
@@ -1509,8 +1527,17 @@ export class ChapterStore extends DurableObject<Env> {
     return answer;
   }
 
-  publicationFor(userId: string, id: string): Publication | undefined {
-    return this.#db.transaction((tx) => this.#actor(tx, userId) && publicationFor(tx, id));
+  publicationFor(
+    userId: string,
+    id: string,
+    expected?: string,
+  ): Publication | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return publicationFor(tx, id, actor.id);
+    });
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */
