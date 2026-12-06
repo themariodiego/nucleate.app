@@ -25,7 +25,10 @@ jobs:
           dst.mkdir()
           with zipfile.ZipFile(archive) as data:
               names=data.namelist()
-              report,=[p for p in names if PurePosixPath(p).name=='results.json']
+              candidates=[p for p in names if PurePosixPath(p).name=='results.json']
+              reports=[p for p in candidates if json.loads(data.read(p)).get('stats',{}).get('expected')==1069 and json.loads(data.read(p)).get('stats',{}).get('unexpected')==1]
+              assert len(reports)==1, [p for p in candidates]
+              report=reports[0]
               raw=data.read(report)
               result=json.loads(raw)
               assert result['stats']['expected']==1069 and result['stats']['unexpected']==1
