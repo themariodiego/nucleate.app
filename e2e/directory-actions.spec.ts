@@ -285,3 +285,28 @@ for (const screen of ['team', 'teams'] as const) {
     }
   });
 }
+
+test('the only lead can open their own Change sheet once another promotion is confirmed @phone', async ({
+  page,
+}) => {
+  const chapter = await gammaWith(page, { nora: 'member' });
+  await page.goto('/' + chapter.slug + '/people');
+  const own = page.getByRole('button', { name: 'Change Greta Example' });
+  const other = page.getByRole('button', { name: 'Change Nora Example' });
+  await other.click();
+  const promote = page.getByRole('dialog').getByRole('button', { name: 'Make lead' });
+  const write = await holdMemberResponse(page, chapter.at + '/people/*', 'PATCH', {
+    beforeCommit: true,
+  });
+  try {
+    await promote.click();
+    await promote.press('Enter');
+    await write.held;
+    await expect(own).toHaveCount(0);
+    write.release();
+    await own.click();
+    await expect(page.getByRole('dialog', { name: 'Greta Example' })).toBeVisible();
+  } finally {
+    await write.remove();
+  }
+});

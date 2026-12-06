@@ -239,10 +239,10 @@ function PeopleDirectory({
     if (mine && mine.role !== member.role) keep({ role: mine.role });
   }, [mine, member.role, keep]);
   const lead = Boolean(mine && can(mine, 'manage-members'));
+  // The row and its sheet gain the self-change action together when a second lead is confirmed.
+  const lastLead = Boolean(mine && answered && leavesNoLead(answered, mine, { role: 'member' }));
   const selected = lead && answered?.find(({ id }) => id === about);
-  const eligible =
-    selected &&
-    !(selected.id === member.id && leavesNoLead(answered ?? [], selected, { role: 'member' }));
+  const eligible = selected && !(selected.id === member.id && lastLead);
   if (open && !eligible) {
     setOpen(false);
     setAbout(undefined);
@@ -286,10 +286,6 @@ function PeopleDirectory({
 
   const found = people?.filter((person) => isFoundBy(typed, person));
   const teamsOf = teamsByMember(teams ?? []);
-  const isOnlyLead = (person: Person) =>
-    person.id === member.id &&
-    people !== undefined &&
-    leavesNoLead(people, person, { role: 'member' });
   return (
     <>
       <Card className="grid grid-cols-1 gap-24">
@@ -322,7 +318,7 @@ function PeopleDirectory({
           >
             {found.map((person) => {
               const isMe = person.id === member.id;
-              const onlyLead = isOnlyLead(person);
+              const onlyLead = isMe && lastLead;
               return (
                 <Row
                   key={person.id}
