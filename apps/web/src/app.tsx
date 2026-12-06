@@ -30,7 +30,7 @@ import { InvitationScreen, invitedTo } from './invitation-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
-import { PublicationLayout, usePublicationLayout } from './feed/publication-layout';
+import { ReadingLayout, useReadingLayout } from './ui/reading-card';
 import { PublicationScreen } from './feed/publication-screen';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
@@ -210,16 +210,28 @@ function StopEmail(): ReactNode {
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
   const { member } = useMe();
-  return <PublicationRecord key={member.id + ':' + id} id={id} />;
-}
-function PublicationRecord({ id }: { id: string }) {
-  const layout = usePublicationLayout();
   return (
-    <PublicationLayout value={layout}>
-      <NotificationDestination kind="publication" id={id}>
-        <PublicationScreen id={id} layout={layout} />
+    <ReadingDestination key={member.id + ':' + id} kind="publication" id={id}>
+      {(layout) => <PublicationScreen id={id} layout={layout} />}
+    </ReadingDestination>
+  );
+}
+function ReadingDestination({
+  kind,
+  id,
+  children,
+}: {
+  kind: 'member' | 'publication';
+  id: string;
+  children: (layout: ReturnType<typeof useReadingLayout>) => ReactNode;
+}) {
+  const layout = useReadingLayout();
+  return (
+    <ReadingLayout value={layout}>
+      <NotificationDestination kind={kind} id={id}>
+        {children(layout)}
       </NotificationDestination>
-    </PublicationLayout>
+    </ReadingLayout>
   );
 }
 function Team(): ReactNode {
@@ -235,10 +247,11 @@ function Person(): ReactNode {
   const route = getRouteApi('/$chapter/people/$id');
   const { id } = route.useParams();
   const { PersonScreen } = route.useLoaderData();
+  const { member } = useMe();
   return (
-    <NotificationDestination kind="member" id={id}>
-      <PersonScreen key={id} id={id} />
-    </NotificationDestination>
+    <ReadingDestination key={member.id + ':' + id} kind="member" id={id}>
+      {(layout) => <PersonScreen id={id} layout={layout} />}
+    </ReadingDestination>
   );
 }
 

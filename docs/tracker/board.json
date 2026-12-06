@@ -8064,12 +8064,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T07:32",
-      "updates": 161,
+      "updated": "2026-12-06T15:05",
+      "updates": 186,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9234,6 +9234,189 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic gate efbe968e returned downstream reads from a verified notification. Complete the expected-member binding for person and publication details through the Worker actor. Reuse the publication change from NA-45, preserve the destination cover and ensure a delayed read leaves a replacement sign-in intact. The related saved proposal sign-in return can reuse the member it already stores. Keep the original private edit, replacement recovery, expired inbox and event criteria covered."
+        },
+        {
+          "at": "2026-12-06T10:40",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from cf43984d. Binding person detail and saved proposal return reads to the verified chapter member."
+        },
+        {
+          "at": "2026-12-06T11:25",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T11:25",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from cf43984d15ffe8fc5444ca8677c192ede6d1a72b. The verified product is 8d21f04485cc0f4692fd891f9529c6f226207f60.\n\nHome and inbox person reads now carry the opening member through the route, web client, Worker and chapter store. The store checks the active viewer and their permission to see the subject in one transaction. The same route handles ordinary directory visits. Existing callers can still read without the optional header. A current denial uses the established member recovery. Missing subjects retain their usual unavailable state. Saved proposal sign-in recovery submits the member already stored with its destination and rejects an empty stored member before making a request. A native profile image still uses its existing URL and verifies the session and image visibility. Only an ordinary session check may renew or clear the cookie. The architecture guide records that decision.\n\nChanged web files are apps/web/src/app.tsx, api.ts, profile/profile-screens.tsx and events/proposal-return.ts. Worker changes are in api/profiles.ts, auth/session.ts, chapter/chapter-store.ts and their profile and chapter-store tests. Browser coverage is in e2e/person-notification.spec.ts and e2e/proposal-recovery.spec.ts. Tracking and docs/ARCHITECTURE.md complete this return.\n\nBefore implementation, successful reads from Home, inbox and proposal sign-in each failed the new header assertion. In local development the new test initially expected the chapter recovery action to be a button. The browser trace showed its existing Reload page link. The corrected test uses the link and verifies the replacement’s own profile after a real, delayed original-member response. Both entry points passed on desktop and phone. Native image tests verify that an active member can still see the chosen image, an expired session receives 401, and an ordinary session visit can still renew.\n\n[Complete factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47640243453).\n\nFactory round 1 passed all seven stages on the published product. Typecheck and lint passed. Related tests passed 632/632 in 36 files. The story passed 6/6 browser checks and the five focused suites passed 146/146. All 1,256 unit and Worker tests passed in 92 files. The whole browser suite passed 1,102/1,102. Production checks passed all 30 backlog requirements with zero warnings, the migration check found 12 applied versions in sync, all 221 isolation cases passed, and the shell measured 175.8 KB against its 180 KB budget.\n\nThe SHA-256 digests of all eight downloaded browser archives matched their GitHub artifact receipts. The local independently generated inventory matched every test and project exactly once, with 701 desktop and 401 phone cases and zero failed, skipped or flaky cases. The frozen workflow driver was f30044c56e6f4333fb4329ce6a98e215231fb3a4. The five focused suites were person-notification, proposal-recovery, notification-destination, home-notification-address and notification-integration in e2e/.\n\nAfter the factory completed, 14 local demo journeys produced 20 reviewed screenshots at each width, 390 and 1440 pixels, with four additional full-page captures for the person card and proposal form. Two initial Home captures preceded the loaded feed. Repeating that journey at both widths after the feed rendered showed Agnes signed in and her own empty form. The editable task kept the selected word when its owner returned. Expired notices offered the inbox link, and a replacement received the established recovery.\n\nThe three private human-paced criteria passed in one recording run. At a 390-pixel viewing width, the first film shows Greta checked in and still checked after reload. The second shows 12 attendees and both lessons, including the change to open the doors earlier, after reload. The third shows Nora’s published wrap-up, one 15 XP crew award for Carl and the two lessons reopened from Home. All three MP4s and their three source WebMs decoded to the end. The local, ignored evidence index with file names and checksums is look/private-na50/private-index.json in the na50-person-read-build worktree. Q90 covers this return. No new owner decision arose."
+        },
+        {
+          "at": "2026-12-06T11:31",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Code, design and static privacy review returned 1642be3b. (1) Protect direct People detail with the same foreground member check as a notification. Detach the old profile, including lead-only paused records, across tab departure, pending and unavailable responses. Only a freshly verified original member may recover it. (2) Preserve the height, reading position and keyboard sequence of a long person card through both notification and profile reads. The observed phone and desktop scroll positions fell from 448/328 px to zero. (3) A temporary profile read failure must announce the recovery without moving the keyboard from the notification bell if the reader chose it while the request was pending. No other findings. All three event criteria map to tests. The earlier expected-member, saved-proposal and passive-photo fixes stand. Full review in docs/reviews/na-50-review.md; factory https://github.com/themariodiego/nucleate.app/actions/runs/47640243453."
+        },
+        {
+          "at": "2026-12-06T11:31",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Cover the direct People profile through revalidation, preserve long-profile height and reading position from notifications, and keep an explicit keyboard choice when a pending profile read fails."
+        },
+        {
+          "at": "2026-12-06T11:32",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from dddabac6."
+        },
+        {
+          "at": "2026-12-06T12:21",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T12:21",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The three review findings from dddabac6 are corrected in c665505c. The People link and both notification entries open the same recipient-bound person reader. Leaving the tab detaches the reader. A successful current read restores the member’s current fields. An inconclusive or superseded reply keeps the previous profile off the page.\n\nPerson and publication use the same card measurement and visible waiting cue. Either the recipient check or the person read can finish first. A long reader keeps their scroll position and focus on return. A failure announces itself while the shell bell retains a deliberate keyboard choice. When the reader stayed in the profile, the recovery heading takes focus and Tab reaches Try again, including when the profile failed before the outer notification reattached.\n\nThe implementation changes apps/web/src/profile/profile-screens.tsx, people/people-screen.tsx, app.tsx, feed/publication-screen.tsx, notifications/open-notification.tsx, notifications/record-destination.tsx, ui/verified-panel.tsx and ui/reading-card.tsx (which replaces feed/publication-layout.ts). Browser coverage lives in e2e/person-reading.spec.ts and e2e/person-notification.spec.ts. The tracker records this return. The original three event criteria, member-bound person and saved-proposal responses, and passive-photo behavior retain their coverage.\n\nA successful person GET already validates X-Expected-Member in the Worker, so one fresh read authenticates the viewer and fetches their permitted fields. The ordinary People link requests focus on entry if unclaimed. A card shares only its measured height with the notification. The requested recovery reuses the verified panel’s existing heading/action choice when the outer record reattaches. The earlier-response test now follows the exact request issued before replacement and controls its successor independently. Both requests use the same URL. The lost-membership case disables the test tab’s live connection and pauses its viewer through a real membership change with a second active lead, so it actually exercises the returning read.\n\nFactory round 1 on c665505c passed typecheck and lint, 604 related tests, six story checks, 188 focused browser cases and 1,256 full unit and Worker tests. All 30 Must Haves were covered, the migrations matched the empty-database schema and 221 isolation tests passed. The production shell measured 175.9 KB gzip against 180 KB. Eight downloaded browser receipts matched their GitHub archive SHA-256 values and an independent local listing of 1,116 unique checks (708 verify, 408 phone). All previous 1,102 identities remain. Before the fix, seven desktop cases failed on the three review findings. All 18 local repeats of the earlier-response and keyboard checks passed on the first attempt. Four native Chromium cases confirmed the inactive tab lost focus, the card kept its position across both read orders and Tab reached Home at both widths. At 390 × 844 and 1440 × 900, 18 post-green journeys produced 74 named keyboard and layout screenshots. Four ordinary page screenshots and all three private acceptance films were inspected. Both encodings of each film decoded in full. The films show the check-in after reopening the list, attendance of 12 and both lessons, and a single crew award plus the Home feed link back to the wrap-up. Private builder evidence is in /workspace/nucleate-epic6/na50-verified-person-private. Ready for independent code, privacy and design review. Owner answer Q90 covered the implementation decisions. [Factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47645394940)"
+        },
+        {
+          "at": "2026-12-06T12:29",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Independent code and design review returned cdba0c44. A copied person URL and a copied publication URL both leave the keyboard on main after a previously loaded record fails its tab-return check and the reader presses Try again. Verified at 390 and 1440 pixels; the next Tab goes straight to Home. Restore the actual record heading when the verified card reconnects if the user stayed in the recovery flow. Respect any later keyboard choice and preserve the reading position. Privacy passed with no findings; the earlier direct-profile leakage, long-card and bell issues are corrected. Should-fix items are early publication-error focus through the notification cover, awaiting the real fixture cheer response, and a taller People name tap target without obstructing Change. The direct lead directory also logged a pre-existing React warning from two sibling elements using the same member key. Full report in docs/reviews/na-50-review.md. https://github.com/themariodiego/nucleate.app/actions/runs/47645394940"
+        },
+        {
+          "at": "2026-12-06T12:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Restore heading focus after a successful keyboard retry from a copied profile or publication URL, once the verified card reconnects. Honor any later keyboard choice outside the card."
+        },
+        {
+          "at": "2026-12-06T12:30",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from ac692e8b."
+        },
+        {
+          "at": "2026-12-06T13:15",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T13:15",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "A member opening a copied profile or publication can now recover the keyboard after a temporary read failure. Try again returns focus to the verified heading when the card reconnects. A saved control such as Event details keeps its place, and selecting Home or Notifications during the wait keeps that later choice. Long records return to the original scroll position, including when the recovered heading is above the viewport. Publication refusals also announce their error and put Try again next in the tab order when the recipient check finishes after the publication read.\n\nThe correction is on 37d42c7a. The Person and Publication screens use one reading-card retry request, consumed by the first connected verified host after the existing focus and scroll restoration. An ordinary copied address keeps its original focus behavior on entry. The guard still removes private details until the current member and record have verified. In People, the name and Change have separate 44-pixel minimum targets on the same line. The name uses matching margins and padding to retain the avatar-height row. The awaiting-name list and directory panel have distinct member keys. The profile fixture awaits the successful cheer PUT before changing the member.\n\nFiles changed are apps/web/src/ui/{reading-card,verified-panel}.tsx, apps/web/src/profile/profile-screens.tsx, apps/web/src/feed/publication-screen.tsx, apps/web/src/notifications/record-destination.tsx, apps/web/src/people/people-screen.tsx, e2e/{reader-retry,person-reading,publication-reading}.spec.ts, e2e/support/reading-retry.ts and the tracker.\n\nRound 1 passed typecheck and stopped at lint on two shorthand void event handlers. Round 2 passed typecheck, lint, related tests and story criteria. The row-layout preflight found an 8 px mismatch and the final push superseded that run. Round 3 on 37d42c7a passed typecheck, lint, 604 related tests, all six story checks, 104 focused browser checks and all 1,256 unit and Worker tests. The full browser run passed. All 30 Must Haves were covered, database migrations matched the schema, 221 isolation checks passed and the 176.0 KB production shell met its 180 KB budget.\n\nInventory and private builder evidence are under /workspace/nucleate-epic6/na50-reader-retry-private. All 1,116 previous browser identities remain. The new inventory adds nine desktop and nine phone cases. The downloaded eight shard archives matched their published SHA-256 digests, the frozen source and the independent listing of 717 desktop plus 417 phone checks. All 1,134 ran once and passed.\n\nAt 390 × 844 and 1440 × 900, all 22 private browser journeys passed and produced 68 named screenshots. The six ordinary page captures and the focused recovery states show the ring on the verified heading, the separate next action, and Home retaining a later choice. The refusal announces itself in either completion order. Interrupting a retry with another tab return also passed with either host reconnecting first for both person and publication. The long records returned to the same final lines and the name and Change targets were both 44 px high with matching top edges. No duplicate-key warning appeared on the lead directory. I inspected 390-pixel frames from all three private films and decoded both formats in full. They show the persisted phone check-in, 12 attendees and both saved lessons, and one 15 XP crew award with the feed entry opening the wrap-up.\n\nThe owner’s Q90 decision covered this correction. The fresh review should check the keyboard after a copied URL retries and the reading position near the end of a long card. [Final factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47650935633)"
+        },
+        {
+          "at": "2026-12-06T13:22",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Review at 12d286c1. All three event criteria have substantive tests and privacy review passed. Code and design confirmed a repeated failed keyboard retry can move focus to the publication title during a later automatic tab check, even after the reader has clicked the main surface. At both widths the separate notification-announcement concern produced a native accessibility text-insert event for both response orders, with focus still on the bell. The build passed 1,134 browser cases, 1,256 unit and Worker tests and 221 isolation checks. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-06T13:22",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Expire the shared keyboard focus request when a retry itself fails. A later automatic read must respect the reader's current focus, and a new successful manual retry must still restore the verified heading once. Cover profiles and publications."
+        },
+        {
+          "at": "2026-12-06T13:23",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 401f2ebe. Cover a failed manual retry followed by automatic verification and a fresh successful manual retry on copied person and publication pages."
+        },
+        {
+          "at": "2026-12-06T14:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T14:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 401f2ebe. On the returned code, three browser tests reproduced the verified heading taking focus from main after a failed manual retry and a later automatic GET. The publication opened from Notifications also kept an older focused heading in its outer record container. A browser focus trace identified that second restoration.\n\nSource a63e95a2 ends a manual retry's keyboard request when the person or publication guard reports a refusal or a changed member. A failure retires the focus saved by both hosts before that gesture. The reading position is stored separately. The new tests cover copied people, copied publications and a publication reached through Notifications, including another successful manual retry and a repeated refusal when the verified title previously held focus. This correction changes the keyboard lifecycle and its tests. Authorization still runs through the original member-bound reads.\n\nChanged files are apps/web/src/ui/{reading-card,verified-panel}.tsx, apps/web/src/profile/profile-screens.tsx, apps/web/src/feed/publication-screen.tsx, apps/web/src/notifications/record-destination.tsx, e2e/{reader-retry,publication-reading}.spec.ts, e2e/support/reading-retry.ts and the tracker.\n\nFactory round 1 passed all seven stages on a63e95a2. Typecheck, lint, 604 related tests, all six story checks, all 150 focused browser cases and all 1,256 unit and Worker tests passed. The eight downloaded full-suite archives matched GitHub's SHA-256 digests and the independent listing of 720 desktop and 420 phone cases. All 1,134 prior identities remain. All 1,140 cases passed once with zero skipped, unexpected or flaky results. All 30 Must Haves are covered, migrations match the schema, 221 isolation tests passed and the 176.1 KB production shell fits its 180 KB budget.\n\nAn initial local lint diagnostic exhausted its default heap. A larger heap identified five older private capture scripts under the ignored look directory. Full local lint passed on a clean archive of the frozen source, and the hosted factory passed lint on the same commit.\n\nAfter the factory passed, all 28 private browser journeys passed at 390 × 844 and 1440 × 900. I inspected the ordinary views and the corrected refusal, automatic read and fresh manual retry states at both widths. The title ring appears on the fresh successful gesture. The long publication and profile still show the same final lines after a repeated failure. Interrupted retries recovered with either the record or the notification recipient verified first, and a subsequent shell choice kept focus.\n\nThe new originals are under /workspace/nucleate-epic6/na50-failed-retry-private, with 126 named browser screenshots, four ordinary views and three private MP4/WebM film pairs. All six video files decoded end to end. At 390 pixels the films show the stored phone check-in, the headcount of 12 and both saved lessons, and one 15 XP award for a member with two roles followed by the published report opened from the feed.\n\nThe product owner's Q90 approval covers this correction. For independent review, open a profile or publication, return to the tab with its read temporarily unavailable, activate Try again with the keyboard, wait for a second refusal, then click main. After a successful automatic check the reader should still have focus on main. After a new successful manual retry the verified title should receive focus once. [Factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47655366012)"
+        },
+        {
+          "at": "2026-12-06T14:33",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Approved for QA at 052749e6. Independent code, design and privacy review passed. At 390 and 1440 the reader's choice survived a second failure and automatic recovery; a fresh successful retry focused the title. All three event criteria passed review. Code recommends a supplemental case with outer recipient verification pending during a second refusal. No must-fix findings. Independent run 47659296550 passed 1,256 unit/Worker tests, all 1,140 browser cases (720 desktop/420 phone), 221 isolation tests and production checks. All eight archive digests and case identities matched. Full report in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-06T14:33",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew checks an attendee in on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew checks an attendee in on a phone",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 640399,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Owner records turnout and lessons: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Owner records turnout and lessons",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1052750,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing awards crew XP and posts the event in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing awards crew XP and posts the event in the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1618963,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "The official seeded run at `09763fe6008c1456c3d24e863023a4fe41ba1857` recorded each story criterion once. All three passed on their first attempt. I reviewed the original films at 1280 and 390 pixels wide, sampling every two seconds, every quarter second through the final two seconds, and the final encoded frame. [Original run](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636) · [Recorder results and original films](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636/artifacts/15993126035)\n\n| Criterion | Result | What the film shows |\n| --- | --- | --- |\n| AC1. Crew check-in on a phone | Pass | Greta Example starts unchecked. Carl ticks her in, the count changes to 1, and the reopened phone roster still shows her tick and “1 checked in” at 18.28–20.44 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4) |\n| AC2. Owner records attendance and lessons | Pass | Nora enters 12 and “Name badges helped people meet.” After the draft reloads, that lesson and “Open the doors earlier.” remain readable at 18.88–21.16 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4) |\n| AC3. Publication awards crew XP and adds the event to the feed | Pass | Carl receives one 15 XP award for his two roles at 14.12–16.28 s. Nora’s separate “Chapter workshop” feed entry is readable at 18.04–20.32 s. Opening it shows the count of 12 and both lessons. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4) |\n\nEach named close-up showed the relevant app text for at least two seconds. Each title card held the complete logo, key and criterion for more than four seconds. The recorder logged zero close-up exceptions. The three individually attached GitHub MP4s matched their originals byte for byte. [Title measurements](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636/artifacts/15993346427)\n\nThe first workflow’s phone-touch check passed. Its phone recipient group passed 87 of 88 cases. After opening a Home notification, the test timed out waiting for the “Add a comment” field during setup, before it began the consecutive editor checks. The retained report identifies the timeout but does not establish its cause. The workflow then skipped its last two groups. [Initial recipient report](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636/artifacts/15992792063)\n\nAn independent run on the same source reseeded all four supplemental groups. All 524 cases passed on their first attempt, with zero skipped or flaky cases. The four results matched the expected identities and GitHub archive digests. They cover one phone-touch check, 88 recipient checks, five notification and crew-loading checks, and 430 correction cases split evenly between desktop and phone. The original editor case passed, as did six local phone repetitions each for its editor and bell variants. [Independent supplemental run](https://github.com/themariodiego/nucleate.app/actions/runs/47662761286) · [Recipient results](https://github.com/themariodiego/nucleate.app/actions/runs/47662761286/artifacts/15992539313) · [Correction results](https://github.com/themariodiego/nucleate.app/actions/runs/47662761286/artifacts/15993927658)\n\nRecord on seeded demo data with `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`.\n\nThe three public MP4 downloads matched their original bytes and SHA-256 digests. Each film decoded through the final frame, played at a 390 × 844 viewport, sought to its midpoint and resumed. [Watch all three criteria](https://nucleate-app-evidence.pages.dev/na-50/)\n\n| Public film | Bytes | SHA-256 |\n| --- | ---: | --- |\n| ac1.mp4 | 489,099 | `8b88fb9d86aea5914dfe305ce42eea810f12ab423d55f6393cc417f33d852746` |\n| ac2.mp4 | 743,098 | `3f65d4a9f96320c4662a01c20ff1c2a1560b954858211576f11b066b089781e1` |\n| ac3.mp4 | 1,142,516 | `19ee0cbd15ef39af1d80257f24f2666486c1ec86b6ebe213d04f69e65c90be76` |"
+        },
+        {
+          "at": "2026-12-06T15:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three original story films passed. The public copies matched the originals and played, sought and resumed at phone width. The independent supplemental run passed all 524 cases. The QA summary records the first run’s setup timeout."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

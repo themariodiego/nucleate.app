@@ -20,7 +20,7 @@ import { titleLink } from '../ui/title-link';
 import { openedNotification, readNotificationOnce, type RecordTarget } from './notification-entry';
 import { denyRecipient, notificationRead, RecordWriteRefusal } from './recipient-check';
 import { useRecipient } from './use-recipient';
-import { PublicationLayout } from '../feed/publication-layout';
+import { ReadingLayout } from '../ui/reading-card';
 import { RecordDestination } from './record-destination';
 
 class MissingNotification extends Error {}
@@ -104,9 +104,9 @@ export default function OpenNotification({
   );
   const beforeCover = useRef<(() => boolean) | null>(null);
   const recoveryFocus = useRef(false);
-  const publication = useContext(PublicationLayout);
+  const layout = useContext(ReadingLayout);
   const { state, guard } = useRecipient(chapter.slug, member.id, open, () => {
-    publication?.measure();
+    layout?.measure();
     if (beforeCover.current) recoveryFocus.current = beforeCover.current();
   });
   const changed = Boolean(recipient && (!sameMember || state.kind === 'changed'));
@@ -195,7 +195,7 @@ export default function OpenNotification({
     if (verifyingWrite.current === record) verifyingWrite.current = null;
     return !verified || !visit();
   };
-  const waitingHeight = recipient && !changed && !refused ? publication?.height : undefined;
+  const waitingHeight = recipient && !changed && !refused ? layout?.height : undefined;
   const fallback = (
     <ChapterNotice>
       <Card style={{ minHeight: waitingHeight }} className="grid justify-items-start gap-16">

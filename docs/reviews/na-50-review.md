@@ -1,5 +1,101 @@
 # NA-50 · Check people in and wrap up
 
+**Approved for independent QA at `052749e6`.** Code, design and privacy review passed. A failed retry releases its keyboard focus request. An automatic return preserves the member’s choice, and a fresh successful manual retry focuses the verified title once. There are no must-fix findings. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/052749e6641135ad231ffdd72051b96284ce4884) · [Independent checks](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550)
+
+| Criterion | What independent review checked |
+| --- | --- |
+| AC1 · Crew check in a confirmed attendee | A member of the crew taps the attendee’s name on a phone. Reload shows the saved check-in. [Phone check-in](../../e2e/na-50.spec.ts#L26) |
+| AC2 · The owner saves turnout and lessons | After the event the owner saves attendance, what worked and what to change. All three values survive reload. [Wrap-up](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publication creates a feed entry and credits the crew | A person holding two crew roles receives one 15 XP award. The feed link opens the published lessons. [Feed and award](../../e2e/na-50.spec.ts#L88) |
+
+**Keyboard recovery.** Copied person and publication links and publications reached from the inbox share the same retry behavior. If a manual read fails and the member later chooses the main surface, an automatic return preserves that choice. A new successful manual retry takes the reader to the verified title once. The tests cover a previously focused title as well as a title opened from a copied address. [Shared recovery](../../apps/web/src/ui/reading-card.tsx#L69) · [Copied links](../../e2e/reader-retry.spec.ts#L103) · [Notification](../../e2e/publication-reading.spec.ts#L270) · [Repeated failure](../../e2e/support/reading-retry.ts#L26)
+
+**Privacy.** Fresh static review found zero high, medium or low issues. The server verifies the expected viewer inside the chapter transaction for person and publication reads. Only verified data attaches to the document. Retiring a failed keyboard request does not release protected content. [Person read](../../apps/worker/src/chapter/chapter-store.ts#L666) · [Publication read](../../apps/worker/src/chapter/chapter-store.ts#L1536) · [Verified panel](../../apps/web/src/ui/verified-panel.tsx#L118)
+
+**Code follow-up.** Add a notified publication test that holds outer recipient verification while the manual retry itself fails. The existing cases cover both orders for the initial failure and the visible-record order for the repeated failure. This is an additional test recommendation. [Notification case](../../e2e/publication-reading.spec.ts#L274)
+
+**Build.** The final build passed all seven stages, including 604 related tests, six story cases, 150 focused browser checks, 1,256 unit and Worker tests and all 1,140 browser cases. The builder then inspected 28 phone and desktop journeys, 126 named screenshots, four ordinary route views and all three criterion films. [Build results](https://github.com/themariodiego/nucleate.app/actions/runs/47655366012)
+
+**Design.** At 390 × 844 and 1440 × 900 the reviewer exercised copied profiles and publications, a publication opened from a notification, crew check-in, the owner’s saved report, crew XP and the feed entry. When Try again failed a second time, automatic recovery preserved focus on main. A fresh manual retry focused the title. Check-in and the draft survived reload, the crew member earned 15 XP once and the feed link opened the report. The reviewer inspected 76 screenshots and recorded zero must-fix items, should-fix items or nits.
+
+**Independent checks.** Typecheck and lint passed. All 1,256 unit and Worker tests passed in 92 files. Across eight independent browser jobs, 720 desktop and 420 phone cases matched the local test inventory and passed once each. All eight downloaded archives matched their GitHub SHA-256 values. There were zero skipped, unexpected or flaky results. The backlog covered all 30 Must Haves, the empty-database migrations matched the schema and all 221 isolation tests passed. The production shell used 176.1 KB of its 180 KB gzip budget. The Events and crew routes used 4.1 KB and 8.8 KB of their 60 KB budgets. [Static checks](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146112889837) · [Inventory and production checks](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146119231475)
+
+<details>
+<summary>Verified browser archives</summary>
+
+| Shard | Distinct cases | GitHub archive and verified SHA-256 |
+| --- | ---: | --- |
+| [1](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148531) | 147 | [`6fb96da9a748d5eba6cd578fc6a91a178668b5b1099fc2691ca9bfb68c8cb2e7`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15992356497) |
+| [2](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148519) | 142 | [`0141c3b62e9784823a6a131b4f3019e0563117078e341665452b408f397d1a39`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991649459) |
+| [3](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148511) | 141 | [`7c55117e2a3f6395db67c7d26b7b1177d0be144a6e8bbedd222cd9aaa55689af`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991859879) |
+| [4](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148465) | 152 | [`8ce6bebfb8829bf9bc0404a8080a979b427788d74ebcb679a2433fe43ec84b59`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15992441449) |
+| [5](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148520) | 138 | [`3048821508c1223510862bb3c6ee4bb96608bb5bb8b9aa20d2ef6c4173b03ac6`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991973843) |
+| [6](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148493) | 139 | [`cb65f54924c87c543f98395dc9e9f38fa034c49309596165ac81b733c94d1268`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991749710) |
+| [7](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148461) | 153 | [`9d0b6e96464426605c3b76cfb5d435d3578be49fd1cb8c450e025726d4dd1278`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991724270) |
+| [8](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/job/146114148488) | 128 | [`2c9d77bfc50b1774befb0c736d3f98697519494ff675e4b016e0080b28c49cd7`](https://github.com/themariodiego/nucleate.app/actions/runs/47659296550/artifacts/15991903389) |
+
+</details>
+
+## Previous review at `12d286c1`
+
+**Changes requested at `12d286c1`.** The three event criteria have substantive browser coverage, and static privacy review passed. Independent code and design review confirmed that a retry which fails a second time can move the reader’s focus during a later visit. [Reviewed changes](https://github.com/themariodiego/nucleate.app/compare/ac692e8ba086c6cba089aa0ff45bef0882f212a4...12d286c18fad7febd68c72c74d94a7776209974a)
+
+| Criterion | Independent assessment |
+| --- | --- |
+| AC1 · Check in a confirmed attendee on the event day | A crew member checks in an attendee on a phone, then reloads and sees the saved check-in. [Crew check-in](../../e2e/na-50.spec.ts#L26) |
+| AC2 · Save attendance and lessons after an event | After a reload the owner can read the saved count and both lessons. [Wrap-up](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publish the report and credit the crew | The member who held two roles receives one award and a feed entry opens the published report. [Publication and XP](../../e2e/na-50.spec.ts#L88) |
+
+**Must fix · End a failed retry’s focus request.** At both 390 and 1440 px, the reviewer activated Try again, received a second failure and clicked the main surface. When an automatic tab check later succeeded, focus moved from main to the publication heading, “Agenda ready.” The shared reader clears its pending request when a verified title attaches. Complete that request when its read fails, while preserving one-time restoration for a successful retry, the reading position and any later keyboard choice. [Shared retry](../../apps/web/src/ui/reading-card.tsx#L14) · [Copied-address coverage](../../e2e/reader-retry.spec.ts#L70)
+
+**Assistive-technology observation.** Static review questioned whether a publication failure would be announced when it arrived before recipient verification and the reader kept focus on the notification bell. The designer tested both response orders on Chromium at both widths. All four native accessibility recordings emitted a text insertion of “This item could not be loaded” on the status object, with focus still on the bell. The publication-first order attaches a prepopulated status. Actual speech in other browser and screen-reader combinations remains unmeasured. [Publication status](../../apps/web/src/feed/publication-screen.tsx#L91) · [Notification attachment](../../apps/web/src/notifications/record-destination.tsx#L87)
+
+**Other design checks.** The designer exercised all three event criteria, verified the People name and Change controls had separate 44-pixel targets, and confirmed an ordinary successful retry and the reader’s chosen shell focus on both phone and desktop.
+
+**Privacy.** The reviewer found zero high, medium or low issues. A private record remains detached while its chapter member is checked. The notification destination requires the current recipient, and both person and publication reads verify the viewer in their transaction. [Verified panel](../../apps/web/src/ui/verified-panel.tsx#L100) · [Recipient check](../../apps/web/src/notifications/open-notification.tsx#L244) · [Chapter reads](../../apps/worker/src/chapter/chapter-store.ts#L662)
+
+**Build.** All 1,134 browser cases, 1,256 unit and Worker tests, and 221 isolation tests passed. All eight browser archives matched their published checksums and the 717 desktop and 417 phone cases in the independently listed inventory. The covered error paths need another correction before official QA. [Hosted build](https://github.com/themariodiego/nucleate.app/actions/runs/47650935633)
+
+## Previous review at `cdba0c44`
+
+**Changes requested at `cdba0c44`.** Direct People profiles now protect the previous viewer’s details while the returning member is verified. The independent privacy review passed. Code and design review found one remaining keyboard problem when retrying a profile opened from a copied link. [Reviewed changes](https://github.com/themariodiego/nucleate.app/compare/dddabac66f25226ec602f50b60e5cdf35fc6f962...cdba0c444be665249fc22e39e35cb07994af4cb6)
+
+| Criterion | Independent code review |
+| --- | --- |
+| AC1 · Check people in | A confirmed attendee’s check-in by touch persists after reload. [Crew check-in](../../e2e/na-50.spec.ts#L26) |
+| AC2 · Save turnout and lessons | The owner’s attendance count and both lessons persist after reload. [Wrap-up](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publish and credit the crew | A person with two crew roles receives one award. Members can open the published lessons from the feed. [Publication and XP](../../e2e/na-50.spec.ts#L88) |
+
+**Must fix · Restore the heading after retrying a direct profile.** The designer opened a copied person URL, left its initial heading unfocused, returned to a temporary read failure, and activated **Try again** with the keyboard. At 390 × 844 and 1440 × 900 the profile reappeared, but focus stayed on the main landmark. Its full card showed a square focus ring, and the next Tab went straight to Home. The retry tries to focus the title before the retained card is reattached. When the reader is still waiting on the page, restore focus to the verified person’s heading as it reconnects. Preserve any later keyboard choice in the shell and the existing reading position. [Person retry](../../apps/web/src/profile/profile-screens.tsx#L242) · [Panel reattachment](../../apps/web/src/ui/verified-panel.tsx#L68)
+
+**Privacy.** The reviewer found zero high, medium or low issues in this change. The chapter checks the requesting member, restricts paused profiles to leads and shows an email only when its owner shares it. Returning profiles leave the document until a fresh read succeeds. Notification visits additionally verify the recipient. [Person visibility](../../apps/worker/src/chapter/chapter-store.ts#L662) · [Email projection](../../apps/worker/src/chapter/members.ts#L51) · [Tab guard](../../apps/web/src/tab-member.ts#L71)
+
+**Code follow-ups.** Mark a publication refusal for focus recovery when the record fails before its outer notification check finishes. Wait for the successful cheer response before switching the test member because the button changes optimistically. Both are should-fix items. [Publication fallback](../../apps/web/src/feed/publication-screen.tsx#L92) · [Test fixture](../../e2e/person-reading.spec.ts#L25)
+
+The seven build stages passed all 1,116 browser cases, all 1,256 unit and Worker tests and 221 isolation checks. The independent approval run was stopped once code and visual review confirmed the retry problem on both viewports. [Build](https://github.com/themariodiego/nucleate.app/actions/runs/47645394940) · [Independent run](https://github.com/themariodiego/nucleate.app/actions/runs/47648976297)
+
+**Same recovery on publications.** The designer also opened a copied short-session publication URL at both sizes. After a temporary refusal and a successful keyboard retry, the page container kept focus and Tab moved straight to Home. Both record types share the reading-card implementation and need the same reattachment behavior. The filled People directory has a separate design follow-up. At 390 px the name link measured 86 × 20 px. Expand its active area toward the 44 px minimum while keeping the adjacent Change button separate. This tap target predates the change. There were no design nits. [Shared title](../../apps/web/src/ui/reading-card.tsx#L44) · [Directory link](../../apps/web/src/people/people-screen.tsx#L79)
+
+## Previous review at `1642be3b`
+
+**Changes requested at `1642be3b`.** Independent code and privacy reviewers found that a profile opened directly from People can display the previous viewer’s data while a returning tab checks its account. The protected notification path and the bound person, proposal and photo responses passed static review. [Reviewed changes](https://github.com/themariodiego/nucleate.app/compare/cf43984d15ffe8fc5444ca8677c192ede6d1a72b...1642be3b2f160762e8cdae428c88ae52c75ec589)
+
+| Criterion | What the reviewers verified |
+| --- | --- |
+| AC1 · Check people in on the day | A crew member taps a confirmed attendee on a phone, then reloads to see the check-in. [Check-in](../../e2e/na-50.spec.ts#L26) |
+| AC2 · Save attendance and lessons | After the event, the owner saves the turnout and both lessons, then reloads the report. [Wrap-up](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publish and credit the crew | One member holding two roles receives one award. The published lessons open from the chapter feed. [Publication and XP](../../e2e/na-50.spec.ts#L88) |
+
+**Must fix · Cover the ordinary People profile.** A chapter lead can see a paused member’s profile. A regular member cannot. Opening the person directly from People bypasses the notification cover, and the screen keeps its earlier response on the page during a tab return. A slow or unavailable account check can leave the lead’s view visible after the browser switches accounts. Use the shared foreground member check on the person detail itself. Withdraw its private content as the tab leaves, keep it covered across a failed or pending read, and only restore it after the current visit verifies the same member and fetches current data. Exercise the ordinary People link and preserve successful Home and inbox returns. Privacy ranked this finding medium. No high or low privacy findings were reported. [People link](../../apps/web/src/people/people-screen.tsx#L79) · [Direct route](../../apps/web/src/notifications/notifications-screen.tsx#L120) · [Person screen](../../apps/web/src/profile/profile-screens.tsx#L213) · [Visibility rule](../../apps/worker/src/chapter/chapter-store.ts#L667)
+
+The first correction binds person and saved-proposal reads to the expected member and keeps passive photo replies from renewing or clearing the account cookie. Its seven build stages passed all 1,102 browser cases, 1,256 unit and Worker tests, and 221 isolation checks. The independent review returned the direct profile before QA. [Factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47640243453)
+
+**Must fix · Keep the reader’s place on a long person profile.** The designer opened a real synthetic profile through a notification and scrolled to the email near the end. During the recipient check, the phone card shrank from 1,020 px to 62 px, and the desktop card from 1,032 px to 86 px. Scroll position fell from 448 px and 328 px respectively to zero and stayed there when the heading regained focus. Preserve the measured space throughout the notification and person checks and restore focus without scrolling the reader away. The shared publication route already preserves this state for a long event. [Notification cover](../../apps/web/src/notifications/open-notification.tsx#L198) · [Destination focus](../../apps/web/src/notifications/record-destination.tsx#L66) · [Existing publication layout](https://github.com/themariodiego/nucleate.app/blob/1642be3b2f160762e8cdae428c88ae52c75ec589/apps/web/src/feed/publication-layout.ts#L6)
+
+**Must fix · Respect keyboard focus on a temporary read error.** At both widths the reader focused the notification bell while a returning person read was pending. When that read failed, the error heading took focus away from the bell. Announce the failure while respecting the newer keyboard choice. Design passed check-in, attendance, lessons, crew XP, the feed publication and saved proposal recovery at both widths. There were no should-fix items or nits. [Notice focus](../../apps/web/src/home-screen.tsx#L36) · [Conditional heading focus](../../apps/web/src/shell/chapter.ts#L46)
+
+## Previous review at `71259dad`
+
 **Approved for independent QA at `71259dad`.** The code and design reviewers approved the change. The independent static privacy review found no issues. All three story criteria have passing browser coverage. [Independent checks](https://github.com/themariodiego/nucleate.app/actions/runs/47618790657)
 
 **Reviewed source.** The corrected test follows the rendered link to its own browser document, checks which member signed in there and verifies how the app handles the notice. Desktop uses a native middle-click. The phone opens the same link address in a fresh tab. [Change set](https://github.com/themariodiego/nucleate.app/compare/9021d3ced5ce4ffdd64f6438bfc9ca2a60ced4cc...71259dad5dace01847dee578f679f028c3e7c6da)

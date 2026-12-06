@@ -34,7 +34,14 @@ test('An expired proposer signs back in to the same draft and submitting clears 
 }) => {
   await as('alpha.member2');
   await expireDuringSubmit(page);
+  const original = page.waitForResponse('/api/c/alpha/me');
   await signInByMail(page, 'alpha.member2');
+  const restored = await original;
+  expect(await restored.request().headerValue('X-Expected-Member')).toBe(
+    'member-demo-alpha.member2',
+  );
+  expect(restored.status()).toBe(200);
+  expect(await restored.headerValue('Set-Cookie')).toBeNull();
   await expect(page).toHaveURL(form);
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
   await expect(page.getByLabel('Budget estimate (DKK)')).toHaveValue('125.50');
@@ -52,7 +59,14 @@ test('A different member signing in on the same tab cannot recover the proposerâ
 }) => {
   await as('alpha.member2');
   await expireDuringSubmit(page);
+  const original = page.waitForResponse('/api/c/alpha/me');
   await signInByMail(page, 'alpha.member3');
+  const declined = await original;
+  expect(await declined.request().headerValue('X-Expected-Member')).toBe(
+    'member-demo-alpha.member2',
+  );
+  expect(declined.status()).toBe(412);
+  expect(await declined.headerValue('Set-Cookie')).toBeNull();
   await expect(page).toHaveURL('/alpha/home');
   await page.goto(form);
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');

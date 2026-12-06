@@ -1,8 +1,8 @@
-import type { Me, OwnProfile } from '@nucleate/shared';
+import type { Me, OwnProfile, Person } from '@nucleate/shared';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { useContext, type ReactNode } from 'react';
-import { api, photoAt, useAnswer, useLive } from '../api';
-import { CouldNotLoadNotice, Notice, SignOut } from '../home-screen';
+import { useCallback, useContext, type ReactNode, type RefObject } from 'react';
+import { api, photoAt, refusalOf, useLive } from '../api';
+import { Notice, SignOut } from '../home-screen';
 import { Bar } from '../ui/skeleton';
 import { ShellProfile } from '../shell/profile-visit';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -19,6 +19,13 @@ import { VerifiedPanel } from '../ui/verified-panel';
 import { useRecipient } from '../notifications/use-recipient';
 import { recipientDenied } from '../notifications/recipient-check';
 import { FirstSignInWaiting, WelcomeDetails } from './first-sign-in-waiting';
+import {
+  ReadingWait,
+  useReadingAttach,
+  useReadingTitle,
+  type useReadingLayout,
+} from '../ui/reading-card';
+import { useTabMember } from '../use-tab-member';
 
 const words = text.profile;
 
@@ -185,15 +192,12 @@ function Said({ label, children }: { label: string; children: string | string[] 
 
 /** A person's card while it is on its way: their round photo, and a bar where their name will be. */
 const personWaiting = (
-  <Card aria-busy>
-    <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
-      <span className="size-96 rounded-control bg-line" />
-      <h1 className="text-title sm:text-title-lg">
-        <Bar>{text.home.title}</Bar>
-      </h1>
-    </div>
-    <p className="sr-only">{text.load.waiting}</p>
-  </Card>
+  <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
+    <span className="size-96 rounded-control bg-line" />
+    <h1 className="text-title sm:text-title-lg">
+      <Bar>{text.home.title}</Bar>
+    </h1>
+  </div>
 );
 
 const nobodyInChapter = (
@@ -208,24 +212,80 @@ const nobodyInChapter = (
  * `/<chapter>/people/<id>`: another member of the chapter as its members see them, for the members
  * of that chapter and nobody else.
  */
-export function PersonScreen({ id }: { id: string }) {
-  const { chapter } = useMe();
-  const asked = useAnswer(() => api.person(chapter.slug, id));
-  const title = useTitleTakesKeyboard();
-  const words = text.person;
-  if (asked.state === 'loading') return personWaiting;
-  if (asked.state === 'refused' && asked.refusal === 'failed') {
-    return (
+export function PersonScreen({
+  id,
+  layout,
+}: {
+  id: string;
+  layout: ReturnType<typeof useReadingLayout>;
+}) {
+  const { chapter, member } = useMe();
+  const read = useCallback(
+    async (slug: string, expected: string) => ({
+      // A successful person response is bound to this viewer by the Worker.
+      memberId: expected,
+      data: await api.person(slug, id, expected),
+    }),
+    [id],
+  );
+  const { state, guard } = useTabMember(chapter.slug, member.id, read, layout.measure);
+  const recovery = state.kind === 'changed' || state.kind === 'refused';
+  const onAttach = useReadingAttach(layout, recovery);
+  const refused = state.kind === 'refused' ? refusalOf(state.error) : undefined;
+  let fallback = <ReadingWait height={layout.height}>{personWaiting}</ReadingWait>;
+  if (state.kind === 'changed' || refused === 'signed-out') {
+    fallback = (
       <Card>
-        <CouldNotLoadNotice retry={asked.retry} />
+        <MemberChanged error={state.kind === 'refused' ? state.error : undefined} heading />
       </Card>
     );
+  } else if (refused === 'failed') {
+    fallback = (
+      <Card>
+        <Notice
+          title={text.load.failed}
+          action={
+            <Button
+              onClick={() => {
+                layout.retry(guard.check);
+              }}
+            >
+              {text.load.retry}
+            </Button>
+          }
+        >
+          <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
+        </Notice>
+      </Card>
+    );
+  } else if (refused) {
+    fallback = nobodyInChapter;
   }
-  // A member with no name yet, nobody and another chapter's address: one card for all three.
-  if (asked.state === 'refused') return nobodyInChapter;
-  const person = asked.data;
   return (
-    <Card className="grid grid-cols-1 gap-24">
+    <>
+      <p role="status" className="sr-only">
+        {state.kind === 'checking' ? text.load.waiting : refused === 'failed' && text.load.failed}
+      </p>
+      <VerifiedPanel
+        data={state.kind === 'ready' ? state.data : undefined}
+        ticket={guard.ticket}
+        fallback={fallback}
+        focusVersion={layout.failedRetries}
+        recovery={recovery}
+        onAttach={onAttach}
+      >
+        {(person) => <PersonCard person={person} card={layout.card} />}
+      </VerifiedPanel>
+    </>
+  );
+}
+
+function PersonCard({ person, card }: { person: Person; card: RefObject<HTMLDivElement | null> }) {
+  const { chapter } = useMe();
+  const title = useReadingTitle();
+  const words = text.person;
+  return (
+    <Card ref={card} className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 justify-items-start gap-16">
         <Avatar
           size="large"

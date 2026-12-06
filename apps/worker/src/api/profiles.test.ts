@@ -2,6 +2,7 @@ import { meSchema, type Profile } from '@nucleate/shared';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../index';
+import { clock } from '../clock';
 
 const origin = 'https://nucleate.test';
 const seed = { Authorization: `Bearer ${env.SEED_TOKEN}` };
@@ -238,6 +239,11 @@ it('requires the original member for a bound profile or photo operation', async 
   const reader = await signedIn('alpha.member1');
   const initial = await reader.me();
   const headers = { ...reader.headers, 'X-Expected-Member': 'a-former-member' };
+  const person = '/api/c/alpha/people/member-demo-alpha.member2';
+  const refusedPerson = await ask(person, { headers });
+  expect(refusedPerson.status).toBe(412);
+  expect(await refusedPerson.text()).toBe('');
+  expect(refusedPerson.headers.get('Set-Cookie')).toBeNull();
   expect((await ask('/api/c/alpha/me', { headers })).status).toBe(412);
   expect(
     (await ask('/api/c/alpha/me', { headers, method: 'PUT', body: JSON.stringify(profile) }))
@@ -255,6 +261,10 @@ it('requires the original member for a bound profile or photo operation', async 
   expect((await ask('/api/c/alpha/me/photo', { headers, method: 'DELETE' })).status).toBe(412);
   expect(await reader.me()).toEqual(initial);
   const own = { ...reader.headers, 'X-Expected-Member': initial.id };
+  const acceptedPerson = await ask(person, { headers: own });
+  expect(acceptedPerson.status).toBe(200);
+  expect(await acceptedPerson.json()).toMatchObject({ name: 'Anton Example' });
+  expect(acceptedPerson.headers.get('Set-Cookie')).toBeNull();
   expect(
     (await ask('/api/c/alpha/me', { headers: own, method: 'PUT', body: JSON.stringify(profile) }))
       .status,
@@ -271,4 +281,24 @@ it('requires the original member for a bound profile or photo operation', async 
   expect((await reader.me()).photo).toBeTruthy();
   expect((await ask('/api/c/alpha/me/photo', { headers: own, method: 'DELETE' })).status).toBe(204);
   expect((await reader.me()).photo).toBeNull();
+});
+
+it('serves a passive photo without renewing or clearing the browser session', async () => {
+  const reader = await signedIn('alpha.member1');
+  const { photo } = await (await reader.sendPhoto(jpeg())).json<{ photo: string }>();
+  const day = 86_400_000;
+  const started = Date.now();
+  const time = vi.spyOn(clock, 'now').mockReturnValue(new Date(started + 2 * day));
+  const returned = await reader.photo(photo);
+  expect(returned.status).toBe(200);
+  expect(returned.headers.get('Set-Cookie')).toBeNull();
+  expect(returned.headers.get('Content-Type')).toBe('image/jpeg');
+  expect(new Uint8Array(await returned.arrayBuffer())).toEqual(jpeg());
+  const ordinary = await ask('/api/session', { headers: reader.headers });
+  expect(ordinary.headers.has('Set-Cookie')).toBe(true);
+
+  time.mockReturnValue(new Date(started + 34 * day));
+  const expired = await reader.photo(photo);
+  expect(expired.status).toBe(401);
+  expect(expired.headers.get('Set-Cookie')).toBeNull();
 });

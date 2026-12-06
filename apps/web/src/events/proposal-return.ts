@@ -25,9 +25,14 @@ export async function proposalAfterSignIn(): Promise<string | undefined> {
     const saved: unknown = JSON.parse(raw);
     if (!Array.isArray(saved)) return;
     const [chapter, member, item, section = 'proposals'] = saved as unknown[];
-    if (typeof chapter !== 'string' || typeof member !== 'string' || typeof item !== 'string')
+    if (
+      typeof chapter !== 'string' ||
+      typeof member !== 'string' ||
+      !member ||
+      typeof item !== 'string'
+    )
       return;
-    const me = await api.me(encodeURIComponent(chapter));
+    const me = await api.me(encodeURIComponent(chapter), member);
     if (me.chapter.slug !== chapter || me.member.id !== member) return;
     if (section !== 'proposals' && section !== 'review' && section !== 'drafts') return;
     const list = '/' + encodeURIComponent(chapter) + '/events/' + section;

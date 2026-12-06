@@ -1,5 +1,9 @@
 # Epic 6 · Events
 
+**All six Events stories are In Acceptance.** Private profiles and publications now check the returning chapter member before showing their contents. A keyboard retry restores the title and reading position. NA-50 QA passed the three acceptance criteria and 524 supplemental cases. All three published films matched the original recordings and played at phone width. A fresh integrated gate is under way. [Accepted correction](https://github.com/themariodiego/nucleate.app/commit/bc2f0bd7c61ebd557a670f587affcb1da829e03c) · [Independent review](../reviews/na-50-review.md) · [QA run](https://github.com/themariodiego/nucleate.app/actions/runs/47661620636) · [NA-50 recordings](https://nucleate-app-evidence.pages.dev/na-50/) · [Supplemental verification](https://github.com/themariodiego/nucleate.app/actions/runs/47662761286) The original phone group timed out once opening a task. The same test passed in six local repetitions and in the subsequent complete same-source verification.
+
+## Previous NA-45 acceptance and gate findings
+
 **NA-45 is back In Acceptance.** From Home or the inbox, returning readers now keep their place while their chapter membership is checked. A replacement account sees only recovery. Independent review passed all 1,098 browser cases. QA passed the three criteria and 201 supplemental cases. All three published originals decoded and played at phone width. The NA-50 person-detail and saved-proposal follow-ups are in progress. [Accepted story](https://github.com/themariodiego/nucleate.app/commit/a515b64d164f22cf801728690aa7595385e930d9) · [Review](../reviews/na-45-review.md) · [QA run](https://github.com/themariodiego/nucleate.app/actions/runs/47637992928) · [Published films](https://nucleate-app-evidence.pages.dev/na-45/)
 
 ## Previous gate at `efbe968e`

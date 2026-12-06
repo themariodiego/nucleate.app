@@ -1,5 +1,6 @@
 import {
   Activity,
+  useContext,
   useCallback,
   useLayoutEffect,
   useRef,
@@ -11,6 +12,8 @@ import { createPortal } from 'react-dom';
 import type { RecordTarget } from './notification-entry';
 import { HandInOwner } from '../tasks/hand-in-draft';
 import { ToastScope } from '../ui/toast';
+import { focusPanelRecovery } from '../ui/verified-panel';
+import { ReadingLayout } from '../ui/reading-card';
 import { TitleTakesKeyboard } from '../shell/chapter';
 import { giveKeyboardTo, keyboardIsOnPage } from '../ui/keyboard';
 import { RecordEditorReady, RecordResourceReady, useMemberFocus } from '../ui/member-focus';
@@ -40,8 +43,12 @@ export function RecordDestination({
   const [opened, setOpened] = useState(kind);
   if (kind && opened !== kind) setOpened(kind);
   const visible = kind !== undefined;
-  const publication = opened === 'event' || opened === 'session' || opened === 'publication';
+  const layout = useContext(ReadingLayout);
+  const finishRetry = layout?.finishRetry;
+  const failedRetries = layout?.failedRetries;
+  const measured = finishRetry !== undefined;
   const place = useRef<HTMLElement | null>(null);
+  const savedFocusVersion = useRef<number>(undefined);
   const sheetSelection = useRef(false);
   const editorReady = useCallback(
     (field: HTMLTextAreaElement) => {
@@ -61,9 +68,10 @@ export function RecordDestination({
     [restore],
   );
   const restorePlace = useCallback(() => {
+    if (savedFocusVersion.current !== failedRetries?.current) place.current = null;
     if (keyboardIsOnPage()) {
       if (place.current?.isConnected) {
-        place.current.focus({ preventScroll: publication });
+        place.current.focus({ preventScroll: measured });
         const key = place.current.dataset.memberFocus;
         if (sheetSelection.current && (key?.startsWith('hand-in-') || key === 'new-comment')) {
           restore('ready');
@@ -74,7 +82,7 @@ export function RecordDestination({
       // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
       else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
     }
-  }, [restore, publication]);
+  }, [restore, measured, failedRetries]);
   const attach = useCallback(
     (parent: HTMLDivElement | null) => {
       // Removing this parent disconnects its whole subtree. Reuse the same portal container
@@ -82,17 +90,23 @@ export function RecordDestination({
       if (!parent || record.parentNode === parent) return;
       parent.append(record);
       restorePlace();
+      if (finishRetry) {
+        focusPanelRecovery(record.querySelector('[data-panel-recovery="true"]'));
+        finishRetry(record);
+      }
     },
-    [record, restorePlace],
+    [record, restorePlace, finishRetry],
   );
   const rememberPlace = useCallback(() => {
     const active = document.activeElement;
     if (active?.closest('dialog:modal') && !record.contains(active)) return;
     remember();
     // Between two checks the focused row can still be absent. Keep its logical position.
-    if (!keyboardIsOnPage())
+    if (!keyboardIsOnPage()) {
       place.current = active instanceof HTMLElement && record.contains(active) ? active : null;
-  }, [record, remember]);
+      savedFocusVersion.current = failedRetries?.current;
+    }
+  }, [record, remember, failedRetries]);
   useLayoutEffect(() => {
     if (!visible) return;
     beforeCover.current = () => {
@@ -106,7 +120,7 @@ export function RecordDestination({
 
   // These records verify their own content on every tab return. Keep that guard
   // subscribed even while the outer notification is rechecking its recipient.
-  const verifiesWhileDetached = opened === 'scheduled-event' || opened === 'wrap-up' || publication;
+  const verifiesWhileDetached = opened === 'scheduled-event' || opened === 'wrap-up' || measured;
   const contents = (
     <>
       {visible ? <div className="contents" ref={attach} /> : fallback}

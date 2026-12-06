@@ -659,18 +659,16 @@ export class ChapterStore extends DurableObject<Env> {
    * has not said their name yet: there is nothing of them to see. A removed member is still found
    * by their id, by name and nothing else, for what they did here.
    */
-  personFor(actor: string, memberId: string): Person | undefined {
-    const asking = this.#asking(actor);
-    if (!asking) return undefined;
-    // To a member who is no lead, a paused member is nobody (answer A22).
-    const shown = asking.lead ? undefined : ne(members.status, 'paused');
-    return this.#seen(and(eq(members.id, memberId), shown), asking.lead)[0];
-  }
-
-  /** Who asks to see the chapter's people, and whether they are told where memberships stand. */
-  #asking(actor: string) {
-    const member = this.#db.select().from(members).where(activeMember(actor)).get();
-    return member && { lead: can(member, 'manage-members') };
+  personFor(userId: string, memberId: string, expected?: string): Person | null | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return null;
+      const lead = can(actor, 'manage-members');
+      // To a member who is no lead, a paused member is nobody (answer A22).
+      const shown = lead ? undefined : ne(members.status, 'paused');
+      return this.#seen(and(eq(members.id, memberId), shown), lead, false, tx)[0];
+    });
   }
 
   /**

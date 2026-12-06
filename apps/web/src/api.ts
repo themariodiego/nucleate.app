@@ -320,8 +320,14 @@ export const api = {
     ).people,
   changeMember,
   /** Another member of a chapter, as its members see them. `not-found` is nobody there. */
-  person: async (chapter: string, id: string) =>
-    personSchema.parse(await (await ask(`/api/c/${chapter}/people/${id}`)).json()),
+  person: async (chapter: string, id: string, member: string) =>
+    personSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/people/${encodeURIComponent(id)}`, 'GET', undefined, {
+          'X-Expected-Member': member,
+        })
+      ).json(),
+    ),
   signOut: async () => {
     await ask('/api/session', 'DELETE');
     announceSessionChange();
