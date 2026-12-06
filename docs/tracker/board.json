@@ -6991,8 +6991,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T04:10",
-      "updates": 25,
+      "updated": "2026-12-06T04:13",
+      "updates": 26,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -7165,6 +7165,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic gate at 8048ab5. Bind both proposal list/form and detail verification reads to the expected chapter member. The Worker must check the member before returning private data and leave the replacement session intact on a late read. Preserve the existing UI fallback, original member recovery and normal callers. See docs/reviews/epic-6-security-review.md and docs/gates/epic-6.md."
+        },
+        {
+          "at": "2026-12-06T04:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 7847fe4. Addressing the whole-epic return for member-bound proposal reads."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-46/"
