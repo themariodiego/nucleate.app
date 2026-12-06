@@ -238,6 +238,11 @@ it('requires the original member for a bound profile or photo operation', async 
   const reader = await signedIn('alpha.member1');
   const initial = await reader.me();
   const headers = { ...reader.headers, 'X-Expected-Member': 'a-former-member' };
+  const person = '/api/c/alpha/people/member-demo-alpha.member2';
+  const refusedPerson = await ask(person, { headers });
+  expect(refusedPerson.status).toBe(412);
+  expect(await refusedPerson.text()).toBe('');
+  expect(refusedPerson.headers.get('Set-Cookie')).toBeNull();
   expect((await ask('/api/c/alpha/me', { headers })).status).toBe(412);
   expect(
     (await ask('/api/c/alpha/me', { headers, method: 'PUT', body: JSON.stringify(profile) }))
@@ -255,6 +260,10 @@ it('requires the original member for a bound profile or photo operation', async 
   expect((await ask('/api/c/alpha/me/photo', { headers, method: 'DELETE' })).status).toBe(412);
   expect(await reader.me()).toEqual(initial);
   const own = { ...reader.headers, 'X-Expected-Member': initial.id };
+  const acceptedPerson = await ask(person, { headers: own });
+  expect(acceptedPerson.status).toBe(200);
+  expect(await acceptedPerson.json()).toMatchObject({ name: 'Anton Example' });
+  expect(acceptedPerson.headers.get('Set-Cookie')).toBeNull();
   expect(
     (await ask('/api/c/alpha/me', { headers: own, method: 'PUT', body: JSON.stringify(profile) }))
       .status,
