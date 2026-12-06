@@ -6987,12 +6987,12 @@
       "story": "6.2",
       "title": "Propose an event",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T05:31",
-      "updates": 30,
+      "updated": "2026-12-06T05:42",
+      "updates": 34,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -7195,6 +7195,52 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Independent reviewers approved both proposal reads and story criteria on 2b8644d. QA can record fresh films."
+        },
+        {
+          "at": "2026-12-06T05:42",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Submit a proposal with all six event details: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Submit a proposal with all six event details",
+              "path": "evidence/NA-46/ac1.webm",
+              "bytes": 2640391,
+              "url": "https://nucleate-app-evidence.pages.dev/na-46/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T05:42",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Read the proposal status and the lead’s comment: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Read the proposal status and the lead’s comment",
+              "path": "evidence/NA-46/ac2.webm",
+              "bytes": 1009418,
+              "url": "https://nucleate-app-evidence.pages.dev/na-46/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T05:42",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed both acceptance criteria for story 6.2 on ae1f20fe971a6b4efae753fc4ee252263c9f2bb6. The single recorder run seeded synthetic demo chapters and passed 2/2. All 62 supplemental browser cases passed across seven proposal specs, 31 on desktop and 31 on phone. Both widths confirmed that replacing the account discards a delayed list response and hides the previous member’s private detail. Neither suite reported a failure, flake or skip. https://github.com/themariodiego/nucleate.app/actions/runs/47613540960\n\nAC1 passed. The member submitted “Volunteer skills exchange.” After reload, close-ups showed the goal “Practice explaining a project.”, the audience “New volunteers”, Fri 12 Mar 2027, “A room and a projector” and DKK 125.50. The saved proposal showed “Awaiting review.” https://nucleate-app-evidence.pages.dev/na-46/ac1.mp4\n\nAC2 passed. The member reopened “Open lab afternoon” from Your proposals. The detail showed “Question from a lead” and the complete question “How many tables will you need?” under the demo lead’s name, Asta Example. https://nucleate-app-evidence.pages.dev/na-46/ac2.mp4\n\nI reviewed 27 timestamps for AC1 and 18 for AC2 at 1280 × 720 and 390 pixels wide, every two seconds plus quarter-second samples in the final two seconds. Both opening cards and all ten named close-ups were legible. The named close-ups held for at least two seconds. Neither test reported a missing close-up. Both complete opening titles also matched all 13 words at one and three seconds at both widths.\n\nThe recorder archive matched GitHub’s SHA-256 b9fb754428af9249e43d1989fb1014c550db47368bd8484e6c7abf8d65ae66a3. The four original media SHA-256 values were:\n\nAC1 MP4 f90ac68705647083c13a53c392fe588969aa4aab37e2ec008fe1d59e80ddafc5\nAC1 WebM 09a171fe677f6800290ac08cf2e3edba66f1bdc7e90e5eb9f6f40055a3626215\nAC2 MP4 cf464987693fca24199b1774acd65a82c0eb351b7be262cdbe0d35694094a79f\nAC2 WebM ef60ab924f5f31a34fe08ddc3332834f3399271d72bc04ad3b19fbd817026523\n\nEach public MP4 matched the reviewed original byte for byte and decoded in full. In Chromium at 390 × 844, both gallery videos played, paused, sought to the midpoint and resumed. AC1 was 2,002,739 bytes and 37.08 seconds. AC2 was 746,431 bytes and 19.60 seconds. https://nucleate-app-evidence.pages.dev/na-46/\n\nTo record the criteria on fresh demo data, run `pnpm seed && pnpm e2e:evidence e2e/na-46.spec.ts`. The reviewed results were published with `NODE_USE_ENV_PROXY=1 pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-12-06T05:42",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Both proposal criteria passed independent QA. The two published films are ready for the product owner."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-46/"
