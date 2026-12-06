@@ -1,5 +1,25 @@
 # NA-46 · Propose an event
 
+**Approved for independent QA at `2b8644d`.** The code, design and privacy reviewers approved both member-bound proposal reads. Both acceptance criteria have browser coverage. There were no must-fix findings or nits. [Frozen change](https://github.com/themariodiego/nucleate.app/compare/7847fe4b14119540cc3a5cee916933bd3fd03b3d...2b8644d26a8cc3a41d8189298bcc01c95bb4a0fe)
+
+| Criterion | Coverage |
+| --- | --- |
+| AC1 · Send a proposal with its title, goal, audience, rough date, needs and budget | An ordinary member submits all six fields, reloads the saved proposal and checks each value. [Proposal form](../../e2e/na-46.spec.ts#L5) |
+| AC2 · See the proposal’s status and lead comments | The proposer reopens the saved detail and verifies its status, the lead’s name and the question. [Proposal status](../../e2e/na-46.spec.ts#L48) |
+| Account switch · Keep both members’ private information and sessions separate | The browser tests cover a held proposal read, an account change in a second tab, the original draft and the replacement member’s own profile. The Worker tests cover member-bound list and detail responses and session-cookie behavior. [Two-tab cases](../../e2e/proposal-recovery.spec.ts#L149) · [Worker contracts](../../apps/worker/src/api/proposals.test.ts#L58) |
+
+**Code and privacy.** The independent code reviewer approved both acceptance criteria with no findings. The static privacy reviewer found no high, medium or low issues. The chapter store looks up the active actor and checks the expected member inside the transaction before reading a list or a row and its comments. Both web requests carry the member identity, and the tab drops superseded replies. [List](../../apps/web/src/events/proposal-index.tsx#L55) · [Detail](../../apps/web/src/events/proposal-page.tsx#L42) · [Store](../../apps/worker/src/chapter/chapter-store.ts#L1376)
+
+**Builder verification.** The factory passed 606 related unit and Worker tests, all four desktop and phone story cases, 28 proposal correction cases, 1,254 full unit and Worker tests, 1,070 browser cases and 220 isolation checks on `1d421bd`. On the first attempt a separate font-test server encountered an occupied temporary port. Its entire 140-case shard passed on a fresh runner at the same commit. The shell measured 175.3 KB and the proposal route 3.6 KB gzip. [Both attempts](https://github.com/themariodiego/nucleate.app/actions/runs/47607356826)
+
+**Design.** At 390 × 844 and 1440 × 900, the reviewer exercised all six proposal fields, validation, failed submission and retry, status and lead comments. The verified original member’s focused link and draft selection returned, and the prior member’s detail stayed covered across an account change. The reviewer inspected 98 screenshots and found zero accessibility violations on the four ready screens at both widths.
+
+**Should fix.** In proposal detail after an account change, “Your sign-in changed” has zero spacing below it before “This proposal is unavailable”. A spacing token would distinguish the heading from its explanation. Design approved with this follow-up. Code and privacy reported no additional findings. [Detail recovery](../../apps/web/src/events/proposal-page.tsx#L68)
+
+**Independent checks.** On the reviewed commit, typecheck and lint passed and all 1,254 unit and Worker tests passed across 92 files. The eight hosted browser archives matched their SHA-256 digests and a separately generated list of 1,070 cases. All 685 desktop and 385 phone cases passed exactly once, with zero skipped, flaky or unexpected results. The backlog covered 30 of 30 Must Haves, migrations matched the schema on an empty database, all 220 isolation checks passed, and the production shell measured 175.3 KB gzip against 180 KB. [Independent run](https://github.com/themariodiego/nucleate.app/actions/runs/47611663076) · [Production checks](https://github.com/themariodiego/nucleate.app/actions/runs/47611663076/job/145967498868)
+
+## Earlier review at `10c43af`
+
 **Verdict — approved for QA at `10c43af`.** The owner-authorized correction preserved private drafts and submission outcomes across verified tab returns. Code and design reviewers independently approved the final list refresh, receipt and keyboard behavior. Both criteria have passing tests.
 
 ## First review at `cc4e6bf`
