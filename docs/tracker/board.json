@@ -8068,8 +8068,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T13:22",
-      "updates": 176,
+      "updated": "2026-12-06T13:23",
+      "updates": 177,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -9324,6 +9324,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Expire the shared keyboard focus request when a retry itself fails. A later automatic read must respect the reader's current focus, and a new successful manual retry must still restore the verified heading once. Cover profiles and publications."
+        },
+        {
+          "at": "2026-12-06T13:23",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 401f2ebe. Cover a failed manual retry followed by automatic verification and a fresh successful manual retry on copied person and publication pages."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
