@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { desktop } from '../scripts/lib/screens.mjs';
 import { test } from './support/evidence';
+import { retryBelowTitle } from './support/reading-retry';
 import { gammaWith } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { editorId, type Gamma } from './support/planning';
@@ -247,3 +248,16 @@ for (const first of ['publication', 'recipient'] as const) {
     }
   });
 }
+
+test('A copied long publication keeps the reading position when its keyboard retry succeeds @phone', async ({
+  page,
+}) => {
+  const chapter = await gammaWith(page, {});
+  const { title, id } = await longPublication(chapter);
+  await page.goto('/' + chapter.slug + '/publications/' + id);
+  await retryBelowTitle(
+    page,
+    chapter.at + '/feed/publications/' + id,
+    page.getByRole('heading', { name: title }),
+  );
+});

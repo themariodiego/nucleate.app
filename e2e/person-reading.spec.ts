@@ -2,6 +2,7 @@ import { meSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { desktop } from '../scripts/lib/screens.mjs';
 import { test } from './support/evidence';
+import { retryBelowTitle } from './support/reading-retry';
 import { gammaWith, names } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
@@ -224,4 +225,14 @@ test('A notified profile announces a failed read and respects the keyboard on fa
   } finally {
     await earlyFailure.remove();
   }
+});
+
+test('A copied long profile keeps the reading position when its keyboard retry succeeds @phone', async ({
+  page,
+}) => {
+  const { url, title } = await profile(page, 'people', true);
+  const copied = page.url();
+  await page.goto('about:blank');
+  await page.goto(copied);
+  await retryBelowTitle(page, url, title);
 });
