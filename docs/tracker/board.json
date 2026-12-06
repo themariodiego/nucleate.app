@@ -6987,12 +6987,12 @@
       "story": "6.2",
       "title": "Propose an event",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T16:03",
-      "updates": 24,
+      "updated": "2026-12-06T04:10",
+      "updates": 25,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -7159,6 +7159,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. Both criteria passed independent QA. The published recordings are ready for product-owner acceptance."
+        },
+        {
+          "at": "2026-12-06T04:10",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Whole-epic gate at 8048ab5. Bind both proposal list/form and detail verification reads to the expected chapter member. The Worker must check the member before returning private data and leave the replacement session intact on a late read. Preserve the existing UI fallback, original member recovery and normal callers. See docs/reviews/epic-6-security-review.md and docs/gates/epic-6.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-46/"
@@ -7817,12 +7823,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T03:52",
-      "updates": 149,
+      "updated": "2026-12-06T04:10",
+      "updates": 150,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8882,6 +8888,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All three story criteria passed visual QA at native and phone viewing widths. All 438 supplementary checks passed. The published originals are ready for the product owner."
+        },
+        {
+          "at": "2026-12-06T04:10",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Whole-epic gate at 8048ab5. Fix the native notification account-switch test observer in e2e/playbook-notification.spec.ts. In browser shard 5 the first real desktop middle-click opened the right document and fetched the replacement identity, but the generic page-event wait timed out before recovery and receipt assertions. Verify the actual opened native document reliably and retain all original identity, navigation, recovery, receipt and phone assertions. See docs/gates/epic-6.md and run 47605558890."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

@@ -1,5 +1,20 @@
 # Epic 6 · Design review
 
+**Approved on `8048ab5`.** A fresh designer inspected 85 states at each of 390 × 844 and 1440 × 900 using the seeded local app. The reviewed journeys covered all six stories. Keyboard navigation, visible focus, selection restoration, loading and retry worked in the inspected views. The phone check-in target was 52 px high. Horizontally, the content fit both viewports. [Integrated source](https://github.com/themariodiego/nucleate.app/tree/8048ab5151732c5bcb3ef91feb750b0a0bf35262)
+
+| Journey | Screens inspected |
+| --- | --- |
+| NA-45 | Upcoming, past and empty event lists, event details, calendar files, retry, expired sign-in and account replacement |
+| NA-46 | Proposal form, saved field selection, expired submission, member list, proposal status and lead comments |
+| NA-47 | Lead question, decline, second approval, threshold settings, direct and approved drafts, concurrent edits, publication and feed |
+| NA-48 | Signup, cancellation, waiting list, promotion, reminder, owner roster and expired registration |
+| NA-49 | Crew roles, checklist, linked tasks, budget editing, tab return and expired crew changes |
+| NA-50 | Phone check-in, roster privacy, editable and published wrap-up, crew XP and Home’s link to the report |
+
+**One wording follow-up on NA-49.** “Open event tasks on the board” opens the whole chapter board. The phone displayed three unrelated tasks before the event checklist. “Open chapter board” would describe the destination. The designer reported no must-fix findings or nits. [Crew](https://github.com/themariodiego/nucleate.app/tree/8048ab5151732c5bcb3ef91feb750b0a0bf35262/apps/web/src/events)
+
+## Prior gate at `68820b1`
+
 **Approved at `68820b1`.** The independent designer examined all six Events journeys at 390 × 844 and 1440 × 900 alongside Board, Home, XP and Notifications. At each width, the 17 acceptance journeys and 27 supplementary cases passed. The designer inspected 242 original screenshots, including event discovery, approval, waiting lists, crew tasks and budgets, check-in, publication and notification recovery. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/68820b18b9f80e6c3f694526ab2450bbb4962239)
 
 The 242 screenshot states and 48 additional keyboard and touch states passed whole-page axe scans at WCAG 2.2 A/AA, with zero violations or incomplete results. Each reduced-motion walkthrough reached 115 distinct keyboard stops. The phone check-in target measured 318 × 52 pixels. Tapping the attendee on the phone and pressing Space on desktop persisted the check-in. There was no horizontal overflow. The calendar download was parsed as iCalendar. The design reference images were unavailable, so the reviewer used their written descriptions.

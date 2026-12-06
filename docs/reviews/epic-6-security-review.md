@@ -1,5 +1,17 @@
 # Epic 6 · Security and privacy
 
+**NA-46 returned for a proposal read that can affect a newer sign-in.** The independent reviewer found one medium issue and two low issues in the six-story change from `ac6c18e` to `8048ab5`. No high findings. [Frozen comparison](https://github.com/themariodiego/nucleate.app/compare/ac6c18e4d18963b783476fe40d812fc18f481b25...8048ab5151732c5bcb3ef91feb750b0a0bf35262)
+
+| Severity | Story | Finding |
+| --- | --- | --- |
+| Medium · correction required | NA-46 | The proposal form, list and detail reject a different member’s data in the UI. Their verification requests omit the expected member, so a late read response can renew or clear a cookie after the user has switched accounts. Bind both reads to the member and check that identity before the chapter store returns private data. The replacement account must keep its session. [List and form](https://github.com/themariodiego/nucleate.app/blob/8048ab5151732c5bcb3ef91feb750b0a0bf35262/apps/web/src/events/proposal-index.tsx#L56) · [Detail](https://github.com/themariodiego/nucleate.app/blob/8048ab5151732c5bcb3ef91feb750b0a0bf35262/apps/web/src/events/proposal-page.tsx#L44) · [Worker route](https://github.com/themariodiego/nucleate.app/blob/8048ab5151732c5bcb3ef91feb750b0a0bf35262/apps/worker/src/api/proposals.ts#L9) |
+| Low | NA-46 / NA-47 | A live connection surviving sign-out can receive a payload-free proposal change signal. The timing of review activity is observable. The title, comments and outcome require a signed-in read. Revoking the connection or using a generic invalidation would reduce that signal. [Chapter notification](https://github.com/themariodiego/nucleate.app/blob/8048ab5151732c5bcb3ef91feb750b0a0bf35262/apps/worker/src/chapter/chapter-store.ts#L1413) |
+| Low | NA-48 | Retrying an unchanged registration schedules a chapter reminder scan and a notification to connected tabs. A transaction result that distinguishes an actual change could avoid redundant work while preserving independently due alarms. [Registration](https://github.com/themariodiego/nucleate.app/blob/8048ab5151732c5bcb3ef91feb750b0a0bf35262/apps/worker/src/chapter/chapter-store.ts#L886) |
+
+The static review found no cross-chapter data access, role bypass or exposure of the original member’s private hand-in through Q90. The task editor is detached while the recipient is being checked. Q91 and Q92 retain their existing working defaults for explicit sign-out and historical signup time zones. [Product decisions](../handoff/questions.md)
+
+## Prior gate at `68820b1`
+
 **Return NA-45 and NA-50 at `68820b1`.** Fresh Event requests on the integrated revision enforce chapter membership, including crew and owner permissions. The independent reviewer found two ways an already-open tab could expose its previous member’s content. One breaks Q90 and the other breaks the closed-chapter requirement R1. [Reviewed revision](https://github.com/themariodiego/nucleate.app/tree/68820b18b9f80e6c3f694526ab2450bbb4962239)
 
 | Severity and story | Observation and correction |
