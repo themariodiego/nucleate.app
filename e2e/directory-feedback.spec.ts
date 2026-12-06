@@ -211,40 +211,73 @@ for (const first of ['role', 'status', 'superseded role'] as const) {
   });
 }
 
-test('People keeps its chapter name in the verified directory through a failed tab read and retry @phone', async ({
-  page,
-}) => {
-  const chapter = await gammaWith(page);
-  const chapterName = 'Larch';
-  await chapter.send('PATCH', chapter.at + '/settings', { name: chapterName });
-  await page.goto('/' + chapter.slug + '/people');
-  const main = page.getByRole('main');
-  const roster = main.getByRole('list', { name: 'People in ' + chapterName });
-  const cards = main.locator('.rounded-card');
-  const rosterTop = () => cards.nth(1).evaluate((node) => node.getBoundingClientRect().top);
-  await expect(roster).toBeVisible();
-  const readyTop = await rosterTop();
-  await returnToMemberTab(page, {
-    url: chapter.at + '/people',
-    verificationStatus: 503,
-    covered: () => expect(roster).toHaveCount(0),
-    whileHeld: async () => {
-      await expect(main.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
-      await expect.soft(main).not.toContainText(chapterName);
-      expect(Math.abs((await rosterTop()) - readyTop)).toBeLessThanOrEqual(4);
-    },
-    afterRelease: async () => {
-      const retry = main.getByRole('button', { name: 'Try again' });
-      await expect(main.getByText('The people could not be loaded.')).toBeVisible();
-      await expect.soft(main).not.toContainText(chapterName);
-      await retry.press('Enter');
+for (const [kind, chapterName] of [
+  ['short', 'Larch'],
+  ['multiword', 'Greater Larch Valley and Southern Juniper Coast'],
+  ['unbroken', 'Wide'.repeat(15)],
+] as const) {
+  test(`People keeps a ${kind} description and its roster in place through verification and retry @phone`, async ({
+    page,
+  }, info) => {
+    if (info.project.name === 'verify') await page.setViewportSize({ width: 1440, height: 900 });
+    const chapter = await gammaWith(page);
+    await chapter.send('PATCH', chapter.at + '/settings', { name: chapterName });
+    const url = chapter.at + '/people';
+    await page.goto('/' + chapter.slug + '/people');
+    const main = page.getByRole('main');
+    const roster = main.getByRole('list', { name: 'People in ' + chapterName });
+    const description = main.getByText(`Everyone in ${chapterName}, and what they are good at.`, {
+      exact: true,
+    });
+    const neutral = main.getByText('Find chapter members and their skills.', { exact: true });
+    const cards = main.locator('.rounded-card');
+    const rosterTop = () => cards.nth(1).evaluate((node) => node.getBoundingClientRect().top);
+    await expect(roster).toBeVisible();
+    await expect(description).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const lines = await description.evaluate((node) => {
+      const words = document.createRange();
+      words.selectNodeContents(node);
+      return Array.from(
+        words.getClientRects(),
+        (rect) => rect.right - node.getBoundingClientRect().right,
+      );
+    });
+    if (kind !== 'short') expect(lines.length).toBeGreaterThan(1);
+    expect(Math.max(...lines)).toBeLessThanOrEqual(1);
+    const readyTop = await rosterTop();
+    const expectCovered = async () => {
+      await expect(roster).toHaveCount(0);
+      await expect(neutral).toBeVisible();
+      expect(await main.innerHTML()).not.toContain(chapterName);
+    };
+    const expectRestored = async () => {
       await expect(roster).toBeVisible();
-      await expect(
-        main.getByText(`Everyone in ${chapterName}, and what they are good at.`),
-      ).toBeVisible();
-    },
+      await expect(description).toBeVisible();
+      expect(Math.abs((await rosterTop()) - readyTop)).toBeLessThanOrEqual(1);
+    };
+    await returnToMemberTab(page, {
+      url,
+      covered: expectCovered,
+      whileHeld: async () => {
+        await expect(main.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
+        expect(Math.abs((await rosterTop()) - readyTop)).toBeLessThanOrEqual(1);
+      },
+      afterRelease: expectRestored,
+    });
+    await returnToMemberTab(page, {
+      url,
+      verificationStatus: 503,
+      covered: expectCovered,
+      afterRelease: async () => {
+        await expect(main.getByText('The people could not be loaded.')).toBeVisible();
+        await expectCovered();
+        await main.getByRole('button', { name: 'Try again' }).press('Enter');
+        await expectRestored();
+      },
+    });
   });
-});
+}
 
 for (const screen of ['people', 'detail'] as const) {
   test(`a lost ${screen} write response shows the fresh committed row and an unconfirmed result @phone`, async ({
