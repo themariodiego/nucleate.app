@@ -1,46 +1,67 @@
 import { focusAfter, focusStopMinutes, type FocusSession } from '@nucleate/shared/focus';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { requiresAccessCheck } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { focusWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
+import { KeyboardPlace } from '../ui/keyboard-place';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { Orb } from '../ui/orb';
 import { focusApi } from './focus-api';
 import { SessionWaiting } from './focus-waiting';
-import { clockOf, countsDown, secondsShown, untilNextSecond } from './session-time';
+import { clockOf, countsDown, secondsShown, sleptSince, untilNextSecond } from './session-time';
 import { useFocus } from './use-focus';
+import type { FocusRead } from './focus-api';
 
 const words = focusWords;
-type Changes = Pick<ReturnType<typeof useFocus>, 'pending' | 'notSent' | 'change'>;
+type Changes = Pick<ReturnType<typeof useFocus>, 'pending' | 'change'>;
+type Reading = Pick<FocusRead, 'readAt' | 'readWall'>;
 
 /**
  * Where the session stands now: what the server said when it was read, and what has passed on
  * this device since. While it runs, the screen is drawn again at each whole second of its count.
+ * A device that slept has counted too little: the reading is then asked for again, once.
  */
-function useSessionNow(session: FocusSession, readAt: number) {
+function useSessionNow(
+  session: FocusSession,
+  { readAt, readWall }: Reading,
+  readAgain: () => void,
+) {
   const [now, setNow] = useState(readAt);
+  const asked = useRef<number>(undefined);
   const { state, ms } = focusAfter(session, now - readAt);
   useEffect(() => {
     if (state !== 'running') return;
     const next = window.setTimeout(() => {
-      setNow(performance.now());
+      const steady = performance.now();
+      if (asked.current !== readAt && sleptSince(Date.now() - readWall, steady - readAt)) {
+        asked.current = readAt;
+        readAgain();
+      }
+      setNow(steady);
     }, untilNextSecond(ms));
     return () => {
       window.clearTimeout(next);
     };
-  }, [state, ms]);
+  }, [state, ms, readAt, readWall, readAgain]);
   return { state, ms };
 }
 
-/** What a member says when a change got no answer. */
+/**
+ * What a member is told when a change got no answer. It stands under the card and takes no room
+ * of its own, so that the card, which is in the middle of the window, does not move when it comes.
+ */
 const NotSent = ({ count }: { count: number }) =>
   count > 0 && (
-    <p key={count} role="alert" className="text-body-sm text-red-ink">
+    <p
+      key={count}
+      role="alert"
+      className="absolute inset-x-0 top-full pt-16 text-center text-body-sm text-red-ink"
+    >
       {words.notSent}
     </p>
   );
@@ -58,7 +79,7 @@ const offered: Record<string, string> = {
  * how long they really worked, which is the time kept for it. Nothing is assumed for them: until
  * they choose, Save time cannot be used, and says why.
  */
-function StoppedAsk({ session, pending, notSent, change }: { session: FocusSession } & Changes) {
+function StoppedAsk({ session, pending, change }: { session: FocusSession } & Changes) {
   const heading = useTitleTakesKeyboard();
   const [answer, setAnswer] = useState('');
   const first = useId();
@@ -88,7 +109,7 @@ function StoppedAsk({ session, pending, notSent, change }: { session: FocusSessi
           {words.stopped.first}
         </p>
       </div>
-      <div className="grid grid-cols-1 justify-items-start gap-16">
+      <div className="grid grid-cols-1 justify-items-start">
         <Button
           loading={pending === 'end'}
           aria-disabled={!chosen || undefined}
@@ -101,7 +122,6 @@ function StoppedAsk({ session, pending, notSent, change }: { session: FocusSessi
         >
           {words.stopped.save}
         </Button>
-        <NotSent count={notSent} />
       </div>
     </Card>
   );
@@ -112,17 +132,14 @@ function StoppedAsk({ session, pending, notSent, change }: { session: FocusSessi
  * working on, the time, and Pause and End, and nothing else. A session with a length counts down
  * to nought and then only ends; one with no limit counts up.
  */
-function SessionCard({
+function RunningCard({
   session,
-  readAt,
+  state,
+  ms,
   pending,
-  notSent,
   change,
-}: { session: FocusSession; readAt: number } & Changes) {
+}: { session: FocusSession; state: 'running' | 'paused' | 'complete'; ms: number } & Changes) {
   const heading = useTitleTakesKeyboard();
-  const { state, ms } = useSessionNow(session, readAt);
-  if (state === 'stopped')
-    return <StoppedAsk session={session} pending={pending} notSent={notSent} change={change} />;
   const move = state === 'paused' ? 'resume' : 'pause';
   return (
     <Card className="grid grid-cols-1 justify-items-center gap-24 text-center">
@@ -169,8 +186,35 @@ function SessionCard({
           </Button>
         </div>
       </div>
-      <NotSent count={notSent} />
     </Card>
+  );
+}
+
+/**
+ * The card of a session as it stands now: the session itself, or, once it has stopped, the
+ * question. Its controls give way as the session moves on (Pause leaves when the time is up, the
+ * whole card when the session stops), so it is one keyboard place: whatever had the keyboard,
+ * what now stands here takes it (docs/DESIGN.md, section 4).
+ */
+function SessionCard({
+  session,
+  reading,
+  readAgain,
+  notSent,
+  ...changes
+}: { session: FocusSession; reading: Reading; readAgain: () => void; notSent: number } & Changes) {
+  const { state, ms } = useSessionNow(session, reading, readAgain);
+  return (
+    <KeyboardPlace>
+      <div className="relative grid grid-cols-1">
+        {state === 'stopped' ? (
+          <StoppedAsk session={session} {...changes} />
+        ) : (
+          <RunningCard session={session} state={state} ms={ms} {...changes} />
+        )}
+        <NotSent count={notSent} />
+      </div>
+    </KeyboardPlace>
   );
 }
 
@@ -181,7 +225,7 @@ function SessionCard({
 export function SessionScreen() {
   const { chapter } = useMe();
   const navigate = useNavigate();
-  const { view, retry, ...changes } = useFocus();
+  const { view, retry, pending, notSent, change } = useFocus();
   const over = view.kind === 'ready' && view.focus.session === null;
   useEffect(() => {
     if (!over) return;
@@ -198,8 +242,11 @@ export function SessionScreen() {
       <SessionCard
         key={view.focus.session.id}
         session={view.focus.session}
-        readAt={view.readAt}
-        {...changes}
+        reading={view}
+        readAgain={retry}
+        pending={pending}
+        notSent={notSent}
+        change={change}
       />
     );
   return (

@@ -5,11 +5,13 @@ import type { MemberAnswer } from '../tab-member';
 /**
  * A member's focus as this tab read it, with the moment it arrived on this device's own steady
  * clock (`performance.now`): the session's time is the server's count then, and what has passed
- * here since.
+ * here since. The wall clock's moment is kept beside it, to see by whether the device has slept
+ * since (`sleptSince`).
  */
 export interface FocusRead {
   focus: Focus;
   readAt: number;
+  readWall: number;
 }
 
 const at = (chapter: string) => `/api/c/${chapter}/sessions`;
@@ -17,7 +19,8 @@ const as = (member: string) => ({ 'X-Expected-Member': member });
 
 async function read(answer: Response): Promise<MemberAnswer<FocusRead>> {
   const focus = focusSchema.parse(await answer.json());
-  return { memberId: focus.memberId, data: { focus, readAt: performance.now() } };
+  const data = { focus, readAt: performance.now(), readWall: Date.now() };
+  return { memberId: focus.memberId, data };
 }
 
 /** The routes of a member's own focus sessions (story 7.1), each bound to the member the tab was opened as. */

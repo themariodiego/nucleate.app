@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { clockOf, countsDown, secondsShown, untilNextSecond } from './session-time';
+import { clockOf, countsDown, secondsShown, sleptSince, untilNextSecond } from './session-time';
 
 const minute = 60_000;
 
@@ -47,4 +47,14 @@ it('says how long the seconds shown stay as they are: to the next whole second o
   expect(untilNextSecond(1999)).toBe(1);
   expect(untilNextSecond(2000)).toBe(1000);
   expect(untilNextSecond(-40)).toBe(1000);
+});
+
+it.each([
+  ['both clocks ran the same', 60_000, 60_000, false],
+  ['the wall clock was corrected by a little', 64_000, 60_000, false],
+  ['five seconds ahead is not yet a sleep', 65_000, 60_000, false],
+  ['the device slept for an hour', 3_660_000, 60_000, true],
+  ['the wall clock was set back', 0, 60_000, false],
+] as const)('sees a sleep by the wall clock running ahead: %s', (_, wall, steady, slept) => {
+  expect(sleptSince(wall, steady)).toBe(slept);
 });

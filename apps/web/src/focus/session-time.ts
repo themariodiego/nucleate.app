@@ -20,6 +20,15 @@ export function secondsShown(session: Pick<FocusSession, 'minutes'>, ms: number)
  */
 export const untilNextSecond = (ms: number) => 1000 - (Math.max(ms, 0) % 1000);
 
+/**
+ * Whether this device slept since a reading. Its steady clock may stand still while it sleeps,
+ * and nothing tells a page that it woke (MDN, `Performance.now()`, "Ticking during sleep"); its
+ * wall clock does not stand still. So when the wall clock has run ahead of the steady one by more
+ * than a clock is ever corrected by in passing, the count on the page is behind, and the server
+ * is asked again. A wall clock that somebody set forward asks once too, which costs one reading.
+ */
+export const sleptSince = (wallMs: number, steadyMs: number) => wallMs - steadyMs > 5000;
+
 const two = (n: number) => String(n).padStart(2, '0');
 
 /** Seconds as a clock reads them: `24:59`, `0:07`, and from an hour on `1:30:00`. */
