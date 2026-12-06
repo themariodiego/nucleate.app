@@ -4,6 +4,7 @@ import { text } from '../text';
 import { Button } from '../ui/button';
 import { oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
+import { movedOutside } from '../ui/directory-focus';
 import { Sheet } from '../ui/sheet';
 
 const words = text.people;
@@ -65,7 +66,7 @@ export function ChangeSheet({
   isMe: boolean;
   chapter: string;
   open: boolean;
-  onClose: () => void;
+  onClose: (restoreFocus?: boolean) => void;
   onConfirm: (change: MemberChange) => void;
 }) {
   const [asked, setAsked] = useState<MemberChange>();
@@ -88,7 +89,14 @@ export function ChangeSheet({
     onClose();
   };
   return (
-    <Sheet label={person.name} open={open} onClose={close}>
+    <Sheet
+      label={person.name}
+      open={open}
+      onClose={(result) => {
+        setAsked(undefined);
+        onClose(result !== movedOutside);
+      }}
+    >
       <KeyboardPlace>
         {asked && question ? (
           <div className="grid grid-cols-1 gap-24">

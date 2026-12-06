@@ -86,7 +86,12 @@ for (const screen of ['people', 'teams', 'detail'] as const) {
             } else if (viewer === 'replacement') {
               await expect(page.getByRole('link', { name: 'Reload page' })).toBeVisible();
             } else {
-              await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+              const directory = people
+                ? page.getByRole('searchbox')
+                : screen === 'detail'
+                  ? page.getByRole('heading', { name: 'Members', exact: true })
+                  : page.getByRole('main').getByRole('link', { name: 'Events', exact: true });
+              await expect(directory).toBeVisible();
               await expect(target).toHaveCount(0);
             }
             await expect(message).toHaveCount(0);
@@ -154,6 +159,96 @@ test('a late duplicate name belongs to the submitted name and preserves the next
     await expect(
       page.getByText('There is a team of this name already. Choose another.'),
     ).toHaveCount(0);
+  } finally {
+    await write.remove();
+  }
+});
+
+for (const screen of ['people', 'detail'] as const) {
+  test(`a lost ${screen} write response shows the fresh committed row and an unconfirmed result @phone`, async ({
+    page,
+  }) => {
+    const chapter = await gammaWith(page, { carl: 'member' });
+    const people = screen === 'people';
+    const url = chapter.at + (people ? '/people' : '/teams');
+    const roster = teamsSchema.parse(
+      await (await chapter.send('GET', chapter.at + '/teams')).json(),
+    );
+    const [team] = roster.teams;
+    if (!team) throw new Error('Missing demo team');
+    await page.goto('/' + chapter.slug + (people ? '/people' : '/teams/' + team.id));
+    const target = people
+      ? page.getByRole('button', { name: 'Change Carl Example' })
+      : page.getByLabel('Member to add');
+    const write = await holdMemberResponse(
+      page,
+      people ? url + '/*' : url + '/' + team.id + '/members',
+      people ? 'PATCH' : 'POST',
+      { loseResponse: true },
+    );
+    try {
+      if (people) {
+        await target.click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('button', { name: 'Pause membership' }).click();
+        await dialog.getByRole('button', { name: 'Pause', exact: true }).press('Enter');
+      } else {
+        await target.selectOption({ label: 'Carl Example' });
+        await page.getByRole('button', { name: 'Add to team' }).click();
+      }
+      expect(await write.held).toBe(200);
+      await returnToMemberTab(page, {
+        url,
+        covered: () => expect(target).toHaveCount(0),
+        whileHeld: async () => {
+          write.release();
+          await write.delivered;
+        },
+        afterRelease: async () => {
+          await expect(page.getByText('No answer. Check the list.', { exact: true })).toBeVisible();
+          const row = page.getByRole('listitem').filter({ hasText: 'Carl Example' });
+          if (people) await expect(row).toContainText('Paused');
+          else
+            await expect(
+              row.getByRole('button', { name: 'Remove Carl Example from the team' }),
+            ).toBeVisible();
+        },
+      });
+    } finally {
+      await write.remove();
+    }
+  });
+}
+
+test('a retired team write cannot announce its result on a different team @phone', async ({
+  page,
+}) => {
+  const chapter = await gammaWith(page, { carl: 'member' });
+  const url = chapter.at + '/teams';
+  const roster = teamsSchema.parse(
+    await (
+      await chapter.send('POST', url, { name: 'Outreach', purpose: 'Plan workshops.' })
+    ).json(),
+  );
+  const first = roster.teams.find((row) => row.name === 'Events');
+  const next = roster.teams.find((row) => row.name === 'Outreach');
+  if (!first || !next) throw new Error('Missing demo teams');
+  await page.goto('/' + chapter.slug + '/teams');
+  await page.getByRole('main').getByRole('link', { name: 'Events' }).click();
+  const write = await holdMemberResponse(page, url + '/' + first.id + '/members', 'POST', {
+    refuseBeforeCommit: 500,
+  });
+  try {
+    await page.getByLabel('Member to add').selectOption({ label: 'Carl Example' });
+    await page.getByRole('button', { name: 'Add to team' }).click();
+    await write.held;
+    await page.goBack();
+    await page.getByRole('main').getByRole('link', { name: 'Outreach' }).click();
+    await expect(page.getByRole('heading', { name: 'Outreach' })).toBeVisible();
+    write.release();
+    await write.delivered;
+    await expect(page.getByText('That did not work. Try again.')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add to team' })).toBeVisible();
   } finally {
     await write.remove();
   }

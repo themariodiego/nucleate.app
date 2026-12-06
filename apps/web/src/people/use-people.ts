@@ -1,9 +1,9 @@
-import type { MemberChange, Person, Team } from '@nucleate/shared';
+import { can, leavesNoLead, type MemberChange, type Person, type Team } from '@nucleate/shared';
 import { useCallback, useRef, useState } from 'react';
-import { api, refusalOf, requiresAccessCheck, wasAnswered } from '../api';
+import { api, memberChanged, refusalOf, requiresAccessCheck, wasAnswered } from '../api';
 import { useMemberRows } from '../use-member-rows';
 import { text } from '../text';
-import { useToast } from '../ui/toast';
+import { useVisitToast } from '../ui/toast';
 
 const words = text.people;
 
@@ -51,7 +51,7 @@ export function usePeople(chapter: string, member: string, beforeCover: () => vo
   const [underWay, setUnderWay] = useState<
     { id: number; current: () => boolean; shown: (now: Person[]) => Person[] }[]
   >([]);
-  const showToast = useToast();
+  const showToast = useVisitToast(loaded.state === 'ready' ? guard.currentVisit() : undefined);
   // Who was resumed since the list was last kept: the teams hid them while paused, and say where
   // they stand again only in the next list.
   const [resumed, setResumed] = useState<string[]>([]);
@@ -105,11 +105,24 @@ export function usePeople(chapter: string, member: string, beforeCover: () => vo
     const shown = shownAs(person.id, asked);
     setUnderWay((now) => [...now, { id, shown, current: ticket.current }]);
     const number = send();
+    const returned = (message: string, mayHaveChanged: boolean) =>
+      ticket.resume((_sameVisit, { people: rows }) => {
+        const viewer = rows.find((one) => one.id === member);
+        if (!viewer || !can(viewer, 'manage-members') || changes.current !== id) return;
+        const target = rows.find((one) => one.id === person.id);
+        // A confirmed or unacknowledged removal can itself account for an absent row.
+        if (!target && !(mayHaveChanged && 'status' in asked && asked.status === 'removed')) return;
+        if (target && !mayHaveChanged) {
+          if (target.id === member && leavesNoLead(rows, target, asked)) return;
+          if ('role' in asked ? target.role === asked.role : target.status === asked.status) return;
+        }
+        showToast({ message }, guard.currentVisit());
+      }, true);
     const made = await api.changeMember(chapter, person.id, asked, member).then(
       async (answer) => {
         if (!ticket.current()) {
           // A returning read can precede the commit. Only its successor may restore these rows.
-          await ticket.resume(() => undefined, true);
+          await returned('refused' in answer ? words.lastLead : done, !('refused' in answer));
           return;
         }
         if ('refused' in answer) {
@@ -119,7 +132,7 @@ export function usePeople(chapter: string, member: string, beforeCover: () => vo
         if (person.id === member && 'role' in asked) {
           // A self-demotion also changes which other rows the actor may see.
           if (!(await guard.verifyNow())) return;
-          showToast({ message: done });
+          showToast({ message: done }, guard.currentVisit());
           return true;
         }
         // The member as the server answered: the change no longer needs to be shown over it.
@@ -146,7 +159,8 @@ export function usePeople(chapter: string, member: string, beforeCover: () => vo
       async (error: unknown) => {
         ticket.report(error);
         if (!ticket.current()) {
-          await ticket.resume(() => undefined, true);
+          if (!memberChanged(error)) await returned(whyNot(error), !wasAnswered(error));
+          else await ticket.resume(() => undefined, true);
           return;
         }
         showToast({ message: whyNot(error) });

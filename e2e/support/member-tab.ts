@@ -1,7 +1,12 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
 type HoldOptions =
-  | { beforeCommit?: boolean; status?: number; beforeFirstFetch?: () => Promise<void> }
+  | {
+      beforeCommit?: boolean;
+      loseResponse?: boolean;
+      status?: number;
+      beforeFirstFetch?: () => Promise<void>;
+    }
   | { refuseBeforeCommit: number };
 
 /** A status overrides the reply to a real commit. A pre-commit refusal never sends the write. */
@@ -42,9 +47,11 @@ export async function holdMemberResponse(
       arrived(response?.status());
       await gate;
       const committed = response ?? (await route.fetch());
-      await route.fulfill(
-        options.status === undefined ? { response: committed } : { status: options.status },
-      );
+      if (options.loseResponse) await route.abort();
+      else
+        await route.fulfill(
+          options.status === undefined ? { response: committed } : { status: options.status },
+        );
     }
     done();
   };

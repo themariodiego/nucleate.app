@@ -101,11 +101,23 @@ function TeamDirectory({
   const rowLeaves = (pressed: HTMLElement, heading: RefObject<HTMLHeadingElement | null>) => {
     if (!keyboardToNeighbourOf(pressed)) heading.current?.focus();
   };
+  const onThisTeam =
+    (allowed: (row: Team, roster: Teams, mayHaveChanged: boolean) => boolean) =>
+    (roster: Teams, mayHaveChanged: boolean) => {
+      const row = roster.teams.find((one) => one.id === team.id);
+      return Boolean(row && allowed(row, roster, mayHaveChanged));
+    };
   const ask = () => {
     change(
       edit((now) => ({ ...now, request: 'asked' })),
       () => api.askToJoin(slug, team.id, member.id),
       words.askedToJoin,
+      onThisTeam(
+        (row, roster, mayHaveChanged) =>
+          !roster.mayManage &&
+          !row.members.includes(member.id) &&
+          (mayHaveChanged || row.request !== 'asked'),
+      ),
     );
   };
   const leave = () => {
@@ -113,6 +125,9 @@ function TeamDirectory({
       edit(without(member.id)),
       () => api.removeFromTeam(slug, team.id, member.id, member.id),
       words.left,
+      onThisTeam(
+        (row, _roster, mayHaveChanged) => mayHaveChanged || row.members.includes(member.id),
+      ),
     );
   };
   const answer = (one: string, accept: boolean) => (pressed: HTMLElement) => {
@@ -124,7 +139,15 @@ function TeamDirectory({
     });
     const made = accept ? (now: Team) => withIt(one)(answered(now)) : answered;
     const done = accept ? words.accepted : words.declinedIt;
-    change(edit(made), () => api.answerRequest(slug, team.id, one, accept, member.id), done);
+    change(
+      edit(made),
+      () => api.answerRequest(slug, team.id, one, accept, member.id),
+      done,
+      onThisTeam(
+        (row, _roster, mayHaveChanged) =>
+          row.asking !== undefined && (mayHaveChanged || row.asking.includes(one)),
+      ),
+    );
   };
 
   return (
@@ -180,6 +203,12 @@ function TeamDirectory({
                     edit(withIt(one)),
                     () => api.addToTeam(slug, team.id, one, member.id),
                     words.added,
+                    onThisTeam(
+                      (row, roster, mayHaveChanged) =>
+                        roster.mayManage &&
+                        roster.people.some((person) => person.id === one) &&
+                        (mayHaveChanged || !row.members.includes(one)),
+                    ),
                   );
                 }}
               />
@@ -199,7 +228,12 @@ function TeamDirectory({
             onChoose={(one) => {
               const named = edit((now) => ({ ...now, coordinator: one }));
               const asked = () => api.nameTeamCoordinator(slug, team.id, one, member.id);
-              change(named, asked, words.coordinatorNamed);
+              change(
+                named,
+                asked,
+                words.coordinatorNamed,
+                onThisTeam((row, roster) => roster.mayManage && row.members.includes(one)),
+              );
             }}
           />
         )}
@@ -221,7 +255,15 @@ function TeamDirectory({
                     {...oncePerGesture((pressed) => {
                       rowLeaves(pressed, membersHeading);
                       const asked = () => api.removeFromTeam(slug, team.id, one.id, member.id);
-                      change(edit(without(one.id)), asked, words.removed);
+                      change(
+                        edit(without(one.id)),
+                        asked,
+                        words.removed,
+                        onThisTeam(
+                          (row, roster, mayHaveChanged) =>
+                            roster.mayManage && (mayHaveChanged || row.members.includes(one.id)),
+                        ),
+                      );
                     })}
                   >
                     {words.remove}

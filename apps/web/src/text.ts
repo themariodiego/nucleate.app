@@ -809,6 +809,7 @@ export const text = {
     create: 'Create team',
     noName: 'Enter the team’s name.',
     noPurpose: 'Say what the team is for.',
+    previousNameTaken: 'The previous name was taken.',
     taken: 'There is a team of this name already. Choose another.',
     none: 'Teams will be listed here, each with what it is for and who is in it.',
     notLoaded: 'The teams could not be loaded.',

@@ -253,6 +253,12 @@ export function ToastScope({
   current: (() => boolean) | undefined;
   children: ReactNode;
 }) {
+  const scoped = useVisitToast(current);
+  return <ToastContext value={scoped}>{children}</ToastContext>;
+}
+
+/** A resumed member-bound write can deliver to its newly verified visit explicitly. */
+export function useVisitToast(current: (() => boolean) | undefined) {
   const show = useToast();
   const active = useRef<(() => boolean) | undefined>(undefined);
   const last = useRef<(() => void) | undefined>(undefined);
@@ -264,16 +270,15 @@ export function ToastScope({
       last.current = undefined;
     };
   }, [current]);
-  const scoped = useCallback(
-    (content: ToastContent) => {
-      if (!current?.() || active.current !== current) return () => undefined;
+  return useCallback(
+    (content: ToastContent, visit = current) => {
+      if (!visit?.() || active.current !== visit) return () => undefined;
       const dismiss = show(content);
       last.current = dismiss;
       return dismiss;
     },
     [show, current],
   );
-  return <ToastContext value={scoped}>{children}</ToastContext>;
 }
 
 /**

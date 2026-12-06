@@ -3,7 +3,6 @@ import {
   teamLimits,
   type NewTeam as NewTeamAsked,
   type Team,
-  type TeamRefused,
   type Teams,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
@@ -20,8 +19,8 @@ import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { Field } from '../ui/field';
 import { titleLink } from '../ui/title-link';
-import { useToast } from '../ui/toast';
-import { useTeams } from './use-teams';
+import { keyboardIsOnPage } from '../ui/keyboard';
+import { useTeams, type TeamWriteResult } from './use-teams';
 
 const words = text.teams;
 
@@ -35,9 +34,11 @@ const words = text.teams;
 function NewTeam({
   create: ask,
   onUnsure,
+  tell,
 }: {
   /** Asks the server to start the team; its answer is kept by whoever hands this. */
-  create: (team: NewTeamAsked) => Promise<Teams | TeamRefused | undefined>;
+  create: (team: NewTeamAsked, receive: (result: TeamWriteResult) => void) => Promise<void>;
+  tell: (message: string) => void;
   onUnsure: () => void;
 }) {
   const [typed, setTyped] = useState({ name: '', purpose: '' });
@@ -46,7 +47,7 @@ function NewTeam({
   );
   const [sending, setSending] = useState(false);
   const fields = { name: useRef<HTMLInputElement>(null), purpose: useRef<HTMLInputElement>(null) };
-  const showToast = useToast();
+  const edit = useRef({ name: 0, purpose: 0 });
   const create = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (sending) return;
@@ -61,34 +62,32 @@ function NewTeam({
       return;
     }
     setSending(true);
-    ask(newTeamSchema.parse(typed))
-      .then(
-        (answer) => {
-          if (!answer || !fields.name.current?.isConnected) return;
-          if ('refused' in answer) {
-            setWrong({ name: words.taken });
-            fields.name.current.focus();
-            onUnsure();
-            return;
-          }
-          if (
-            fields.name.current.value === typed.name &&
-            fields.purpose.current?.value === typed.purpose
-          ) {
-            setTyped({ name: '', purpose: '' });
-            fields.name.current.focus();
-          }
-          showToast({ message: words.created });
-        },
-        (error: unknown) => {
-          // No answer at all: the server may have made it.
-          showToast({ message: wasAnswered(error) ? words.notCreated : words.noAnswer });
-          onUnsure();
-        },
-      )
-      .finally(() => {
-        setSending(false);
-      });
+    const submitted = { ...edit.current };
+    const origin = document.activeElement;
+    const focusName = () => {
+      if (document.activeElement === origin || keyboardIsOnPage()) fields.name.current?.focus();
+    };
+    void ask(newTeamSchema.parse(typed), (result) => {
+      if (!fields.name.current?.isConnected) return;
+      if ('error' in result) {
+        tell(wasAnswered(result.error) ? words.notCreated : words.noAnswer);
+        onUnsure();
+      } else if ('refused' in result.answer) {
+        if (edit.current.name === submitted.name) {
+          setWrong({ name: words.taken });
+          focusName();
+        } else tell(words.previousNameTaken);
+        onUnsure();
+      } else {
+        if (edit.current.name === submitted.name && edit.current.purpose === submitted.purpose) {
+          setTyped({ name: '', purpose: '' });
+          focusName();
+        }
+        tell(words.created);
+      }
+    }).finally(() => {
+      setSending(false);
+    });
   };
   const typing = (field: 'name' | 'purpose') => ({
     ref: fields[field],
@@ -96,6 +95,8 @@ function NewTeam({
     error: wrong[field],
     steady: true,
     onChange: (event: { target: { value: string } }) => {
+      edit.current[field]++;
+      setWrong((before) => ({ ...before, [field]: undefined }));
       setTyped((before) => ({ ...before, [field]: event.target.value }));
     },
   });
@@ -151,7 +152,7 @@ function TeamRow({ team, people }: { team: Team; people: Teams['people'] }) {
  */
 export function TeamsScreen() {
   const { chapter, member } = useMe();
-  const { loaded, teams, write, reload } = useTeams(chapter.slug, member.id);
+  const { loaded, teams, write, reload, tell } = useTeams(chapter.slug, member.id);
   const title = useTitleTakesKeyboard();
   return (
     <VerifiedPanel
@@ -163,7 +164,8 @@ export function TeamsScreen() {
         loaded.state === 'loading' ? (
           <TeamsWaiting />
         ) : (
-          <Card>
+          <Card className="grid gap-16">
+            <h1 className="text-title sm:text-title-lg">{words.title}</h1>
             <NotLoaded says={words.notLoaded} retry={loaded.retry} />
           </Card>
         )
@@ -185,7 +187,14 @@ export function TeamsScreen() {
             </div>
             {current.mayManage && (
               <NewTeam
-                create={(team) => write(() => api.startTeam(chapter.slug, team, member.id))}
+                tell={tell}
+                create={(team, receive) =>
+                  write(
+                    () => api.startTeam(chapter.slug, team, member.id),
+                    (roster) => roster.mayManage,
+                    receive,
+                  )
+                }
                 onUnsure={reload}
               />
             )}

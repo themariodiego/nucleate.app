@@ -10,7 +10,7 @@ import { Link } from '@tanstack/react-router';
 import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { photoAt } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
-import { Bar } from '../ui/skeleton';
+import { Bar, waitingBlock, waitingLine } from '../ui/skeleton';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -176,19 +176,30 @@ export function PeopleScreen() {
         data={loaded.state === 'ready' ? directory : undefined}
         resolveFocus={directoryFocus}
         fallback={
-          <Card className="grid gap-24" aria-busy={loaded.state === 'loading' || undefined}>
-            <h1 className="text-title sm:text-title-lg">{words.title}</h1>
-            {loaded.state === 'loading' ? (
-              <>
+          <>
+            <Card className="grid gap-24" aria-busy={loaded.state === 'loading' || undefined}>
+              <div className="grid gap-8">
+                <h1 className="text-title sm:text-title-lg">{words.title}</h1>
+                <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+              </div>
+              {loaded.state === 'loading' ? (
+                <div aria-hidden className="grid gap-8">
+                  {waitingLine(words.search, 'text-body-sm')}
+                  {waitingBlock('h-control rounded-field')}
+                </div>
+              ) : (
+                <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+              )}
+            </Card>
+            {loaded.state === 'loading' && (
+              <Card aria-busy>
                 <p role="status" className="sr-only">
                   {text.load.waiting}
                 </p>
                 {waiting}
-              </>
-            ) : (
-              <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+              </Card>
             )}
-          </Card>
+          </>
         }
       >
         {(current) => <PeopleDirectory directory={current} searchField={searchField} />}
@@ -350,7 +361,8 @@ function PeopleDirectory({
           isMe={selected.id === member.id}
           chapter={chapter.name}
           open={open}
-          onClose={() => {
+          onClose={(restoreFocus = true) => {
+            if (!restoreFocus) setAbout(undefined);
             setOpen(false);
           }}
           onConfirm={(asked) => {

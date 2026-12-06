@@ -18,20 +18,20 @@ export function Sheet({
 }: {
   label: string;
   open: boolean;
-  onClose: () => void;
+  onClose: (result?: string) => void;
   children: ReactNode;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = sheet.current;
-    if (open && !dialog?.open) {
-      dialog?.showModal();
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      dialog.returnValue = '';
+      dialog.showModal();
       // The keyboard starts on its first way somewhere that is drawn, past the title and its Close.
-      [...(dialog?.querySelectorAll('a') ?? [])]
-        .find((link) => link.getClientRects().length > 0)
-        ?.focus();
+      [...dialog.querySelectorAll('a')].find((link) => link.getClientRects().length > 0)?.focus();
     }
-    if (!open && dialog?.open) dialog.close();
+    if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
     <dialog
@@ -39,7 +39,7 @@ export function Sheet({
       aria-label={label}
       // The browser closed it, on Escape: the caller is told, unless it closed it itself.
       onClose={(event) => {
-        if (open && !event.currentTarget.open) onClose();
+        if (open && !event.currentTarget.open) onClose(event.currentTarget.returnValue);
       }}
       // A press on the dimmed page lands on the dialog itself, outside its card.
       onClick={(event) => {
