@@ -52,10 +52,12 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'event_tasks',
       'event_wraps',
       'event_attendance',
+      'focus_sessions',
     ]),
   );
   // Migration 0038 identifies each unfinished membership by its own redemption.
-  expect(first.applied).toHaveLength(39);
+  // Epic 7 adds focus sessions (0039).
+  expect(first.applied).toHaveLength(40);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -143,7 +145,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 36 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 37 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 

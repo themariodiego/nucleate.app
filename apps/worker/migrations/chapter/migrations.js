@@ -38,6 +38,7 @@ import m0035 from './0035_release_inactive_event_roles.sql';
 import m0036 from './0036_event_attendance_and_wrap.sql';
 import m0037 from './0037_preserve_recorded_attendance.sql';
 import m0038 from './0038_membership_redemption.sql';
+import m0039 from './0039_focus_sessions.sql';
 
   export default {
     journal,
@@ -80,7 +81,8 @@ m0034,
 m0035,
 m0036,
 m0037,
-m0038
+m0038,
+m0039
     }
   }
   

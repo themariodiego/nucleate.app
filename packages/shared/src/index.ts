@@ -352,6 +352,7 @@ export {
   type StepKind,
 } from './onboarding';
 export * from './proposals';
+export * from './focus';
 export type * from './event-planning';
 export {
   eventsSchema,
