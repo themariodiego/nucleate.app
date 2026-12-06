@@ -17,10 +17,15 @@ const day = 24 * 60 * 60_000;
  * from the chapter's store, and from the directory how long each invitation still works, in days
  * begun. An invitation the directory holds no link for opens nothing, and counts as expired.
  */
-async function pendingIn(c: Context<InChapter>): Promise<PendingInvitations | undefined> {
+async function pendingIn(
+  c: Context<InChapter>,
+): Promise<PendingInvitations | 'member-changed' | undefined> {
   const { id: chapterId } = c.var.chapter;
-  const waiting = await chapterStore(c.env, c.var.chapter).invitationsFor(c.var.userId);
-  if (!waiting) return undefined;
+  const waiting = await chapterStore(c.env, c.var.chapter).invitationsFor(
+    c.var.userId,
+    c.req.header('X-Expected-Member'),
+  );
+  if (!waiting || waiting === 'member-changed') return waiting;
   const links = await openDirectory(c.env)
     .select({ id: sent.invitationId, expiresAt: sent.expiresAt })
     .from(sent)
@@ -77,6 +82,7 @@ export const invitations = new Hono<InChapter>()
   .use(whereEmailIsKept)
   .get('/', async (c) => {
     const pending = await pendingIn(c);
+    if (pending === 'member-changed') return c.body(null, 412);
     return pending ? c.json(pending) : c.body(null, 403);
   })
   // All of a list or nobody. The chapter's store is written first and says who is refused; then
@@ -105,7 +111,13 @@ export const invitations = new Hono<InChapter>()
         .filter((email) => !outboxTakes(c.env, email))
         .map((email) => ({ email, reason: 'address' as const })),
     ];
-    const answer = await store.invite(c.var.userId, withIds, now, barred);
+    const answer = await store.invite(
+      c.var.userId,
+      withIds,
+      now,
+      barred,
+      c.req.header('X-Expected-Member'),
+    );
     if (!answer) return c.body(null, 403);
     if ('refused' in answer) return c.json<InviteRefused>(answer, 409);
     const origin = new URL(c.req.url).origin;
@@ -122,13 +134,20 @@ export const invitations = new Hono<InChapter>()
       );
       throw error;
     }
-    return c.json((await pendingIn(c)) ?? { invitations: [] }, 201);
+    const pending = await pendingIn(c);
+    return pending === 'member-changed'
+      ? c.body(null, 412)
+      : c.json(pending ?? { invitations: [] }, 201);
   })
   // A new link in the old one's place, for fourteen days from now: only a hash of a link is kept,
   // so the same one cannot be sent twice, and the one before opens nothing from here on.
   .post('/:id/resend', mayHaveEmailWritten, async (c) => {
     const { id: chapterId } = c.var.chapter;
-    const waiting = await chapterStore(c.env, c.var.chapter).invitationsFor(c.var.userId);
+    const waiting = await chapterStore(c.env, c.var.chapter).invitationsFor(
+      c.var.userId,
+      c.req.header('X-Expected-Member'),
+    );
+    if (waiting === 'member-changed') return c.body(null, 412);
     if (!waiting) return c.body(null, 403);
     const invited = waiting.find(({ id }) => id === c.req.param('id'));
     if (!invited || !outboxTakes(c.env, invited.email)) return c.notFound();
@@ -144,7 +163,11 @@ export const invitations = new Hono<InChapter>()
   .delete('/:id', async (c) => {
     const [{ id: chapterId }, id] = [c.var.chapter, c.req.param('id')];
     const store = chapterStore(c.env, c.var.chapter);
-    const cancelled = await store.cancelInvitations(c.var.userId, [id]);
+    const cancelled = await store.cancelInvitations(
+      c.var.userId,
+      [id],
+      c.req.header('X-Expected-Member'),
+    );
     if (!cancelled) return c.body(null, 403);
     if (cancelled.length === 0) return c.notFound();
     await openDirectory(c.env).delete(sent).where(ofThisChapter(chapterId, cancelled));

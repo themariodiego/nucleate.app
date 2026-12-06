@@ -1,6 +1,9 @@
+import { useTabMember } from '../use-tab-member';
+import { RecordResourceReady } from '../ui/member-focus';
+import { VerifiedPanel, useVerifiedTickets } from '../ui/verified-panel';
 import { can, dayOf, searchKey, timeZoneOrDevice, type Playbook } from '@nucleate/shared';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -16,6 +19,7 @@ import { GuideEditor } from './guide-editor';
 import { GuideHistory } from './guide-history';
 import { PlaybookLoading } from './playbook-loading';
 import { guideScope, savedCreations } from './guide-drafts';
+import { reportMemberRefusal } from '../notifications/recipient-check';
 import { GuideSuggestions } from './guide-suggestions';
 import { titleLink } from '../ui/title-link';
 
@@ -170,10 +174,19 @@ function ReviewFlag({ due }: { due: string | null }) {
   );
 }
 
-function Reader({ guide }: { guide: Playbook }) {
+function Reader({ guide, visit }: { guide: Playbook; visit: () => () => boolean }) {
   const { member, chapter } = useMe();
   const navigate = useNavigate();
-  const read = useAnswer(() => api.readPlaybook(chapter.slug, guide.id));
+  const read = useAnswer(async () => {
+    const current = visit();
+    try {
+      await api.readPlaybook(chapter.slug, guide.id, member.id);
+    } catch (error) {
+      if (!current()) return;
+      reportMemberRefusal(chapter.slug, member.id, error, current);
+      throw error;
+    }
+  });
   const titleFocus = useTitleTakesKeyboard();
   const params = { chapter: chapter.slug, id: guide.id };
   // A bookmarked heading can arrive before the library request has finished.
@@ -257,6 +270,11 @@ export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit
   return <PublishedScreen key={scope} id={id} mode={mode} />;
 }
 
+const readGuides = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.playbooks(chapter, memberId),
+});
+
 function PublishedScreen({
   id,
   mode,
@@ -264,24 +282,19 @@ function PublishedScreen({
   id: string | undefined;
   mode: 'edit' | 'history' | undefined;
 }) {
-  const { chapter } = useMe();
-  const answer = useAnswer(() => api.playbooks(chapter.slug));
-  const heading = useTitleTakesKeyboard(answer.state === 'refused');
-  if (answer.state === 'loading') return <PlaybookLoading mode={mode} />;
-  if (answer.state === 'ready') {
-    if (!id) return <Library guides={answer.data} />;
-    const guide = answer.data.find((entry) => entry.id === id);
-    if (guide && mode === 'edit') return <GuideEditor guide={guide} />;
-    if (guide && mode === 'history') return <GuideHistory guide={guide} />;
-    if (guide) return <Reader guide={guide} />;
-  }
-  return (
+  const { chapter, member } = useMe();
+  const { state, guard } = useTabMember(chapter.slug, member.id, readGuides, undefined, true);
+  const refused = state.kind === 'refused' || state.kind === 'changed';
+  const heading = useTitleTakesKeyboard(refused);
+  const ticket = useVerifiedTickets();
+  const onAttach = useContext(RecordResourceReady);
+  const notice = (
     <Card className="grid grid-cols-1 justify-items-start gap-16">
       <h1 {...heading} className={titleStyle}>
-        {answer.state === 'refused' ? text.places.playbooks.name : words.missing}
+        {refused ? text.places.playbooks.name : words.missing}
       </h1>
-      {answer.state === 'refused' ? (
-        <NotLoaded says={words.failed} retry={answer.retry} />
+      {refused ? (
+        <NotLoaded says={words.failed} retry={guard.check} />
       ) : (
         <Link
           to="/$chapter/$place"
@@ -292,5 +305,22 @@ function PublishedScreen({
         </Link>
       )}
     </Card>
+  );
+  return (
+    <VerifiedPanel
+      data={state.kind === 'ready' ? state.data : undefined}
+      ticket={ticket}
+      onAttach={onAttach}
+      fallback={refused ? notice : <PlaybookLoading mode={mode} />}
+    >
+      {(guides) => {
+        if (!id) return <Library guides={guides} />;
+        const guide = guides.find((entry) => entry.id === id);
+        if (!guide) return notice;
+        if (mode === 'edit') return <GuideEditor guide={guide} />;
+        if (mode === 'history') return <GuideHistory guide={guide} />;
+        return <Reader guide={guide} visit={guard.currentVisit} />;
+      }}
+    </VerifiedPanel>
   );
 }

@@ -1,3 +1,4 @@
+import { TeamsWaiting } from './teams/teams-waiting';
 import {
   createRootRoute,
   createRoute,
@@ -21,7 +22,7 @@ import {
 import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
-import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
+import { CouldNotLoad, CouldNotLoadNotice, HomeScreen, Notice, SignOut } from './home-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
 import { SignInScreen } from './sign-in-screen';
 import { SignInLinkScreen } from './sign-in-link-screen';
@@ -34,16 +35,33 @@ import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
-import { BoardScreen } from './tasks/board-screen';
 import { text } from './text';
+import { BoardOpening } from './tasks/board-waiting';
 import { Centred } from './ui/centred';
 import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
 import { TitleTakesKeyboard } from './shell/chapter';
-import { TeamScreen } from './teams/team-screen';
-import { TeamsScreen } from './teams/teams-screen';
 
 const loadCrewScreen = () => import('./events/crew-screen');
 const CrewScreen = lazy(loadCrewScreen);
+// A full-document retry starts a fresh module map even in browsers that cache import failures.
+const BoardScreen = lazy(() =>
+  import('./tasks/board-screen').then(
+    ({ BoardScreen }) => ({ default: BoardScreen }),
+    () => ({ default: () => <BoardOpening failed /> }),
+  ),
+);
+const TeamsScreen = lazy(() =>
+  import('./teams/teams-screen').then(
+    ({ TeamsScreen }) => ({ default: TeamsScreen }),
+    () => ({ default: ChapterDownloadFailed }),
+  ),
+);
+const TeamScreen = lazy(() =>
+  import('./teams/team-screen').then(
+    ({ TeamScreen }) => ({ default: TeamScreen }),
+    () => ({ default: ChapterDownloadFailed }),
+  ),
+);
 const TaskDetail = lazy(async () => ({
   default: (await import('./tasks/task-screen')).TaskScreen,
 }));
@@ -167,7 +185,12 @@ function Place(): ReactNode {
   if (!isPlace(name)) return <NoPageHere />;
   if (name === 'events') return <EventsScreen />;
   if (name === 'playbooks') return <PlaybookScreen />;
-  if (name === 'board') return <BoardScreen />;
+  if (name === 'board')
+    return (
+      <Suspense fallback={<BoardOpening />}>
+        <BoardScreen />
+      </Suspense>
+    );
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
 }
 function Task(): ReactNode {
@@ -192,8 +215,13 @@ function Publication(): ReactNode {
   );
 }
 function Team(): ReactNode {
-  const { team: id } = getRouteApi('/$chapter/teams/$team').useParams();
-  return <TeamScreen key={id} id={id} />;
+  const route = getRouteApi('/$chapter/teams/$team');
+  const { team: id } = route.useParams();
+  return (
+    <Suspense fallback={<TeamsWaiting detail />}>
+      <TeamScreen key={id} id={id} />
+    </Suspense>
+  );
 }
 function Person(): ReactNode {
   const route = getRouteApi('/$chapter/people/$id');
@@ -312,9 +340,28 @@ const settings = createRoute({
 const teams = createRoute({
   getParentRoute: () => chapter,
   path: 'teams',
-  component: TeamsScreen,
+  component: () => (
+    <Suspense fallback={<TeamsWaiting />}>
+      <TeamsScreen />
+    </Suspense>
+  ),
 });
-const team = createRoute({ getParentRoute: () => chapter, path: 'teams/$team', component: Team });
+function ChapterDownloadFailed() {
+  return (
+    <Card>
+      <CouldNotLoadNotice
+        retry={() => {
+          location.reload();
+        }}
+      />
+    </Card>
+  );
+}
+const team = createRoute({
+  getParentRoute: () => chapter,
+  path: 'teams/$team',
+  component: Team,
+});
 // A new task has an address of its own, which the router tries before a task's id.
 const newTask = createRoute({
   getParentRoute: () => chapter,

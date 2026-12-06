@@ -179,6 +179,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
   ]);
   expect(await chapter.invite(lead.userId, [as('lead', nora)], now)).toHaveProperty('invited');
   const waiting = await chapter.invitationsFor(lead.userId);
+  if (!Array.isArray(waiting)) throw new Error('The verified lead needs an invitation list');
   expect(waiting).toMatchObject([{ id: expect.any(String) as string, email: nora, role: 'lead' }]);
 
   // A coordinator, a member and somebody who is not in the chapter get nothing and change nothing.
@@ -186,7 +187,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
     expect([
       await chapter.invite(actor, [as('lead', 'friend@nucleate.test')], now),
       await chapter.invitationsFor(actor),
-      await chapter.cancelInvitations(actor, [waiting?.[0]?.id ?? '']),
+      await chapter.cancelInvitations(actor, [waiting[0]?.id ?? '']),
     ]).toEqual([undefined, undefined, undefined]);
   }
   // Each address that cannot be invited is named, in the order asked, and the one that could is not.
@@ -205,7 +206,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
   expect(await chapter.invitationsFor(lead.userId)).toEqual(waiting);
 
   // A cancelled invitation makes nobody a member, and is cancelled once.
-  const ids = ['no-such-invitation', waiting?.[0]?.id ?? ''];
+  const ids = ['no-such-invitation', waiting[0]?.id ?? ''];
   expect(await chapter.cancelInvitations(lead.userId, ids)).toEqual(ids.slice(1));
   expect(await chapter.cancelInvitations(lead.userId, ids)).toEqual([]);
   expect(await chapter.join({ ...lead, userId: 'user-nora', email: nora ?? '' }, now)).toBe(false);
@@ -231,7 +232,8 @@ it('lists who is invited newest first, and those invited at one time by their ad
   await invite(new Date(now.getTime() + 120_000), 'ida');
 
   const listed = await chapter.invitationsFor(lead.userId);
-  expect(listed?.map(({ email }) => email.split('@')[0])).toEqual([
+  if (!Array.isArray(listed)) throw new Error('The verified lead needs an invitation list');
+  expect(listed.map(({ email }) => email.split('@')[0])).toEqual([
     ...['ida', 'carl', 'nora'],
     ...['anna', 'mads'],
   ]);
@@ -838,6 +840,7 @@ it('keeps marks on the same step, preserves earned awards and limits every actio
   await store.manageOnboarding(greta.userId, now, { kind: 'move', id, before: first.id });
   expect((await store.onboardingFor(nora.userId))?.[0]?.id).toBe(id);
   expect(await store.tickCustom('absent', id)).toBe(false);
+  expect(await store.tickCustom(carl.userId, id, nora.id)).toBe('member-changed');
   await Promise.all([store.tickCustom(nora.userId, id), store.tickCustom(nora.userId, id)]);
   expect((await store.onboardingFor(carl.userId))?.[0]?.done).toBe(false);
   await include(false);

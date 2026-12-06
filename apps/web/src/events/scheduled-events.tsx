@@ -1,3 +1,4 @@
+import { useChapterRecovery } from '../shell/chapter-route';
 import { scheduledEvents } from './scheduled-event-api';
 import {
   dateIn,
@@ -79,7 +80,13 @@ export function EventList() {
   const { chapter, member } = useMe();
   const scope = useRef<HTMLDivElement>(null);
   const { remember, restore } = useMemberFocus(scope);
-  const { state, guard } = useTabMember(chapter.slug, member.id, scheduledEvents.events, remember);
+  const { state, guard } = useTabMember(
+    chapter.slug,
+    member.id,
+    scheduledEvents.events,
+    remember,
+    true,
+  );
   const denied =
     state.kind === 'changed' || (state.kind === 'refused' && refusalOf(state.error) !== 'failed');
   useLayoutEffect(() => {
@@ -186,6 +193,8 @@ function MemberEvent({ id }: { id: string }) {
   } = useEvent(chapter.slug, id, member.id);
   const titleRef = useTitleTakesKeyboard();
   const calendar = useEventCalendar(chapter.slug, id, member.id, guard, recoverFocus);
+  const checking = guard.snapshot().kind !== 'ready';
+  const recovery = useChapterRecovery(checking || result.state === 'refused');
   const back = (
     <Link
       to="/$chapter/$place"
@@ -204,9 +213,9 @@ function MemberEvent({ id }: { id: string }) {
       </Card>
     );
   if (result.state === 'refused')
-    return (
+    return recovery(
       <Card className="grid gap-16">
-        <h1 {...(!recover.current && titleRef)} className="text-title">
+        <h1 {...(!calendar.signedOut && !recover.current && titleRef)} className="text-title">
           {result.refusal === 'not-found' ? words.missing : text.places.events.name}
         </h1>
         {calendar.signedOut ? (
@@ -251,14 +260,13 @@ function MemberEvent({ id }: { id: string }) {
           )
         )}
         {back}
-      </Card>
+      </Card>,
     );
   // The signup controls keep their keyboard position while the guard replaces the facts.
-  const checking = guard.snapshot().kind !== 'ready';
   const event = result.data;
   const rosterHeading = event.signupOpen ? words.attendees : words.signedUp;
-  const roster = attendees ?? (checking ? event.attendees : undefined);
-  return (
+  const roster = attendees;
+  return recovery(
     <Card className="grid grid-cols-1 justify-items-start gap-24">
       <div
         ref={facts}
@@ -352,6 +360,13 @@ function MemberEvent({ id }: { id: string }) {
           )}
         </section>
       )}
-    </Card>
+    </Card>,
+    <Card className="grid justify-items-start gap-16">
+      <h1 className="text-title sm:text-title-lg">{text.places.events.name}</h1>
+      <Button loading variant="secondary" aria-label={words.checkingSignup}>
+        {words.join}
+      </Button>
+      {back}
+    </Card>,
   );
 }

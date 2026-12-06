@@ -1,3 +1,4 @@
+import { ChapterNotice, PrivateRecord } from '../shell/chapter-route';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, memberChanged, responseStatus } from '../api';
@@ -184,39 +185,47 @@ export default function OpenNotification({
     return !verified || !visit();
   };
   const fallback = (
-    <Card className="grid justify-items-start gap-16">
-      <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
-        {!recipient || changed || refused ? words.openFailed : words.opening}
-      </h1>
-      {(!recipient || expired) && (
-        <>
-          <p>{expired ? noticeEntryWords.expired : noticeEntryWords.unbound}</p>
-          <Link
-            to="/$chapter/notifications"
-            params={{ chapter: chapter.slug }}
-            state={{ pressed: true }}
-            className={titleLink}
-          >
-            {noticeEntryWords.openInbox}
-          </Link>
-        </>
-      )}
-      {changed && recipient && <p>{noticeEntryWords.changedMember}</p>}
-      {lostAccess && <MemberChanged error={state.error} />}
-      {recipient && !lostAccess && !expired && (changed || refused) && (
-        <Button
-          variant="secondary"
-          onClick={() => {
-            heading.current?.focus();
-            if (changed) window.location.reload();
-            else if (verifyingWrite.current?.visit()) guard.recheck();
-            else guard.check();
-          }}
+    <ChapterNotice>
+      <Card className="grid justify-items-start gap-16">
+        <h1
+          data-chapter-recovery-focus={changed || refused || undefined}
+          ref={heading}
+          tabIndex={-1}
+          aria-live="polite"
+          className="text-title-sm"
         >
-          {changed ? words.reload : text.load.retry}
-        </Button>
-      )}
-    </Card>
+          {!recipient || changed || refused ? words.openFailed : words.opening}
+        </h1>
+        {(!recipient || expired) && (
+          <>
+            <p>{expired ? noticeEntryWords.expired : noticeEntryWords.unbound}</p>
+            <Link
+              to="/$chapter/notifications"
+              params={{ chapter: chapter.slug }}
+              state={{ pressed: true }}
+              className={titleLink}
+            >
+              {noticeEntryWords.openInbox}
+            </Link>
+          </>
+        )}
+        {changed && recipient && <p>{noticeEntryWords.changedMember}</p>}
+        {lostAccess && <MemberChanged error={state.error} />}
+        {recipient && !lostAccess && !expired && (changed || refused) && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              heading.current?.focus();
+              if (changed) window.location.reload();
+              else if (verifyingWrite.current?.visit()) guard.recheck();
+              else guard.check();
+            }}
+          >
+            {changed ? words.reload : text.load.retry}
+          </Button>
+        )}
+      </Card>
+    </ChapterNotice>
   );
   if (
     children !== undefined &&
@@ -234,7 +243,9 @@ export default function OpenNotification({
         beforeCover={beforeCover}
         fallback={fallback}
       >
-        <RecordWriteRefusal value={refusedWrite}>{children}</RecordWriteRefusal>
+        <PrivateRecord>
+          <RecordWriteRefusal value={refusedWrite}>{children}</RecordWriteRefusal>
+        </PrivateRecord>
       </RecordDestination>
     );
   return fallback;

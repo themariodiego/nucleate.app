@@ -1,0 +1,110 @@
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { TitleTakesKeyboard } from '../shell/chapter';
+import { keyboardIsOnPage } from './keyboard';
+
+interface MemberTicket {
+  current(): boolean;
+  resume(deliver: () => void): Promise<boolean>;
+}
+type Tickets = () => MemberTicket | undefined;
+const TicketsContext = createContext<Tickets>(() => undefined);
+export const useVerifiedTickets = () => useContext(TicketsContext);
+
+/** Keep the verified member's fields and native selection off-document while their tab is checked.
+ * Mount a separate panel for each owning member. Only a fresh owner's read can reattach it. */
+export function VerifiedPanel<T>({
+  data,
+  fallback,
+  recovery,
+  ticket,
+  onAttach,
+  resolveFocus,
+  children,
+}: {
+  data: T | undefined;
+  fallback: ReactNode;
+  recovery?: boolean;
+  ticket: Tickets;
+  onAttach?: (() => void) | undefined;
+  /** Where a reader continues if their focused directory control is no longer available. */
+  resolveFocus?: (host: HTMLElement, previous?: HTMLElement) => HTMLElement | null | undefined;
+  children: (data: T) => ReactNode;
+}) {
+  const [host] = useState(() => {
+    const node = document.createElement('div');
+    node.className = 'contents';
+    return node;
+  });
+  const [last, setLast] = useState(data);
+  if (data !== undefined && last !== data) setLast(data);
+  const focus = useRef<{ control: HTMLElement; top: number }>(undefined);
+  const readingAt = useRef<number>(undefined);
+  const cover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!recovery || !keyboardIsOnPage() || document.hidden) return;
+    const target =
+      cover.current?.querySelector<HTMLElement>('[data-member-focus]') ??
+      cover.current?.querySelector('h1');
+    if (target) {
+      if (target.tagName === 'H1') target.tabIndex = -1;
+      target.focus();
+    }
+  }, [recovery, fallback]);
+  const attach = useCallback(
+    (slot: HTMLDivElement | null) => {
+      if (!slot) return;
+      host.inert = false;
+      slot.append(host);
+      const saved = focus.current;
+      const restore = keyboardIsOnPage();
+      const place = resolveFocus ? resolveFocus(host, saved?.control) : saved?.control;
+      if (saved && place?.isConnected && restore) {
+        place.focus({ preventScroll: true });
+        const rect = place.getBoundingClientRect();
+        if (saved.top >= 0 && saved.top + rect.height <= innerHeight)
+          window.scrollBy(0, rect.top - saved.top);
+        else place.scrollIntoView({ block: 'nearest' });
+      } else if (readingAt.current !== undefined && keyboardIsOnPage())
+        window.scrollTo(0, readingAt.current);
+      onAttach?.();
+      return () => {
+        const active = document.activeElement;
+        focus.current =
+          active instanceof HTMLElement && host.contains(active)
+            ? { control: active, top: active.getBoundingClientRect().top }
+            : undefined;
+        readingAt.current = keyboardIsOnPage() ? scrollY : undefined;
+        host.inert = true;
+        host.remove();
+      };
+    },
+    [host, onAttach, resolveFocus],
+  );
+  return (
+    <>
+      {data !== undefined ? (
+        <div className="contents" ref={attach} />
+      ) : (
+        fallback && (
+          <div className="contents" ref={cover}>
+            <TitleTakesKeyboard value={false}>{fallback}</TitleTakesKeyboard>
+          </div>
+        )
+      )}
+      {last !== undefined &&
+        createPortal(
+          <TicketsContext value={ticket}>{children(data ?? last)}</TicketsContext>,
+          host,
+        )}
+    </>
+  );
+}

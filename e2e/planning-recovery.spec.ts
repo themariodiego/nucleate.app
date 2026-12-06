@@ -627,6 +627,7 @@ test('a crossed settings receipt stays with its original lead @phone', async ({ 
   const path = gamma.at + '/settings';
   await page.goto('/' + gamma.slug + '/settings');
   const name = page.getByLabel('Chapter name', { exact: true });
+  await expect(page.getByText(/How Gamma works/)).toBeVisible();
   await name.fill('Saved by Greta');
   await page.getByRole('radio', { name: 'Purple', exact: true }).check();
   const reply = await holdMemberResponse(page, path, 'PATCH');
@@ -649,7 +650,7 @@ test('a crossed settings receipt stays with its original lead @phone', async ({ 
   });
   await expect(page.getByText(/sign-in.*changed/i)).toBeVisible();
   await expect(page.getByText('Settings saved.', { exact: true })).toHaveCount(0);
-  await expect(page.getByText(/How Gamma works/)).toBeVisible();
+  await expect(page.getByText(/How (Gamma|Successor chapter name) works/)).toHaveCount(0);
   await expect(page.locator('[data-accent]').first()).toHaveAttribute('data-accent', 'green');
   await reply.remove();
   await page.reload();

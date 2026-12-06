@@ -1273,14 +1273,20 @@ it('opens a tab for an active member from the app’s own page alone, and closes
 
   const anton = await tabOf('alpha.member2');
   const asta = await signedIn('alpha.lead');
-  const ended = next(anton.socket);
+  const revocation = next(anton.socket);
+  const ended = new Promise<number>((resolve) => {
+    anton.socket.addEventListener('close', ({ code }) => {
+      resolve(code);
+    });
+  });
   const paused = await ask('/api/c/alpha/people/member-demo-alpha.member2', {
     method: 'PATCH',
     headers: asta.headers,
     body: JSON.stringify({ status: 'paused' }),
   });
   expect(paused.status).toBe(200);
-  expect(await ended).toBe('closed 1000');
+  expect(await revocation).toBe('membership.ended');
+  expect(await ended).toBe(1000);
   // Paused, they are refused a new tab before any store is reached.
   expect((await ask(live, { headers: { ...anton.headers, Upgrade: 'websocket' } })).status).toBe(
     404,
@@ -1709,4 +1715,82 @@ it('binds a hand-in to its original member and keeps the holder submission flow'
   expect((await holder.task(id))?.state).toBe('in progress');
   expect((await submit(alpha.member1)).status).toBe(200);
   expect(await submissionsOf(id)).toHaveLength(1);
+});
+
+it('checks the initiating member before every board transition', async () => {
+  const lead = await signedIn('alpha.lead');
+  for (const [move, body] of [
+    ['claim', {}],
+    ['assign', { member: alpha.member1 }],
+    ['give-back', { reason: 'Time' }],
+    ['approve', {}],
+    ['send-back', { comment: 'Add the date.' }],
+    ['submit', handedIn],
+    ['still-on-it', {}],
+    ['snooze', {}],
+  ] as const) {
+    const response = await ask('/api/c/alpha/tasks/missing-task/' + move, {
+      headers: { ...lead.headers, 'X-Expected-Member': 'a-former-member' },
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    expect(response.status, move).toBe(412);
+  }
+});
+
+it('binds the feed and older pages to a verified reader', async () => {
+  const reader = await signedIn('alpha.member1');
+  for (const expected of [alpha.member1, 'a-former-member']) {
+    for (const query of ['', '?before=123%7Csaved']) {
+      const response = await ask('/api/c/alpha/feed' + query, {
+        headers: { ...reader.headers, 'X-Expected-Member': expected },
+      });
+      expect(response.status).toBe(expected === alpha.member1 ? 200 : 412);
+      expect(response.headers.get('Set-Cookie')).toBeNull();
+    }
+  }
+});
+
+it('checks the member before reading or updating feedback on a feed item', async () => {
+  const reader = await signedIn('alpha.member1');
+  const headers = { ...reader.headers, 'X-Expected-Member': 'a-former-member' };
+  for (const [path, method, body] of [
+    ['comments', 'GET', undefined],
+    ['comments', 'PUT', { id: crypto.randomUUID(), body: 'The room was ready.' }],
+    ['cheer', 'PUT', { on: true }],
+  ] as const) {
+    const response = await ask('/api/c/alpha/feed/missing-item/' + path, {
+      headers,
+      method,
+      ...(body && { body: JSON.stringify(body) }),
+    });
+    expect(response.status, method + ' ' + path).toBe(412);
+  }
+});
+
+it('checks the expected member for task and guide resources before selecting or marking them', async () => {
+  const reader = await signedIn('alpha.member1');
+  const path = '/api/c/alpha';
+  const me = await (
+    await ask(path + '/me', { headers: reader.headers })
+  ).json<{ member: { id: string } }>();
+  const task = (await reader.tasks()).tasks[0];
+  if (!task) throw new Error('No seeded task');
+  for (const [resource, method, status] of [
+    ['/tasks', 'GET', 200],
+    ['/tasks/' + task.id + '/activity', 'GET', 200],
+    ['/playbooks', 'GET', 200],
+    ['/playbooks/demo-alpha-meetup/suggestions', 'GET', 200],
+    ['/playbooks/demo-alpha-meetup/read', 'POST', 204],
+  ] as const) {
+    const read = (expected: string) =>
+      ask(path + resource, {
+        method,
+        headers: { ...reader.headers, 'X-Expected-Member': expected },
+      });
+    expect((await read(me.member.id)).status).toBe(status);
+    const denied = await read('other-demo-member');
+    expect(denied.status).toBe(412);
+    expect(await denied.text()).toBe('');
+  }
 });

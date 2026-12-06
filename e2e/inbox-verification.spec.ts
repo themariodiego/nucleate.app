@@ -1,6 +1,6 @@
 import { expect, type WebSocketRoute } from '@playwright/test';
 import { test } from './support/evidence';
-import { denials, endAccess, inbox, mention } from './support/inbox';
+import { denials, endAccess, inbox, inboxForRefusal, mention } from './support/inbox';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 const recoveryLabel = {
@@ -44,7 +44,7 @@ for (const denial of ['signed out', 'removed', 'replaced'] as const) {
       denial +
       ' @phone',
     async ({ page, browser }) => {
-      const visit = await inbox(page);
+      const visit = await inboxForRefusal(page, denial);
       const { chapter, list, lead } = visit;
       const deniedStatus = denials[denial];
       const preferences = chapter.at + '/notifications/preferences';
@@ -134,7 +134,7 @@ for (const source of ['save', 'read'] as const) {
       page,
       browser,
     }) => {
-      const visit = await inbox(page);
+      const visit = await inboxForRefusal(page, denial);
       const { chapter, lead } = visit;
       // The same recipient can lose a reminder from their Home card or from the inbox.
       const home = source === 'read' && denial === 'removed';
@@ -228,7 +228,7 @@ test('a first preference GET refusal covers a late successful inbox on initial e
   page,
   browser,
 }) => {
-  const visit = await inbox(page);
+  const visit = await inboxForRefusal(page, 'removed');
   const held = await holdMemberResponse(
     page,
     visit.chapter.at + '/notifications/preferences',

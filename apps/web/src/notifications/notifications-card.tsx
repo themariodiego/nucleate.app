@@ -6,7 +6,7 @@ import {
   type Notifications,
   liveEvents,
 } from '@nucleate/shared';
-import { Link } from '@tanstack/react-router';
+import { useLinkProps } from '@tanstack/react-router';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { MemberChanged } from '../ui/member-changed';
 import { useMemberFocus } from '../ui/member-focus';
@@ -84,6 +84,14 @@ function Told({ told, zone }: { told: Notice; zone: string }) {
             : subject.kind === 'member'
               ? '/$chapter/people/$id'
               : '/$chapter/publications/$id';
+  const link = useLinkProps({
+    to,
+    params: { chapter: chapter.slug, id: subject.id },
+    state: { pressed: true, notification: told.id, notificationMember: member.id },
+  });
+  // The router carries state for an in-tab press. A browser opening or copying the address
+  // only carries its href. Keep the binding in the fragment, outside HTTP requests and referrers.
+  const binding = new URLSearchParams({ notice: told.id, recipient: member.id });
   return (
     <ToldRow
       told={told}
@@ -94,15 +102,14 @@ function Told({ told, zone }: { told: Notice; zone: string }) {
         </span>
       }
       link={(contents) => (
-        <Link
+        <a
+          {...link}
+          href={link.href && link.href + '#' + binding.toString()}
           data-member-focus={told.id}
-          to={to}
-          params={{ chapter: chapter.slug, id: subject.id }}
-          state={{ pressed: true, notification: told.id, notificationMember: member.id }}
           className="group grid min-h-control-dense grid-cols-1 gap-4 py-16 group-first/notice:pt-0 group-last/notice:pb-0 active:text-ink-soft"
         >
           {contents}
-        </Link>
+        </a>
       )}
     />
   );

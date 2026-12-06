@@ -3,15 +3,18 @@ import { expect, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { test } from './support/evidence';
 import { names, ownPage } from './support/gamma';
-import { endAccess, inbox } from './support/inbox';
+import { endAccess, inbox, inboxForRefusal } from './support/inbox';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 const noteText = 'I prepared the welcome signs.';
 const evidence = 'https://example.com/proof\nhttps://example.com/signs';
 const commentText = 'Prepare the welcome table.';
 
-async function taskFromHome(page: Page, role?: 'coordinator') {
-  const visit = await inbox(page, role);
+async function taskFromHome(page: Page, options?: 'coordinator' | 'offline removal') {
+  const visit =
+    options === 'offline removal'
+      ? await inboxForRefusal(page, 'removed')
+      : await inbox(page, options);
   await page.goto('/' + visit.chapter.slug + '/home');
   await page.getByRole('list', { name: 'Notifications' }).getByRole('link').first().press('Enter');
   const comment = page.getByRole('textbox', { name: 'Add a comment', exact: true });
@@ -188,7 +191,7 @@ for (const denial of ['replaced', 'signed out', 'removed'] as const) {
   test(
     'a private hand-in stays covered when the original member is ' + denial + ' @phone',
     async ({ page, browser }) => {
-      const visit = await taskFromHome(page);
+      const visit = await taskFromHome(page, denial === 'removed' ? 'offline removal' : undefined);
       const actor = await browser.newContext({ storageState: visit.lead });
       let earlier: Awaited<ReturnType<typeof holdMemberResponse>> | undefined;
       try {
@@ -961,7 +964,7 @@ test('a seeded chapter removal releases the hand-in after its bound verification
   page,
   browser,
 }) => {
-  const visit = await taskFromHome(page);
+  const visit = await taskFromHome(page, 'offline removal');
   const actor = await browser.newContext({ storageState: visit.lead });
   await handIn(page);
   const write = await holdMemberResponse(page, '**/tasks/*/submit', 'POST', {

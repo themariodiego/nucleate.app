@@ -99,8 +99,8 @@ function MentionChooser({
   partial: string;
   onChoose: (person: Mention) => void;
 }) {
-  const { chapter } = useMe();
-  const people = useAnswer(() => api.people(chapter.slug));
+  const { chapter, member } = useMe();
+  const people = useAnswer(() => api.people(chapter.slug, member.id));
   if (people.state === 'loading') {
     return (
       <p aria-busy className="text-body-sm">

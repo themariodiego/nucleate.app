@@ -91,8 +91,9 @@ export function usePlanningWorkspace(chapter: string, member: string, { desk, id
       try {
         await ask(path, 'publish' in sent.body ? 'PUT' : 'POST', sent.body);
       } catch (error) {
+        ticket.report(error);
         if (memberChanged(error) || refusalOf(error) === 'signed-out') {
-          guard.check();
+          if (ticket.current()) guard.check();
           return;
         }
         outcome = responseStatus(error) === 409 ? 'conflict' : 'unconfirmed';

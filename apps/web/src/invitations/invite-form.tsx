@@ -1,3 +1,4 @@
+import { useMe } from '../shell/chapter';
 import {
   mostInvitedAtOnce,
   signInRequestSchema,
@@ -69,6 +70,7 @@ export function InviteForm({
    */
   onUnsure: () => void;
 }) {
+  const { member } = useMe();
   const [people, setPeople] = useState<Person[]>([]);
   const [typed, setTyped] = useState('');
   // What is wrong with what the field holds, and what puts it right: no word left that is no
@@ -145,6 +147,7 @@ export function InviteForm({
       .invite(
         chapter,
         list.map(({ email, role }) => ({ email, role })),
+        member.id,
       )
       .then(
         (answer) => {

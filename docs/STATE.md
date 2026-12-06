@@ -2,10 +2,10 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-12-05 by the orchestrator
+**Updated:** 2026-12-06 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** Five Events stories are In Acceptance. NA-45 passed independent review and published all three new films. NA-50 is In Progress for the native notification destination, related member-bound reads and writes, and access to open rosters after membership revocation. [NA-45 QA](https://github.com/themariodiego/nucleate.app/actions/runs/47529998687) · [Gate report](gates/epic-6.md)
+**Current stories:** All six Events stories are In Acceptance. NA-50 passed independent review and QA on the editable notification return, replacement-account recovery and expired inbox links. The new whole-epic gate is underway. [NA-50 review](reviews/na-50-review.md) · [QA films](https://nucleate-app-evidence.pages.dev/na-50/)
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
@@ -54,6 +54,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-06 | NA-50 | In Acceptance at `97a7cd7`. The independent story run passed all 1,070 browser cases, 1,252 unit and Worker tests and 220 isolation checks. All three films passed QA and all 438 additional cases passed. Each public film matched its reviewed original and played, sought and resumed on a phone screen. [Review](reviews/na-50-review.md) · [QA](https://github.com/themariodiego/nucleate.app/actions/runs/47603393213) · [Films](https://nucleate-app-evidence.pages.dev/na-50/) | 28 builder handoffs, one round for the final correction | 23 story reviews, one QA and three whole-epic gates |
 | 2026-12-05 | NA-45 | In Acceptance. Event discovery now covers chapter details until the returning member is verified. Independent code, design and privacy review approved. The reviewed build passed 868 browser cases, 1,238 unit and Worker tests and 220 isolation cases. Independent QA passed 3 criteria and 71 supplemental checks. All three public MP4s matched their originals and played, sought and resumed at phone width. [Review](reviews/na-45-review.md) · [QA](https://github.com/themariodiego/nucleate.app/actions/runs/47529998687) · [Films](https://nucleate-app-evidence.pages.dev/na-45/) | 6 original, then 2 | 1 story review, 1 whole-epic gate |
 | 2026-12-05 | Epic 6 | The new independent security review on `68820b1` returned NA-45 and NA-50. The hosted Checks and Preview jobs executed zero steps. [Gate report](gates/epic-6.md) · [Security findings](reviews/epic-6-security-review.md) | — | Gate return |
 | 2026-12-05 | NA-50 | In Acceptance after the inbox and crew corrections. Independent review passed 840 browser cases, 1,237 unit and Worker tests and 220 isolation cases. QA passed all three criteria and 93 supplemental checks. All three published MP4s matched the reviewed originals, decoded and played at phone width. The integrated gate is running again. [Review](reviews/na-50-review.md) · [QA handoff](https://github.com/themariodiego/nucleate.app/commit/ad44761d2a914b88fce192c4ee29c54e80fb4d24) · [Films](https://nucleate-app-evidence.pages.dev/na-50/) | 18 builder handoffs to date | 14 story-review returns, 1 QA return, 2 whole-epic returns |

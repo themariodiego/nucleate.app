@@ -252,3 +252,28 @@ for (const outcome of [
     }
   });
 }
+
+test('an expired event reminder saved from Home offers its recipient the inbox @phone', async ({
+  page,
+}) => {
+  const { chapter, notice } = await reminder(page, 'home');
+  await expect(notice).toBeVisible();
+  const address = await notice.evaluate((a: HTMLAnchorElement) => a.href);
+  const created = await notice.locator('time').getAttribute('datetime');
+  if (!created) throw new Error('The reminder needs its creation time.');
+  const expires = new Date(Date.parse(created) + 90 * 86_400_000);
+  const tick = await page.request.post('/api/demo/c/' + chapter.slug + '/mail-at', {
+    headers: { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
+    data: { at: expires.toISOString() },
+  });
+  expect(tick.status()).toBe(204);
+  await expect(notice).toHaveCount(0);
+  const tab = await page.context().newPage();
+  await tab.goto(address);
+  await tab.bringToFront();
+  await expect(
+    tab.getByText('This notification has expired or is no longer available.'),
+  ).toBeVisible();
+  await tab.getByRole('link', { name: 'Open Notifications' }).press('Enter');
+  await expect(tab).toHaveURL('/' + chapter.slug + '/notifications');
+});

@@ -13,7 +13,7 @@ import { HandInOwner } from '../tasks/hand-in-draft';
 import { ToastScope } from '../ui/toast';
 import { TitleTakesKeyboard } from '../shell/chapter';
 import { giveKeyboardTo, keyboardIsOnPage } from '../ui/keyboard';
-import { RecordEditorReady, useMemberFocus } from '../ui/member-focus';
+import { RecordEditorReady, RecordResourceReady, useMemberFocus } from '../ui/member-focus';
 
 /** Keep this verified record's React state and native editor selection across a temporary
  * check. Remove its entire DOM from the document while covered. */
@@ -59,27 +59,30 @@ export function RecordDestination({
     },
     [restore],
   );
+  const restorePlace = useCallback(() => {
+    if (keyboardIsOnPage()) {
+      if (place.current?.isConnected) {
+        place.current.focus();
+        const key = place.current.dataset.memberFocus;
+        if (sheetSelection.current && (key?.startsWith('hand-in-') || key === 'new-comment')) {
+          restore('ready');
+          sheetSelection.current = false;
+        }
+      }
+      // An inline row can still be awaiting its fresh answer on a second return.
+      // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
+      else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
+    }
+  }, [restore]);
   const attach = useCallback(
     (parent: HTMLDivElement | null) => {
       // Removing this parent disconnects its whole subtree. Reuse the same portal container
       // when the member returns, before any reconnected route title can take the keyboard.
       if (!parent || record.parentNode === parent) return;
       parent.append(record);
-      if (keyboardIsOnPage()) {
-        if (place.current?.isConnected) {
-          place.current.focus();
-          const key = place.current.dataset.memberFocus;
-          if (sheetSelection.current && (key?.startsWith('hand-in-') || key === 'new-comment')) {
-            restore('ready');
-            sheetSelection.current = false;
-          }
-        }
-        // An inline row can still be awaiting its fresh answer on a second return.
-        // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
-        else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
-      }
+      restorePlace();
     },
-    [record, restore],
+    [record, restorePlace],
   );
   const rememberPlace = useCallback(() => {
     const active = document.activeElement;
@@ -104,6 +107,11 @@ export function RecordDestination({
     <>
       {visible ? <div className="contents" ref={attach} /> : fallback}
       {opened &&
+        (visible ||
+          opened === 'task' ||
+          opened === 'playbook' ||
+          opened === 'scheduled-event' ||
+          opened === 'wrap-up') &&
         createPortal(
           // The event and its crew have member-bound writes. Keep their guards subscribed to
           // the tab while detached so pending signup and budget results reach the verified owner.
@@ -112,9 +120,11 @@ export function RecordDestination({
               visible || opened === 'scheduled-event' || opened === 'wrap-up' ? 'visible' : 'hidden'
             }
           >
-            <RecordEditorReady value={editorReady}>
-              <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>
-            </RecordEditorReady>
+            <RecordResourceReady value={restorePlace}>
+              <RecordEditorReady value={editorReady}>
+                <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>
+              </RecordEditorReady>
+            </RecordResourceReady>
           </Activity>,
           record,
         )}

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { ask } from './api';
+import { ask, memberChanged } from './api';
 import { createTabMember, type MemberAnswer, type ReadMember } from './tab-member';
 
 function deferred<T>() {
@@ -23,14 +23,14 @@ async function refusal(status: number) {
 
 const owned = (data: string, memberId = 'ada') => ({ data, memberId });
 
-function tab(chapter = 'alpha') {
+function tab(chapter = 'alpha', mismatch?: (error: unknown) => void) {
   const reads: ReturnType<typeof deferred<MemberAnswer<string>>>[] = [];
   const read = vi.fn<ReadMember<string>>(() => {
     const next = deferred<MemberAnswer<string>>();
     reads.push(next);
     return next.promise;
   });
-  const guard = createTabMember(chapter, 'ada', read);
+  const guard = createTabMember(chapter, 'ada', read, undefined, mismatch);
   return { guard, read, reads };
 }
 
@@ -105,7 +105,8 @@ it.each(['switch', 'refusal', 'unmount'] as const)(
 );
 
 it('checks the returned owner of an in-visit update and cancels other tickets on a mismatch', async () => {
-  const { guard, reads } = tab('beta');
+  const mismatch = vi.fn<(error: unknown) => void>();
+  const { guard, reads } = tab('beta', mismatch);
   guard.enter();
   reads[0]?.resolve(owned('initial'));
   await reads[0]?.promise;
@@ -115,6 +116,8 @@ it('checks the returned owner of an in-visit update and cancels other tickets on
   expect(await ticket?.resume(outcome)).toBe(true);
   expect(outcome).toHaveBeenCalledExactlyOnceWith(true, 'updated');
   expect(ticket?.update(owned('another member', 'ben'))).toBe(false);
+  expect(mismatch).toHaveBeenCalledOnce();
+  expect(memberChanged(mismatch.mock.calls[0]?.[0])).toBe(true);
   expect(guard.snapshot()).toEqual({ kind: 'changed' });
   expect(await ticket?.resume(outcome)).toBe(false);
 });
@@ -185,7 +188,7 @@ it('reports a verification refusal only for the current visit', async () => {
   expect(report).not.toHaveBeenCalled();
   second.reject(error);
   await second.promise.catch(() => undefined);
-  expect(report).toHaveBeenCalledExactlyOnceWith(error);
+  expect(report).toHaveBeenCalledExactlyOnceWith(error, expect.any(Function));
 });
 
 it('shares the physical visit during immediate effect replay and retires it on session checks or leaving', async () => {
@@ -237,4 +240,38 @@ it('rechecks a write in the same visit using a fresh read through a retry', asyn
   await expect(pending).resolves.toBe(true);
   expect(original()).toBe(true);
   expect(feedback).toHaveBeenCalledExactlyOnceWith(false, 'verified task');
+});
+
+it('keeps retry available until a current background verification answers', async () => {
+  const { guard, reads } = tab();
+  guard.enter();
+  const unavailable = await refusal(503);
+  reads[0]?.reject(unavailable);
+  await reads[0]?.promise.catch(() => undefined);
+  const recovery = guard.snapshot();
+  expect(recovery).toEqual({ kind: 'refused', error: unavailable });
+  guard.refreshRefused();
+  expect(guard.snapshot()).toBe(recovery);
+  guard.refreshRefused();
+  reads[1]?.resolve(owned('old response'));
+  await reads[1]?.promise;
+  expect(guard.snapshot()).toBe(recovery);
+  reads[2]?.resolve(owned('current response'));
+  await reads[2]?.promise;
+  expect(guard.snapshot()).toEqual({ kind: 'ready', data: 'current response' });
+});
+
+it('an explicit retry may use a newer read in the same tab visit but never a later visit', async () => {
+  const { guard, reads } = tab();
+  guard.enter();
+  const same = guard.verifyNow();
+  guard.check();
+  reads[2]?.resolve(owned('verified after refresh'));
+  await expect(same).resolves.toBe(true);
+
+  const crossed = guard.verifyNow();
+  guard.leave();
+  guard.enter();
+  reads[4]?.resolve(owned('a later visit'));
+  await expect(crossed).resolves.toBe(false);
 });

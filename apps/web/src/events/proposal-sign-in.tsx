@@ -1,3 +1,4 @@
+import { useChapterRecovery } from '../shell/chapter-route';
 import { useId } from 'react';
 import { Button } from '../ui/button';
 import { useMe } from '../shell/chapter';
@@ -6,9 +7,17 @@ import { keyboardIsOnPage } from '../ui/keyboard';
 import { titleLink } from '../ui/title-link';
 import { keepProposalReturn } from './proposal-return';
 
-export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
+export function ProposalMemberChanged({
+  focus = false,
+  listFocused = false,
+}: {
+  focus?: boolean;
+  listFocused?: boolean;
+}) {
+  const { chapter } = useMe();
+  const recovery = useChapterRecovery(true, true);
   const explanation = useId();
-  return (
+  const notice = (
     <div className="grid justify-items-start gap-16">
       <p id={explanation} role="alert" className="text-body-sm text-ink-soft">
         {text.proposals.memberChanged}
@@ -27,6 +36,21 @@ export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
       </Button>
     </div>
   );
+  return recovery(
+    notice,
+    <>
+      {notice}
+      {listFocused && (
+        <a
+          className={titleLink}
+          data-chapter-recovery-focus
+          href={'/' + chapter.slug + '/events/proposals'}
+        >
+          {text.proposals.mine}
+        </a>
+      )}
+    </>,
+  );
 }
 
 export function ProposalSignIn({
@@ -40,9 +64,10 @@ export function ProposalSignIn({
   editing?: boolean;
   focus?: boolean;
 }) {
+  const recovery = useChapterRecovery(true, true);
   const explanation = useId();
   const { chapter, member } = useMe();
-  return (
+  return recovery(
     <div className="grid justify-items-start gap-8">
       <p id={explanation} role="alert" className="text-body-sm text-ink-soft">
         {editing ? text.proposals.signInForDraft : text.proposals.signInToRead}
@@ -60,6 +85,6 @@ export function ProposalSignIn({
       >
         {text.events.signInAgain}
       </a>
-    </div>
+    </div>,
   );
 }

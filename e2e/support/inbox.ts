@@ -1,5 +1,5 @@
 import { meSchema } from '@nucleate/shared';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type WebSocketRoute } from '@playwright/test';
 import { gammaWith, ownPage } from './gamma';
 
 export async function inbox(page: Page, role: 'member' | 'coordinator' = 'member') {
@@ -34,15 +34,34 @@ export const denials = { 'signed out': 401, removed: 404, replaced: 412 } as con
 type Denial = keyof typeof denials;
 type Inbox = Awaited<ReturnType<typeof inbox>>;
 
+/** Exercise the HTTP refusal itself when a tab will miss the independent live removal. Other
+ * messages still reach the tab and can start reads before the connection is lost. */
+export async function inboxForRefusal(page: Page, denial: Denial) {
+  const sockets: WebSocketRoute[] = [];
+  if (denial === 'removed') {
+    await page.routeWebSocket('**/live*', (socket) => {
+      sockets.push(socket);
+      socket.connectToServer();
+    });
+  }
+  return {
+    ...(await inbox(page)),
+    disconnect: async () => {
+      await Promise.all(sockets.map((socket) => socket.close({ code: 1000 })));
+    },
+  };
+}
+
 export async function endAccess(
   page: Page,
   actor: APIRequestContext,
-  visit: Inbox,
+  visit: Inbox & { disconnect?: () => Promise<void> },
   denial: Denial,
 ) {
   if (denial === 'signed out')
     expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(204);
-  if (denial === 'removed')
+  if (denial === 'removed') {
+    await visit.disconnect?.();
     expect(
       (
         await actor.patch(visit.chapter.at + '/people/' + visit.member.id, {
@@ -51,6 +70,7 @@ export async function endAccess(
         })
       ).status(),
     ).toBe(200);
+  }
 }
 
 // A comment from the lead triggers the actual live notice and count reads.

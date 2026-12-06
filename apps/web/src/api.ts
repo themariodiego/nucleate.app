@@ -1,5 +1,4 @@
 import {
-  activitySchema,
   commentEntrySchema,
   consentAnswerSchema,
   consentSchema,
@@ -31,7 +30,6 @@ import {
   sessionSchema,
   taskRefusedSchema,
   taskSchema,
-  tasksSchema,
   templateRefusedSchema,
   templateSchema,
   teamRefusedSchema,
@@ -50,7 +48,15 @@ import {
   type Submit,
   type TaskMove,
 } from '@nucleate/shared';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { announceSessionChange } from './session-change';
 import { keepLive, type LiveHandlers } from './live';
 
@@ -76,9 +82,14 @@ export const conflictOf = (error: unknown) =>
 export const responseStatus = (error: unknown) =>
   error instanceof Refused ? error.said?.status : undefined;
 
-/** A draft's expected chapter member no longer matches the signed-in member. */
+/** A successful read can also identify a different member in its response. */
+export const differentMember = new Error('Different chapter member');
 export const memberChanged = (error: unknown) =>
-  error instanceof Refused && error.said?.status === 412;
+  error === differentMember || responseStatus(error) === 412;
+
+/** A write or membership read received a refusal that may mean the member lost access. */
+export const requiresAccessCheck = (error: unknown) =>
+  memberChanged(error) || [401, 403, 404].includes(responseStatus(error) ?? 0);
 
 /** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
@@ -141,9 +152,17 @@ export async function ask(
  * A change to a chapter's teams: the teams as they are now, or why it was not made (a 409). A team
  * that is not there is `not-found`, and a change the member may not make `not-allowed`.
  */
-async function changeTeams(chapter: string, path: string, method: string, body?: unknown) {
+async function changeTeams(
+  chapter: string,
+  path: string,
+  method: string,
+  actor: string,
+  body?: unknown,
+) {
   try {
-    const changed = await ask(`/api/c/${chapter}/teams${path}`, method, body);
+    const changed = await ask(`/api/c/${chapter}/teams${path}`, method, body, {
+      'X-Expected-Member': actor,
+    });
     return teamsSchema.parse(await changed.json());
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -156,9 +175,11 @@ async function changeTeams(chapter: string, path: string, method: string, body?:
  * change would leave the chapter without a lead. Nobody there is `not-found`, and a change the
  * member may not make `not-allowed`.
  */
-async function changeMember(chapter: string, id: string, change: MemberChange) {
+async function changeMember(chapter: string, id: string, change: MemberChange, actor: string) {
   try {
-    const changed = await ask(`/api/c/${chapter}/people/${id}`, 'PATCH', change);
+    const changed = await ask(`/api/c/${chapter}/people/${id}`, 'PATCH', change, {
+      'X-Expected-Member': actor,
+    });
     return personSchema.parse(await changed.json());
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -192,12 +213,12 @@ async function moveTask(
   chapter: string,
   id: string,
   move: TaskMove,
-  asked?: GiveBack | Assign | Submit | SendBack,
-  expected?: string,
+  asked: GiveBack | Assign | Submit | SendBack | undefined,
+  expected: string,
 ) {
   try {
     const at = `/api/c/${chapter}/tasks/${id}/${move}`;
-    const headers = expected ? { 'X-Expected-Member': expected } : undefined;
+    const headers = { 'X-Expected-Member': expected };
     return taskSchema.parse(await (await ask(at, 'POST', asked, headers)).json());
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -259,21 +280,44 @@ export const api = {
   /** The chapters the signed-in person belongs to. */
   session: async () => sessionSchema.parse(await (await ask('/api/session')).json()),
   /** Who the signed-in person is in a chapter, named as it is in the address, with their profile there. */
-  me: async (chapter: string) => meSchema.parse(await (await ask(`/api/c/${chapter}/me`)).json()),
+  me: async (chapter: string, member?: string) => {
+    const me = meSchema.parse(
+      await (
+        await ask(
+          `/api/c/${chapter}/me`,
+          'GET',
+          undefined,
+          member ? { 'X-Expected-Member': member } : undefined,
+        )
+      ).json(),
+    );
+    if (member !== undefined && me.member.id !== member) throw differentMember;
+    return me;
+  },
   /** Saves the signed-in person's profile in a chapter, whole, and answers it as it is kept. */
-  saveProfile: async (chapter: string, profile: Profile) =>
-    ownProfileSchema.parse(await (await ask(`/api/c/${chapter}/me`, 'PUT', profile)).json()),
+  saveProfile: async (chapter: string, profile: Profile, member: string) =>
+    ownProfileSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/me`, 'PUT', profile, { 'X-Expected-Member': member })
+      ).json(),
+    ),
   /** Sends a new photo, a small JPEG, and answers its name. */
-  sendPhoto: async (chapter: string, jpeg: Blob) => {
-    const sent = await ask(`/api/c/${chapter}/me/photo`, 'PUT', jpeg);
+  sendPhoto: async (chapter: string, jpeg: Blob, member: string) => {
+    const sent = await ask(`/api/c/${chapter}/me/photo`, 'PUT', jpeg, {
+      'X-Expected-Member': member,
+    });
     return ownProfileSchema.pick({ photo: true }).parse(await sent.json()).photo;
   },
-  removePhoto: async (chapter: string) => {
-    await ask(`/api/c/${chapter}/me/photo`, 'DELETE');
+  removePhoto: async (chapter: string, member: string) => {
+    await ask(`/api/c/${chapter}/me/photo`, 'DELETE', undefined, { 'X-Expected-Member': member });
   },
   /** Everybody in a chapter a member may see, by name, as its members see them: for a lead, who is paused as well. */
-  people: async (chapter: string) =>
-    peopleSchema.parse(await (await ask(`/api/c/${chapter}/people`)).json()).people,
+  people: async (chapter: string, member: string) =>
+    peopleSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/people`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ).people,
   changeMember,
   /** Another member of a chapter, as its members see them. `not-found` is nobody there. */
   person: async (chapter: string, id: string) =>
@@ -292,13 +336,21 @@ export const api = {
     announceSessionChange();
   },
   /** Who is invited to a chapter and has not joined yet. For a lead: `not-allowed` for anybody else. */
-  invitations: async (chapter: string) =>
-    pendingInvitationsSchema.parse(await (await ask(`/api/c/${chapter}/invitations`)).json())
-      .invitations,
+  invitations: async (chapter: string, member: string) =>
+    pendingInvitationsSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/invitations`, 'GET', undefined, {
+          'X-Expected-Member': member,
+        })
+      ).json(),
+    ).invitations,
   /** Invites people to a chapter, all or nobody: the new list of who is invited, or who was refused and why. */
-  invite: async (chapter: string, people: Invite['people']) => {
+  invite: async (chapter: string, people: Invite['people'], expectedMember: string) => {
     try {
-      const invited = await ask(`/api/c/${chapter}/invitations`, 'POST', { people });
+      const invited = await ask(`/api/c/${chapter}/invitations`, 'POST', {
+        people,
+        expectedMember,
+      });
       return pendingInvitationsSchema.parse(await invited.json());
     } catch (error) {
       if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -306,29 +358,36 @@ export const api = {
     }
   },
   /** Sends an invitation again: a new link for 14 days, and the one before it stops working. */
-  resendInvitation: async (chapter: string, id: string) => {
-    await ask(`/api/c/${chapter}/invitations/${id}/resend`, 'POST');
+  resendInvitation: async (chapter: string, id: string, member: string) => {
+    await ask(`/api/c/${chapter}/invitations/${id}/resend`, 'POST', undefined, {
+      'X-Expected-Member': member,
+    });
   },
-  cancelInvitation: async (chapter: string, id: string) => {
-    await ask(`/api/c/${chapter}/invitations/${id}`, 'DELETE');
+  cancelInvitation: async (chapter: string, id: string, member: string) => {
+    await ask(`/api/c/${chapter}/invitations/${id}`, 'DELETE', undefined, {
+      'X-Expected-Member': member,
+    });
   },
   /** A chapter's teams, with the people they name. */
-  teams: async (chapter: string) =>
-    teamsSchema.parse(await (await ask(`/api/c/${chapter}/teams`)).json()),
-  startTeam: (chapter: string, team: NewTeam) => changeTeams(chapter, '', 'POST', team),
-  addToTeam: (chapter: string, team: string, member: string) =>
-    changeTeams(chapter, `/${team}/members`, 'POST', { members: [member] }),
+  teams: async (chapter: string, member: string) =>
+    teamsSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/teams`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
+  startTeam: (chapter: string, team: NewTeam, actor: string) =>
+    changeTeams(chapter, '', 'POST', actor, team),
+  addToTeam: (chapter: string, team: string, member: string, actor: string) =>
+    changeTeams(chapter, `/${team}/members`, 'POST', actor, { members: [member] }),
   /** Takes a member off a team: a lead removes them, or the member leaves. */
-  removeFromTeam: (chapter: string, team: string, member: string) =>
-    changeTeams(chapter, `/${team}/members/${member}`, 'DELETE'),
-  nameTeamCoordinator: (chapter: string, team: string, member: string) =>
-    changeTeams(chapter, `/${team}/coordinator`, 'PUT', { member }),
-  askToJoin: (chapter: string, team: string) => changeTeams(chapter, `/${team}/requests`, 'POST'),
-  answerRequest: (chapter: string, team: string, member: string, accept: boolean) =>
-    changeTeams(chapter, `/${team}/requests/${member}`, 'POST', { accept }),
-  /** A chapter's tasks as the member may see them, with what a task is written with. */
-  tasks: async (chapter: string) =>
-    tasksSchema.parse(await (await ask(`/api/c/${chapter}/tasks`)).json()),
+  removeFromTeam: (chapter: string, team: string, member: string, actor: string) =>
+    changeTeams(chapter, `/${team}/members/${member}`, 'DELETE', actor),
+  nameTeamCoordinator: (chapter: string, team: string, member: string, actor: string) =>
+    changeTeams(chapter, `/${team}/coordinator`, 'PUT', actor, { member }),
+  askToJoin: (chapter: string, team: string, actor: string) =>
+    changeTeams(chapter, `/${team}/requests`, 'POST', actor),
+  answerRequest: (chapter: string, team: string, member: string, accept: boolean, actor: string) =>
+    changeTeams(chapter, `/${team}/requests/${member}`, 'POST', actor, { accept }),
   writeTask,
   moveTask,
   saveTemplate,
@@ -336,10 +395,6 @@ export const api = {
   deleteTemplate: async (chapter: string, id: string) => {
     await ask(`/api/c/${chapter}/templates/${id}`, 'DELETE');
   },
-  /** A task's activity (story 3.6): what happened to it and the comments on it, oldest first. `not-found` is a task off the board. */
-  activity: async (chapter: string, task: string) =>
-    activitySchema.parse(await (await ask(`/api/c/${chapter}/tasks/${task}/activity`)).json())
-      .activity,
   writeComment,
   /** Deletes one of the member's own comments. */
   deleteComment: async (chapter: string, task: string, comment: string, expected?: string) => {
@@ -351,25 +406,42 @@ export const api = {
     );
   },
   /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
-  feed: async (chapter: string) =>
-    feedSchema.parse(await (await ask(`/api/c/${chapter}/feed`)).json()),
-  olderFeed: async (chapter: string, before: string) =>
-    feedPageSchema.parse(
-      await (await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(before)}`)).json(),
-    ),
-  cheer: async (chapter: string, item: string, on: boolean) =>
-    cheersSchema.parse(
+  feed: async (chapter: string, member: string) =>
+    feedSchema.parse(
       await (
-        await ask(`/api/c/${chapter}/feed/${encodeURIComponent(item)}/cheer`, 'PUT', { on })
+        await ask(`/api/c/${chapter}/feed`, 'GET', undefined, { 'X-Expected-Member': member })
       ).json(),
     ),
-  feedComments: async (chapter: string, item: string, comment?: { id: string; body: string }) =>
+  olderFeed: async (chapter: string, before: string, member: string) =>
+    feedPageSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(before)}`, 'GET', undefined, {
+          'X-Expected-Member': member,
+        })
+      ).json(),
+    ),
+  cheer: async (chapter: string, item: string, on: boolean, expectedMember: string) =>
+    cheersSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/feed/${encodeURIComponent(item)}/cheer`, 'PUT', {
+          on,
+          expectedMember,
+        })
+      ).json(),
+    ),
+  feedComments: async (
+    chapter: string,
+    item: string,
+    member: string,
+    comment?: { id: string; body: string },
+  ) =>
     feedCommentsSchema.parse(
       await (
         await ask(
           `/api/c/${chapter}/feed/${encodeURIComponent(item)}/comments`,
           comment ? 'PUT' : 'GET',
           comment,
+          { 'X-Expected-Member': member },
         )
       ).json(),
     ),
@@ -418,22 +490,37 @@ export const api = {
       ).json(),
     ).subject;
   },
-  onboarding: async (chapter: string) =>
-    onboardingSchema.parse(await (await ask(`/api/c/${chapter}/onboarding`)).json()),
+  onboarding: async (chapter: string, member: string) =>
+    onboardingSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/onboarding`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
   onboardingReport: async (chapter: string, change?: ChecklistChange) =>
     onboardingReport.parse(
       await (
         await ask(`/api/c/${chapter}/onboarding/manage`, change ? 'PATCH' : 'GET', change)
       ).json(),
     ),
-  tickCustom: async (chapter: string, id: string) => {
-    await ask(`/api/c/${chapter}/onboarding/steps/${encodeURIComponent(id)}/done`, 'PUT');
+  tickCustom: async (chapter: string, id: string, member: string) => {
+    await ask(
+      `/api/c/${chapter}/onboarding/steps/${encodeURIComponent(id)}/done`,
+      'PUT',
+      undefined,
+      { 'X-Expected-Member': member },
+    );
   },
-  readPlaybook: async (chapter: string, id: string) => {
-    await ask(`/api/c/${chapter}/playbooks/${encodeURIComponent(id)}/read`, 'POST');
+  readPlaybook: async (chapter: string, id: string, member: string) => {
+    await ask(`/api/c/${chapter}/playbooks/${encodeURIComponent(id)}/read`, 'POST', undefined, {
+      'X-Expected-Member': member,
+    });
   },
-  playbooks: async (chapter: string) =>
-    playbooksSchema.parse(await (await ask(`/api/c/${chapter}/playbooks`)).json()),
+  playbooks: async (chapter: string, member: string) =>
+    playbooksSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/playbooks`, 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
   publishGuide: async (
     chapter: string,
     id: string,
@@ -457,10 +544,15 @@ export const api = {
         await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/versions')
       ).json(),
     ),
-  guideSuggestions: async (chapter: string, id: string) =>
+  guideSuggestions: async (chapter: string, id: string, member: string) =>
     suggestionsSchema.parse(
       await (
-        await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/suggestions')
+        await ask(
+          '/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/suggestions',
+          'GET',
+          undefined,
+          { 'X-Expected-Member': member },
+        )
       ).json(),
     ),
   suggestGuideChange: (
@@ -506,7 +598,12 @@ export const photoAt = (chapter: string, photo: string | null) =>
   photo ? `/api/c/${chapter}/photos/${photo}` : undefined;
 
 type Answer<T> =
-  { state: 'loading' } | { state: 'ready'; data: T } | { state: 'refused'; refusal: Refusal };
+  | { state: 'loading' }
+  | { state: 'ready'; data: T }
+  | { state: 'refused'; refusal: Refusal; error: unknown };
+
+/** Covered route effects must discard pending replies and reauthorize their data on return. */
+export const ChapterCovered = createContext(false);
 
 /**
  * Asks the server when a screen opens, and again when `retry` is called. `question` is asked as it
@@ -516,16 +613,17 @@ type Answer<T> =
  */
 export function useAnswer<T>(
   question: () => Promise<T>,
-  { freshOnOpen = false }: { freshOnOpen?: boolean } = {},
 ): Answer<T> & { retry: () => void; refresh: () => void } {
+  const covered = useContext(ChapterCovered);
   const [ask] = useState(() => question);
   const [answer, setAnswer] = useState<Answer<T>>({ state: 'loading' });
   const [attempt, setAttempt] = useState({ count: 0, quiet: false });
   // A retained view can reconnect with old data. Withdrawable rows need a new answer before paint.
   useLayoutEffect(() => {
-    if (freshOnOpen) setAnswer({ state: 'loading' });
-  }, [freshOnOpen]);
+    if (covered) setAnswer({ state: 'loading' });
+  }, [covered]);
   useEffect(() => {
+    if (covered) return;
     let wanted = true;
     ask().then(
       (data) => {
@@ -537,7 +635,7 @@ export function useAnswer<T>(
           setAnswer((before) =>
             attempt.quiet && before.state === 'ready'
               ? before
-              : { state: 'refused', refusal: refusalOf(error) },
+              : { state: 'refused', refusal: refusalOf(error), error },
           );
         }
       },
@@ -545,16 +643,27 @@ export function useAnswer<T>(
     return () => {
       wanted = false;
     };
-  }, [ask, attempt]);
-  const retry = () => {
+  }, [ask, attempt, covered]);
+  const retry = useCallback(() => {
     setAnswer({ state: 'loading' });
-    setAttempt({ count: attempt.count + 1, quiet: false });
-  };
+    setAttempt((before) => ({ count: before.count + 1, quiet: false }));
+  }, []);
   const refresh = useCallback(() => {
     setAttempt((before) => ({ count: before.count + 1, quiet: true }));
   }, []);
   return { ...answer, retry, refresh };
 }
+
+/** All live views of this shell belong to the same verified chapter member. */
+export const ChapterLive = createContext<
+  | {
+      member: string;
+      restricted: Set<() => void>;
+      retryRefused: Set<() => void>;
+      revoke: () => void;
+    }
+  | undefined
+>(undefined);
 
 /**
  * Keeps a tab's socket into a chapter open while a screen stands (story 3.2, `keepLive` in
@@ -571,6 +680,7 @@ export function useLive(
   handlers: Omit<LiveHandlers, 'stillAllowed'>,
   notifications = false,
 ): void {
+  const access = useContext(ChapterLive);
   const latest = useRef(handlers);
   useEffect(() => {
     latest.current = handlers;
@@ -579,19 +689,26 @@ export function useLive(
     const at = new URL(`/api/c/${chapter}/live`, location.href);
     if (notifications) at.searchParams.set('notifications', '1');
     at.protocol = at.protocol === 'https:' ? 'wss:' : 'ws:';
-    return keepLive(at.href, {
+    const recheck = () => latest.current.onRevoked?.();
+    access?.restricted.add(recheck);
+    const stop = keepLive(at.href, {
       onEvent: (event) => {
         latest.current.onEvent(event);
       },
       onFirstOpen: () => latest.current.onFirstOpen?.(),
+      onRevoked: access?.revoke ?? recheck,
       onReopen: () => {
         latest.current.onReopen();
       },
       stillAllowed: () =>
-        api.me(chapter).then(
+        api.me(chapter, access?.member).then(
           () => true,
-          (error: unknown) => refusalOf(error) === 'failed',
+          (error: unknown) => !requiresAccessCheck(error),
         ),
     });
-  }, [chapter, notifications]);
+    return () => {
+      access?.restricted.delete(recheck);
+      stop();
+    };
+  }, [access, chapter, notifications]);
 }

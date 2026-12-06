@@ -5,6 +5,7 @@ import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, openEvidencePage, show, test } from './support/evidence';
 import { misfits } from './support/measure';
+import { returnToMemberTab } from './support/member-tab';
 
 // A lead invites into a chapter of the test's own, started as `pnpm chapter:create` starts one: a
 // reset of the demo data, which another spec asks for while this one runs, takes the invitations
@@ -478,6 +479,17 @@ test('Two cancels that are both refused, with no connection for a new list: both
     new RegExp(`^${mads}Lead · 14 days left`),
     new RegExp(`^${nora}Member · 14 days left`),
   ]);
+  await page.unroute('**/api/c/*/invitations');
+  const covered = () => expect(pending(page).getByRole('listitem')).toHaveCount(0);
+  await returnToMemberTab(page, {
+    url: `**/api/c/${gamma.slug}/invitations`,
+    switchAccount: { name: 'Agnes Example', chapter: 'alpha' },
+    covered,
+    afterRelease: async () => {
+      await expect(page.getByRole('link', { name: 'View chapter access' })).toBeVisible();
+      await covered();
+    },
+  });
 });
 
 // A member with no name yet (story 2.4) sees their own address on the first screen, the name step.

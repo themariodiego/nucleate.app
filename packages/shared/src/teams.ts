@@ -68,6 +68,7 @@ export type Team = z.infer<typeof teamSchema>;
  * the people are everybody in the chapter who has said their name, the people to choose from.
  */
 export const teamsSchema = z.object({
+  mayManage: z.boolean().default(false),
   people: z.array(teamPersonSchema),
   teams: z.array(teamSchema),
 });

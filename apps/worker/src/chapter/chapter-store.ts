@@ -3,6 +3,7 @@ import {
   isOnBoard,
   leavesNoLead,
   liveEvents,
+  membershipEndedReason,
   offBoardStates,
   type Accent,
   type Activity,
@@ -357,9 +358,13 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
-  #may(tx: Transaction, userId: string, action: RoleAction): boolean {
+  #may(tx: Transaction, userId: string, action: RoleAction, expected?: string): boolean {
     const member = this.#actor(tx, userId);
-    return member !== undefined && can(member, action);
+    return (
+      member !== undefined &&
+      (expected === undefined || member.id === expected) &&
+      can(member, action)
+    );
   }
 
   /** This user as a member here, who asks for something: the one reading of who asks. */
@@ -379,9 +384,10 @@ export class ChapterStore extends DurableObject<Env> {
     people: { email: string; role: Role; userId: string | undefined }[],
     now: Date,
     barred: InviteRefused['refused'] = [],
+    expected?: string,
   ): { invited: (typeof invitations.$inferSelect)[] } | InviteRefused | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
       const [here, waiting] = [
         tx.select().from(members).where(ne(members.status, 'removed')).all(),
         tx.select().from(invitations).all(),
@@ -409,9 +415,12 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Who is invited and has not joined, newest first, for a member who may invite. Nothing for anybody else. */
-  invitationsFor(actor: string): (typeof invitations.$inferSelect)[] | undefined {
+  invitationsFor(actor: string, expected?: string) {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead) return;
+      if (expected !== undefined && expected !== lead.id) return 'member-changed' as const;
+      if (!can(lead, 'invite')) return;
       const newestFirst = [desc(invitations.createdAt), invitations.email];
       return tx
         .select()
@@ -426,9 +435,9 @@ export class ChapterStore extends DurableObject<Env> {
    * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
    * its name.
    */
-  cancelInvitations(actor: string, ids: string[]): string[] | undefined {
+  cancelInvitations(actor: string, ids: string[], expected?: string): string[] | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite')) return undefined;
+      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
       const named = (id: string) => eq(invitations.id, id);
       return ids.filter((id) => tx.delete(invitations).where(named(id)).returning().get());
     });
@@ -583,27 +592,33 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
-  async saveProfile(userId: string, profile: Profile, now: Date): Promise<OwnProfile | undefined> {
-    await this.#write(
+  async saveProfile(userId: string, profile: Profile, now: Date, expected?: string) {
+    const changed = await this.#write(
       userId,
       now,
       (tx, actor) => {
+        if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
         tx.update(members)
           .set({ ...profile, updatedAt: now })
           .where(eq(members.id, actor.id))
           .run();
         stepDone(tx, actor.id, 'profile', now);
+        return actor.id;
       },
       true,
     );
-    return this.profileOf(userId);
+    if (changed === undefined) return;
+    if (changed === 'member-changed') return 'member-changed' as const;
+    const saved = this.profileOf(userId);
+    return saved?.id === changed ? saved : undefined;
   }
 
   /** Keeps a member's photo, in place of the one before, and answers the new photo's name. */
-  keepPhoto(userId: string, jpeg: ArrayBuffer, now: Date): string | undefined {
+  keepPhoto(userId: string, jpeg: ArrayBuffer, now: Date, expected?: string): string | undefined {
     return this.#db.transaction((tx) => {
       const member = tx.select().from(members).where(activeMember(userId)).get();
       if (!member) return undefined;
+      if (expected !== undefined && expected !== member.id) return 'member-changed';
       const photo = { memberId: member.id, id: crypto.randomUUID(), jpeg, createdAt: now };
       tx.delete(photos).where(eq(photos.memberId, member.id)).run();
       tx.insert(photos).values(photo).run();
@@ -612,18 +627,24 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Takes a member's photo away. Whether they are a member here. */
-  removePhoto(userId: string): boolean {
+  removePhoto(userId: string, expected?: string): boolean | 'member-changed' {
     return this.#db.transaction((tx) => {
       const member = tx.select().from(members).where(activeMember(userId)).get();
+      if (member && expected !== undefined && expected !== member.id) return 'member-changed';
       if (member) tx.delete(photos).where(eq(photos.memberId, member.id)).run();
       return member !== undefined;
     });
   }
 
   /** Members as the other members see them (`seen`), with a photo's name and never the photo. */
-  #seen(where: ReturnType<typeof and>, toLead: boolean, includeUnnamed = false): Person[] {
+  #seen(
+    where: ReturnType<typeof and>,
+    toLead: boolean,
+    includeUnnamed = false,
+    db: Pick<Transaction, 'select'> = this.#db,
+  ): Person[] {
     const named = includeUnnamed ? where : and(ne(members.name, ''), where);
-    const rows = this.#db
+    const rows = db
       .select(seenColumns)
       .from(members)
       .leftJoin(photos, eq(photos.memberId, members.id))
@@ -657,12 +678,17 @@ export class ChapterStore extends DurableObject<Env> {
    * who has said their name and can open the chapter, and, for a lead, who is paused as well.
    * Nothing for anybody else.
    */
-  peopleFor(actor: string): Person[] | undefined {
-    const asking = this.#asking(actor);
-    if (!asking) return undefined;
-    const here = asking.lead ? ne(members.status, 'removed') : isActive;
-    const people = this.#seen(here, asking.lead);
-    return people.sort((one, other) => one.name.localeCompare(other.name, 'en'));
+  peopleFor(userId: string, expected?: string): Person[] | null | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expected !== undefined && actor.id !== expected) return null;
+      const lead = can(actor, 'manage-members');
+      const here = lead ? ne(members.status, 'removed') : isActive;
+      return this.#seen(here, lead, false, tx).sort((one, other) =>
+        one.name.localeCompare(other.name, 'en'),
+      );
+    });
   }
 
   awaitingName(userId: string, expected: string) {
@@ -704,6 +730,7 @@ export class ChapterStore extends DurableObject<Env> {
     change: MemberChange,
     now: Date,
     pending?: { expectedMember: string; reference: string },
+    expected?: string,
   ): Promise<
     { userId: string; person: Person } | { refused: 'gone' | 'lastLead' | 'identity' } | undefined
   > {
@@ -713,6 +740,7 @@ export class ChapterStore extends DurableObject<Env> {
       | undefined;
     const answer = this.#db.transaction((tx): Answer => {
       const lead = this.#actor(tx, actor);
+      if (lead && expected !== undefined && lead.id !== expected) return { refused: 'identity' };
       if (!lead?.name || !can(lead, 'manage-members')) return;
       if (pending && pending.expectedMember !== lead.id) return { refused: 'identity' };
       let placesChanged = false;
@@ -792,9 +820,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's teams, for one of its members (`teams.ts`), and nothing for anybody else. */
-  teamsFor(userId: string): Teams | undefined {
+  teamsFor(userId: string, expected?: string): Teams | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && teamsFor(tx, actor);
     });
   }
@@ -803,9 +832,10 @@ export class ChapterStore extends DurableObject<Env> {
    * A change to the chapter's teams, in one transaction, for a member who may (`teams.ts`): nothing
    * for an actor who may not, or who is no member here.
    */
-  changeTeams(userId: string, change: TeamChange, now: Date): TeamAnswer {
+  changeTeams(userId: string, change: TeamChange, now: Date, expected?: string): TeamAnswer | null {
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && changeTeams(tx, actor, change, now);
     });
     if (result && 'teams' in result) {
@@ -818,9 +848,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's tasks as one of its members may see them (`tasks.ts`), and nothing for anybody else. */
-  tasksFor(userId: string): Tasks | undefined {
+  tasksFor(userId: string, expected?: string): Tasks | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && tasksFor(tx, actor);
     });
   }
@@ -1000,14 +1031,33 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#boardChanged(changed?.[0], changed?.[1]);
   }
 
+  /** Check the initiating member inside the same transaction as the move and its XP or notices. */
+  async #moveTask(
+    userId: string,
+    now: Date,
+    expected: string | undefined,
+    move: (tx: Transaction, actor: typeof members.$inferSelect) => TaskAnswer,
+    notifyBoard = true,
+  ) {
+    const answer = await this.#write(userId, now, (tx, actor) =>
+      expected === undefined || expected === actor.id
+        ? move(tx, actor)
+        : ('member-changed' as const),
+    );
+    return answer === 'member-changed' || !notifyBoard ? answer : this.#boardChanged(answer);
+  }
+
   /**
    * Claims an open task for the member who asks, in one transaction (`tasks.ts`): of two who claim
    * at one moment, the second finds it gone. A fourth task is refused.
    */
-  async claimTask(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => claimTask(tx, actor, id, now)),
-    );
+  async claimTask(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => claimTask(tx, actor, id, now));
   }
 
   /**
@@ -1021,9 +1071,10 @@ export class ChapterStore extends DurableObject<Env> {
     member: string,
     reason: string | undefined,
     now: Date,
-  ): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => assignTask(tx, actor, id, member, reason, now)),
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      assignTask(tx, actor, id, member, reason, now),
     );
   }
 
@@ -1031,10 +1082,13 @@ export class ChapterStore extends DurableObject<Env> {
    * The holder's answer to the question whether they are still on a task (`nudges.ts`, story 3.7):
    * one event, in one transaction, for the holder alone. Nothing for anybody else.
    */
-  async stillOnIt(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => stillOnIt(tx, actor, id, now)),
-    );
+  async stillOnIt(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => stillOnIt(tx, actor, id, now));
   }
 
   /**
@@ -1042,8 +1096,19 @@ export class ChapterStore extends DurableObject<Env> {
    * each hold, in one transaction, for the holder alone. Nothing for anybody else, and nothing for
    * the open tabs: nothing on the board or in the activity changed.
    */
-  snoozeNudge(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#write(userId, now, (tx, actor) => snoozeTask(tx, actor, id, now));
+  snoozeNudge(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(
+      userId,
+      now,
+      expected,
+      (tx, actor) => snoozeTask(tx, actor, id, now),
+      false,
+    );
   }
 
   /**
@@ -1064,9 +1129,15 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Gives a task back with a reason, for the member who holds it or one who may assign tasks (`tasks.ts`), in one transaction. Nothing for anybody else. */
-  async giveBackTask(userId: string, id: string, reason: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => giveBackTask(tx, actor, id, reason, now)),
+  async giveBackTask(
+    userId: string,
+    id: string,
+    reason: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      giveBackTask(tx, actor, id, reason, now),
     );
   }
 
@@ -1081,12 +1152,9 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     expected?: string,
   ): Promise<TaskAnswer | 'member-changed'> {
-    const answer = await this.#write(userId, now, (tx, actor) =>
-      expected === undefined || expected === actor.id
-        ? submitTask(tx, actor, id, asked, now)
-        : ('member-changed' as const),
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      submitTask(tx, actor, id, asked, now),
     );
-    return answer === 'member-changed' ? answer : this.#boardChanged(answer);
   }
 
   /**
@@ -1094,10 +1162,13 @@ export class ChapterStore extends DurableObject<Env> {
    * the work, in one transaction: it is done, its holder is credited its XP and told, and a fast
    * review earns the reviewer theirs. Nothing for anybody else.
    */
-  async approveTask(userId: string, id: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => approveTask(tx, actor, id, now)),
-    );
+  async approveTask(
+    userId: string,
+    id: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) => approveTask(tx, actor, id, now));
   }
 
   /**
@@ -1105,9 +1176,15 @@ export class ChapterStore extends DurableObject<Env> {
    * reviewer or a lead who did not do the work, in one transaction: it is in progress again, the
    * comment is kept with it and the holder is told. Nothing for anybody else.
    */
-  async sendBackTask(userId: string, id: string, comment: string, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => sendBackTask(tx, actor, id, comment, now)),
+  async sendBackTask(
+    userId: string,
+    id: string,
+    comment: string,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      sendBackTask(tx, actor, id, comment, now),
     );
   }
 
@@ -1116,9 +1193,14 @@ export class ChapterStore extends DurableObject<Env> {
    * order, for one of the chapter's members, and nothing for anybody else. A task off the board is
    * no task here.
    */
-  activityFor(userId: string, taskId: string): Activity | { refused: 'noTask' } | undefined {
+  activityFor(
+    userId: string,
+    taskId: string,
+    expected?: string,
+  ): Activity | { refused: 'noTask' } | null | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && activityFor(tx, taskId);
     });
   }
@@ -1210,19 +1292,26 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's finished work and the member's own XP (`xp.ts`), and nothing for anybody else. */
-  feedFor(userId: string, before?: string): Feed | FeedPage | undefined {
+  feedFor(
+    userId: string,
+    before?: string,
+    expected?: string,
+  ): Feed | FeedPage | 'member-changed' | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed';
       const page = feedFor(tx, actor.id, before);
       return before ? page : { ...page, ...awardsFor(tx, actor.id) };
     });
   }
 
-  feedbackFor(userId: string, id: string, action: FeedbackAction) {
+  feedbackFor(userId: string, id: string, action: FeedbackAction, expected?: string) {
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id)
+        return { answer: 'member-changed' as const };
       const answer = feedbackFor(tx, actor.id, id, action, clock.now());
       return {
         answer,
@@ -1665,9 +1754,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Only the member sees their checklist. */
-  onboardingFor(userId: string) {
+  onboardingFor(userId: string, expectedMember?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expectedMember !== undefined && actor.id !== expectedMember) return null;
       return actor && checklist(tx, actor.id);
     });
   }
@@ -1694,11 +1784,14 @@ export class ChapterStore extends DurableObject<Env> {
     return report;
   }
 
-  tickCustom(userId: string, id: string) {
+  tickCustom(userId: string, id: string, expectedMember?: string) {
     const member = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expectedMember !== undefined && expectedMember !== actor.id)
+        return { changed: true };
       return actor && tickCustom(tx, actor.id, id, clock.now()) && actor.id;
     });
+    if (member && typeof member !== 'string') return 'member-changed' as const;
     if (member) this.#notifyTabs(member, liveEvents.onboarding);
     return Boolean(member);
   }
@@ -1711,9 +1804,10 @@ export class ChapterStore extends DurableObject<Env> {
     if (member) this.#notifyTabs(member, liveEvents.onboarding);
   }
 
-  readPlaybook(userId: string, id: string) {
+  readPlaybook(userId: string, id: string, expected?: string) {
     const read = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       if (
         !actor ||
         !tx.select({ id: playbooks.id }).from(playbooks).where(eq(playbooks.id, id)).get()
@@ -1721,14 +1815,16 @@ export class ChapterStore extends DurableObject<Env> {
         return false;
       return stepDone(tx, actor.id, 'welcome', clock.now(), id) ? actor.id : true;
     });
+    if (read === null) return null;
     if (typeof read === 'string') this.#notifyTabs(read, liveEvents.onboarding);
     return Boolean(read);
   }
 
   /** Published guides belong to this store. Only an active member may read them. */
-  playbooksFor(userId: string) {
+  playbooksFor(userId: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && publishedGuides(tx, actor);
     });
   }
@@ -1778,9 +1874,10 @@ export class ChapterStore extends DurableObject<Env> {
     return result?.status;
   }
 
-  guideSuggestions(userId: string, id: string) {
+  guideSuggestions(userId: string, id: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
+      if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && suggestionsFor(tx, actor, id);
     });
   }
@@ -1851,6 +1948,9 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Closes the open tabs of one member, by their row: once they can open the chapter no longer. */
   #closeTabsOf(memberId: string): void {
-    for (const socket of this.ctx.getWebSockets(memberId)) socket.close(1000, 'No longer a member');
+    for (const socket of this.ctx.getWebSockets(memberId)) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(liveEvents.membershipEnded);
+      socket.close(1000, membershipEndedReason);
+    }
   }
 }

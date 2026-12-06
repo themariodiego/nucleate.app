@@ -35,7 +35,7 @@ test('Home opens the guide in its existing history entry and a delayed suggestio
   const guide = '/' + gamma.slug + '/playbooks/' + id;
   await page.goto(home);
   const link = page.getByRole('link', { name: /suggested a change to.*Prepare the seats/ });
-  await expect(link).toHaveAttribute('href', guide);
+  await expect(link).toHaveAttribute('href', new RegExp('^' + guide + '#notice=.+&recipient=.+$'));
   const path = '**/notifications/*/read';
   const abandoned = await holdAnswers(page, path);
   await link.click();

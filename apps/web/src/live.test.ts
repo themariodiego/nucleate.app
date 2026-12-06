@@ -44,7 +44,12 @@ const handlers = {
     return Promise.resolve(allowed);
   },
 };
-const live = () => keepLive('ws://chapter/live', handlers, (url) => new FakeSocket(url));
+const live = (onRevoked?: () => void) =>
+  keepLive(
+    'ws://chapter/live',
+    { ...handlers, ...(onRevoked && { onRevoked }) },
+    (url) => new FakeSocket(url),
+  );
 const latest = () => FakeSocket.made.at(-1);
 
 beforeEach(() => {
@@ -122,9 +127,11 @@ async function fiveRefused() {
 
 it('asks whether it may still open the chapter after five refused opens, and stops only when told it may not, or when the store closed the socket on purpose', async () => {
   allowed = false;
-  live();
+  const revoked = vi.fn();
+  live(revoked);
   await fiveRefused();
   expect(asked).toBe(1);
+  expect(revoked).toHaveBeenCalledOnce();
   expect(FakeSocket.made).toHaveLength(liveTiming.refusalsAllowed);
 
   FakeSocket.made = [];
@@ -137,7 +144,8 @@ it('asks whether it may still open the chapter after five refused opens, and sto
 });
 
 it('goes on trying at the longest wait while the chapter does not say it may not: a network that is down ends nothing', async () => {
-  live();
+  const revoked = vi.fn();
+  live(revoked);
   // Open once, then the network goes: the first try after it is lost is three seconds later.
   latest()?.opens();
   latest()?.lost();
@@ -154,6 +162,7 @@ it('goes on trying at the longest wait while the chapter does not say it may not
   latest()?.lost();
   await vi.advanceTimersByTimeAsync(liveTiming.firstWait);
   expect(tries()).toBe(2 * liveTiming.refusalsAllowed + 2);
+  expect(revoked).not.toHaveBeenCalled();
 });
 
 it('opens nothing more once the screen stopped it while the chapter was being asked', async () => {
@@ -171,4 +180,17 @@ it('opens nothing more once the screen has stopped it', () => {
   latest()?.lost();
   vi.advanceTimersByTime(liveTiming.longestWait);
   expect(FakeSocket.made).toHaveLength(1);
+});
+
+it('immediately tells the open view when the chapter closes a revoked membership', () => {
+  const onRevoked = vi.fn();
+  const stop = keepLive(
+    'ws://chapter/live',
+    { ...handlers, onRevoked },
+    (url) => new FakeSocket(url),
+  );
+  latest()?.opens();
+  latest()?.tells('close', { wasClean: true, code: 1000, reason: 'No longer a member' });
+  expect(onRevoked).toHaveBeenCalledOnce();
+  stop();
 });

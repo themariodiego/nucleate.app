@@ -68,7 +68,9 @@ test('Grouped feedback and task notices share the live bell, read state and Home
     // Home retains the native subject link while opening it performs the same read operation.
     await expect(group.getByRole('link')).toHaveAttribute(
       'href',
-      '/' + gamma.slug + '/people/' + member.id,
+      new RegExp(
+        '^/' + gamma.slug + '/people/' + member.id + '#notice=.+&recipient=' + member.id + '$',
+      ),
     );
     await group.getByRole('link').press('Enter');
     await expect(page.getByRole('heading', { name: names.nora, exact: true })).toBeVisible();

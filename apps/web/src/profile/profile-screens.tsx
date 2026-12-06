@@ -1,9 +1,10 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useContext, type ReactNode } from 'react';
-import { api, photoAt, useAnswer } from '../api';
+import { api, photoAt, useAnswer, useLive } from '../api';
 import { CouldNotLoadNotice, Notice, SignOut } from '../home-screen';
 import { Bar } from '../ui/skeleton';
+import { ShellProfile } from '../shell/profile-visit';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -12,7 +13,12 @@ import { Card } from '../ui/card';
 import { Tag } from '../ui/tag';
 import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
-import { WelcomeDetails } from './first-sign-in-waiting';
+import { MemberChanged } from '../ui/member-changed';
+import { NotLoaded } from '../ui/not-loaded';
+import { VerifiedPanel } from '../ui/verified-panel';
+import { useRecipient } from '../notifications/use-recipient';
+import { recipientDenied } from '../notifications/recipient-check';
+import { FirstSignInWaiting, WelcomeDetails } from './first-sign-in-waiting';
 
 const words = text.profile;
 
@@ -23,7 +29,7 @@ function FormCard({
   form,
 }: {
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
   form: ReactNode;
 }) {
   return (
@@ -39,38 +45,95 @@ function FormCard({
   );
 }
 
+function ProfileAccess({
+  me,
+  first,
+  children,
+}: {
+  me: Me;
+  first?: boolean;
+  children: (verified: Me) => ReactNode;
+}) {
+  const profile = useContext(ShellProfile);
+  const { state, guard } = useRecipient(
+    me.chapter.slug,
+    me.member.id,
+    profile.read,
+    profile.forget,
+  );
+  const waiting = first ? (
+    <FirstSignInWaiting />
+  ) : (
+    <Card aria-busy>
+      <p role="status">{text.load.waiting}</p>
+    </Card>
+  );
+  const recovery =
+    state.kind === 'changed' ? (
+      <MemberChanged />
+    ) : state.kind === 'refused' ? (
+      recipientDenied(state.error) ? (
+        <MemberChanged error={state.error} />
+      ) : (
+        <NotLoaded says={text.load.failed} retry={guard.check} announce />
+      )
+    ) : null;
+  const fallback = recovery ? (
+    first ? (
+      <Page>
+        <FormCard title={words.welcome()} form={recovery} />
+      </Page>
+    ) : (
+      <FormCard title={words.title} form={recovery} />
+    )
+  ) : (
+    waiting
+  );
+  return (
+    <VerifiedPanel
+      data={state.kind === 'ready' ? state.data : undefined}
+      fallback={fallback}
+      recovery={state.kind === 'changed' || state.kind === 'refused'}
+      ticket={guard.ticket}
+    >
+      {children}
+    </VerifiedPanel>
+  );
+}
+
 /**
  * The step before Home on a member's first sign-in in a chapter, while they have no name there:
  * who they are signed in as, which is their own email until then, and the profile's form, of
  * which only the name is needed. Nobody is held here: Sign out is on it, and the step comes back
  * at the next visit until a name is saved.
  */
-export function FirstSignIn({
-  me: { chapter, member },
-  onSaved,
-}: {
-  me: Me;
-  onSaved: (saved: OwnProfile) => void;
-}) {
+export function FirstSignIn({ me, onSaved }: { me: Me; onSaved: (saved: OwnProfile) => void }) {
+  // The shell bell subscribes once the member is named. Welcome needs that protection too.
+  useLive(me.chapter.slug, { onEvent: () => undefined, onReopen: () => undefined });
   return (
-    <Page>
-      <FormCard
-        title={words.welcome(chapter.name)}
-        form={
-          <ProfileForm chapter={chapter} member={member} first onSaved={onSaved}>
-            <SignOut />
-          </ProfileForm>
-        }
-      >
-        <WelcomeDetails chapter={chapter} member={member} />
-      </FormCard>
-    </Page>
+    <ProfileAccess key={me.member.id} me={me} first>
+      {({ chapter, member }) => (
+        <Page>
+          <FormCard
+            title={words.welcome(chapter.name)}
+            form={
+              <ProfileForm chapter={chapter} member={member} first onSaved={onSaved}>
+                <SignOut />
+              </ProfileForm>
+            }
+          >
+            <WelcomeDetails chapter={chapter} member={member} />
+          </FormCard>
+        </Page>
+      )}
+    </ProfileAccess>
   );
 }
 
 /** `/<chapter>/profile`: a member's own profile in that chapter, to change whenever they like. */
 export function ProfileScreen() {
-  const { chapter, member } = useMe();
+  const me = useMe();
+  const { chapter, member } = me;
   const keep = useContext(KeepMe);
   const navigate = useNavigate();
   // A place's first step names a part of the form in the address: `#skills`.
@@ -82,18 +145,22 @@ export function ProfileScreen() {
     });
   };
   return (
-    <FormCard
-      title={words.title}
-      form={
-        <ProfileForm chapter={chapter} member={member} start={start} onSaved={keep}>
-          <Button variant="secondary" onClick={asOthersSee}>
-            {words.asOthersSee}
-          </Button>
-        </ProfileForm>
-      }
-    >
-      <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
-    </FormCard>
+    <ProfileAccess key={member.id} me={me}>
+      {({ chapter, member }) => (
+        <FormCard
+          title={words.title}
+          form={
+            <ProfileForm chapter={chapter} member={member} start={start} onSaved={keep}>
+              <Button variant="secondary" onClick={asOthersSee}>
+                {words.asOthersSee}
+              </Button>
+            </ProfileForm>
+          }
+        >
+          <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+        </FormCard>
+      )}
+    </ProfileAccess>
   );
 }
 

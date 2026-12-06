@@ -6,7 +6,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { keyboardIsOnPage, oncePerGesture } from '../ui/keyboard';
-import { useMemberFocus } from '../ui/member-focus';
+import type { useMemberFocus } from '../ui/member-focus';
 import { MemberChanged } from '../ui/member-changed';
 import { useToast } from '../ui/toast';
 import { useTabMember } from '../use-tab-member';
@@ -23,24 +23,28 @@ async function read(chapter: string, member: string) {
 export function AwaitingName({
   chapter,
   member,
+  verified,
+  focus: { remember, restore },
   returnFocus,
 }: {
   chapter: string;
   member: string;
+  verified: boolean;
+  focus: ReturnType<typeof useMemberFocus>;
   returnFocus: () => void;
 }) {
-  const { remember, restore } = useMemberFocus();
   const { state, guard } = useTabMember(chapter, member, read, remember);
   const [chosen, setChosen] = useState<string>();
   const [saving, setSaving] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const toast = useToast();
   useLayoutEffect(() => {
+    if (!verified) return;
     restore(state.kind, () => {
       returnFocus();
       return true;
     });
-  }, [state, restore, returnFocus]);
+  }, [state, restore, returnFocus, verified]);
   async function remove(id: string, reference: string) {
     const ticket = guard.ticket();
     if (!ticket || saving) return;
@@ -60,7 +64,8 @@ export function AwaitingName({
         toast({ message: words.membershipRemoved });
         guard.check();
       });
-    } catch {
+    } catch (error) {
+      ticket.report(error);
       await ticket.resume(() => {
         setFailed(reference);
         // If another tab already removed or replaced this registration, the verified list wins.
@@ -70,6 +75,7 @@ export function AwaitingName({
       setSaving(undefined);
     }
   }
+  if (!verified) return null;
   if (state.kind === 'changed')
     return (
       <Card>

@@ -9,7 +9,9 @@ import {
   type RefObject,
   type KeyboardEvent,
 } from 'react';
-import { api, useAnswer } from '../api';
+import { denyRecipient } from '../notifications/recipient-check';
+import { useVerifiedTickets } from '../ui/verified-panel';
+import { api, responseStatus, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -52,7 +54,8 @@ function Comments({
   toggle: RefObject<HTMLButtonElement | null>;
 }) {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.feedComments(chapter.slug, item));
+  const getTicket = useVerifiedTickets();
+  const loaded = useAnswer(() => api.feedComments(chapter.slug, item, member.id));
   const [posted, setPosted] = useState<Discussion>();
   const entries = posted ?? (loaded.state === 'ready' ? loaded.data : undefined);
   const [pending, setPending] = useState<Discussion[number]>();
@@ -85,7 +88,8 @@ function Comments({
     }
   }, [entries, saving, submitted, member.id, forget, clearSubmitted]);
   const post = async (original: CommentDraft | undefined) => {
-    if (!entries || saving || !original?.text.trim()) return;
+    const ticket = getTicket();
+    if (!ticket || !entries || saving || !original?.text.trim()) return;
     const id = original.submissionId ?? crypto.randomUUID();
     const submission = { ...original, submissionId: id };
     // Keep an independent copy before issuing the write. Typing the next comment may
@@ -98,12 +102,14 @@ function Comments({
     onCount(including(entries, entry).length);
     field.current?.focus();
     try {
-      const saved = await api.feedComments(chapter.slug, item, { id, body: entry.body });
+      const saved = await api.feedComments(chapter.slug, item, member.id, { id, body: entry.body });
       setPosted(saved);
       onCount(saved.length);
       clearSubmitted(id);
       forget(id);
-    } catch {
+    } catch (error) {
+      if (ticket.current() && responseStatus(error) !== 404)
+        denyRecipient(chapter.slug, member.id, error);
       onCount(entries.length);
     } finally {
       // A reader can Tab to or past Post while waiting. Remember who has focus before
@@ -217,6 +223,7 @@ function Comments({
 
 export function FeedActions({ item }: { item: FeedItem }) {
   const { chapter, member } = useMe();
+  const getTicket = useVerifiedTickets();
   const key = `feed-comment:${chapter.slug}:${member.id}:${item.id}`;
   const keptDraft = useKeptDraft(key);
   const submission = useKeptDraft(`${key}:submitted`);
@@ -237,15 +244,18 @@ export function FeedActions({ item }: { item: FeedItem }) {
     }
   };
   const change = async () => {
-    if (saving) return;
+    const ticket = getTicket();
+    if (!ticket || saving) return;
     const on = !cheer.cheered;
     setSaving(true);
     setFailed(false);
     setTouched(true);
     setCheer({ cheered: on, cheers: cheer.cheers + (on ? 1 : -1) });
     try {
-      setCheer(await api.cheer(chapter.slug, item.id, on));
-    } catch {
+      setCheer(await api.cheer(chapter.slug, item.id, on, member.id));
+    } catch (error) {
+      if (ticket.current() && responseStatus(error) !== 404)
+        denyRecipient(chapter.slug, member.id, error);
       setCheer(cheer);
       setFailed(true);
     } finally {

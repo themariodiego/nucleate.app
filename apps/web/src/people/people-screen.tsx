@@ -7,10 +7,10 @@ import {
   type Team,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { photoAt } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
-import { Bar } from '../ui/skeleton';
+import { Bar, waitingBlock, waitingLine } from '../ui/skeleton';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -24,6 +24,9 @@ import {
   oncePerGesture,
   restOfGestureGoesNowhere,
 } from '../ui/keyboard';
+import { useMemberFocus } from '../ui/member-focus';
+import { directoryFocus } from '../ui/directory-focus';
+import { VerifiedPanel } from '../ui/verified-panel';
 import { Tag } from '../ui/tag';
 import { ChangeSheet } from './change-sheet';
 import { AwaitingName } from './awaiting-name';
@@ -109,6 +112,7 @@ function Row({
             dense
             aria-label={words.changeNamed(name)}
             aria-haspopup="dialog"
+            data-person-change={id}
             ref={changeButton}
             {...oncePerGesture(onChange)}
           >
@@ -153,14 +157,99 @@ const teamsByMember = (teams: Team[]) => (id: string) =>
  */
 export function PeopleScreen() {
   const { chapter, member } = useMe();
+  const searchField = useRef<HTMLInputElement>(null);
+  const description = useRef<HTMLParagraphElement>(null);
+  const [descriptionHeight, setDescriptionHeight] = useState<number>();
+  const pendingFocus = useMemberFocus();
+  const directory = usePeople(chapter.slug, member.id, () => {
+    pendingFocus.remember();
+    // Only its size passes to the cover. A first visit uses the neutral sentence's own height.
+    if (description.current?.isConnected)
+      setDescriptionHeight(description.current.getBoundingClientRect().height);
+  });
+  const { loaded } = directory;
+  // The registration list verifies independently. Keep its original lead's pending form
+  // mounted through both reads, and let Search receive deliberate focus while that list waits.
+  const [pendingLead, setPendingLead] = useState<string>();
+  const viewer = directory.answered?.find((row) => row.id === member.id);
+  const lead = viewer && can(viewer, 'manage-members') ? member.id : undefined;
+  const verified = loaded.state === 'ready';
+  if (verified && lead !== pendingLead) setPendingLead(lead);
+  return (
+    <>
+      <VerifiedPanel
+        key={member.id}
+        ticket={loaded.guard.ticket}
+        data={loaded.state === 'ready' ? directory : undefined}
+        resolveFocus={directoryFocus}
+        fallback={
+          <>
+            <Card className="grid gap-24" aria-busy={loaded.state === 'loading' || undefined}>
+              <div className="grid gap-8">
+                <h1 className="text-title sm:text-title-lg">{words.title}</h1>
+                <p style={{ minHeight: descriptionHeight }} className="text-body-sm text-ink-soft">
+                  {words.aboutDirectory}
+                </p>
+              </div>
+              {loaded.state === 'loading' ? (
+                <div aria-hidden className="grid gap-8">
+                  {waitingLine(words.search, 'text-body-sm')}
+                  {waitingBlock('h-control rounded-field')}
+                </div>
+              ) : (
+                <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+              )}
+            </Card>
+            {loaded.state === 'loading' && (
+              <Card aria-busy>
+                <p role="status" className="sr-only">
+                  {text.load.waiting}
+                </p>
+                {waiting}
+              </Card>
+            )}
+          </>
+        }
+      >
+        {(current) => (
+          <PeopleDirectory
+            directory={current}
+            searchField={searchField}
+            description={description}
+          />
+        )}
+      </VerifiedPanel>
+      {pendingLead === member.id && (
+        <AwaitingName
+          key={member.id}
+          chapter={chapter.slug}
+          member={member.id}
+          verified={verified && lead === member.id}
+          focus={pendingFocus}
+          returnFocus={() => searchField.current?.focus()}
+        />
+      )}
+    </>
+  );
+}
+
+function PeopleDirectory({
+  directory,
+  searchField,
+  description,
+}: {
+  directory: ReturnType<typeof usePeople>;
+  searchField: RefObject<HTMLInputElement | null>;
+  description: RefObject<HTMLParagraphElement | null>;
+}) {
+  const { chapter, member } = useMe();
   const keep = useContext(KeepMe);
-  const { loaded, people, answered, teams, teamsKnown, change, reload } = usePeople(chapter.slug);
+  const { people, answered, teams, teamsKnown, change } = directory;
   const [typed, setTyped] = useState('');
   const title = useTitleTakesKeyboard();
-  const searchField = useRef<HTMLInputElement>(null);
   // Who the sheet is about, whether it is open, and the change it was answered with: the sheet
   // closes first, and the change is made once the keyboard has gone back from it.
-  const [about, setAbout] = useState<{ person: Person; opener: HTMLElement }>();
+  const [about, setAbout] = useState<string>();
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState<MemberChange>();
   // The member whose removal was taken back, whose Change takes the keyboard as their row returns.
@@ -177,17 +266,37 @@ export function PeopleScreen() {
   useEffect(() => {
     if (mine && mine.role !== member.role) keep({ role: mine.role });
   }, [mine, member.role, keep]);
-  const lead = can(mine ?? member, 'manage-members');
+  const lead = Boolean(mine && can(mine, 'manage-members'));
+  // The row and its sheet gain the self-change action together when a second lead is confirmed.
+  const lastLead = Boolean(mine && answered && leavesNoLead(answered, mine, { role: 'member' }));
+  const selected = lead && answered?.find(({ id }) => id === about);
+  const eligible = selected && !(selected.id === member.id && lastLead);
+  if (open && !eligible) {
+    setOpen(false);
+    setAbout(undefined);
+  }
+
+  const opener = useCallback(
+    () =>
+      about
+        ? document.querySelector<HTMLButtonElement>(`[data-person-change="${CSS.escape(about)}"]`)
+        : null,
+    [about],
+  );
+  useEffect(() => {
+    if (!open && about) (opener() ?? searchField.current)?.focus();
+  }, [open, about, opener, searchField]);
 
   useEffect(() => {
-    if (open || !about || !confirmed) return;
-    const { person, opener } = about;
+    if (open || !about || !confirmed || !selected) return;
+    const pressed = opener();
+    const person = selected;
     setConfirmed(undefined);
     if ('status' in confirmed && confirmed.status === 'removed') {
       // The row leaves with the button that opened the sheet: the keyboard goes to the same
       // button of the row that takes its place, or to the search when there is none.
-      keyboardToNeighbourOf(opener);
-      if (document.activeElement === opener) giveKeyboardTo(searchField.current);
+      if (pressed) keyboardToNeighbourOf(pressed);
+      if (!pressed || document.activeElement === pressed) giveKeyboardTo(searchField.current);
     }
     // Where the keyboard was put: a removal taken back hands it to the row that returns, unless
     // the member has moved it since.
@@ -195,21 +304,16 @@ export function PeopleScreen() {
     const done = 'role' in confirmed ? words.changed.role : words.changed[confirmed.status];
     void change(person, confirmed, done).then((made) => {
       const removal = 'status' in confirmed && confirmed.status === 'removed';
-      if (!made && removal && document.activeElement === putOn) setReturning(person.id);
+      if (made === false && removal && document.activeElement === putOn) setReturning(person.id);
       // Somebody who gave up the lead role changes nobody now, and is no longer told who is
       // paused: the list is asked for anew, and the keyboard goes to the search.
       if (!made || person.id !== member.id) return;
-      reload();
       giveKeyboardTo(searchField.current);
     });
-  }, [open, about, confirmed, change, reload, member.id]);
+  }, [open, about, confirmed, selected, opener, change, member.id, searchField]);
 
   const found = people?.filter((person) => isFoundBy(typed, person));
   const teamsOf = teamsByMember(teams ?? []);
-  const isOnlyLead = (person: Person) =>
-    person.id === member.id &&
-    people !== undefined &&
-    leavesNoLead(people, person, { role: 'member' });
   return (
     <>
       <Card className="grid grid-cols-1 gap-24">
@@ -217,10 +321,13 @@ export function PeopleScreen() {
           <h1 {...title} className="text-title sm:text-title-lg">
             {words.title}
           </h1>
-          <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+          <p ref={description} className="text-body-sm wrap-anywhere text-ink-soft">
+            {words.whatFor(chapter.name)}
+          </p>
         </div>
         <Field
           ref={searchField}
+          data-directory-fallback
           label={words.search}
           type="search"
           value={typed}
@@ -229,7 +336,7 @@ export function PeopleScreen() {
           }}
         />
       </Card>
-      <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-16">
+      <Card className="grid grid-cols-1 gap-16">
         {/* Said to a screen reader as the list changes under the search. */}
         <p role="status" className="sr-only">
           {found && words.found(found.length)}
@@ -241,7 +348,7 @@ export function PeopleScreen() {
           >
             {found.map((person) => {
               const isMe = person.id === member.id;
-              const onlyLead = isOnlyLead(person);
+              const onlyLead = isMe && lastLead;
               return (
                 <Row
                   key={person.id}
@@ -253,8 +360,8 @@ export function PeopleScreen() {
                   onTookKeyboard={tookKeyboard}
                   onChange={
                     lead && !onlyLead
-                      ? (opener) => {
-                          setAbout({ person, opener });
+                      ? () => {
+                          setAbout(person.id);
                           setOpen(true);
                         }
                       : undefined
@@ -265,26 +372,16 @@ export function PeopleScreen() {
           </ul>
         )}
         {found?.length === 0 && <EmptyState>{words.noMatch(typed.trim())}</EmptyState>}
-        {!people && loaded.state === 'loading' && waiting}
-        {!people && loaded.state === 'refused' && (
-          <NotLoaded says={words.notLoaded} retry={loaded.retry} />
-        )}
       </Card>
-      {lead && (
-        <AwaitingName
-          chapter={chapter.slug}
-          member={member.id}
-          returnFocus={() => searchField.current?.focus()}
-        />
-      )}
-      {about && (
+      {eligible && (
         <ChangeSheet
-          key={about.person.id}
-          person={about.person}
-          isMe={about.person.id === member.id}
+          key={selected.id}
+          person={selected}
+          isMe={selected.id === member.id}
           chapter={chapter.name}
           open={open}
-          onClose={() => {
+          onClose={(restoreFocus = true) => {
+            if (!restoreFocus) setAbout(undefined);
             setOpen(false);
           }}
           onConfirm={(asked) => {

@@ -1,6 +1,8 @@
 import { liveEvents, proposalSchema, timeZoneOrDevice } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useChapterRecovery } from '../shell/chapter-route';
+import { MemberChanged } from '../ui/member-changed';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { onProposalReceipt } from './use-proposal-draft';
 import { ProposalSummary } from './proposal-summary';
@@ -47,15 +49,27 @@ function Detail({ id }: { id: string }) {
   );
   const { state, guard } = useTabMember(chapter.slug, member.id, read);
   useProposalDecisions(chapter.slug, guard.check);
+  const recovery = useChapterRecovery(true, true);
   if (state.kind === 'checking') return <ProposalWaiting mode="detail" />;
   const proposal = state.kind === 'ready' ? state.data : undefined;
   const refusal = state.kind === 'refused' && refusalOf(state.error);
   const missing = refusal === 'not-found';
+  const label = (
+    <h1 {...heading} className={title}>
+      {proposal?.title ?? (missing ? words.missing : words.detail)}
+    </h1>
+  );
   return (
     <Card className={layout}>
-      <h1 {...heading} className={title}>
-        {proposal?.title ?? (missing ? words.missing : words.detail)}
-      </h1>
+      {missing
+        ? recovery(
+            label,
+            <>
+              {label}
+              <MemberChanged />
+            </>,
+          )
+        : label}
       {proposal ? (
         <ProposalSummary proposal={proposal} zone={timeZoneOrDevice(member.timeZone)} />
       ) : state.kind === 'changed' ? (

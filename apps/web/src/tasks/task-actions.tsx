@@ -70,7 +70,7 @@ function useMoveTask(task: Task, onChanged: () => void) {
     setMoving(way);
     setRefused(undefined);
     api
-      .moveTask(chapter.slug, task.id, way, asked, way === 'submit' ? member.id : undefined)
+      .moveTask(chapter.slug, task.id, way, asked, member.id)
       .then(
         (answer) => {
           if ('refused' in answer) {
@@ -79,7 +79,7 @@ function useMoveTask(task: Task, onChanged: () => void) {
           onChanged();
         },
         async (error: unknown) => {
-          if (way === 'submit' && (await refusedWrite(error))) return;
+          if (await refusedWrite(error)) return;
           // Not theirs to move any more, or not their role's: the task is shown as it is now.
           if (refusalOf(error) === 'not-allowed') {
             setRefused({ move: way, said: words.changed });
@@ -143,8 +143,8 @@ function AssignTo({
   /** Assigns to the member chosen, or says with `false` that it did not, so that the choice stays. */
   onAssign: (member: string, name: string) => boolean;
 }) {
-  const { chapter } = useMe();
-  const people = useAnswer(() => api.people(chapter.slug));
+  const { chapter, member } = useMe();
+  const people = useAnswer(() => api.people(chapter.slug, member.id));
   if (people.state === 'loading') {
     return (
       <div aria-hidden className="grid grid-cols-1 gap-8">

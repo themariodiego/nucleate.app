@@ -86,8 +86,14 @@ test('a returning owner keeps the visible keyboard target or the shell control c
   const assertCovered = async () => {
     await expect(edit).toHaveCount(0);
   };
-  await edit.scrollIntoViewIfNeeded();
-  await edit.focus();
+  // The first live connection verifies the roster and can replace the initial row.
+  // Establish the visible, focused starting point before exercising the return.
+  await expect(async () => {
+    await edit.scrollIntoViewIfNeeded();
+    await edit.focus();
+    await expect(edit).toBeFocused();
+    await expect(edit).toBeInViewport();
+  }).toPass({ timeout: 5000 });
   const initial = await page.evaluate(() => window.scrollY);
   await returnToMemberTab(page, {
     url,

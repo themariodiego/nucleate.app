@@ -1,8 +1,9 @@
 import type { Onboarding } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { Check, Circle } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { api, type useAnswer } from './api';
+import { useState } from 'react';
+import type { useRecipient } from './notifications/use-recipient';
+import { api } from './api';
 import { useMe } from './shell/chapter';
 import { text } from './text';
 import { Card } from './ui/card';
@@ -109,31 +110,32 @@ export function WaitingForOnboarding({ busy }: { busy?: boolean }) {
   );
 }
 
-export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer<Onboarding>> }) {
-  const { chapter } = useMe();
+export function OnboardingCard({
+  result,
+}: {
+  result: ReturnType<typeof useRecipient<Onboarding>>;
+}) {
+  const { chapter, member } = useMe();
   const refresh = result.refresh;
   const [changes, setChanges] = useState<Record<string, 'pending' | 'saved' | 'failed'>>({});
   async function tick(id: string) {
     const show = (state: 'pending' | 'saved' | 'failed') => {
       setChanges((before) => ({ ...before, [id]: state }));
     };
+    const ticket = result.guard.ticket();
+    if (!ticket) return;
     show('pending');
     try {
-      await api.tickCustom(chapter.slug, id);
+      await api.tickCustom(chapter.slug, id, member.id);
       show('saved');
-    } catch {
+    } catch (error) {
+      ticket.report(error);
       show('failed');
     }
     refresh();
   }
-  useEffect(() => {
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.removeEventListener('focus', refresh);
-    };
-  }, [refresh]);
-  if (result.state === 'loading') return <WaitingForOnboarding busy />;
-  const accepted = result.state === 'ready' ? result.data : [];
+  if (result.state.kind === 'checking') return <WaitingForOnboarding busy />;
+  const accepted = result.state.kind === 'ready' ? result.state.data : [];
   // An acknowledged tick stays visible until a chapter read confirms it. Each step is independent.
   const steps = accepted.map((step) =>
     changes[step.id] === 'pending' || changes[step.id] === 'saved' ? { ...step, done: true } : step,
@@ -157,8 +159,8 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
           </p>
         )}
       </div>
-      {result.state === 'refused' ? (
-        <NotLoaded says={words.failed} retry={result.retry} />
+      {result.state.kind === 'refused' || result.state.kind === 'changed' ? (
+        <NotLoaded says={words.failed} retry={result.guard.check} />
       ) : steps.length ? (
         <ul className="divide-y divide-line">
           {steps.map((step) => (

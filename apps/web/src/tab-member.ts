@@ -1,4 +1,4 @@
-import { memberChanged, refusalOf } from './api';
+import { differentMember, memberChanged, refusalOf } from './api';
 
 export interface MemberAnswer<T> {
   memberId: string;
@@ -21,7 +21,7 @@ export function createTabMember<T>(
   member: string,
   read: ReadMember<T>,
   beforeCover?: () => void,
-  onRefusal?: (error: unknown) => boolean,
+  report?: (error: unknown, current: () => boolean, object?: boolean) => void,
 ) {
   let state: State<T> = { kind: 'checking' };
   let foreground = false;
@@ -37,10 +37,11 @@ export function createTabMember<T>(
   const waiting = new Set<() => void>();
 
   function publish(next: State<T>) {
-    if (next.kind === 'checking' && state.kind === 'checking') return;
-    if (state.kind !== 'checking' && next.kind !== 'ready') beforeCover?.();
-    state = next;
-    for (const listener of listeners) listener();
+    if (next.kind !== 'checking' || state.kind !== 'checking') {
+      if (state.kind !== 'checking' && next.kind !== 'ready') beforeCover?.();
+      state = next;
+      for (const listener of listeners) listener();
+    }
     for (const waiter of [...waiting]) waiter();
   }
   function accept(answer: MemberAnswer<T>) {
@@ -51,9 +52,10 @@ export function createTabMember<T>(
     owner++;
     sameVisit = visitWitness();
     publish({ kind: 'changed' });
+    report?.(differentMember, sameVisit);
     return false;
   }
-  function deny(error: unknown) {
+  function withdraw(error: unknown) {
     visit++;
     // A definitive refusal retires the member’s in-flight writes as well as earlier reads.
     const changed = memberChanged(error);
@@ -63,12 +65,17 @@ export function createTabMember<T>(
     }
     publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
   }
+  function deny(error: unknown) {
+    withdraw(error);
+    const at = visit;
+    report?.(error, () => foreground && visit === at);
+  }
   async function verify(at: number, current: () => boolean) {
     try {
       const answer = await read(chapter, member, current);
       if (at === visit) accept(answer);
     } catch (error) {
-      if (at === visit && !onRefusal?.(error)) deny(error);
+      if (at === visit) deny(error);
     }
   }
   function start(current = sameVisit) {
@@ -94,6 +101,9 @@ export function createTabMember<T>(
     const current = () => issued === visit && owner === identity && state.kind === 'ready';
     return {
       current,
+      report(error: unknown) {
+        if (current()) report?.(error, current, true);
+      },
       update: (answer: MemberAnswer<T>) => current() && accept(answer),
       /** Deliver an outcome in the verified view. A crossed write may need a post-commit read. */
       resume(deliver: (sameVisit: boolean, data: T) => void, refreshOnReturn = false) {
@@ -123,6 +133,22 @@ export function createTabMember<T>(
     };
   }
   return {
+    // A live refresh can supersede the explicit retry's first read. Await the latest
+    // authorization in this visit before allowing the retry to submit a saved change.
+    async verifyNow() {
+      if (!foreground) return false;
+      const original = owner;
+      check();
+      return new Promise<boolean>((resolve) => {
+        const finish = () => {
+          if (foreground && original === owner && state.kind === 'checking') return;
+          waiting.delete(finish);
+          resolve(foreground && original === owner && state.kind === 'ready');
+        };
+        waiting.add(finish);
+        finish();
+      });
+    },
     snapshot: () => state,
     currentVisit: () => sameVisit,
     subscribe(listener: () => void) {
@@ -132,6 +158,13 @@ export function createTabMember<T>(
       };
     },
     check,
+    // A live update can arrive while the reader is tabbing to Retry. The recovery is already
+    // covered. Keep it in place while a new bound read runs, and retire any superseded reply.
+    refreshRefused() {
+      if (!foreground || state.kind !== 'refused') return;
+      sameVisit = visitWitness();
+      void verify(++visit, sameVisit);
+    },
     // A write refusal needs a fresh bound read, even when this visit has a cached receipt.
     // Keep the issuing visit alive so it can deliver its local feedback once verified.
     recheck() {
@@ -139,6 +172,7 @@ export function createTabMember<T>(
       start(() => current());
     },
     deny,
+    withdraw,
     ticket,
     enter() {
       foreground = true;

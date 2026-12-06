@@ -1,7 +1,7 @@
 import { liveEvents } from '@nucleate/shared';
 import { Link, useLocation } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
-import { lazy, Suspense, useEffect, type ComponentProps, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { api, useLive } from '../api';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -40,7 +40,15 @@ export function useUnread<T>(
   return view;
 }
 
-export function NotificationBell({ chapter, member }: { chapter: string; member: string }) {
+export function NotificationBell({
+  chapter,
+  member,
+  bellRef,
+}: {
+  chapter: string;
+  member: string;
+  bellRef: Ref<HTMLAnchorElement>;
+}) {
   const { state: count, refresh } = useUnread(chapter, member, countFor);
   useEffect(() => {
     window.addEventListener(notificationRead, refresh);
@@ -49,16 +57,36 @@ export function NotificationBell({ chapter, member }: { chapter: string; member:
     };
   }, [refresh]);
   return (
+    <BellLink
+      chapter={chapter}
+      bellRef={bellRef}
+      count={count.kind === 'ready' ? count.data : undefined}
+    />
+  );
+}
+
+export function BellLink({
+  chapter,
+  count,
+  bellRef,
+}: {
+  chapter: string;
+  count?: number | undefined;
+  bellRef: Ref<HTMLAnchorElement>;
+}) {
+  return (
     <Link
       to="/$chapter/notifications"
       params={{ chapter }}
       state={{ pressed: true }}
-      aria-label={count.kind === 'ready' ? words.count(count.data) : words.title}
+      ref={bellRef}
+      data-chapter-bell
+      aria-label={count === undefined ? words.title : words.count(count)}
       className="inline-flex min-h-control-dense min-w-control-dense flex-col items-center justify-center self-end rounded-control bg-surface hover:bg-line sm:min-h-control sm:min-w-control sm:flex-row sm:gap-4 sm:px-8"
     >
       <Bell className="size-24" strokeWidth={1.5} aria-hidden />
-      {count.kind === 'ready' && count.data > 0 && (
-        <span className="text-body-sm">{count.data > 99 ? '99+' : count.data}</span>
+      {count !== undefined && count > 0 && (
+        <span className="text-body-sm">{count > 99 ? '99+' : count}</span>
       )}
     </Link>
   );
@@ -74,9 +102,19 @@ export function NotificationDestination({
   id: string;
   children: ReactNode;
 }) {
-  const notice = useLocation({ select: ({ state }) => state.notification });
+  const stateNotice = useLocation({ select: ({ state }) => state.notification });
+  const hash = useLocation({ select: (location) => location.hash });
+  const binding = new URLSearchParams(hash);
+  const notice = stateNotice ?? binding.get('notice');
+  const recipient = binding.get('recipient') ?? undefined;
   return notice ? (
-    <OpenNotification key={notice} id={notice} recordKind={kind} recordId={id}>
+    <OpenNotification
+      key={notice + ':' + (recipient ?? '')}
+      id={notice}
+      forMember={recipient}
+      recordKind={kind}
+      recordId={id}
+    >
       {children}
     </OpenNotification>
   ) : (

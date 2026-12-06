@@ -809,6 +809,7 @@ export const text = {
     create: 'Create team',
     noName: 'Enter the team’s name.',
     noPurpose: 'Say what the team is for.',
+    previousNameTaken: 'The previous name was taken.',
     taken: 'There is a team of this name already. Choose another.',
     none: 'Teams will be listed here, each with what it is for and who is in it.',
     notLoaded: 'The teams could not be loaded.',
@@ -867,7 +868,7 @@ export const text = {
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
   profile: {
-    welcome: (chapter: string) => `Welcome to ${chapter}`,
+    welcome: (chapter?: string) => (chapter ? `Welcome to ${chapter}` : 'Welcome'),
     whoYouAre: (chapter: string) =>
       `Tell the members of ${chapter} who you are. Only your name is needed now; the rest can wait.`,
     title: 'Your profile',
@@ -931,6 +932,7 @@ export const text = {
     membershipRemoved: 'Membership removed.',
     removeFailed: 'The membership could not be removed. Try again.',
     whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
+    aboutDirectory: 'Find chapter members and their skills.',
     search: 'Search by name or skill',
     listOf: (chapter: string) => `People in ${chapter}`,
     // Said to a screen reader as the list changes under the search.

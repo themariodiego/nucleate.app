@@ -20,15 +20,18 @@ export function WelcomeDetails({ chapter, member }: Me) {
   );
 }
 
-export function FirstSignInWaiting({ chapter, member }: Me) {
+export function FirstSignInWaiting({ chapter }: Partial<Pick<Me, 'chapter'>>) {
   return (
     <Page busy>
       <Card className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
           <h1 className="text-title break-words sm:text-title-lg">
-            {text.profile.welcome(chapter.name)}
+            {text.profile.welcome(chapter?.name)}
           </h1>
-          <WelcomeDetails chapter={chapter} member={member} />
+          <div aria-hidden className="grid gap-8">
+            <Bar>{text.load.waiting}</Bar>
+            <Bar>{text.profile.name}</Bar>
+          </div>
         </div>
         <div aria-hidden className="grid gap-24">
           <div className="flex items-center gap-16">
