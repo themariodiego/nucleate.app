@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-06 by the orchestrator
 **Phase:** 3. Epics 1–6 have been accepted. The six Events stories reached Done on main in [#13](https://github.com/themariodiego/nucleate.app/pull/13) and [#14](https://github.com/themariodiego/nucleate.app/pull/14).
 **Current epic:** 7, Focus sessions, on `epic/7-focus-sessions`, which starts from accepted main at `6f8ad65`.
-**Current stories:** NA-51 (7.1 Start a focus session) is next. NA-52, NA-53 and NA-54 follow in story order.
+**Current stories:** NA-51 (7.1 Start a focus session) is next. NA-52, NA-53 and NA-54 follow in story order. One change from the product owner’s answers of 6 December 2026 waits to be built on `chore/chapter-home-currency`, after NA-51 and before NA-52: a chapter starts in the currency of its home country (A50).
 **Waiting for acceptance:** Nothing.
 **Models:** This run uses the Claude stage agents of `docs/ORCHESTRATION.md`, section 7.
 
@@ -56,6 +56,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-06 | Epic 6 questions | The product owner answered Q84 to Q89, Q91 and Q92 in the conversation (A50 to A57). All stay as built, with one change: a chapter starts in the currency of its home country, not in DKK (A50). Q86 was left to the orchestrator, who kept it as built (A52). The change is built on `chore/chapter-home-currency` once NA-51 is In Acceptance. [Answers](handoff/questions.md) | | |
 | 2026-12-06 | Epic 7 | Preflight passed on `6f8ad65`. All 72 stories are linked, all 30 Must Have requirements have coverage, and the backlog has no warnings. App doctor passed and the local app loaded the demo chapters. The session runs in the `nucleate-app` environment. | | |
 | 2026-12-06 | Epic 6 | At `efbe968e`, independent security review returned the ordinary feed publication and the downstream member reads for a notification. A saved proposal sign-in return has a related low finding. All 17 films and 668 accessibility scans passed. Each independent browser run passed 1,069 of 1,070 cases. NA-45 also covers the retry-read count and native crew-tab observation. [Gate](gates/epic-6.md) · [Privacy](reviews/epic-6-security-review.md) | Whole-epic gate | NA-45 and NA-50 |
 | 2026-12-06 | NA-50 | In Acceptance at `ca3a7a5`. A real desktop middle-click and a phone tab open now identify the notice by its rendered address and signed-in member. Independent review passed all 1,070 browser cases and 220 isolation checks. QA passed all three criteria and 438 supplemental cases. Each public MP4 matched its original, decoded fully and played, sought and resumed at phone width. [Review](reviews/na-50-review.md) · [QA](https://github.com/themariodiego/nucleate.app/actions/runs/47620660679) · [Films](https://nucleate-app-evidence.pages.dev/na-50/) | 29 builder handoffs, two factory rounds in the final correction | 23 story reviews, one QA and four whole-epic returns |

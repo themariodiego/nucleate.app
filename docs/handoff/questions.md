@@ -14,55 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data. Q64 to Q66, from story 3.1 on 26 November 2026, asked what a published task must have, what happens to a task after it is written, and who of a team may publish; answered the same day (A32 to A34). Q67, from the review of story 3.1, asks whether a reason is kept when a suggestion is decided against; it is minor and is settled below. Q68 and Q69, from story 3.2 on 26 November 2026 (a column's count under a filter; where a member's filter is kept), are minor and are settled below. Q70 and Q71, from story 3.3 (who may assign; whether a lead can take back or reassign a held task), were answered on 27 November 2026 (A35, A36), as was Q72 from story 3.4 (whether a task's reviewer is fixed when work is sent; A37, live as built), and Q73 and Q74 from story 3.5 (a lead beside the named reviewer; what a fast review is; A38, A39, both as built), and Q75 from story 3.6 (a lead deleting another's comment; A40, a lead may delete, listed in the history), and Q76 from story 3.7 (the nudges' hour, snooze and place; A41, as built), and Q77 from story 3.8 (changing a template in place; A42, as built for now). Q68 and Q69, from story 3.2 on 26 November 2026, ask what a column's count says under a filter, and whether a member's filter should follow them to another device; each is built one way meanwhile. Q70, from story 3.3 on 26 November 2026, asks whether a team coordinator who is a member may assign their own team's tasks; built the narrower way meanwhile. Q73 and Q74, from story 3.5 on 27 November 2026, ask whether a lead may review beside the named reviewer, and whether asking for changes earns the fast review's XP; each is built one way meanwhile. Q75, from story 3.6 on 27 November 2026, asks whether a lead may delete another member's comment on a task; built the narrower way meanwhile. Q76, from story 3.7 on 27 November 2026, asks whether the nudges' morning (nine by the chapter's clock), the snooze (a day, once) and where the question is answered (the task's page) stand; built so meanwhile. Q77, from story 3.8 on 28 November 2026, asks whether a template may be changed in place, or renamed, and whether the chapter's templates want a place of their own apart from the form's menu; built the smaller way meanwhile.
-
-### Q92 · NA-48, device time zone after an event · 2026-12-05
-
-**Question** Should the chapter erase the device time zone saved at signup once that event can no longer need a reminder?
-
-**Working default** The chapter uses the zone to schedule reminders for members without a saved profile time zone. An active member’s historical signup can keep that zone after the event. Event and crew screens do not reveal it, and removing the member erases it. The timing can be shortened independently of the signup and attendance history. [Reminder and retention rules](../ARCHITECTURE.md)
-
-### Q91 · NA-49 and NA-50, private drafts after explicit sign-out · 2026-12-05
-
-**Question** Should an explicit sign-out erase an unsaved crew budget or wrap-up draft from that browser, or should its author be able to return after signing in again?
-
-**Working default** Keep the current member-scoped draft recovery. A different member’s editor does not load the draft. The unsigned browser profile still contains the draft’s readable amounts or notes. Clearing these drafts on explicit sign-out would remove that local copy and the author’s ability to recover it after signing back in. Covering a tab for ordinary member verification remains separate from signing out. [Integrated security review](../reviews/epic-6-security-review.md)
-
-### Q89 · NA-50, identifying an unfinished registration · 2026-12-03
-
-**Question** Should a person who has opened an invitation also see their registration reference on the first-sign-in screen so they can tell a lead which registration is theirs?
-
-**Working default** The lead sees a registration reference beside each pending invitation. The same reference follows that invitation into the lead’s unfinished-membership list and the invited person’s own welcome screen. Two unfinished registrations can therefore be distinguished using the earlier invitation or by asking the holder for their reference. The holder can also read a reference assigned during a past migration. The lead’s list and removal audit keep redeemed addresses private.
-
-### Q87 · NA-50, event-day attendance · 2026-12-03
-
-**Question:** Should check-in extend beyond the scheduled end for late arrivals or corrections?
-
-**Working default:** The owner and members holding a crew role can tick or untick confirmed attendees from the first real instant of the start date in the chapter’s time zone (normally midnight) until the event ends, including overnight events. A later cancellation releases the place and preserves the recorded attendance. The owner can enter a final headcount that includes walk-ins.
-
-### Q88 · NA-50, final crew and wrap-up · 2026-12-03
-
-**Question:** Should an owner be able to correct the crew list or a published wrap-up after the event?
-
-**Working default:** Roles close at the event’s end. The owner can write and revise a private draft until publishing. Publication fixes the report and credits 15 XP to each distinct role holder, including an owner who held a role. A second owner tab retains any different unpublished wording for comparison.
-
-### Q85 · NA-47, who may review and publish · 2026-12-02
-
-**Question:** May a lead review a proposal they submitted, and may a chapter lead edit or publish another member’s approved event draft?
-
-**Working default:** An active chapter lead can review any proposal. Where two approvals are required the leads must be distinct. The proposer owns the resulting draft. Its owner and active chapter leads can edit and publish it. A lead can also create a draft directly as its owner, following Q10.
-
-### Q86 · NA-47, proposals in an earlier currency · 2026-12-02
-
-**Question:** Which approval rule applies to a positive estimate after the chapter changes to a different currency?
-
-**Working default:** Require two distinct leads. The chapter does no currency conversion. The proposal and the resulting event retain the amount and currency submitted. Changing the chapter currency clears its limit unless the lead supplies a new amount. A proposal already awaiting its second lead still needs that lead after settings change.
-
-### Q84 · NA-47, initial threshold for a second budget approval · 2026-12-02
-
-**Question:** What starting amount should a new chapter use for the second lead’s budget approval? A27 puts the amount and currency in chapter settings and leaves the initial amount to the product owner.
-
-**Working default:** Until a lead sets an amount, require a second distinct lead for every positive estimate. A zero estimate can be approved by one lead. Show the unset threshold in chapter settings. A chapter can choose its own threshold; a new chapter starts in DKK. Work on proposals and event approval continues with this default.
+These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data. Q64 to Q66, from story 3.1 on 26 November 2026, asked what a published task must have, what happens to a task after it is written, and who of a team may publish; answered the same day (A32 to A34). Q67, from the review of story 3.1, asks whether a reason is kept when a suggestion is decided against; it is minor and is settled below. Q68 and Q69, from story 3.2 on 26 November 2026 (a column's count under a filter; where a member's filter is kept), are minor and are settled below. Q70 and Q71, from story 3.3 (who may assign; whether a lead can take back or reassign a held task), were answered on 27 November 2026 (A35, A36), as was Q72 from story 3.4 (whether a task's reviewer is fixed when work is sent; A37, live as built), and Q73 and Q74 from story 3.5 (a lead beside the named reviewer; what a fast review is; A38, A39, both as built), and Q75 from story 3.6 (a lead deleting another's comment; A40, a lead may delete, listed in the history), and Q76 from story 3.7 (the nudges' hour, snooze and place; A41, as built), and Q77 from story 3.8 (changing a template in place; A42, as built for now). Q68 and Q69, from story 3.2 on 26 November 2026, ask what a column's count says under a filter, and whether a member's filter should follow them to another device; each is built one way meanwhile. Q70, from story 3.3 on 26 November 2026, asks whether a team coordinator who is a member may assign their own team's tasks; built the narrower way meanwhile. Q73 and Q74, from story 3.5 on 27 November 2026, ask whether a lead may review beside the named reviewer, and whether asking for changes earns the fast review's XP; each is built one way meanwhile. Q75, from story 3.6 on 27 November 2026, asks whether a lead may delete another member's comment on a task; built the narrower way meanwhile. Q76, from story 3.7 on 27 November 2026, asks whether the nudges' morning (nine by the chapter's clock), the snooze (a day, once) and where the question is answered (the task's page) stand; built so meanwhile. Q77, from story 3.8 on 28 November 2026, asks whether a template may be changed in place, or renamed, and whether the chapter's templates want a place of their own apart from the form's menu; built the smaller way meanwhile. Q84 to Q89, Q91 and Q92, from Epic 6, were answered on 6 December 2026 (A50 to A57): all as built, but that a chapter starts in the currency of its home country (A50).
 
 ### Q63 · NA-27, the words of "not found" · 2026-11-24
 **Question:** Story 2.9 says: "Signed in to Alpha, when I change the address to a Beta page I see not found." The screen there, since stories 1.3 and 2.7, is one card that says "There is no chapter here for you", "Check the address, or go to the chapter you belong to." and offers "Go to your chapter" (`docs/DESIGN.md`, section 5). It never says the words "not found". Is that card what the criterion means?
@@ -83,6 +35,72 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 **Meanwhile:** Nothing built yet. Needed in Epic 12.
 
 ## Answered
+
+### A57 (was Q92) · NA-48, device time zone after an event · 2026-12-05
+
+**Question** Should the chapter erase the device time zone saved at signup once that event can no longer need a reminder?
+
+**Working default** The chapter uses the zone to schedule reminders for members without a saved profile time zone. An active member’s historical signup can keep that zone after the event. Event and crew screens do not reveal it, and removing the member erases it. The timing can be shortened independently of the signup and attendance history. [Reminder and retention rules](../ARCHITECTURE.md)
+
+**Answer:** Given by the product owner in the conversation on 6 December 2026. Keep as built.
+
+### A56 (was Q91) · NA-49 and NA-50, private drafts after explicit sign-out · 2026-12-05
+
+**Question** Should an explicit sign-out erase an unsaved crew budget or wrap-up draft from that browser, or should its author be able to return after signing in again?
+
+**Working default** Keep the current member-scoped draft recovery. A different member’s editor does not load the draft. The unsigned browser profile still contains the draft’s readable amounts or notes. Clearing these drafts on explicit sign-out would remove that local copy and the author’s ability to recover it after signing back in. Covering a tab for ordinary member verification remains separate from signing out. [Integrated security review](../reviews/epic-6-security-review.md)
+
+**Answer:** Given by the product owner in the conversation on 6 December 2026. Keep as built.
+
+### A55 (was Q89) · NA-50, identifying an unfinished registration · 2026-12-03
+
+**Question** Should a person who has opened an invitation also see their registration reference on the first-sign-in screen so they can tell a lead which registration is theirs?
+
+**Working default** The lead sees a registration reference beside each pending invitation. The same reference follows that invitation into the lead’s unfinished-membership list and the invited person’s own welcome screen. Two unfinished registrations can therefore be distinguished using the earlier invitation or by asking the holder for their reference. The holder can also read a reference assigned during a past migration. The lead’s list and removal audit keep redeemed addresses private.
+
+**Answer:** Given by the product owner in the conversation on 6 December 2026. Keep as built.
+
+### A54 (was Q88) · NA-50, final crew and wrap-up · 2026-12-03
+
+**Question:** Should an owner be able to correct the crew list or a published wrap-up after the event?
+
+**Working default:** Roles close at the event’s end. The owner can write and revise a private draft until publishing. Publication fixes the report and credits 15 XP to each distinct role holder, including an owner who held a role. A second owner tab retains any different unpublished wording for comparison.
+
+**Answer:** Given by the product owner in the conversation on 6 December 2026. Keep as built.
+
+### A53 (was Q87) · NA-50, event-day attendance · 2026-12-03
+
+**Question:** Should check-in extend beyond the scheduled end for late arrivals or corrections?
+
+**Working default:** The owner and members holding a crew role can tick or untick confirmed attendees from the first real instant of the start date in the chapter’s time zone (normally midnight) until the event ends, including overnight events. A later cancellation releases the place and preserves the recorded attendance. The owner can enter a final headcount that includes walk-ins.
+
+**Answer:** Given by the product owner in the conversation on 6 December 2026. Keep as built.
+
+### A52 (was Q86) · NA-47, proposals in an earlier currency · 2026-12-02
+
+**Question:** Which approval rule applies to a positive estimate after the chapter changes to a different currency?
+
+**Working default:** Require two distinct leads. The chapter does no currency conversion. The proposal and the resulting event retain the amount and currency submitted. Changing the chapter currency clears its limit unless the lead supplies a new amount. A proposal already awaiting its second lead still needs that lead after settings change.
+
+**Answer:** The product owner left the choice to the orchestrator in the conversation on 6 December 2026: “pick the simplest sensible solution and record it”. Decision: keep as built. The chapter converts nothing, so no exchange rate is fetched, stored or kept current. A positive estimate in a currency other than the chapter’s cannot be compared with the chapter’s limit, so it needs two distinct leads, which is the same rule as for a chapter with no limit (A50). The proposal and its event keep the amount and currency as submitted, and changing the chapter’s currency clears its limit until a lead gives a new amount. Nothing was changed in the code.
+
+### A51 (was Q85) · NA-47, who may review and publish · 2026-12-02
+
+**Question:** May a lead review a proposal they submitted, and may a chapter lead edit or publish another member’s approved event draft?
+
+**Working default:** An active chapter lead can review any proposal. Where two approvals are required the leads must be distinct. The proposer owns the resulting draft. Its owner and active chapter leads can edit and publish it. A lead can also create a draft directly as its owner, following Q10.
+
+**Answer:** Given by the product owner in the conversation on 6 December 2026. Keep as built.
+
+### A50 (was Q84) · NA-47, initial threshold for a second budget approval · 2026-12-02
+
+**Question:** What starting amount should a new chapter use for the second lead’s budget approval? A27 puts the amount and currency in chapter settings and leaves the initial amount to the product owner.
+
+**Working default:** Until a lead sets an amount, require a second distinct lead for every positive estimate. A zero estimate can be approved by one lead. Show the unset threshold in chapter settings. A chapter can choose its own threshold; a new chapter starts in DKK. Work on proposals and event approval continues with this default.
+
+**Answer:** Given by the product owner in the conversation on 6 December 2026. Keep the working default: until a lead sets an amount, every positive estimate needs two distinct leads, and a zero estimate needs one. One change: a chapter starts in the currency of its home country, not in DKK whatever the chapter.
+
+**Applied:** The rule for two leads stays as built. The starting currency by home country is a change to accepted work of story 6.3, so it is built on a branch of its own, `chore/chapter-home-currency`, test-first and with a fresh-eyes review, and reaches the product owner with Epic 7’s pull request. `docs/STATE.md` says where it stands.
 
 ### A49 (was Q90) · NA-50, preserving an editable notification destination · 2026-12-04
 
