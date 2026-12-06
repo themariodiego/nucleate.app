@@ -1,5 +1,17 @@
 # Epic 6 · Design review
 
+**Design approved at `efbe968e`.** The independent designer inspected 75 states at 390 × 844 and 1440 × 900. All six Events journeys were exercised, including 36 keyboard views at each width, phone touch check-in, event reminders, published wrap-up and budget reconciliation in two tabs. The original proposer regained the focused Goal field and its selection. Returning as a replacement account opened an empty proposal form. None of the visited controls was covered, and the reviewer found no horizontal overflow. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/efbe968e9b5dd37e0cca1522a6266bc26bd5e244)
+
+| Priority | Finding |
+| --- | --- |
+| Should fix · NA-49 | **Open event tasks on the board** opens the whole chapter board, which starts with unrelated tasks. Use **Open chapter board**, or take the reader to the event’s tasks. The reviewer saw this at both widths in captures 35 and 38. [Crew screen](../../apps/web/src/events/crew-screen.tsx#L461) |
+| Should fix · NA-50 | Submitting a negative attendance count with the two lessons empty shows the error on **How many came** and moves focus to **What worked**. Focus the first invalid field. Capture 47 showed the same result at both widths. [Wrap-up validation](../../apps/web/src/events/event-wrap.tsx#L155) |
+| Nit · NA-50 | The event owner can still see **Prepare the room and welcome attendees** and **Create checklist tasks** after the wrap-up is published. Capture 74 shows the prompt on the ended event. [Crew checklist](../../apps/web/src/events/crew-screen.tsx#L469) |
+
+There were no design must-fixes. The private set contains 150 screenshots and the observations under `test-results/design/epic-6/` in the independent design checkout.
+
+## Previous design review at `8048ab5`
+
 **Approved on `8048ab5`.** A fresh designer inspected 85 states at each of 390 × 844 and 1440 × 900 using the seeded local app. The reviewed journeys covered all six stories. Keyboard navigation, visible focus, selection restoration, loading and retry worked in the inspected views. The phone check-in target was 52 px high. Horizontally, the content fit both viewports. [Integrated source](https://github.com/themariodiego/nucleate.app/tree/8048ab5151732c5bcb3ef91feb750b0a0bf35262)
 
 | Journey | Screens inspected |
