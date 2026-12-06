@@ -75,12 +75,12 @@ function Row({
     // the row's whole width on a phone, where the column beside the photo is too narrow for them.
     <li className="flex flex-wrap items-start gap-x-16 gap-y-4 py-16 first:pt-0 last:pb-0">
       <Avatar size="small" name={name} src={photoAt(chapter.slug, photo)} alt="" />
-      <div className="grid min-w-0 flex-1 grid-cols-1">
+      <div className="-my-8 grid min-w-0 flex-1 grid-cols-1">
         <Link
           to="/$chapter/people/$id"
           state={{ pressed: 'ifUnclaimed' }}
           params={{ chapter: chapter.slug, id }}
-          className="flex min-h-control-dense w-fit max-w-full min-w-control-dense items-center text-body wrap-anywhere text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
+          className="flex min-h-control-dense w-fit max-w-full min-w-control-dense items-center py-8 text-body wrap-anywhere text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
         >
           {name}
         </Link>

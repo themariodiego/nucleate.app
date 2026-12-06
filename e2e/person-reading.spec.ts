@@ -236,3 +236,26 @@ test('A copied long profile keeps the reading position when its keyboard retry s
   await page.goto(copied);
   await retryBelowTitle(page, url, title);
 });
+
+test('A lead can use the separate name and Change targets on the same directory line @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.lead');
+  await page.goto('/alpha/people');
+  const name = page.getByRole('link', { name: 'Anton Example' });
+  const change = page.getByRole('button', { name: 'Change Anton Example' });
+  await name.scrollIntoViewIfNeeded();
+  const link = await name.boundingBox();
+  const action = await change.boundingBox();
+  if (!link || !action) throw new Error('Both directory controls should be on the row');
+  expect(link.height).toBeGreaterThanOrEqual(44);
+  expect(link.width).toBeGreaterThanOrEqual(44);
+  expect(link.y).toBe(action.y);
+  expect(link.x + link.width).toBeLessThanOrEqual(action.x);
+  await name.focus();
+  await page.keyboard.press('Tab');
+  await expect(change).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
