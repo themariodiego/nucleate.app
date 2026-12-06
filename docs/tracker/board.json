@@ -7899,12 +7899,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T04:10",
-      "updates": 150,
+      "updated": "2026-12-06T07:25",
+      "updates": 160,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8970,6 +8970,99 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic gate at 8048ab5. Fix the native notification account-switch test observer in e2e/playbook-notification.spec.ts. In browser shard 5 the first real desktop middle-click opened the right document and fetched the replacement identity, but the generic page-event wait timed out before recovery and receipt assertions. Verify the actual opened native document reliably and retain all original identity, navigation, recovery, receipt and phone assertions. See docs/gates/epic-6.md and run 47605558890."
+        },
+        {
+          "at": "2026-12-06T05:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 9021d3c. Correcting the native notification test observer returned by the whole-epic gate."
+        },
+        {
+          "at": "2026-12-06T06:29",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T06:29",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 9021d3ced5ce4ffdd64f6438bfc9ca2a60ced4cc. The tested revision is 7f417e76aa441a04f4e3632cd17e037727e646a0.\n\nThe gate trace showed two successful reads of Carl Example from the new document after a real middle-click on Greta’s notification. The test timed out waiting for Playwright to announce a page. In e2e/playbook-notification.spec.ts I used full Chromium, as the existing Home notification test does, and selected the main frame that supplied the real member response. The response must refer to the rendered anchor address, and the frame’s original navigation must match it. The observer bounds its waits and disposes the account hold. The test checks the original recipient, the replacement identity, refusal and recovery after reload, each member’s unread count, and the receipt in the successfully opened tab. Desktop retains the middle-click. Phone opens the rendered link’s address in a fresh document. The only other files changed are the tracker files.\n\nFactory round 1 passed typecheck and stopped at two lint errors in test callbacks. Round 2 passed all seven stages. Typecheck and lint passed, along with 602 related tests, 6 story cases, 108 notification and destination cases, and 1,254 unit and Worker tests. I verified the SHA-256 of all eight one-worker shard receipts and matched all 1,070 cases exactly once to a separate listing from the tested revision. Desktop passed 685 and phone passed 385. The suite reported zero skipped, unexpected or flaky results. The backlog covered 30/30 Must Haves with zero warnings. Migrations matched the schema, 220 isolation tests passed, and the production shell was 175.3 KB gzip. A separate local preview build passed its budget at 177.9 KB gzip. [Initial lint round](https://github.com/themariodiego/nucleate.app/actions/runs/47614981286) · [Passing factory](https://github.com/themariodiego/nucleate.app/actions/runs/47615170763)\n\nA working-copy repeat on this two-CPU machine reached the unchanged 30-second test limit on the final phone guide assertion while lint and Worker tests also ran. I kept its trace. On the frozen source with the browser running alone, five desktop and five phone repetitions passed in 12.2–15.9 seconds each. They verified 20 native document visits. Six local story cases and eight Home destination cases also passed.\n\nAfter the factory passed, I inspected ten captures at each of 390 × 844 and 1440 × 900. The original member regained the selected edit, the replacement saw account recovery, and the expired address offered Open Notifications. I recaptured the expired state after its link became visible at both widths. All three human-paced story recordings passed once. I decoded both formats through the final frame and inspected 390-pixel-wide samples. Greta’s check persists after reload. The owner’s attendance count and both lessons are readable. Carl receives one 15 XP award and the feed opens Nora’s published report. The private film hashes, screenshots, frame sheets and shard receipts are indexed in /workspace/nucleate-epic6/na50-observer-private/7f417e76aa441a04f4e3632cd17e037727e646a0/private-index.json."
+        },
+        {
+          "at": "2026-12-06T07:00",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Independent code and design review approved 71259dad. Static privacy review found no issues. The reviewer confirmed all three story criteria, native notification links and account-change recovery at phone and desktop sizes. All 12 accessibility scans passed. Typecheck, lint, 1,254 unit and Worker tests, 1,070 browser cases and 220 isolation cases passed. All eight browser archives matched their checksums and the independent test list. One nit remains: assert the exact member and notification IDs in the successful tab’s receipt key. Independent QA can now record the three criteria. Review https://github.com/themariodiego/nucleate.app/actions/runs/47618790657"
+        },
+        {
+          "at": "2026-12-06T07:00",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent review approved the native notification correction. All 1,070 browser cases passed. QA will record the three story criteria."
+        },
+        {
+          "at": "2026-12-06T07:25",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew checks an attendee in on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew checks an attendee in on a phone",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 684002,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T07:25",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Owner records turnout and lessons: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Owner records turnout and lessons",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1066977,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T07:25",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing awards crew XP and posts the event in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing awards crew XP and posts the event in the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1628423,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T07:25",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed all three criteria on seeded demo chapters at `a8d719af18b41b2d594e4f1fcaeeaa167ef99c94`. The official recorder ran once. All three cases passed on their first attempt. [QA run](https://github.com/themariodiego/nucleate.app/actions/runs/47620660679) · [Original films, results and SHA-256 manifest](https://github.com/themariodiego/nucleate.app/actions/runs/47620660679/artifacts/15975377698)\n\n| Criterion | Result | Evidence in the film |\n| --- | --- | --- |\n| AC1. Crew check-in on a phone | Pass | Greta Example’s box is empty at 8.64–10.64 s. Carl ticks her in and the count changes to “1 checked in” at 12.44–14.44 s. Her tick and the count persist when he reopens the roster at 17.76–22.92 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4) |\n| AC2. Owner records turnout and lessons | Pass | Nora enters 12 under “How many came” at 8.24–10.28 s and “Name badges helped people meet.” under “What worked” at 11.88–13.92 s. After the draft reloads, the first lesson and “Open the doors earlier.” remain readable at 17.32–19.56 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4) |\n| AC3. Publication gives the crew XP and adds the event to the feed | Pass | The published report shows “12 people came” at 8.88–10.96 s. Carl receives one 15 XP award for his two roles at 13.32–15.48 s. The feed links Nora’s “Chapter workshop” wrap-up at 17.20–19.52 s. Opening it shows the count and both lessons at 22.12–24.40 s. [Film](https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4) |\n\nI reviewed 20, 18 and 21 sampled frames respectively at both 1280 and 390 pixels wide, including quarter-second samples through each ending. I also checked the last encoded frame at both sizes. All ten named close-ups matched their captions and the proving text stayed readable for 2.00–5.16 seconds. Each opening card showed the complete Nucleate logo, key and title for at least four seconds. AC1’s title was legible at 390 pixels. OCR recovered its complete title after enlarging the phone sample. The recorder reported zero close-up exceptions. All three individual MP4 attachments matched their originals byte for byte. [Title measurements](https://github.com/themariodiego/nucleate.app/actions/runs/47620660679/artifacts/15975362753)\n\nThe recording command is `pnpm seed && pnpm e2e:evidence e2e/na-50.spec.ts`.\n\nAll 438 supplementary cases matched the independent test listings and passed on the first attempt, with zero skipped, flaky or unexpected results. They comprised one phone touch check, 88 phone recipient and destination checks, five native notification and crew-loading checks, and 344 correction cases across 15 files. The corrections passed on 172 desktop and 172 phone cases. The changed-account native notification case passed on both devices. [Supplementary run](https://github.com/themariodiego/nucleate.app/actions/runs/47620660679) · [344-case correction report](https://github.com/themariodiego/nucleate.app/actions/runs/47620660679/artifacts/15976610549)\n\nAll three public MP4 downloads matched their original byte counts and SHA-256 digests. Each decoded through its final frame, played in a 390 × 844 browser, sought to its midpoint and resumed. [Watch the three criteria](https://nucleate-app-evidence.pages.dev/na-50/)\n\n| Public film | Bytes | Original and published SHA-256 |\n| --- | ---: | --- |\n| ac1.mp4 | 494,408 | `3df8abad856cf09528d64befb0269b3b53bf0b8981ca4784418524023486c47e` |\n| ac2.mp4 | 743,375 | `00c694f78c0c526c62b773be80477d66e55aa0cc1e93a6287cde1511959e1236` |\n| ac3.mp4 | 1,137,144 | `d3906229a127db92d1d745858ea08059f4ef798065fbc4e7e9b60f50854a1c9c` |"
+        },
+        {
+          "at": "2026-12-06T07:25",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three story films and all 438 supplementary cases passed. The published films matched the originals and played, sought and resumed at phone width."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

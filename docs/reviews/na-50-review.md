@@ -1,5 +1,28 @@
 # NA-50 · Check people in and wrap up
 
+**Approved for independent QA at `71259dad`.** The code and design reviewers approved the change. The independent static privacy review found no issues. All three story criteria have passing browser coverage. [Independent checks](https://github.com/themariodiego/nucleate.app/actions/runs/47618790657)
+
+**Reviewed source.** The corrected test follows the rendered link to its own browser document, checks which member signed in there and verifies how the app handles the notice. Desktop uses a native middle-click. The phone opens the same link address in a fresh tab. [Change set](https://github.com/themariodiego/nucleate.app/compare/9021d3ced5ce4ffdd64f6438bfc9ca2a60ced4cc...71259dad5dace01847dee578f679f028c3e7c6da)
+
+| Criterion | What the independent reviewer verified in the tests |
+| --- | --- |
+| AC1 · Check in a confirmed attendee on the event day | The crew member taps Greta’s name on a touch-enabled phone. After reload, the checkbox and the count still show her attendance. [Check-in](../../e2e/na-50.spec.ts#L26) |
+| AC2 · Record attendance and lessons after the event | The owner records 12 attendees and both lessons. Reload restores all three values. [Wrap-up](../../e2e/na-50.spec.ts#L64) |
+| AC3 · Publish to the chapter feed and award crew XP | Carl holds two roles and receives one 15 XP award. From the feed, he follows the event link to Nora’s published lessons. [Feed and award](../../e2e/na-50.spec.ts#L88) |
+| Notification addressed to a different signed-in member | The opening document reads Carl’s identity. It refuses Greta’s notice, leaves both accounts’ unread counts intact and writes no receipt. Greta later recovers her own notice. Opening Carl’s notice creates one receipt in his own tab. [Native account switch](../../e2e/playbook-notification.spec.ts#L97) |
+
+**Privacy.** The independent static reviewer found no high, medium or low issues. The test binds the rendered address to the source member and checks the main frame that supplied the signed-in member’s response. The retained tracker entry contains run links and a local evidence path. The test data uses invented members and synthetic addresses. [Response and frame](../../e2e/playbook-notification.spec.ts#L163) · [Test identities](../../e2e/support/gamma.ts#L16)
+
+**Builder checks.** The first hosted round stopped at lint. The corrected source at `7f417e76` passed typecheck, lint, 602 related tests, six story cases, 108 focused browser cases, 1,254 unit and Worker tests, all 1,070 desktop and phone cases and 220 isolation checks. The builder retained an earlier local timeout while tests competed for CPU. On the corrected source, five desktop and five phone repetitions passed on first attempt, covering 20 opened documents. [First round](https://github.com/themariodiego/nucleate.app/actions/runs/47614981286) · [Passing build](https://github.com/themariodiego/nucleate.app/actions/runs/47615170763)
+
+**Code-review nit.** The successful-tab assertion checks for one receipt. Including Carl’s member ID and the opened notification ID in the expected key would also detect a receipt stored under the wrong identity. [Receipt assertion](../../e2e/playbook-notification.spec.ts#L255)
+
+**Design.** At 390 × 844 with touch and 1440 × 900 with a keyboard, the reviewer checked persisted check-in and draft fields, publishing the report, one 15 XP award and opening the published lessons from the chapter feed. Native notification links, Home history, guide focus, loading, retry and account-change recovery all worked at both sizes. The desktop check used a real middle-click. The phone opened the rendered address in a fresh tab. All six screens at each size passed axe with zero violations or incomplete checks. The reviewer retained 60 screenshots and identified no design findings.
+
+**Independent checks.** Typecheck and lint passed. All 1,254 unit and Worker tests passed across 92 files. Every downloaded browser archive matched its GitHub checksum. The eight archives matched the independently generated list of 685 desktop and 385 phone cases, each passing once, with zero skipped, flaky or unexpected results. The backlog covered all 30 Must Haves. Empty-database migrations matched the schema, and all 220 isolation cases passed. The production shell measured 175.3 KB gzip against 180 KB. The crew screen measured 8.8 KB against its 60 KB route limit. [Browser and production checks](https://github.com/themariodiego/nucleate.app/actions/runs/47618790657/job/145989898888)
+
+## Previous review of the wrapped directory layout
+
 **Approved for independent QA at `2089d98`.** The code and design reviewers approved the correction. Static privacy review found no security or privacy issues. [Reviewed source](https://github.com/themariodiego/nucleate.app/tree/2089d9860f08d32c05810c696f64f9357b5a6969) · [Change set](https://github.com/themariodiego/nucleate.app/compare/abb628d90e158ffab19b547f15d418e8862d75ba...2089d9860f08d32c05810c696f64f9357b5a6969)
 
 | Criterion | Evidence |
