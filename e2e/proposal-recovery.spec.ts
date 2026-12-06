@@ -152,7 +152,9 @@ test('A proposal tab discards an earlier list answer and hides private detail wh
 }) => {
   await as('alpha.member1');
   const other = await page.context().newPage();
-  const held = await holdMemberResponse(page, '/api/c/alpha/proposals', 'GET');
+  const url = '/api/c/alpha/proposals';
+  const firstList = page.waitForRequest(url);
+  const held = await holdMemberResponse(page, url, 'GET');
   await page.goto('/alpha/events/proposals');
   await held.held;
   held.letNewThrough();
@@ -163,15 +165,21 @@ test('A proposal tab discards an earlier list answer and hides private detail wh
     held.release();
   }
   await held.delivered;
+  expect((await firstList).headers()['x-expected-member']).toBe('member-demo-alpha.member1');
   await expect(page.getByRole('link', { name: 'Open lab afternoon' })).toHaveCount(0);
 
   await changeInOtherTab(other, { name: 'Alma Example', chapter: 'alpha' });
+  const firstDetail = page.waitForRequest(url + '/alpha-lab');
   await page.goto('/alpha/events/proposals/alpha-lab');
   const comment = page.getByText('How many tables will you need?', { exact: true });
   await expect(comment).toBeVisible();
+  expect((await firstDetail).headers()['x-expected-member']).toBe('member-demo-alpha.member1');
   await changeInOtherTab(other, { name: 'Agnes Example', chapter: 'alpha' });
   await expect(comment).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'This proposal is unavailable' })).toBeVisible();
+  await other.goto('/alpha/profile');
+  await other.getByRole('button', { name: 'See how others see you' }).click();
+  await expect(other.getByRole('heading', { name: 'Agnes Example' })).toBeVisible();
 });
 
 test('Returning to a proposal form hides the draft while the current account is checked @phone', async ({

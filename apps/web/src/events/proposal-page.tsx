@@ -39,9 +39,13 @@ function Detail({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
   const read = useCallback(
-    async (slug: string) => {
+    async (slug: string, expectedMember: string) => {
       const data = proposalSchema.parse(
-        await (await ask(`/api/c/${slug}/proposals/${encodeURIComponent(id)}`)).json(),
+        await (
+          await ask(`/api/c/${slug}/proposals/${encodeURIComponent(id)}`, 'GET', undefined, {
+            'X-Expected-Member': expectedMember,
+          })
+        ).json(),
       );
       return { memberId: data.memberId, data };
     },
@@ -53,17 +57,20 @@ function Detail({ id }: { id: string }) {
   if (state.kind === 'checking') return <ProposalWaiting mode="detail" />;
   const proposal = state.kind === 'ready' ? state.data : undefined;
   const refusal = state.kind === 'refused' && refusalOf(state.error);
-  const missing = refusal === 'not-found';
+  const unavailable = refusal === 'not-found' || state.kind === 'changed';
   const label = (
     <h1 {...heading} className={title}>
-      {proposal?.title ?? (missing ? words.missing : words.detail)}
+      {proposal?.title ?? (unavailable ? words.missing : words.detail)}
     </h1>
   );
   return (
     <Card className={layout}>
-      {missing
+      {unavailable
         ? recovery(
-            label,
+            <>
+              {label}
+              {state.kind === 'changed' && <ProposalMemberChanged />}
+            </>,
             <>
               {label}
               <MemberChanged />
@@ -72,12 +79,10 @@ function Detail({ id }: { id: string }) {
         : label}
       {proposal ? (
         <ProposalSummary proposal={proposal} zone={timeZoneOrDevice(member.timeZone)} />
-      ) : state.kind === 'changed' ? (
-        <ProposalMemberChanged />
       ) : refusal === 'signed-out' ? (
         <ProposalSignIn item={id} />
       ) : (
-        !missing && <NotLoaded says={words.readFailed} retry={guard.check} />
+        !unavailable && <NotLoaded says={words.readFailed} retry={guard.check} />
       )}
       <ProposalLink chapter={chapter.slug} to="list" />
     </Card>

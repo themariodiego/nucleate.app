@@ -1,9 +1,10 @@
 import { removeCrew, removeProposalDecisions } from './migration-fixtures';
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { feedSchema, proposalListSchema, proposalSchema } from '@nucleate/shared';
 import { planningListSchema } from '@nucleate/shared/event-planning';
+import { clock } from '../clock';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -50,6 +51,39 @@ beforeEach(async () => {
     ).status,
   ).toBe(204);
 });
+
+it.each([path, path + '/alpha-lab'])(
+  'checks the expected member before returning %s and leaves session cookies to ordinary reads',
+  async (url) => {
+    const now = vi.spyOn(clock, 'now').mockReturnValue(new Date('2037-03-26T14:00:00Z'));
+    onTestFinished(() => {
+      now.mockRestore();
+    });
+    const owner = await who('member1');
+    const member = 'member-demo-alpha.member1';
+    const bound = { ...owner, 'X-Expected-Member': member };
+    now.mockReturnValue(new Date('2037-03-28T14:00:00Z'));
+
+    const same = await ask(url, { headers: bound });
+    expect(same.status).toBe(200);
+    expect(await same.json()).toMatchObject({ memberId: member });
+    expect(same.headers.has('Set-Cookie')).toBe(false);
+    const changed = await ask(url, {
+      headers: { ...owner, 'X-Expected-Member': 'member-demo-alpha.member3' },
+    });
+    expect(changed.status).toBe(412);
+    expect(await changed.text()).toBe('');
+    expect(changed.headers.has('Set-Cookie')).toBe(false);
+
+    const ordinary = await ask(url, { headers: owner });
+    expect(ordinary.status).toBe(200);
+    expect(ordinary.headers.has('Set-Cookie')).toBe(true);
+    expect((await ask('/api/session', { headers: owner, method: 'DELETE' })).status).toBe(204);
+    const signedOut = await ask(url, { headers: bound });
+    expect(signedOut.status).toBe(401);
+    expect(signedOut.headers.has('Set-Cookie')).toBe(false);
+  },
+);
 
 it('keeps one proposal across retries and protects its content, owner and initial status', async () => {
   const headers = await who('member2');

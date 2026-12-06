@@ -6987,12 +6987,12 @@
       "story": "6.2",
       "title": "Propose an event",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T04:10",
-      "updates": 25,
+      "updated": "2026-12-06T05:42",
+      "updates": 34,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -7165,6 +7165,82 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic gate at 8048ab5. Bind both proposal list/form and detail verification reads to the expected chapter member. The Worker must check the member before returning private data and leave the replacement session intact on a late read. Preserve the existing UI fallback, original member recovery and normal callers. See docs/reviews/epic-6-security-review.md and docs/gates/epic-6.md."
+        },
+        {
+          "at": "2026-12-06T04:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 7847fe4. Addressing the whole-epic return for member-bound proposal reads."
+        },
+        {
+          "at": "2026-12-06T05:02",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T05:02",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Whole-epic return from 7847fe4. Product commit 1d421bd0ff849f296ce5d6c9b9ba6bc54b01beb7 binds the list/form and detail reads to the member who opened the proposal screen. The chapter store checks the active member in the transaction before reading proposal data. A mismatch returns an empty 412. The existing session middleware leaves cookie renewal and expiry handling to ordinary reads, so a delayed verification response cannot change a replacement sign-in.\n\nTest-first commit 366d9a0. Before the fix the two Worker fixtures got 200 for an expected-member mismatch and the browser sent no member header. Both routes now cover matching and mismatching reads, ordinary cookie renewal and a signed-out bound read. The two-tab browser flow verifies the expected member on both reads, the unavailable detail, and the replacement member’s own profile. The existing form tests cover the original draft, focus and selection on return, plus storage and request failures.\n\nFactory run 47607356826 on 1d421bd. Types and lint passed, 606 related tests passed, four phone and desktop acceptance cases and 28 recovery and tab cases passed, and all 1,254 unit and Worker tests passed. Seven full-browser shards passed on the first attempt. Shard 2’s fresh-clone typography test timed out restarting Vite after its temporary port was occupied. The original log and trace show the timeout before its second font assertion. On a fresh runner the unchanged shard passed all 140 cases. The final inventory matched all eight GitHub archive checksums against the source, with 685 desktop and 385 phone cases and zero skips, flakes or unexpected results. The backlog, migrations, 220 isolation tests, builds, headers and budgets passed. The compressed shell is 175.3 KB of 180 KB and the proposal route is 3.6 KB of 60 KB.\nhttps://github.com/themariodiego/nucleate.app/actions/runs/47607356826/attempts/2\n\nPrivate post-green checks. At 390 and 1440 pixels the six-field form, proposal list, reviewed detail and account-change notice were inspected. After switching accounts the old detail shows “This proposal is unavailable”, the sign-in explanation and a focused Reload page link. On the phone, the form’s final controls scroll clear of navigation. Both 1280 × 720 builder films passed with no missing close-ups. The 37.28-second AC1 film shows the proposed date, needs and DKK 125.50. The 20.84-second AC2 film shows the review status and Asta’s question. Both encodings decoded and both sets of phone-width frames were inspected.\n\nFiles changed. Browser readers in apps/web/src/events/proposal-index.tsx and proposal-page.tsx, Worker routes in apps/worker/src/api/proposals.ts, chapter transactions in apps/worker/src/chapter/chapter-store.ts, and regression coverage in apps/worker/src/api/proposals.test.ts and e2e/proposal-recovery.spec.ts. Tracker updates use the board CLI.\n\nDecisions. The member header remains optional for existing callers. The detail keeps its established unavailable message and reload action after an account switch. The correction reuses the existing session middleware and tab guard. A reviewer can leave a draft open, switch demo accounts in another tab, verify that the replacement still has its own profile, and return as the original member to resume the draft."
+        },
+        {
+          "at": "2026-12-06T05:31",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Independent code, design and privacy review approved 2b8644d26a8cc3a41d8189298bcc01c95bb4a0fe. Both story criteria have real tests. The list, form and detail verify the expected member before reading proposals and preserve the replacement account’s session. At both phone and desktop widths the original member resumed the draft and keyboard selection. The reviewer recorded one spacing follow-up below “Your sign-in changed.”\n\nFresh typecheck, lint, 1,254 unit and Worker tests, 1,070 browser cases and 220 isolation checks passed. All eight receipt digests and all test identities matched an independent inventory, with no skipped, flaky or unexpected case. Production shell 175.3 KB of 180 KB. Full findings in docs/reviews/na-46-review.md. https://github.com/themariodiego/nucleate.app/actions/runs/47611663076"
+        },
+        {
+          "at": "2026-12-06T05:31",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent reviewers approved both proposal reads and story criteria on 2b8644d. QA can record fresh films."
+        },
+        {
+          "at": "2026-12-06T05:42",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Submit a proposal with all six event details: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Submit a proposal with all six event details",
+              "path": "evidence/NA-46/ac1.webm",
+              "bytes": 2640391,
+              "url": "https://nucleate-app-evidence.pages.dev/na-46/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T05:42",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Read the proposal status and the lead’s comment: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Read the proposal status and the lead’s comment",
+              "path": "evidence/NA-46/ac2.webm",
+              "bytes": 1009418,
+              "url": "https://nucleate-app-evidence.pages.dev/na-46/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T05:42",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed both acceptance criteria for story 6.2 on ae1f20fe971a6b4efae753fc4ee252263c9f2bb6. The single recorder run seeded synthetic demo chapters and passed 2/2. All 62 supplemental browser cases passed across seven proposal specs, 31 on desktop and 31 on phone. Both widths confirmed that replacing the account discards a delayed list response and hides the previous member’s private detail. Neither suite reported a failure, flake or skip. https://github.com/themariodiego/nucleate.app/actions/runs/47613540960\n\nAC1 passed. The member submitted “Volunteer skills exchange.” After reload, close-ups showed the goal “Practice explaining a project.”, the audience “New volunteers”, Fri 12 Mar 2027, “A room and a projector” and DKK 125.50. The saved proposal showed “Awaiting review.” https://nucleate-app-evidence.pages.dev/na-46/ac1.mp4\n\nAC2 passed. The member reopened “Open lab afternoon” from Your proposals. The detail showed “Question from a lead” and the complete question “How many tables will you need?” under the demo lead’s name, Asta Example. https://nucleate-app-evidence.pages.dev/na-46/ac2.mp4\n\nI reviewed 27 timestamps for AC1 and 18 for AC2 at 1280 × 720 and 390 pixels wide, every two seconds plus quarter-second samples in the final two seconds. Both opening cards and all ten named close-ups were legible. The named close-ups held for at least two seconds. Neither test reported a missing close-up. Both complete opening titles also matched all 13 words at one and three seconds at both widths.\n\nThe recorder archive matched GitHub’s SHA-256 b9fb754428af9249e43d1989fb1014c550db47368bd8484e6c7abf8d65ae66a3. The four original media SHA-256 values were:\n\nAC1 MP4 f90ac68705647083c13a53c392fe588969aa4aab37e2ec008fe1d59e80ddafc5\nAC1 WebM 09a171fe677f6800290ac08cf2e3edba66f1bdc7e90e5eb9f6f40055a3626215\nAC2 MP4 cf464987693fca24199b1774acd65a82c0eb351b7be262cdbe0d35694094a79f\nAC2 WebM ef60ab924f5f31a34fe08ddc3332834f3399271d72bc04ad3b19fbd817026523\n\nEach public MP4 matched the reviewed original byte for byte and decoded in full. In Chromium at 390 × 844, both gallery videos played, paused, sought to the midpoint and resumed. AC1 was 2,002,739 bytes and 37.08 seconds. AC2 was 746,431 bytes and 19.60 seconds. https://nucleate-app-evidence.pages.dev/na-46/\n\nTo record the criteria on fresh demo data, run `pnpm seed && pnpm e2e:evidence e2e/na-46.spec.ts`. The reviewed results were published with `NODE_USE_ENV_PROXY=1 pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-12-06T05:42",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Both proposal criteria passed independent QA. The two published films are ready for the product owner."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-46/"

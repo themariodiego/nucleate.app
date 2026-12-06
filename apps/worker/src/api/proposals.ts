@@ -6,13 +6,22 @@ import { bodyOf, idIn } from './body';
 
 export const proposals = new Hono<InChapter>()
   .get('/', async (c) => {
-    const list = await chapterStore(c.env, c.var.chapter).proposalsFor(c.var.userId);
+    const list = await chapterStore(c.env, c.var.chapter).proposalsFor(
+      c.var.userId,
+      c.req.header('X-Expected-Member'),
+    );
+    if (list === 'member-changed') return c.body(null, 412);
     return list ? c.json(list) : c.notFound();
   })
   .get('/:id', async (c) => {
     const id = idIn(c);
     if (!id) return c.notFound();
-    const proposal = await chapterStore(c.env, c.var.chapter).proposalFor(c.var.userId, id);
+    const proposal = await chapterStore(c.env, c.var.chapter).proposalFor(
+      c.var.userId,
+      id,
+      c.req.header('X-Expected-Member'),
+    );
+    if (proposal === 'member-changed') return c.body(null, 412);
     return proposal ? c.json(proposal) : c.notFound();
   })
   .post('/', async (c) => {

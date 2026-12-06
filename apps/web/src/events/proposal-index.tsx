@@ -52,8 +52,12 @@ export function ProposalLink({ chapter, to }: { chapter: string; to: 'events' | 
   );
 }
 
-async function readProposals(chapter: string) {
-  const data = proposalListSchema.parse(await (await ask(`/api/c/${chapter}/proposals`)).json());
+async function readProposals(chapter: string, member: string) {
+  const data = proposalListSchema.parse(
+    await (
+      await ask(`/api/c/${chapter}/proposals`, 'GET', undefined, { 'X-Expected-Member': member })
+    ).json(),
+  );
   return { memberId: data.memberId, data };
 }
 
