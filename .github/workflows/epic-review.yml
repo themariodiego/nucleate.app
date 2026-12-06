@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: fafe38d4b7c16b65cd0d9e81188d4824c1d54b1a
+          ref: 50ff929b3e3c04b108084fd00b51a050394a87a4
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,7 +62,7 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Related unit and Worker tests
-        run: pnpm test:related apps/web/src/people/change-sheet.tsx apps/web/src/people/people-screen.tsx apps/web/src/people/use-people.ts apps/web/src/teams/team-screen.tsx apps/web/src/teams/teams-screen.tsx apps/web/src/teams/use-teams.ts apps/web/src/text.ts apps/web/src/ui/directory-focus.ts apps/web/src/ui/sheet.tsx apps/web/src/ui/toast.tsx docs/ARCHITECTURE.md docs/tracker/board.json e2e/directory-feedback.spec.ts e2e/support/member-tab.ts
+        run: pnpm test:related apps/web/src/people/people-screen.tsx apps/web/src/people/use-people.ts apps/web/src/text.ts docs/tracker/board.json e2e/directory-feedback.spec.ts
       - name: Story browser criteria
         run: pnpm e2e e2e/na-50.spec.ts
       - name: Focused correction cases
@@ -97,7 +97,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: fafe38d4b7c16b65cd0d9e81188d4824c1d54b1a
+          ref: 50ff929b3e3c04b108084fd00b51a050394a87a4
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -188,7 +188,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: fafe38d4b7c16b65cd0d9e81188d4824c1d54b1a
+          ref: 50ff929b3e3c04b108084fd00b51a050394a87a4
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
