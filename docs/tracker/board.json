@@ -9477,12 +9477,12 @@
       "story": "7.1",
       "title": "Start a focus session",
       "parent": "NA-7",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-71-start-a-focus-session",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T22:12",
-      "updates": 5,
+      "updated": "2026-12-06T22:25",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-12-06T19:14",
@@ -9513,6 +9513,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T22:25",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Sent back by the first review. Must-fix: the keyboard is left on <body> when the control it was on leaves the session screen (time is up while on Pause: focus goes to End; stopped at four hours after a reload: focus goes to the new card's title or menu). docs/reviews/na-51-review.md"
+        },
+        {
+          "at": "2026-12-06T22:25",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "First review: sent back. The full review is in docs/reviews/na-51-review.md.\n\nMust-fix (design), one:\n- apps/web/src/focus/session-screen.tsx: when the control the keyboard is on leaves, the keyboard is left on <body>. (a) The time runs out while the keyboard is on Pause: Pause goes, focus must go to End (docs/DESIGN.md, section 4, \"Where the keyboard goes when its control leaves\"). (b) The session stops at four hours on a screen opened by a reload or by its address, with the keyboard on Pause or End: focus must go to the new card's title or its menu, as it does when arriving by Start. Each needs a browser test that fails without the fix.\n\nWorth taking in the same round, because QA fails a criterion whose proof cannot be read on a phone (should-fix 1 to 4 of the review): the four evidence steps of e2e/na-51.spec.ts at lines 131, 107, 258 and 320.\n\nThe other should-fix items (5 to 14) do not block. Take the small ones that sit in the files you open anyway (the raw maxLength, the guide's word for Pause, the skeleton's missing room, the jumping card on a refusal), and say in the hand-over which you left. Item 5, the clock after a device sleeps: look it up before you decide, and write down where."
         }
       ]
     },
