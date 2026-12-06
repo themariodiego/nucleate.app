@@ -7817,12 +7817,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T01:59",
-      "updates": 135,
+      "updated": "2026-12-06T02:24",
+      "updates": 137,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8765,6 +8765,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 3b29003."
+        },
+        {
+          "at": "2026-12-06T02:24",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-06T02:24",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 3b29003. The verified product is 50ff929b3e3c04b108084fd00b51a050394a87a4.\n\nA lead who changes a member’s role and status can now receive the late result for either field after returning to People. A later write to the same field supersedes the earlier result. The current directory read still determines which rows and actions the original member can see. The People loading and read-error cards say “Find chapter members and their skills.” A successful read restores the chapter name. Keyboard users can activate Try again on the error card. The team-name regression now confirms that “The previous name was taken.” appears alongside the lead’s newer draft and preserved focus.\n\nBefore the fix, three desktop tests failed. Both role/status orderings dropped the late failure. The loading and failed read displayed the synthetic chapter name Larch. A superseded role and the positive duplicate-name receipt passed at baseline. All ten targeted desktop and phone cases passed with the fix.\n\nFactory round 1 passed all seven stages. Typecheck and lint passed, along with 602 related unit and Worker tests, six original story cases, 36 directory correction cases and all 1,252 unit and Worker tests. Eight downloaded browser receipts matched GitHub’s archive hashes and the local frozen inventory. The 683 desktop and 383 phone cases all passed exactly once. The run reported zero skipped, unexpected or flaky cases. The backlog and migrations passed, as did all 220 isolation checks. The production shell was 175.3 KB gzip and preview was 177.9 KB, each within the 180 KB limit. [Factory run](https://github.com/themariodiego/nucleate.app/actions/runs/47596251712)\n\nAfter the factory passed, four native Chromium journeys used phone touch at 390 × 844 and desktop keyboard at 1440 × 900. Both write orderings showed the newer success, the original failure and the verified roster. The Search card height and roster position moved 0 px at both widths. An interrupted read offered Try again without displaying the fixture chapter name. Retry restored the named directory. There are 24 state captures and two ordinary route screenshots. Three private original films show the phone check-in after reload, the attendance count and both lessons, and the single 15 XP award with its feed link. All WebM and MP4 files decoded and their phone-sized frames were inspected. The evidence index is /workspace/nucleate-epic6/na50-native-builder-private/50ff929b3e3c04b108084fd00b51a050394a87a4/private-index.json.\n\nThe change touches apps/web/src/people/use-people.ts, apps/web/src/people/people-screen.tsx, apps/web/src/text.ts, e2e/directory-feedback.spec.ts and the tracker. I keyed the pending result by member and field, and used a fixed description in the fallback. Reviewers can try either write ordering on one member, or interrupt the People read and use Try again to recover the named directory. The earlier design note about retaining a selection after a refused Add to team remains a separate follow-up."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
