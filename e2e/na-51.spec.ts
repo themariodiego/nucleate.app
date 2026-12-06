@@ -8,6 +8,7 @@ import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
 import { gammaWith, ownPage, startingTasks } from './support/gamma';
 import { misfits } from './support/measure';
+import { holdMemberResponse } from './support/member-tab';
 
 const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
 const narrowest = { width: 320, height: 568 };
@@ -104,7 +105,8 @@ test('AC1: from any screen I start a session on my own words or one of my tasks,
     await expect(lengths(page).getByRole('radio')).toHaveCount(4);
     for (const name of ['25 minutes', '50 minutes', '90 minutes', 'No limit'])
       await expect(length(page, name)).toBeVisible();
-    await expect(closeUp(length(page, '25 minutes'))).toBeChecked();
+    await expect(length(page, '25 minutes')).toBeChecked();
+    await expect(closeUp(lengths(page))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Start session with nothing said: she is told what is missing', async () => {
@@ -138,9 +140,10 @@ test('AC1: from any screen I start a session on my own words or one of my tasks,
     await expect(title(page, meetup)).toBeVisible();
     // With no limit the time counts up from nought.
     await expect(closeUp(time(page))).toHaveText(/^0:0\d$/);
-    await button(page, 'End').click();
-    await expect(start(page)).toBeVisible();
   });
+  // She ends it, as the step before this one has shown.
+  await button(page, 'End').click();
+  await expect(start(page)).toBeVisible();
   for (const [name, shown] of [
     ['25 minutes', /^(25:00|24:5\d)$/],
     ['90 minutes', /^1:(30:00|29:5\d)$/],
@@ -264,7 +267,7 @@ test('AC3: after a reload, and on another device, my session is still running wi
     await page.context().clearCookies();
     await page.setViewportSize(onPhone);
     await page.goto(await signInLink(page, gamma, 'nora'));
-    await expect(title(page, 'Home')).toBeVisible();
+    await expect(closeUp(title(page, 'Home'))).toBeVisible();
   });
   await test.step('On the phone she presses Focus: the same session, with the same time', async () => {
     await toFocus(page).click();
@@ -317,8 +320,12 @@ test('AC4: a session left running stops after four hours and asks me how long I 
     await expect(stopped(page)).toBeVisible();
     expect((await current(gamma))?.state).toBe('stopped');
   });
-  await test.step('She answers one and a half hours and saves: the session is over', async () => {
-    await closeUp(really(page)).selectOption({ label: '1 hour 30 minutes' });
+  await test.step('She answers one and a half hours: Save time can be used', async () => {
+    await really(page).selectOption({ label: '1 hour 30 minutes' });
+    await expect(closeUp(really(page))).toHaveValue('m90');
+    await expect(button(page, 'Save time')).not.toHaveAttribute('aria-disabled');
+  });
+  await test.step('She saves: the session is over, and she is back where a session starts', async () => {
     await button(page, 'Save time').click();
     await expect(closeUp(start(page))).toBeVisible();
     await expect(title(page, 'Focus')).toBeVisible();
@@ -366,4 +373,91 @@ test('The session card goes at once when somebody else signs in on this browser,
   await expect(page.getByText(on, { exact: true })).toHaveCount(0);
   await expect(time(page)).toHaveCount(0);
   expect(await buttons(page)).toEqual([]);
+});
+
+// The design guide's rule for a place whose controls give way (docs/DESIGN.md, section 4): the
+// keyboard goes to what now stands there, and is never left on the page.
+test('When the time runs out while the keyboard is on Pause, End has the keyboard', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  const on = 'Write the meetup agenda';
+  await started(gamma, { label: on, minutes: 25 });
+  await openSession(page, gamma, on);
+  await button(page, 'Pause').focus();
+  await minutesPass(page, gamma, 25);
+  await comeBack(page);
+  await expect(page.getByText('Time is up', { exact: true })).toBeVisible();
+  expect(await buttons(page)).toEqual(['End']);
+  await expect(button(page, 'End')).toBeFocused();
+});
+
+for (const held of ['Pause', 'End']) {
+  test(`When a session stops at four hours on a screen opened by its address, the keyboard on ${held}, the question's menu has the keyboard`, async ({
+    page,
+  }) => {
+    const gamma = await gammaWith(page, { nora: 'member' });
+    await gamma.signInAs('nora');
+    const on = 'Clean up the contact list';
+    await started(gamma, { label: on, minutes: null });
+    await openSession(page, gamma, on);
+    await button(page, held).focus();
+    await minutesPass(page, gamma, 240);
+    await comeBack(page);
+    await expect(stopped(page)).toBeVisible();
+    await expect(really(page)).toBeFocused();
+  });
+}
+
+// A skeleton takes exactly the room of what replaces it (docs/DESIGN.md, section 4). The form is
+// taller for a member who holds a task, which the page knows once it has read her focus.
+test('Coming back to Focus, a member who holds a task sees a skeleton of the form with its task choice', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  const task = (await gamma.kept()).tasks.find((one) => one.title === meetup);
+  await gamma.send('POST', `${gamma.at}/tasks/${task?.id ?? ''}/claim`, {});
+  const card = page.getByRole('main').locator(':scope > *').first();
+  const height = () => card.evaluate((node) => node.getBoundingClientRect().height);
+
+  await page.goto(`/${gamma.slug}/focus`);
+  await expect(myTasks(page)).toBeVisible();
+  const form = await height();
+  await page
+    .getByRole('navigation', { name: 'Places' })
+    .getByRole('link', { name: 'Board' })
+    .click();
+  await expect(title(page, 'Board')).toBeVisible();
+  const reading = await holdMemberResponse(page, `**${gamma.at}/sessions`, 'GET');
+  try {
+    await toFocus(page).click();
+    await reading.held;
+    await expect(card).toHaveAttribute('aria-busy', 'true');
+    expect(await height(), 'The skeleton is as tall as the form').toBe(form);
+  } finally {
+    await reading.remove();
+  }
+  await expect(myTasks(page)).toBeVisible();
+  expect(await height()).toBe(form);
+});
+
+// A device's steady clock may stand still while it sleeps, and nothing tells the page that it woke
+// (MDN, Performance.now(), "Ticking during sleep"). The wall clock does not: when it has run ahead,
+// the page asks the server again, with nobody pressing anything.
+test('After a sleep the session screen asks for its time again by itself', async ({ page }) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  const on = 'Write the meetup agenda';
+  await started(gamma, { label: on, minutes: 50 });
+  await openSession(page, gamma, on);
+  await expect(time(page)).toHaveText(/^(50:00|49:5\d)$/);
+  // Twenty minutes pass for the session, and for the wall clock of this device alone.
+  await minutesPass(page, gamma, 20);
+  await page.evaluate(() => {
+    const wall = Date.now.bind(Date);
+    Date.now = () => wall() + 20 * 60_000;
+  });
+  await expect(time(page)).toHaveText(/^(30:00|29:\d\d)$/);
 });
