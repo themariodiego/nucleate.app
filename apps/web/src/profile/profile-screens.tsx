@@ -1,7 +1,7 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { useContext, type ReactNode } from 'react';
-import { api, photoAt, useAnswer, useLive } from '../api';
+import { useContext, useEffect, type ReactNode } from 'react';
+import { api, memberChanged, photoAt, useAnswer, useLive } from '../api';
 import { CouldNotLoadNotice, Notice, SignOut } from '../home-screen';
 import { Bar } from '../ui/skeleton';
 import { ShellProfile } from '../shell/profile-visit';
@@ -17,7 +17,7 @@ import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { useRecipient } from '../notifications/use-recipient';
-import { recipientDenied } from '../notifications/recipient-check';
+import { recipientDenied, reportMemberRefusal } from '../notifications/recipient-check';
 import { FirstSignInWaiting, WelcomeDetails } from './first-sign-in-waiting';
 
 const words = text.profile;
@@ -208,12 +208,27 @@ const nobodyInChapter = (
  * `/<chapter>/people/<id>`: another member of the chapter as its members see them, for the members
  * of that chapter and nobody else.
  */
-export function PersonScreen({ id }: { id: string }) {
+export function PersonScreen({ id, member }: { id: string; member: string }) {
   const { chapter } = useMe();
-  const asked = useAnswer(() => api.person(chapter.slug, id));
+  const asked = useAnswer(() => api.person(chapter.slug, id, member));
+  const error = asked.state === 'refused' ? asked.error : undefined;
+  useEffect(() => {
+    if (!error) return;
+    let current = true;
+    reportMemberRefusal(chapter.slug, member, error, () => current);
+    return () => {
+      current = false;
+    };
+  }, [chapter.slug, member, error]);
   const title = useTitleTakesKeyboard();
   const words = text.person;
   if (asked.state === 'loading') return personWaiting;
+  if (asked.state === 'refused' && (memberChanged(error) || asked.refusal === 'signed-out'))
+    return (
+      <Card>
+        <MemberChanged error={error} heading />
+      </Card>
+    );
   if (asked.state === 'refused' && asked.refusal === 'failed') {
     return (
       <Card>

@@ -2,7 +2,7 @@ import { meSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith, names } from './support/gamma';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 for (const entry of ['home', 'notifications'] as const) {
   test(`A person opened from ${entry} is read for the notification recipient @phone`, async ({
@@ -12,7 +12,11 @@ for (const entry of ['home', 'notifications'] as const) {
     const home = '/' + chapter.slug + '/home';
     await page.goto(home);
     const joined = page.getByRole('listitem').filter({ hasText: 'Nora Example joined' });
+    const cheered = page.waitForResponse(
+      (response) => response.url().endsWith('/cheer') && response.ok(),
+    );
     await joined.getByRole('button', { name: /Cheer/ }).click();
+    await cheered;
     await expect(joined.getByRole('button', { name: /Cheer/ })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -49,19 +53,33 @@ for (const entry of ['home', 'notifications'] as const) {
         await expect(profile).toBeVisible();
       },
     });
-    await returnToMemberTab(page, {
-      url: verify,
-      switchAccount: async (other) => {
-        await chapter.signInAs('greta');
-        await other.goto(home);
-        await expect(other.getByRole('banner').getByRole('link')).toHaveAccessibleName(/unread/);
-      },
-      covered,
-      afterRelease: async () => {
-        await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
-        await covered();
-      },
-    });
+    // A completed read for Nora may arrive after a different member signs in.
+    const late = await holdMemberResponse(page, url, 'GET');
+    try {
+      const answer = page.waitForResponse(url);
+      await page.reload();
+      expect(await late.held).toBe(200);
+      late.letNewThrough();
+      await returnToMemberTab(page, {
+        url: verify,
+        switchAccount: async (other) => {
+          await chapter.signInAs('greta');
+          await other.goto(home);
+          await expect(other.getByRole('banner').getByRole('link')).toHaveAccessibleName(/unread/);
+        },
+        covered,
+        whileHeld: async () => {
+          late.release();
+          await checkRead(await answer);
+        },
+        afterRelease: async () => {
+          await expect(page.getByRole('link', { name: 'Reload page' })).toBeVisible();
+          await covered();
+        },
+      });
+    } finally {
+      await late.remove();
+    }
     await page.goto('/' + chapter.slug + '/profile');
     await page.getByRole('button', { name: 'See how others see you' }).click();
     await expect(page.getByRole('heading', { name: names.greta, exact: true })).toBeVisible();

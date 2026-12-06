@@ -2,6 +2,7 @@ import { eq, lte, or } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
+import { routePath } from 'hono/route';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { sessions } from '../directory/schema';
@@ -83,9 +84,14 @@ export const signedIn = createMiddleware<{ Bindings: Env; Variables: { userId: s
     const id = getCookie(c, name, kept.prefix);
     if (id === undefined) return c.body(null, 401);
     // A reply for one member can reach a browser that already holds another session.
-    const memberBound = Boolean(c.req.header('X-Expected-Member'));
+    // A native profile image carries no expected-member header. Like a bound read,
+    // its response must leave cookie maintenance to an ordinary session check.
+    const photoRead =
+      (c.req.method === 'GET' || c.req.method === 'HEAD') &&
+      routePath(c, -1) === '/api/c/:chapter/photos/:id';
+    const keepCookie = photoRead || Boolean(c.req.header('X-Expected-Member'));
     const refuse = () => {
-      if (!memberBound) deleteCookie(c, name, kept);
+      if (!keepCookie) deleteCookie(c, name, kept);
       return c.body(null, 401);
     };
     if (!hasFormOfId(id)) return refuse();
@@ -100,7 +106,7 @@ export const signedIn = createMiddleware<{ Bindings: Env; Variables: { userId: s
     const left = session.expiresAt.getTime() - now;
     // Renew both halves together on an ordinary visit. Advancing just the directory here
     // would suppress the next ordinary cookie renewal.
-    if (!memberBound && left < lifetime - day) {
+    if (!keepCookie && left < lifetime - day) {
       await directory
         .update(sessions)
         .set({ expiresAt: new Date(now + lifetime) })

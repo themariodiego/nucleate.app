@@ -235,9 +235,10 @@ function Person(): ReactNode {
   const route = getRouteApi('/$chapter/people/$id');
   const { id } = route.useParams();
   const { PersonScreen } = route.useLoaderData();
+  const { member } = useMe();
   return (
     <NotificationDestination kind="member" id={id}>
-      <PersonScreen key={id} id={id} />
+      <PersonScreen key={member.id + ':' + id} id={id} member={member.id} />
     </NotificationDestination>
   );
 }

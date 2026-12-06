@@ -73,7 +73,12 @@ export const profiles = new Hono<InChapter>()
   })
   .get('/people/:id', async (c) => {
     const store = chapterStore(c.env, c.var.chapter);
-    const person = await store.personFor(c.var.userId, c.req.param('id'));
+    const person = await store.personFor(
+      c.var.userId,
+      c.req.param('id'),
+      c.req.header('X-Expected-Member'),
+    );
+    if (person === null) return c.body(null, 412);
     return person ? c.json<Person>(person) : c.notFound();
   })
   .get('/photos/:id', async (c) => {
