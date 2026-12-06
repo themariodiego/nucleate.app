@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-06T01:12",
-      "updates": 129,
+      "updated": "2026-12-06T01:14",
+      "updates": 130,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8729,6 +8729,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Deliver a crossed failed People or Teams action to its verified eligible original member, and preserve deliberately chosen navigation focus instead of reopening the People confirmation."
+        },
+        {
+          "at": "2026-12-06T01:14",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 611263b. Resolving returned directory write feedback and People confirmation focus."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
