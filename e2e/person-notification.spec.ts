@@ -54,11 +54,16 @@ for (const entry of ['home', 'notifications'] as const) {
       },
     });
     // A completed read for Nora may arrive after a different member signs in.
+    const successor = await holdMemberResponse(page, url, 'GET');
     const late = await holdMemberResponse(page, url, 'GET');
     try {
-      const answer = page.waitForResponse(url);
+      const issued = page.waitForRequest(url);
       await page.reload();
       expect(await late.held).toBe(200);
+      // The returning tab may issue a second, refused GET to this same URL before
+      // the held reply arrives. Follow the already issued request itself.
+      const earlier = await issued;
+      const answer = page.waitForResponse((response) => response.request() === earlier);
       late.letNewThrough();
       await returnToMemberTab(page, {
         url: verify,
@@ -71,6 +76,8 @@ for (const entry of ['home', 'notifications'] as const) {
         whileHeld: async () => {
           late.release();
           await checkRead(await answer);
+          await covered();
+          successor.release();
         },
         afterRelease: async () => {
           await expect(page.getByRole('link', { name: 'Reload page' })).toBeVisible();
@@ -79,6 +86,7 @@ for (const entry of ['home', 'notifications'] as const) {
       });
     } finally {
       await late.remove();
+      await successor.remove();
     }
     await page.goto('/' + chapter.slug + '/profile');
     await page.getByRole('button', { name: 'See how others see you' }).click();

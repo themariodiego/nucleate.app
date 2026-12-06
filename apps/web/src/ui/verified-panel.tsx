@@ -19,6 +19,17 @@ type Tickets = () => MemberTicket | undefined;
 const TicketsContext = createContext<Tickets>(() => undefined);
 export const useVerifiedTickets = () => useContext(TicketsContext);
 
+/** A recovery that finished off-document can claim the keyboard once its outer record attaches. */
+export function focusPanelRecovery(cover: HTMLElement | null) {
+  if (!cover?.isConnected || !keyboardIsOnPage() || document.hidden) return;
+  const target =
+    cover.querySelector<HTMLElement>('[data-member-focus]') ?? cover.querySelector('h1');
+  if (target) {
+    if (target.tagName === 'H1') target.tabIndex = -1;
+    target.focus();
+  }
+}
+
 /** Keep the verified member's fields and native selection off-document while their tab is checked.
  * Mount a separate panel for each owning member. Only a fresh owner's read can reattach it. */
 export function VerifiedPanel<T>({
@@ -52,14 +63,7 @@ export function VerifiedPanel<T>({
   const readingAt = useRef<number>(undefined);
   const cover = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!recovery || !keyboardIsOnPage() || document.hidden) return;
-    const target =
-      cover.current?.querySelector<HTMLElement>('[data-member-focus]') ??
-      cover.current?.querySelector('h1');
-    if (target) {
-      if (target.tagName === 'H1') target.tabIndex = -1;
-      target.focus();
-    }
+    if (recovery) focusPanelRecovery(cover.current);
   }, [recovery, fallback]);
   const attach = useCallback(
     (slot: HTMLDivElement | null) => {
@@ -105,7 +109,7 @@ export function VerifiedPanel<T>({
         <div className="contents" ref={attach} />
       ) : (
         fallback && (
-          <div className="contents" ref={cover}>
+          <div className="contents" ref={cover} data-panel-recovery={recovery}>
             <TitleTakesKeyboard value={false}>{fallback}</TitleTakesKeyboard>
           </div>
         )

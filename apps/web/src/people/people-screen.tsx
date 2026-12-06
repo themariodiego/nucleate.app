@@ -78,6 +78,7 @@ function Row({
       <div className="grid min-w-0 flex-1 grid-cols-1">
         <Link
           to="/$chapter/people/$id"
+          state={{ pressed: 'ifUnclaimed' }}
           params={{ chapter: chapter.slug, id }}
           className="w-fit max-w-full text-body wrap-anywhere text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
         >

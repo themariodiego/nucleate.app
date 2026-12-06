@@ -1,5 +1,6 @@
 import {
   Activity,
+  useContext,
   useCallback,
   useLayoutEffect,
   useRef,
@@ -11,6 +12,8 @@ import { createPortal } from 'react-dom';
 import type { RecordTarget } from './notification-entry';
 import { HandInOwner } from '../tasks/hand-in-draft';
 import { ToastScope } from '../ui/toast';
+import { focusPanelRecovery } from '../ui/verified-panel';
+import { ReadingLayout } from '../ui/reading-card';
 import { TitleTakesKeyboard } from '../shell/chapter';
 import { giveKeyboardTo, keyboardIsOnPage } from '../ui/keyboard';
 import { RecordEditorReady, RecordResourceReady, useMemberFocus } from '../ui/member-focus';
@@ -40,7 +43,7 @@ export function RecordDestination({
   const [opened, setOpened] = useState(kind);
   if (kind && opened !== kind) setOpened(kind);
   const visible = kind !== undefined;
-  const publication = opened === 'event' || opened === 'session' || opened === 'publication';
+  const measured = useContext(ReadingLayout) !== undefined;
   const place = useRef<HTMLElement | null>(null);
   const sheetSelection = useRef(false);
   const editorReady = useCallback(
@@ -63,7 +66,7 @@ export function RecordDestination({
   const restorePlace = useCallback(() => {
     if (keyboardIsOnPage()) {
       if (place.current?.isConnected) {
-        place.current.focus({ preventScroll: publication });
+        place.current.focus({ preventScroll: measured });
         const key = place.current.dataset.memberFocus;
         if (sheetSelection.current && (key?.startsWith('hand-in-') || key === 'new-comment')) {
           restore('ready');
@@ -74,7 +77,7 @@ export function RecordDestination({
       // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
       else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
     }
-  }, [restore, publication]);
+  }, [restore, measured]);
   const attach = useCallback(
     (parent: HTMLDivElement | null) => {
       // Removing this parent disconnects its whole subtree. Reuse the same portal container
@@ -82,8 +85,9 @@ export function RecordDestination({
       if (!parent || record.parentNode === parent) return;
       parent.append(record);
       restorePlace();
+      if (measured) focusPanelRecovery(record.querySelector('[data-panel-recovery="true"]'));
     },
-    [record, restorePlace],
+    [record, restorePlace, measured],
   );
   const rememberPlace = useCallback(() => {
     const active = document.activeElement;
@@ -106,7 +110,7 @@ export function RecordDestination({
 
   // These records verify their own content on every tab return. Keep that guard
   // subscribed even while the outer notification is rechecking its recipient.
-  const verifiesWhileDetached = opened === 'scheduled-event' || opened === 'wrap-up' || publication;
+  const verifiesWhileDetached = opened === 'scheduled-event' || opened === 'wrap-up' || measured;
   const contents = (
     <>
       {visible ? <div className="contents" ref={attach} /> : fallback}

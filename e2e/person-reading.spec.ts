@@ -26,7 +26,7 @@ async function profile(
   }
   await chapter.signInAs('nora');
   const { member } = meSchema.parse(await (await chapter.send('GET', chapter.at + '/me')).json());
-  const topics = Array.from({ length: 20 }, (_, i) => 'Facilitating volunteer workshop group ' + i);
+  const topics = Array.from({ length: 20 }, (_, i) => `Facilitating volunteer workshop group ${i}`);
   const work = 'Planning our volunteer programme';
   await chapter.send('PUT', chapter.at + '/me', {
     name: names.nora,

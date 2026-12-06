@@ -2,25 +2,25 @@ import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useContext, useState } from 'react';
 import { api, refusalOf, responseStatus } from '../api';
-import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { giveKeyboardTo, keyboardIsOnPage } from '../ui/keyboard';
+import { giveKeyboardTo } from '../ui/keyboard';
 import { useTabMember } from '../use-tab-member';
 import { MemberChanged } from '../ui/member-changed';
 import { RecordResourceReady } from '../ui/member-focus';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { waitingLine } from '../ui/skeleton';
 import { titleLink } from '../ui/title-link';
-import type { usePublicationLayout } from './publication-layout';
+import { ReadingWait, useReadingTitle, type useReadingLayout } from '../ui/reading-card';
 
 export function PublicationScreen({
   id,
   layout,
 }: {
   id: string;
-  layout: ReturnType<typeof usePublicationLayout>;
+  layout: ReturnType<typeof useReadingLayout>;
 }) {
   const { chapter, member } = useMe();
   const read = useCallback(
@@ -31,30 +31,16 @@ export function PublicationScreen({
   const { state, guard } = useTabMember(chapter.slug, member.id, read, measure);
   const onAttach = useContext(RecordResourceReady);
   const [retried, setRetried] = useState(false);
-  const { ref: takeKeyboard, tabIndex } = useTitleTakesKeyboard(
-    retried || state.kind === 'refused',
-  );
-  const onTitle = useCallback(
-    (title: HTMLHeadingElement | null) => {
-      if (keyboardIsOnPage()) takeKeyboard(title);
-    },
-    [takeKeyboard],
-  );
+  const titleProps = useReadingTitle(retried || state.kind === 'refused');
   const words = text.feed;
   let fallback = (
-    <Card aria-busy style={{ height }}>
-      {height === undefined ? (
-        <div aria-hidden className="grid grid-cols-1 gap-16">
-          {waitingLine(words.publicationMissing, 'text-title sm:text-title-lg')}
-          {waitingLine(words.published(text.home.title), 'text-body-sm max-sm:min-h-two-lines')}
-          {waitingLine(text.home.checkAddress, 'leading-reading max-sm:min-h-two-lines')}
-        </div>
-      ) : (
-        <p aria-hidden className="sticky top-16 text-body-sm text-ink-soft">
-          {text.load.waiting}
-        </p>
-      )}
-    </Card>
+    <ReadingWait height={height}>
+      <div aria-hidden className="grid grid-cols-1 gap-16">
+        {waitingLine(words.publicationMissing, 'text-title sm:text-title-lg')}
+        {waitingLine(words.published(text.home.title), 'text-body-sm max-sm:min-h-two-lines')}
+        {waitingLine(text.home.checkAddress, 'leading-reading max-sm:min-h-two-lines')}
+      </div>
+    </ReadingWait>
   );
   if (
     state.kind === 'changed' ||
@@ -71,7 +57,7 @@ export function PublicationScreen({
     const missing = refusalOf(state.error) === 'not-found';
     fallback = (
       <Card className="grid grid-cols-1 justify-items-start gap-16">
-        <h1 ref={onTitle} tabIndex={tabIndex} className="text-title sm:text-title-lg">
+        <h1 {...titleProps} className="text-title sm:text-title-lg">
           {missing ? words.publicationMissing : words.publicationFailed}
         </h1>
         {missing ? (
@@ -115,11 +101,7 @@ export function PublicationScreen({
           const zone = timeZoneOrDevice(member.timeZone);
           return (
             <Card ref={card} className="grid grid-cols-1 gap-16">
-              <h1
-                ref={onTitle}
-                tabIndex={tabIndex}
-                className="text-title wrap-anywhere sm:text-title-lg"
-              >
+              <h1 {...titleProps} className="text-title wrap-anywhere sm:text-title-lg">
                 {title}
               </h1>
               <p className="text-body-sm wrap-anywhere text-ink-soft">
