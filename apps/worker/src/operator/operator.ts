@@ -5,6 +5,7 @@ import {
   type ChapterRefused,
   type NewChapter,
 } from '@nucleate/shared';
+import { homeCurrencyOf } from '@nucleate/shared/home-currency';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -29,12 +30,21 @@ import { servedIn } from '../environment';
  * The chapter's id is made here, at random, and is never something the request named; a store
  * that holds anything refuses to be started. So this can write to a chapter once, as it is made,
  * and to no chapter that exists. It reads no chapter at all.
+ *
+ * The chapter starts in the `currency` of its home country (answer A50). The country is said for
+ * that and kept nowhere: what the chapter keeps is the currency, in its settings, where a lead
+ * can change it.
  */
-async function startChapter(env: Env, { name, slug, lead }: NewChapter, origin: string) {
+async function startChapter(
+  env: Env,
+  { name, slug, lead }: NewChapter,
+  currency: string,
+  origin: string,
+) {
   const directory = openDirectory(env);
   const [id, now] = [crypto.randomUUID(), clock.now()];
   const store = storeWithoutMembership(env, id);
-  const started = await store.start(lead, now);
+  const started = await store.start(lead, { name, currency }, now);
   if (!started) throw new Error('A new chapter’s store held something.');
   try {
     await directory.batch([
@@ -95,8 +105,11 @@ export const operator = new Hono<{ Bindings: Env }>()
     const refuse = (refused: ChapterRefusal | undefined, status: 400 | 409 = 400) =>
       refused ? c.json<ChapterRefused>({ refused }, status) : c.body(null, status);
     if (!asked.success) return refuse(refusalOf(asked.error));
+    // Two letters that are no country, or a country with no currency, start no chapter either.
+    const currency = homeCurrencyOf(asked.data.country);
+    if (!currency) return refuse('country');
     // The switch is the build's: where the demo routes are left out, so are the demo data's names.
     if (__LOCAL_OR_PREVIEW__ && ofTheDemo(asked.data)) return refuse('demo');
-    const taken = await startChapter(c.env, asked.data, new URL(c.req.url).origin);
+    const taken = await startChapter(c.env, asked.data, currency, new URL(c.req.url).origin);
     return taken ? refuse(taken, 409) : c.body(null, 201);
   });

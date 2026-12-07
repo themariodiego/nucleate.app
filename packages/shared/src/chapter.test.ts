@@ -2,14 +2,14 @@ import { expect, it } from 'vitest';
 import { newChapterSchema, refusalOf, reservedSlugs } from './chapter';
 import { sessionSchema } from './index';
 
-const gamma = { name: 'Gamma', slug: 'gamma', lead: 'gamma.lead@nucleate.test' };
+const gamma = { name: 'Gamma', slug: 'gamma', country: 'DK', lead: 'gamma.lead@nucleate.test' };
 const refusal = (asked: unknown) => {
   const read = newChapterSchema.safeParse(asked);
   return read.success ? undefined : refusalOf(read.error);
 };
 
 it('takes a name, a short name and an email, read without outer spaces and capitals', () => {
-  const asked = { name: ' Gamma ', slug: 'gamma', lead: ' Gamma.Lead@Nucleate.test ' };
+  const asked = { ...gamma, name: ' Gamma ', lead: ' Gamma.Lead@Nucleate.test ' };
   expect(newChapterSchema.parse(asked)).toEqual(gamma);
   for (const slug of ['ab', 'nucleate-dk', 'chapter-2', 'a1', 'x'.repeat(32)]) {
     expect(refusal({ ...gamma, slug }), slug).toBeUndefined();
@@ -32,7 +32,21 @@ it('refuses every first word of an address the app keeps for itself, and says th
   for (const slug of reservedSlugs) expect(refusal({ ...gamma, slug }), slug).toBe('reserved');
 });
 
-it('says which of the three cannot be used: the first that is wrong', () => {
+it('takes the home country as its two-letter code, read without outer spaces and in capitals', () => {
+  for (const country of ['SE', 'se', ' Se ']) {
+    expect(newChapterSchema.parse({ ...gamma, country }).country, country).toBe('SE');
+  }
+  // Two letters of the plain alphabet and nothing else: a letter that only becomes one of them in
+  // capitals is refused, and so is a country that is not said. Whether the two letters are a
+  // country with a currency is the route's to say, with the same refusal (`homeCurrencyOf`).
+  for (const country of ['', 'S', 'SWE', 'Sweden', 'S1', 's\u017f', 'S E', 752, null, undefined]) {
+    expect(refusal({ ...gamma, country }), String(country)).toBe('country');
+  }
+  expect(refusal({ ...gamma, country: '', lead: 'nobody' })).toBe('country');
+  expect(refusal({ ...gamma, slug: 'api', country: '' })).toBe('reserved');
+});
+
+it('says which of the four cannot be used: the first that is wrong', () => {
   expect(refusal({ ...gamma, name: ' ' })).toBe('name');
   expect(refusal({ ...gamma, name: 'x'.repeat(61) })).toBe('name');
   // A name is one line of plain text: it stands in sentences, the one a member's connector is told

@@ -1,4 +1,4 @@
-import { addDays, dateIn, startingCurrency, type roles } from '@nucleate/shared';
+import { addDays, dateIn, currencyWithoutHome, type roles } from '@nucleate/shared';
 
 /**
  * The domain of every demo person's email. Its last part is reserved for tests, so no mailbox can
@@ -273,7 +273,7 @@ export function demoSchedule(slug: string, now: Date, news: ReturnType<typeof de
     needs: 'A meeting room and tables',
     roughDate: addDays(dateIn(now, 'UTC'), 21),
     budgetMinor: 25000,
-    currency: startingCurrency,
+    currency: currencyWithoutHome,
     status: 'question' as const,
     createdAt: now,
   };

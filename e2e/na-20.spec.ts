@@ -16,8 +16,10 @@ function newChapter(name = 'Gamma') {
 }
 type Chapter = ReturnType<typeof newChapter>;
 
+/** Each chapter here is at home in Denmark (answer A50; `e2e/chapter-home-currency.spec.ts`). */
+const home = ['--country', 'DK'];
 const create = (page: Page, { name, slug, lead }: Chapter) =>
-  run(page, ['pnpm', 'chapter:create', '--name', name, '--slug', slug, '--lead', lead]);
+  run(page, ['pnpm', 'chapter:create', '--name', name, '--slug', slug, ...home, '--lead', lead]);
 
 /** The invitations that the outbox holds for an email, as the links they carry. */
 async function invitationsTo(page: Page, email: string) {

@@ -397,7 +397,7 @@ async function ownChapter(page: Page, name = 'Gamma') {
   const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
-    data: { name, slug, lead },
+    data: { name, slug, country: 'DK', lead },
   });
   expect(started.status()).toBe(201);
   const outbox = await page.request.get(`/api/demo/outbox?to=${lead}`, {

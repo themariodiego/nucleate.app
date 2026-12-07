@@ -54,7 +54,7 @@ async function chapterWithItsLead(page: Page, first = 'lead') {
   const [slug, lead] = [`gamma-${mark}`, `${first}.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
-    data: { name: 'Gamma', slug, lead },
+    data: { name: 'Gamma', slug, country: 'DK', lead },
   });
   expect(started.status()).toBe(201);
   await openTheirLink(page, lead);

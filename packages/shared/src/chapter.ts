@@ -17,10 +17,18 @@ export const reservedSlugs = [
 ];
 
 /**
- * Why a chapter was not started: which of the three things asked cannot be used, that the short
+ * Why a chapter was not started: which of the four things asked cannot be used, that the short
  * name or the lead is the demo data's, or that the short name is another chapter's.
  */
-export const chapterRefusals = ['name', 'slug', 'reserved', 'lead', 'demo', 'taken'] as const;
+export const chapterRefusals = [
+  'name',
+  'slug',
+  'reserved',
+  'country',
+  'lead',
+  'demo',
+  'taken',
+] as const;
 export type ChapterRefusal = (typeof chapterRefusals)[number];
 
 /**
@@ -51,17 +59,30 @@ export const chapterNameSchema = z
   .regex(/^[^\p{Cc}\u2028\u2029]*$/u, 'name');
 
 /**
- * What starting a chapter takes: its name, its short name and the email of its first lead. Each
- * check fails with the refusal it stands for, so that `refusalOf` can say which it was.
+ * A chapter's home country, as it is said once when the chapter is started: the two letters of its
+ * ISO 3166-1 code, read without outer spaces and in capitals. The form alone: whether the two
+ * letters are a country with a currency is asked where the chapter is started, of `homeCurrencyOf`.
+ */
+const homeCountrySchema = z
+  .string('country')
+  .trim()
+  .regex(/^[A-Za-z]{2}$/, 'country')
+  .toUpperCase();
+
+/**
+ * What starting a chapter takes: its name, its short name, its home country and the email of its
+ * first lead. Each check fails with the refusal it stands for, so that `refusalOf` can say which
+ * it was.
  */
 export const newChapterSchema = z.object({
   name: chapterNameSchema,
   slug: chapterSlugSchema.refine((slug) => !reservedSlugs.includes(slug), 'reserved'),
+  country: homeCountrySchema,
   lead: emailSchema('lead'),
 });
 export type NewChapter = z.infer<typeof newChapterSchema>;
 
-/** Why what was asked cannot start a chapter: the first thing wrong with it. Nothing for what is not three things at all. */
+/** Why what was asked cannot start a chapter: the first thing wrong with it. Nothing for what is not four things at all. */
 export const refusalOf = (error: z.ZodError): ChapterRefusal | undefined =>
   chapterRefusals.find((refusal) => refusal === error.issues[0]?.message);
 

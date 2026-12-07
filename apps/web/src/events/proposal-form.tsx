@@ -3,7 +3,7 @@ import {
   displayBudget,
   parseBudget,
   newProposalSchema,
-  startingCurrency,
+  currencyWithoutHome,
   proposalLimits,
 } from '@nucleate/shared';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
@@ -68,7 +68,7 @@ export function ProposalForm() {
   });
   const { state, guard } = visit;
   const currency =
-    state.kind === 'ready' ? state.data.currency : (saved?.currency ?? startingCurrency);
+    state.kind === 'ready' ? state.data.currency : (saved?.currency ?? currencyWithoutHome);
   useLayoutEffect(() => {
     if (state.kind !== 'ready') return;
     const remembered = position.current;

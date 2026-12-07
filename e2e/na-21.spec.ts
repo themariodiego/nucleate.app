@@ -32,7 +32,7 @@ async function chapterWithItsLead(page: Page, name = 'Gamma') {
   const [slug, lead] = [`${name.toLowerCase()}-${mark}`, `lead.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
-    data: { name, slug, lead },
+    data: { name, slug, country: 'DK', lead },
   });
   expect(started.status()).toBe(201);
   await page.goto((await invitationsTo(page, lead))[0] ?? '');

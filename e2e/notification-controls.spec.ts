@@ -153,7 +153,7 @@ test('A chapter named unsubscribe still has its own home', async ({ page }) => {
   const lead = 'greta.unsubscribe@nucleate.test';
   const started = await page.request.post('/api/operator/chapters', {
     headers: { Authorization: 'Bearer ' + OPERATOR_TOKEN },
-    data: { name: 'Example Chapter', slug: 'unsubscribe', lead },
+    data: { name: 'Example Chapter', slug: 'unsubscribe', country: 'DK', lead },
   });
   expect([201, 409]).toContain(started.status());
   const mailbox = async () =>

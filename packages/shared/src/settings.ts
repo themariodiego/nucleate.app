@@ -1,6 +1,6 @@
 import { chapterNameSchema } from './chapter';
 import { timeZoneSchema } from './dates';
-import { proposalLimits, startingCurrency } from './proposals';
+import { currencyWithoutHome, proposalLimits } from './proposals';
 import { z } from './zod';
 
 /** The days a chapter's week can start on, Monday first. */
@@ -71,10 +71,11 @@ export type Settings = z.infer<typeof settingsSchema>;
 /**
  * What every chapter starts with, until a lead sets something else; its name is the one it was
  * started by. The leaderboard starts with everyone on it, with an opt-out, and the XP is the
- * guide's (docs/GAMIFICATION.md).
+ * guide's (docs/GAMIFICATION.md). The currency is the one setting that is a chapter's own from
+ * the start: its home country's, and this one for a chapter that never said its home country.
  */
 export const startingSettings: Omit<Settings, 'name'> = {
-  currency: startingCurrency,
+  currency: currencyWithoutHome,
   budgetLimitMinor: null,
   timeZone: 'UTC',
   weekStart: 'monday',

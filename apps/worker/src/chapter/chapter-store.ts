@@ -5,6 +5,7 @@ import {
   liveEvents,
   membershipEndedReason,
   offBoardStates,
+  startingSettings,
   type Accent,
   type Activity,
   type memberStatuses,
@@ -29,6 +30,7 @@ import {
   type Profile,
   type Role,
   type RoleAction,
+  type Settings,
   type SettingsChange,
   type SettingsChanged,
   type SettingsRefused,
@@ -277,15 +279,19 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Starts the chapter: what every chapter starts with, and its first lead invited. Once only: a
-   * chapter that holds a playbook, a member or an invitation is not started again and answers
-   * nothing, so whoever starts chapters can never write into one that exists. The answer names
-   * this start: it is what `abandon` asks for.
+   * Starts the chapter: what every chapter starts with, its settings under its name and in the
+   * currency of its home country (answer A50), and its first lead invited. Once only: a chapter
+   * that holds a playbook, a member or an invitation is not started again and answers nothing, so
+   * whoever starts chapters can never write into one that exists. The answer names this start: it
+   * is what `abandon` asks for.
    */
-  start(lead: string, now: Date): string | undefined {
+  start(lead: string, own: Pick<Settings, 'name' | 'currency'>, now: Date): string | undefined {
     return this.#db.transaction((tx) => {
       if (holdsAnything(tx)) return undefined;
       writeStartingContent(tx, startingRows(now));
+      tx.insert(settings)
+        .values({ id: 'chapter', ...startingSettings, ...own, updatedAt: now })
+        .run();
       const first = { id: crypto.randomUUID(), email: lead, role: 'lead' as const, createdAt: now };
       tx.insert(invitations).values(first).run();
       return first.id;
@@ -1755,7 +1761,7 @@ export class ChapterStore extends DurableObject<Env> {
   /**
    * The chapter's settings with their history (`settings.ts`), for a member who may change them,
    * by the one permissions function, and nothing for anybody else. `startedAs` is the chapter's
-   * name as the directory has it: its name until a lead has set one here.
+   * name as the directory has it: its name while the chapter keeps no settings of its own.
    */
   settingsFor(userId: string, startedAs: string, expectedMember?: string) {
     return this.#db.transaction((tx) => {

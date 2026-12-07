@@ -41,7 +41,7 @@ it('takes one setting or several, and neither nothing, nor a setting there is no
 
 it('reads a chapter’s name by the rules a chapter is started by', () => {
   const started = (name: unknown) =>
-    newChapterSchema.safeParse({ name, slug: 'gamma', lead: 'lead@nucleate.test' });
+    newChapterSchema.safeParse({ name, slug: 'gamma', country: 'DK', lead: 'lead@nucleate.test' });
   for (const name of [
     'Gamma',
     '  Gamma Copenhagen ',

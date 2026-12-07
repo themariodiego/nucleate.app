@@ -42,9 +42,11 @@ const asSet = {
   budgetLimitMinor,
 };
 /**
- * The settings row, if a lead has changed anything yet. An accent in it that is no longer among
- * the choices reads as the one every chapter starts with: red was a choice while story 2.8 was
- * built, in demo and test chapters only, and what cannot be an accent must stop no screen.
+ * The settings row, if the chapter has one: it is written as a chapter is started, and with a
+ * lead's first change in a chapter from before a chapter said its home country (answer A50) and
+ * in a demo chapter. An accent in it that is no longer among the choices reads as the one every
+ * chapter starts with: red was a choice while story 2.8 was built, in demo and test chapters
+ * only, and what cannot be an accent must stop no screen.
  */
 function kept(tx: Transaction) {
   const row = tx.select(asSet).from(settings).get();
@@ -53,8 +55,9 @@ function kept(tx: Transaction) {
 }
 
 /**
- * The chapter's settings: as a lead last set them, or, while no lead has set anything, what every
- * chapter starts with, under the name the chapter was `startedAs`, which the directory holds.
+ * The chapter's settings: as it was started with them and a lead last set them, or, for a chapter
+ * with no row yet, what every chapter starts with, under the name the chapter was `startedAs`,
+ * which the directory holds.
  */
 const settingsOf = (tx: Transaction, startedAs: string): Settings =>
   kept(tx) ?? { ...startingSettings, name: startedAs };
@@ -71,7 +74,7 @@ export function settingsForTasks(tx: Transaction) {
   return { xp: { small: xpSmall, medium: xpMedium, large: xpLarge }, timeZone };
 }
 
-/** The chapter's name as a lead last set it, and nothing while none has set anything. */
+/** The chapter's name as its settings keep it, and nothing for a chapter that has no settings row yet. */
 export const nameKept = (tx: Transaction): string | undefined => kept(tx)?.name;
 
 /**
