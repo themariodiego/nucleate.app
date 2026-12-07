@@ -53,6 +53,7 @@ function Composer({
   const [missing, setMissing] = useState(0);
   const [taskGone, setTaskGone] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const { member } = useMe();
   const picked = tasks.some(({ id }) => id === task) ? task : '';
 
   async function start(event: SubmitEvent<HTMLFormElement>) {
@@ -84,6 +85,7 @@ function Composer({
         maxLength={focusLimits.label}
         autoComplete="off"
         value={working}
+        hint={words.seen(member.showWorking)}
         error={missing ? words.missing : undefined}
         errorNumber={missing}
         onChange={(event) => {

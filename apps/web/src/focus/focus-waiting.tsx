@@ -1,3 +1,4 @@
+import { useMe } from '../shell/chapter';
 import { focusWords, text } from '../text';
 import { Card } from '../ui/card';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
@@ -10,6 +11,7 @@ const words = focusWords;
  * `tasks` says they do.
  */
 export function FocusWaiting({ tasks }: { tasks: boolean }) {
+  const { member } = useMe();
   return (
     <Card aria-busy>
       <div aria-hidden className="grid grid-cols-1 gap-24">
@@ -17,6 +19,7 @@ export function FocusWaiting({ tasks }: { tasks: boolean }) {
         <div className="grid gap-8">
           {waitingLine(words.working)}
           {waitingBlock('h-control rounded-field')}
+          {waitingLine(words.seen(member.showWorking))}
         </div>
         {tasks && (
           <div className="grid gap-8">

@@ -61,6 +61,8 @@ test('AC1: I see who in my chapter is in a session and on what, updating live @p
     await openFocus(page, gamma);
     await expect(closeUp(nobody(page))).toBeVisible();
     await expect(working(page)).toHaveCount(0);
+    // Where she would start her own, she is told who will see what she says she works on.
+    await expect(page.getByText('Your chapter sees this while you work.')).toBeVisible();
     await mark(page);
     await expectNoAccessibilityViolations(page);
   });
@@ -182,6 +184,11 @@ test('AC2: I can hide myself from the list in my settings, and my hidden session
   await test.step('Her choice is kept: her profile still says “Only you”', async () => {
     await openProfile(page, gamma);
     await expect(closeUp(seenBy(page))).toHaveValue('only-me');
+  });
+  await test.step('And where she starts her next session, she is told that only she sees it', async () => {
+    await openFocus(page, gamma);
+    await expect(closeUp(page.getByText('Only you see this.'))).toBeVisible();
+    await expectNoAccessibilityViolations(page);
   });
   await greta.close();
 });

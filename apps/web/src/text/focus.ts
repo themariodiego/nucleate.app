@@ -4,6 +4,10 @@ import { timeWorked } from './time-worked';
 
 export const focusWords = {
   working: 'What are you working on?',
+  // Under the field since story 7.3: what a member says they work on is shown to their chapter
+  // while they work, unless they chose to be hidden, and they are told so where they type it.
+  seen: (byChapter: boolean) =>
+    byChapter ? 'Your chapter sees this while you work.' : 'Only you see this.',
   myTasks: 'Or pick one of your tasks',
   noTask: 'No task',
   length: 'How long?',
