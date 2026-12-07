@@ -506,6 +506,10 @@ it('forgets a removed member’s sessions, the one that runs and those that ende
   );
   expect(left).toMatchObject({ title: record.done, body: 'Draft the partner email' });
   expect(left).not.toHaveProperty('minutes');
+  // Its id stays taken by what it published: nobody starts a session under it.
+  expect((await other.end(theirs.id)).status).toBe(200);
+  expect((await other.start({ id: first.id })).status).toBe(409);
+  expect((await other.focus()).session).toBeNull();
 });
 
 it('lets minutes pass for the caller’s own session in the local app, with the seed token alone', async () => {

@@ -75,9 +75,13 @@ export function focusFor(tx: Transaction, memberId: string, now: Date): Focus {
   };
 }
 
+/** What a shared session's id starts with among the chapter's publications, as a draft's starts `draft-`. */
+const published = 'session-';
+
 /**
- * Starts a session, unless the member is in one, or the task named is not one they hold in
- * progress. A start that arrives twice, with the id its page made, is the session it started.
+ * Starts a session, unless the member is in one, its id is taken, or the task named is not one
+ * they hold in progress. A start that arrives twice, with the id its page made, is the session it
+ * started.
  */
 export function startFocus(
   tx: Transaction,
@@ -91,8 +95,14 @@ export function startFocus(
     const again = known.memberId === memberId && known.endedAt === null;
     return again ? focusFor(tx, memberId, now) : refused();
   }
-  if (tx.select({ id: focusSessions.id }).from(focusSessions).where(current(memberId)).get())
-    return refused();
+  // An id stays taken by what a session under it published, also once that session went with its
+  // member: a session that ended shared there would have nowhere to publish.
+  const taken = tx
+    .select({ id: publications.id })
+    .from(publications)
+    .where(eq(publications.id, published + id))
+    .get();
+  if (taken ?? tx.select().from(focusSessions).where(current(memberId)).get()) return refused();
   const task =
     taskId === null
       ? undefined
@@ -140,9 +150,6 @@ export function moveFocus(
     .run();
   return focusFor(tx, memberId, now);
 }
-
-/** What a shared session's id starts with among the chapter's publications, as a draft's starts `draft-`. */
-const published = 'session-';
 
 /**
  * Ends the member's session. How long they worked is the time it counted, or, for a session that
@@ -204,7 +211,12 @@ export function sharedMinutes(tx: Transaction, publicationId: string): number | 
   const row = tx
     .select({ workedSeconds: focusSessions.workedSeconds })
     .from(focusSessions)
-    .where(and(eq(focusSessions.id, publicationId.slice(published.length)), focusSessions.shared))
+    .where(
+      and(
+        eq(focusSessions.id, publicationId.slice(published.length)),
+        eq(focusSessions.shared, true),
+      ),
+    )
     .get();
   return row?.workedSeconds == null ? undefined : Math.floor(row.workedSeconds / 60);
 }
