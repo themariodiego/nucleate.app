@@ -487,7 +487,7 @@ it('forgets a removed member’s sessions, the one that runs and those that ende
   ];
   const first = await started(await alma.start());
   after(10);
-  expect((await alma.end(first.id, { record })).status).toBe(200);
+  expect((await alma.end(first.id, { record: { ...record, share: true } })).status).toBe(200);
   await started(await alma.start());
   const theirs = await started(await other.start());
 
@@ -498,6 +498,12 @@ it('forgets a removed member’s sessions, the one that runs and those that ende
   });
   expect(removed.status).toBe(200);
   expect((await kept()).map((row) => row.id)).toEqual([theirs.id]);
+  // What she shared stays the chapter's news, as her line; how long she worked went with her.
+  const left = publicationSchema.parse(
+    await (await other.publication(`session-${first.id}`)).json(),
+  );
+  expect(left).toMatchObject({ title: record.done, body: 'Draft the partner email' });
+  expect(left).not.toHaveProperty('minutes');
 });
 
 it('lets minutes pass for the caller’s own session in the local app, with the seed token alone', async () => {

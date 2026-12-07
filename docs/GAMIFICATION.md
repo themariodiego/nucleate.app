@@ -79,6 +79,7 @@ Not rewarded, on purpose: comments, cheers, sign-ins, inviting people. Rewarding
 - Lengths: 25, 50, 90 minutes, or open. The server keeps the start time, so a reload or another device shows the right time.
 - As built in story 7.1: one session a member at a time, on their own words or on a task they hold in progress. A session with a length counts down and is complete at its length; one with no limit counts up. A paused session counts nothing, however long it is paused. Question Q95 asks whether these two stand.
 - A session ends with one line on what got done. Sharing it to the feed is the member's choice each time, with the last choice remembered.
+- As built in story 7.2: End asks first, and the session goes on until End session is pressed; Keep going leads back. The line is needed to end a session that is recorded. A shared session shows the chapter the line, what the session was on and how long it was worked. A session under five minutes is told so before it ends, is asked nothing and leaves nothing. Questions Q100 to Q102 ask whether these stand. No XP is given for focus time yet: that is story 8.1's.
 - Under five minutes: not recorded. Left running: stopped at four hours, and the member is asked how long they really worked. The answer is a quarter of an hour from nought to four hours, and it is what the session keeps as worked.
 - A member's focus time is private. Others see only that someone is working now (unless hidden) and the sessions that person chose to share.
 
