@@ -24,6 +24,8 @@ type Gamma = Awaited<ReturnType<typeof gammaWith>>;
 /** A member's own XP history: every entry of their ledger, newest first. */
 const history = (page: Page) => page.getByRole('list', { name: 'Your XP, newest first' });
 const entries = (page: Page) => history(page).getByRole('listitem');
+/** The sentence of one entry, newest first, without its time: what a close-up moves in on. */
+const sentence = (page: Page, nth: number) => entries(page).nth(nth).locator('p').first();
 /** The member's XP, as the page says it over the entries. */
 const total = (page: Page, xp: number) => page.getByText(`You have ${xp} XP.`, { exact: true });
 
@@ -127,7 +129,7 @@ test('AC1: I receive XP when my task is approved, by its size, when I finish onb
   await test.step('Greta approves his small task: 10 XP, by its size', async () => {
     await small.approve();
     await page.reload();
-    await expect(closeUp(entries(page).first())).toHaveText(
+    await expect(closeUp(sentence(page, 0))).toHaveText(
       /^10 XP for finishing “Bring the name tags”\./,
     );
     await expect(total(page, 10)).toBeVisible();
@@ -135,7 +137,7 @@ test('AC1: I receive XP when my task is approved, by its size, when I finish onb
   await test.step('She approves his large task: 50 XP', async () => {
     await large.approve();
     await page.reload();
-    await expect(closeUp(entries(page).first())).toHaveText(
+    await expect(closeUp(sentence(page, 0))).toHaveText(
       /^50 XP for finishing “Run the sign-up desk”\./,
     );
     await expect(total(page, 60)).toBeVisible();
@@ -147,7 +149,7 @@ test('AC1: I receive XP when my task is approved, by its size, when I finish onb
   });
   await test.step('He has finished onboarding: 30 XP', async () => {
     await openHistory(page, gamma);
-    await expect(closeUp(entries(page).first())).toHaveText(/^30 XP for finishing onboarding\./);
+    await expect(closeUp(sentence(page, 0))).toHaveText(/^30 XP for finishing onboarding\./);
     await expect(total(page, 90)).toBeVisible();
   });
   await test.step('Nora publishes the wrap-up of the workshop he crewed: 15 XP', async () => {
@@ -158,9 +160,7 @@ test('AC1: I receive XP when my task is approved, by its size, when I finish onb
     });
     await gamma.signInAs('carl');
     await page.reload();
-    await expect(closeUp(entries(page).first())).toHaveText(
-      /^15 XP for crewing “Chapter workshop”\./,
-    );
+    await expect(closeUp(sentence(page, 0))).toHaveText(/^15 XP for crewing “Chapter workshop”\./);
   });
   await test.step('His XP is what his entries add up to: 105', async () => {
     await expect(closeUp(total(page, 105))).toBeVisible();
@@ -193,7 +193,7 @@ test('AC2: focus time earns a little XP with a daily cap, so that finished work 
     });
     await test.step('Her XP history: 2 XP for focus time, one for every ten minutes', async () => {
       await openHistory(page, gamma);
-      await expect(closeUp(entries(page).first())).toHaveText(/^2 XP for focus time\./);
+      await expect(closeUp(sentence(page, 0))).toHaveText(/^2 XP for focus time\./);
       await expect(total(page, 2)).toBeVisible();
       await expect(
         page.getByText('Focus time earns 1 XP for every 10 minutes, up to 6 XP a day.', {
@@ -205,14 +205,14 @@ test('AC2: focus time earns a little XP with a daily cap, so that finished work 
       await session(25, 'Drafted it');
       sameDay();
       await page.reload();
-      await expect(closeUp(entries(page).first())).toHaveText(/^3 XP for focus time\./);
+      await expect(closeUp(sentence(page, 0))).toHaveText(/^3 XP for focus time\./);
       await expect(total(page, 5)).toBeVisible();
     });
     await test.step('90 minutes more: a day’s focus time earns 6 XP at most, so 1 more', async () => {
       await session(90, 'Edited it');
       sameDay();
       await page.reload();
-      await expect(closeUp(entries(page).first())).toHaveText(/^1 XP for focus time\./);
+      await expect(closeUp(sentence(page, 0))).toHaveText(/^1 XP for focus time\./);
       await expect(total(page, 6)).toBeVisible();
     });
     await test.step('And 50 minutes more add nothing: she stays at 6 XP for the day', async () => {
@@ -225,9 +225,7 @@ test('AC2: focus time earns a little XP with a daily cap, so that finished work 
     await test.step('One medium task approved is 25 XP: more than four full days of focus', async () => {
       await work.approve();
       await page.reload();
-      await expect(closeUp(entries(page).first())).toHaveText(
-        /^25 XP for finishing “Book a room”\./,
-      );
+      await expect(closeUp(sentence(page, 0))).toHaveText(/^25 XP for finishing “Book a room”\./);
       await expect(total(page, 31)).toBeVisible();
     });
   });
@@ -242,7 +240,7 @@ test('AC3: I can open my XP history and see every entry with its reason @phone',
   const nora = await idOf(gamma);
   await work.approve();
   await recorded(page, gamma, { on: 'Plan the meetup', minutes: 30, done: 'Planned it' });
-  await corrected(gamma, nora, 5, 'Helped at the stand on Saturday');
+  await corrected(gamma, nora, 5, 'Helped at the stand');
   await gamma.signInAs('nora');
 
   await test.step('Nora opens Home: her XP, and beside it the way to her XP history', async () => {
@@ -260,18 +258,18 @@ test('AC3: I can open my XP history and see every entry with its reason @phone',
   });
   await test.step('Every entry is there, newest first. A lead’s correction, with who made it and why', async () => {
     await expect(entries(page)).toHaveText([
-      /^Greta Example added 5 XP: “Helped at the stand on Saturday”\./,
+      /^Greta Example added 5 XP: “Helped at the stand”\./,
       /^3 XP for focus time\./,
       /^25 XP for finishing “Book a room”\./,
     ]);
-    await expect(closeUp(entries(page).nth(0))).toBeVisible();
+    await expect(closeUp(sentence(page, 0))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Her 30 minutes of focus time: 3 XP', async () => {
-    await expect(closeUp(entries(page).nth(1))).toHaveText(/^3 XP for focus time\./);
+    await expect(closeUp(sentence(page, 1))).toHaveText(/^3 XP for focus time\./);
   });
   await test.step('And the task that was approved, by its name: 25 XP', async () => {
-    await expect(closeUp(entries(page).nth(2))).toHaveText(/^25 XP for finishing “Book a room”\./);
+    await expect(closeUp(sentence(page, 2))).toHaveText(/^25 XP for finishing “Book a room”\./);
   });
   await test.step('Each entry says when it was earned', async () => {
     const times = entries(page).locator('time');
@@ -302,7 +300,7 @@ test('AC3: I can open my XP history and see every entry with its reason @phone',
   await test.step('Greta opens her own history: it is hers, the fast review, and nothing of Nora’s', async () => {
     await gamma.signInAs('greta');
     await openHistory(page, gamma);
-    await expect(closeUp(history(page))).toBeVisible();
+    await expect(closeUp(sentence(page, 0))).toBeVisible();
     await expect(entries(page)).toHaveText([/^5 XP for a fast review of “Book a room”\./]);
     await expect(total(page, 5)).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText(/focus time\.|Helped at the stand/);
@@ -317,7 +315,8 @@ test('AC4: a lead can correct XP with a reason, and I can see the correction @ph
   const nora = await idOf(gamma);
   await work.approve();
   await gamma.signInAs('greta');
-  const reason = 'Approved twice by mistake';
+  // Short, so that the sentence it ends fits a close-up of the film.
+  const reason = 'Approved twice';
 
   await test.step('Greta, a lead, chooses Change for Nora among the people: Correct XP is there', async () => {
     await page.goto(`/${gamma.slug}/people`);
@@ -357,7 +356,7 @@ test('AC4: a lead can correct XP with a reason, and I can see the correction @ph
   await test.step('Nora opens her XP history: the correction, who made it and why', async () => {
     await gamma.signInAs('nora');
     await openHistory(page, gamma);
-    await expect(closeUp(entries(page).first())).toHaveText(
+    await expect(closeUp(sentence(page, 0))).toHaveText(
       new RegExp(`^Greta Example took away 10 XP: “${reason}”\\.`),
     );
     await expect(entries(page)).toHaveCount(2);
@@ -620,10 +619,13 @@ test('Both new pages mark their place in the navigation, and the history has a w
   });
   await test.step('Back to Home leads home', async () => {
     const back = page.getByRole('link', { name: 'Back to Home' });
-    await expect(closeUp(back)).toBeVisible();
+    await expect(back).toBeVisible();
     expect((await back.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await back.click();
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/home$`));
+    const link = page.getByRole('link', { name: 'XP history' });
+    await link.scrollIntoViewIfNeeded();
+    await expect(closeUp(link)).toBeVisible();
   });
 });
 
@@ -659,6 +661,8 @@ test('The correction’s toasts are said whole on a phone 320 wide @phone', asyn
     await button(page, 'Save correction').click();
     await toastSaysWhole(page, '2 XP taken away.');
     await expect(closeUp(page.getByText('2 XP taken away.'))).toBeVisible();
+    // Back among the people, whose top holds the logotype: the caption goes along the bottom.
+    await caption(page, 'Saved, the toast says what was done whole', 'bottom');
   });
   await page.clock.resume();
 });

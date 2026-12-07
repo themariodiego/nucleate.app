@@ -58,7 +58,7 @@ function Entry({ award, zone }: { award: Award; zone: string }) {
   const at = new Date(award.at);
   return (
     <li className="grid grid-cols-1 gap-4 py-12 first:pt-0 last:pb-0">
-      <p className="leading-reading wrap-anywhere">
+      <p className="w-fit max-w-full leading-reading wrap-anywhere">
         <AwardLine award={award} />
       </p>
       <p className="text-body-sm text-ink-soft">
@@ -160,7 +160,7 @@ export function XpHistoryScreen() {
           </h1>
           {history && (
             <>
-              <p className="text-body">{text.feed.yourXp(history.xp)}</p>
+              <p className="w-fit text-body">{text.feed.yourXp(history.xp)}</p>
               <p className="text-body-sm text-ink-soft">{words.rules}</p>
             </>
           )}
