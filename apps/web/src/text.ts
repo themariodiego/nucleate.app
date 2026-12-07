@@ -10,6 +10,12 @@ export { focusWords } from './text/focus';
 export { xpWords } from './text/xp';
 
 /**
+ * A figure of XP. Under nought, where a lead's correction can take a total (story 8.1), it has a
+ * minus sign, never a hyphen.
+ */
+const xpFigure = (xp: number) => (xp < 0 ? `\u2212${-xp}` : String(xp));
+
+/**
  * The public catalogue for product wording, including sections that load with their screen.
  * A heading is a title and ends without a full stop; the sentences under it end with one.
  */
@@ -17,6 +23,8 @@ export const text = {
   logo: 'Nucleate',
   // A moment, in the reader's own time zone: "Tue 1 Dec, 09:00". Under a notification and a feed row.
   when: (day: string, time: string) => `${day}, ${time}`,
+  // XP as a figure, wherever it is shown: Home, the XP history, My week.
+  xp: xpFigure,
   signIn: {
     title: 'Sign in to your chapter',
     howItWorks: 'We email you a link that signs you in.',
@@ -753,8 +761,7 @@ export const text = {
   // Chapter news and the reader's own awards on Home.
   feed: {
     title: 'Feed',
-    // A lead's correction can take a total under nought (story 8.1): a minus sign, never a hyphen.
-    yourXp: (xp: number) => `You have ${xp < 0 ? `\u2212${-xp}` : xp} XP.`,
+    yourXp: (xp: number) => `You have ${xpFigure(xp)} XP.`,
     // The member's own awards, each with what earned it: the task's title follows, in quotes, as
     // a link, and a full stop ends it.
     yourAwards: 'Your XP',
