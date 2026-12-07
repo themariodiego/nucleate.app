@@ -285,12 +285,16 @@ export class ChapterStore extends DurableObject<Env> {
    * whoever starts chapters can never write into one that exists. The answer names this start: it
    * is what `abandon` asks for.
    */
-  start(lead: string, own: Pick<Settings, 'name' | 'currency'>, now: Date): string | undefined {
+  start(
+    lead: string,
+    { name, currency }: Pick<Settings, 'name' | 'currency'>,
+    now: Date,
+  ): string | undefined {
     return this.#db.transaction((tx) => {
       if (holdsAnything(tx)) return undefined;
       writeStartingContent(tx, startingRows(now));
       tx.insert(settings)
-        .values({ id: 'chapter', ...startingSettings, ...own, updatedAt: now })
+        .values({ id: 'chapter', ...startingSettings, name, currency, updatedAt: now })
         .run();
       const first = { id: crypto.randomUUID(), email: lead, role: 'lead' as const, createdAt: now };
       tx.insert(invitations).values(first).run();
