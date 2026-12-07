@@ -5,6 +5,7 @@ import {
   proposalStatuses,
   startingCurrency,
   mailKinds,
+  type FocusLength,
   type GuideContent,
   type GuidePublication,
   type MailMessage,
@@ -655,4 +656,38 @@ export const eventTasks = sqliteTable(
     item: text().notNull(),
   },
   (row) => [uniqueIndex('event_checklist_item').on(row.eventId, row.item)],
+);
+
+/**
+ * A member's focus session (story 7.1), which is theirs alone. `label` is what it is on: their
+ * words, or the title of the task they picked as it read at the start, with the task in `taskId`.
+ * `minutes` is its length, or null for no limit. The store keeps times and no state: the start,
+ * since when it is paused (`pausedAt`) and how long it stood paused before (`pausedMs`), from which
+ * the one rule (`focusAt`, in `packages/shared`) says where it stands at any moment. An ended
+ * session has `endedAt` and `workedSeconds`, the time it counted, or its member's own answer when
+ * it was stopped after four hours. A member has one session that has not ended, which the first
+ * index holds.
+ */
+export const focusSessions = sqliteTable(
+  'focus_sessions',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    label: text().notNull(),
+    taskId: text().references(() => tasks.id),
+    minutes: integer().$type<FocusLength>(),
+    startedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+    pausedAt: integer({ mode: 'timestamp_ms' }),
+    pausedMs: integer().notNull().default(0),
+    endedAt: integer({ mode: 'timestamp_ms' }),
+    workedSeconds: integer(),
+  },
+  (row) => [
+    uniqueIndex('focus_session_current')
+      .on(row.memberId)
+      .where(sql`ended_at is null`),
+    index('focus_sessions_by_member').on(row.memberId, row.startedAt),
+  ],
 );

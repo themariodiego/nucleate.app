@@ -1,0 +1,172 @@
+import {
+  focusAt,
+  type EndFocus,
+  type Focus,
+  type FocusSession,
+  type StartFocus,
+} from '@nucleate/shared/focus';
+import { and, eq, isNull } from 'drizzle-orm';
+import type { Transaction } from './chapter-store';
+import { focusSessions, tasks } from './schema';
+
+// A member's focus sessions (story 7.1). Every function here is handed the member who asks, by
+// their id in this chapter, and reads and writes that member's rows alone: a session's id from an
+// address is looked for among the asker's own, so somebody else's is not there.
+
+type Row = typeof focusSessions.$inferSelect;
+
+/**
+ * What a change answers: the member's focus after it, or, for a change the session's state does
+ * not allow, the focus as it stands, so that a page that was behind can show what is true.
+ */
+export type FocusAnswer = Focus | { refused: Focus };
+
+/** The member's one session that has not ended. */
+const current = (memberId: string) =>
+  and(eq(focusSessions.memberId, memberId), isNull(focusSessions.endedAt));
+
+/** Where a session stands at a moment, by the one rule. */
+const standing = (row: Row, now: Date) =>
+  focusAt(
+    {
+      startedAt: row.startedAt.getTime(),
+      pausedAt: row.pausedAt?.getTime() ?? null,
+      pausedMs: row.pausedMs,
+      minutes: row.minutes,
+    },
+    now.getTime(),
+  );
+
+function told(row: Row, now: Date): FocusSession {
+  const { id, label, taskId, minutes } = row;
+  return { id, label, taskId, minutes, ...standing(row, now) };
+}
+
+/** The tasks a session can be started on: those the member holds in progress, in the board's order. */
+const heldBy = (memberId: string) =>
+  and(eq(tasks.holderId, memberId), eq(tasks.state, 'in progress'));
+
+/** A member's own focus: their session, if they are in one, and the tasks they can start one on. */
+export function focusFor(tx: Transaction, memberId: string, now: Date): Focus {
+  const row = tx.select().from(focusSessions).where(current(memberId)).get();
+  const held = tx
+    .select({ id: tasks.id, title: tasks.title })
+    .from(tasks)
+    .where(heldBy(memberId))
+    .orderBy(tasks.publishedAt, tasks.id)
+    .all();
+  return { memberId, session: row ? told(row, now) : null, tasks: held };
+}
+
+/**
+ * Starts a session, unless the member is in one, or the task named is not one they hold in
+ * progress. A start that arrives twice, with the id its page made, is the session it started.
+ */
+export function startFocus(
+  tx: Transaction,
+  memberId: string,
+  { id, label, taskId, minutes }: StartFocus,
+  now: Date,
+): FocusAnswer {
+  const refused = () => ({ refused: focusFor(tx, memberId, now) });
+  const known = tx.select().from(focusSessions).where(eq(focusSessions.id, id)).get();
+  if (known) {
+    const again = known.memberId === memberId && known.endedAt === null;
+    return again ? focusFor(tx, memberId, now) : refused();
+  }
+  if (tx.select({ id: focusSessions.id }).from(focusSessions).where(current(memberId)).get())
+    return refused();
+  const task =
+    taskId === null
+      ? undefined
+      : tx
+          .select({ title: tasks.title })
+          .from(tasks)
+          .where(and(eq(tasks.id, taskId), heldBy(memberId)))
+          .get();
+  const on = label ?? task?.title;
+  if (on === undefined || (taskId !== null && !task)) return refused();
+  tx.insert(focusSessions)
+    .values({ id, memberId, label: on, taskId, minutes, startedAt: now })
+    .run();
+  return focusFor(tx, memberId, now);
+}
+
+/**
+ * Pauses the member's running session, or resumes their paused one. Nothing for an id that is not
+ * their session; refused when the session is not in the state the move starts from.
+ */
+export function moveFocus(
+  tx: Transaction,
+  memberId: string,
+  id: string,
+  move: 'pause' | 'resume',
+  now: Date,
+): FocusAnswer | undefined {
+  const row = tx
+    .select()
+    .from(focusSessions)
+    .where(and(current(memberId), eq(focusSessions.id, id)))
+    .get();
+  if (!row) return undefined;
+  const { state } = standing(row, now);
+  if (state !== (move === 'pause' ? 'running' : 'paused'))
+    return { refused: focusFor(tx, memberId, now) };
+  const pausedFor = row.pausedAt ? now.getTime() - row.pausedAt.getTime() : 0;
+  tx.update(focusSessions)
+    .set(
+      move === 'pause'
+        ? { pausedAt: now }
+        : { pausedAt: null, pausedMs: row.pausedMs + Math.max(0, pausedFor) },
+    )
+    .where(eq(focusSessions.id, id))
+    .run();
+  return focusFor(tx, memberId, now);
+}
+
+/**
+ * Ends the member's session and keeps how long they worked: the time it counted, or, for a session
+ * that was stopped after four hours, the member's own answer. Refused when an answer is missing
+ * for a stopped session, or given for one that was not stopped.
+ */
+export function endFocus(
+  tx: Transaction,
+  memberId: string,
+  id: string,
+  { workedMinutes }: EndFocus,
+  now: Date,
+): FocusAnswer | undefined {
+  const row = tx
+    .select()
+    .from(focusSessions)
+    .where(and(current(memberId), eq(focusSessions.id, id)))
+    .get();
+  if (!row) return undefined;
+  const { state, ms } = standing(row, now);
+  if ((state === 'stopped') !== (workedMinutes !== undefined))
+    return { refused: focusFor(tx, memberId, now) };
+  tx.update(focusSessions)
+    .set({
+      endedAt: now,
+      workedSeconds: workedMinutes === undefined ? Math.floor(ms / 1000) : workedMinutes * 60,
+    })
+    .where(eq(focusSessions.id, id))
+    .run();
+  return focusFor(tx, memberId, now);
+}
+
+/**
+ * Lets minutes pass for the member's session, for the local app's browser tests: its start is so
+ * much earlier, and its pause too if it is paused, as if the clock had moved on. Whether there was
+ * a session to age.
+ */
+export function sessionMinutesPass(tx: Transaction, memberId: string, minutes: number): boolean {
+  const row = tx.select().from(focusSessions).where(current(memberId)).get();
+  if (!row) return false;
+  const earlier = (at: Date) => new Date(at.getTime() - minutes * 60_000);
+  tx.update(focusSessions)
+    .set({ startedAt: earlier(row.startedAt), pausedAt: row.pausedAt && earlier(row.pausedAt) })
+    .where(eq(focusSessions.id, row.id))
+    .run();
+  return true;
+}

@@ -196,6 +196,13 @@ export const words = {
       UTC: 'UTC (GMT+0)',
       'Asia/Tokyo': 'Tokyo (GMT+9)',
     },
+    length: 'How long?',
+    lengths: {
+      short: { name: '25 minutes' },
+      long: { name: '50 minutes' },
+      longer: { name: '90 minutes' },
+      open: { name: 'No limit' },
+    },
     accent: 'Accent',
     accentHint: 'Each colour has its name, and the chosen one a tick.',
     accents: {

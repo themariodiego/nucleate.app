@@ -1,4 +1,5 @@
 export function removeWrap(sql: SqlStorage) {
+  sql.exec('DROP TABLE focus_sessions');
   sql.exec('ALTER TABLE members DROP COLUMN redemption_ref');
   sql.exec('DROP TABLE event_wraps');
   sql.exec('DROP INDEX event_crew_xp_once');

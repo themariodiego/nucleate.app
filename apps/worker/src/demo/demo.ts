@@ -8,6 +8,7 @@ import {
   type Outbox,
   type Roster,
 } from '@nucleate/shared';
+import { sessionMinutesPassSchema } from '@nucleate/shared/focus';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { inChapter, type InChapter } from '../api/api';
@@ -190,6 +191,15 @@ const ofAChapter = new Hono<InChapter>()
     const store = chapterStore(c.env, c.var.chapter);
     const passed = await store.daysPass(c.var.userId, asked.data.days, clock.now());
     return passed ? c.body(null, 204) : c.body(null, 403);
+  })
+  // Lets minutes pass for the caller's own focus session (story 7.1), and for nothing else: a
+  // browser test of a session's fifty minutes or its four hours cannot wait for them.
+  .post('/session-minutes-pass', async (c) => {
+    const asked = sessionMinutesPassSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!asked.success) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    const passed = await store.sessionMinutesPass(c.var.userId, asked.data.minutes);
+    return passed ? c.body(null, 204) : c.notFound();
   })
   .post('/mail-at', async (c) => {
     const body: unknown = await c.req.json().catch(() => null);

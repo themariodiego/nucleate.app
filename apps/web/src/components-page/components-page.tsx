@@ -20,6 +20,7 @@ import { AskSheet } from '../ui/ask-sheet';
 import { LeaveSheet } from '../ui/leave-guard';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
+import { PillChoice } from '../ui/pill-choice';
 import { Segmented, tabId } from '../ui/segmented';
 import { Select } from '../ui/select';
 import { Sheet } from '../ui/sheet';
@@ -138,6 +139,7 @@ export default function ComponentsPage() {
   const [askSheet, setAskSheet] = useState(false);
   const [zone, setZone] = useState<keyof typeof words.inputs.zones>('UTC');
   const [accent, setAccent] = useState<keyof typeof words.inputs.accents>('green');
+  const [length, setLength] = useState<keyof typeof words.inputs.lengths>('short');
   return (
     <>
       <main className="mx-auto grid max-w-board gap-48 px-16 pb-96">
@@ -496,6 +498,16 @@ export default function ComponentsPage() {
                   options={words.inputs.zones}
                   value={zone}
                   onChange={setZone}
+                />
+                <PillChoice
+                  name="length"
+                  label={words.inputs.length}
+                  options={words.inputs.lengths}
+                  even
+                  value={length}
+                  onChange={(chosen) => {
+                    setLength(chosen);
+                  }}
                 />
                 <ColourChoice
                   name="accent"

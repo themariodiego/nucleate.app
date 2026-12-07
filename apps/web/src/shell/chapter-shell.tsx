@@ -69,6 +69,10 @@ function focusRecovery(card: HTMLDivElement | null) {
  * asked it first, whichever of its addresses they open, with nothing around the step that leads
  * past it. Once it is saved, the screen they came for, with the keyboard on its title.
  *
+ * One screen stands in it alone: the session a member is in (story 7.1), which is a single card in
+ * the middle of an empty window, with no rail, no bar, no logotype and no bell around it
+ * (docs/DESIGN.md, section 5). The membership check and everything it guards are the same.
+ *
  * The shell names the chapter's accent on the element around everything it draws, which is what
  * makes the accent tokens that colour's on every screen of the chapter (`styles.css`). The element
  * has no box of its own: the rail, the screen and the bar are laid out as if it were not there.
@@ -101,6 +105,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const pressed = useLocation({ select: ({ state }) => state.pressed ?? false });
   const { route, place } = useWhere();
+  const alone = route === '/$chapter/session';
   // Every screen stands in a form's column, but the board, which has four columns to hold, and a
   // task or playbook, which uses the reading column. The form a task is written in
   // keeps a form's width inside it, since the two share that address.
@@ -210,26 +215,34 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const mainClass = `grid w-full ${width} grid-cols-1 gap-16`;
   const shell = (
     <div data-accent={ready?.chapter.accent} className="contents">
-      <Rail me={navigation} />
-      <div className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32">
+      {!alone && <Rail me={navigation} />}
+      <div
+        className={
+          alone
+            ? 'flex min-h-dvh flex-col items-center justify-center p-16'
+            : 'flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32'
+        }
+      >
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
-        <header className="chapter-header relative flex w-full max-w-form flex-col items-center sm:h-control sm:flex-row sm:justify-end">
-          <div className="sm:hidden">
-            <Logo />
-          </div>
-          {ready ? (
-            <NotificationBell
-              key={ready.member.id}
-              chapter={chapter}
-              member={ready.member.id}
-              bellRef={trackBell}
-            />
-          ) : expected.current ? (
-            <BellLink chapter={chapter} bellRef={trackBell} />
-          ) : (
-            <span aria-hidden className="h-control-dense sm:hidden" />
-          )}
-        </header>
+        {!alone && (
+          <header className="chapter-header relative flex w-full max-w-form flex-col items-center sm:h-control sm:flex-row sm:justify-end">
+            <div className="sm:hidden">
+              <Logo />
+            </div>
+            {ready ? (
+              <NotificationBell
+                key={ready.member.id}
+                chapter={chapter}
+                member={ready.member.id}
+                bellRef={trackBell}
+              />
+            ) : expected.current ? (
+              <BellLink chapter={chapter} bellRef={trackBell} />
+            ) : (
+              <span aria-hidden className="h-control-dense sm:hidden" />
+            )}
+          </header>
+        )}
         <ChapterRoute
           // Only routes with a member-verified editor or route-specific recovery keep local state.
           // Other server views start a new resource read when the chapter reopens.
@@ -266,13 +279,15 @@ export function ChapterShell({ chapter }: { chapter: string }) {
                 <CouldNotLoadNotice retry={me.retry} />
               </Card>
             ))
+          ) : alone ? (
+            <p className="sr-only">{text.load.waiting}</p>
           ) : (
             waiting
           )}
         </ChapterRoute>
       </div>
-      <Bar me={navigation} />
-      {navigation && <MoreSheet me={navigation} />}
+      {!alone && <Bar me={navigation} />}
+      {!alone && navigation && <MoreSheet me={navigation} />}
     </div>
   );
   return <ChapterLive value={live}>{shell}</ChapterLive>;

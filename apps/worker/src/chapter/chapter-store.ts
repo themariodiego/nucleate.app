@@ -82,6 +82,7 @@ import {
   auditLog,
   feedFeedback,
   comments,
+  focusSessions,
   invitations,
   joinRequests,
   members,
@@ -128,7 +129,7 @@ import {
 } from './feedback';
 import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
-import type { CreateDraft, Decision, EditDraft } from '@nucleate/shared';
+import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
 import {
   planningList,
   reviewFor,
@@ -139,6 +140,7 @@ import {
   type Desk,
 } from './event-planning';
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
+import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -198,6 +200,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    focusSessions,
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
@@ -793,7 +796,8 @@ export class ChapterStore extends DurableObject<Env> {
       if ('status' in change && change.status === 'removed') {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
-        for (const table of [photos, teamMembers, joinRequests]) {
+        // Their focus sessions go too: a member's focus time is theirs alone (story 7.1).
+        for (const table of [photos, teamMembers, joinRequests, focusSessions]) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
         tx.update(teams)
@@ -1408,6 +1412,62 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       return actor && submitProposal(tx, actor.id, input, clock.now());
     });
+  }
+
+  /**
+   * A member's own focus (story 7.1, `focus.ts`): who asks is an active member here, the tab that
+   * asks was opened as that member, and what is read or changed is theirs alone. The time is the
+   * server's one clock.
+   */
+  #focus<Answer>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, memberId: string, now: Date) => Answer,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return act(tx, actor.id, clock.now());
+    });
+  }
+
+  focusFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, focusFor);
+  }
+
+  startFocus(userId: string, input: StartFocus, expected?: string) {
+    return this.#focus(userId, expected, (tx, memberId, now) =>
+      startFocus(tx, memberId, input, now),
+    );
+  }
+
+  moveFocus(userId: string, id: string, move: 'pause' | 'resume', expected?: string) {
+    return this.#focus(userId, expected, (tx, memberId, now) =>
+      moveFocus(tx, memberId, id, move, now),
+    );
+  }
+
+  endFocus(userId: string, id: string, input: EndFocus, expected?: string) {
+    return this.#focus(userId, expected, (tx, memberId, now) =>
+      endFocus(tx, memberId, id, input, now),
+    );
+  }
+
+  /**
+   * Lets minutes pass for the caller's own session, for the local app's browser tests (story
+   * 7.1). In the local app alone: anywhere else it refuses, whatever route led here. Whether
+   * there was a session of theirs to age.
+   */
+  sessionMinutesPass(userId: string, minutes: number): boolean {
+    if (this.env.ENVIRONMENT !== 'local') {
+      throw new Error('Minutes pass by hand in the local app only.');
+    }
+    return (
+      this.#focus(userId, undefined, (tx, memberId) =>
+        sessionMinutesPass(tx, memberId, minutes),
+      ) === true
+    );
   }
 
   planning(userId: string, desk: Desk, id?: string, expected?: string) {
