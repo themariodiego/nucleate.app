@@ -9759,13 +9759,26 @@
       "story": "7.3",
       "title": "See who is working now",
       "parent": "NA-7",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-73-see-who-is-working-now",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-07T08:18",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-07T08:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-07T08:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 9bc0531."
+        }
+      ]
     },
     {
       "key": "NA-54",

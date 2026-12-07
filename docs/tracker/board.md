@@ -78,7 +78,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | --- | --- | --- | --- |
 | NA-51 | 7.1 Start a focus session | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-51/) |
 | NA-52 | 7.2 Finish and share a session | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-52/) |
-| NA-53 | 7.3 See who is working now | New |  |
+| NA-53 | 7.3 See who is working now | In Progress |  |
 | NA-54 | 7.4 See my week | New |  |
 
 ## Epic 8: XP, ranks and perks (0/5 done)
