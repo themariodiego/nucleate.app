@@ -9873,12 +9873,12 @@
       "story": "7.4",
       "title": "See my week",
       "parent": "NA-7",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-74-see-my-week",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T12:57",
-      "updates": 8,
+      "updated": "2026-12-07T13:46",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-07T11:09",
@@ -9927,6 +9927,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "A correction to my hand-over above, where I gave the correction's size from memory: measured against b36d77c it is 30 lines of source added and 8 removed in 4 files, 178 lines of tests added and 46 removed in 4 files, and 2 lines of documents changed."
+        },
+        {
+          "at": "2026-12-07T13:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review 2: approved for QA (docs/reviews/na-54-review.md). Both must-fix of review 1 are closed, each by a test that fails without its correction; no new must-fix from the fresh code and design reviewers; no privacy or isolation finding; no test weakened. Checks at 04f8923: GitHub's whole suite 1,193 passed; typecheck, lint, 1,381 unit tests, pnpm check and the story's 38 browser tests pass on the build machine. Seven should-fix stay open, none blocking."
         }
       ]
     },
