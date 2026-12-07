@@ -81,7 +81,6 @@ export const newChapterSchema = z.object({
   country: homeCountrySchema,
   lead: emailSchema('lead'),
 });
-export type NewChapter = z.infer<typeof newChapterSchema>;
 
 /**
  * The same as it is read where a chapter is started: with the currency the home country stands
