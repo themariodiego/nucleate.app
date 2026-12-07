@@ -443,3 +443,29 @@ test('After a sleep the session screen asks for its time again by itself', async
   });
   await expect(time(page)).toHaveText(/^(30:00|29:\d\d)$/);
 });
+
+// From the second review (should-fix 4): nothing held the line a start that got no answer says.
+test('A start that gets no answer says so and keeps what was typed; pressed again, it starts @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  const on = 'Write the meetup agenda';
+  const field = page.getByLabel('What are you working on?');
+  await page.goto(`/${gamma.slug}/focus`);
+  await field.fill(on);
+
+  await page.route('**/sessions', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  );
+  await start(page).click();
+  const notSent = page.getByRole('alert').filter({ hasText: 'That did not work.' });
+  await expect(notSent).toHaveText('That did not work. Check your connection and try again.');
+  await expect(notSent).toBeInViewport({ ratio: 1 });
+  await expect(field).toHaveValue(on);
+  await expectNoAccessibilityViolations(page);
+
+  await page.unroute('**/sessions');
+  await start(page).click();
+  await expect(title(page, on)).toBeVisible();
+});

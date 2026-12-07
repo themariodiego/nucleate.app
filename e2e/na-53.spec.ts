@@ -156,10 +156,12 @@ test('AC2: I can hide myself from the list in my settings, and my hidden session
   });
   await test.step('She chooses “Only you” and saves her profile', async () => {
     await seenBy(page).selectOption({ label: 'Only you' });
+    await stopClock(page);
     await button(page, 'Save changes').click();
-    await expect(page.getByText('Profile saved.')).toBeVisible();
-    await expect(closeUp(seenBy(page))).toHaveValue('only-me');
+    await expect(closeUp(page.getByText('Profile saved.'))).toBeVisible();
+    await expect(seenBy(page)).toHaveValue('only-me');
   });
+  await page.clock.resume();
   await test.step('Carl looks again: Greta is working, and Nora is nowhere in his list', async () => {
     await gamma.signInAs('carl');
     const sent = page.waitForResponse((answer) => answer.url().endsWith('/sessions/working'));
