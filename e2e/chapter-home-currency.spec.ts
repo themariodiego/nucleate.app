@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { closeUp, openEvidencePage, run, test } from './support/evidence';
 import { gammaWith } from './support/gamma';
@@ -13,6 +13,12 @@ const create = (page: Page, country?: string) => {
   const lead = ['--lead', `${slug}.lead@nucleate.test`];
   return run(page, ['pnpm', 'chapter:create', '--name', 'Gamma', '--slug', slug, ...home, ...lead]);
 };
+
+/** What a step is about, scrolled into the window as a person scrolls to it, and named for the film. */
+async function shown(thing: Locator) {
+  await thing.scrollIntoViewIfNeeded();
+  return closeUp(thing);
+}
 
 test('The command takes a chapter’s home country and says the currency it starts in', async ({
   page,
@@ -57,7 +63,7 @@ test('A chapter started in Sweden asks its lead and its members for amounts in S
 
   await test.step('Its lead finds SEK in the settings, and no limit set', async () => {
     await page.goto(`/${gamma.slug}/settings`);
-    await expect(closeUp(page.getByLabel('Event budget currency'))).toHaveValue('SEK');
+    await expect(await shown(page.getByLabel('Event budget currency'))).toHaveValue('SEK');
     const limit = page.getByRole('textbox', { name: 'Second approval above (SEK)' });
     await expect(limit).toHaveValue('');
   });
@@ -83,7 +89,8 @@ test('A chapter started in Sweden asks its lead and its members for amounts in S
     await open(page, gamma, title);
     await expect(page.getByText(/^SEK\s125\.50$/)).toBeVisible();
     await button(page, 'Approve proposal').click();
-    await expect(closeUp(page.getByText('Awaiting a second lead', { exact: true }))).toBeVisible();
+    const waiting = page.getByText('Awaiting a second lead', { exact: true }).last();
+    await expect(await shown(waiting)).toBeVisible();
   });
 });
 
@@ -97,7 +104,7 @@ test('A chapter whose home currency is newer than the browser lists still shows 
   await test.step('Its lead finds ZWG chosen in the settings', async () => {
     await page.goto(`/${gamma.slug}/settings`);
     const currency = page.getByLabel('Event budget currency');
-    await expect(closeUp(currency)).toHaveValue('ZWG');
+    await expect(await shown(currency)).toHaveValue('ZWG');
     await expect(currency.getByRole('option', { name: 'ZWG' })).toHaveCount(1);
     await expect(page.getByRole('textbox', { name: 'Second approval above (ZWG)' })).toBeVisible();
   });
