@@ -271,7 +271,9 @@ test('One gesture on Start session under a sentence that is no longer true start
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await page.mouse.click(x, y);
   await expect(startAgain).toBeVisible();
-  await page.mouse.click(x, y, { clickCount: 2 });
+  // The second press of the same gesture, as a browser counts it: its click is the second.
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
 
   // The same with Enter held down in the field: the key's repeats send nothing.
   await elsewhere.show(false);
@@ -282,13 +284,15 @@ test('One gesture on Start session under a sentence that is no longer true start
   await page.keyboard.down('Enter');
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
-  expect(await carl.working()).toEqual([]);
 
-  // A press of its own starts the session. Had the rest of either gesture pressed anything, a
-  // start would stand between the two refusals and this one, or the form would be gone.
+  // A press of its own starts the session, on the words she types now. Had the rest of either
+  // gesture pressed anything, the form would be gone, or a session on her first words would
+  // stand in the way of this one.
+  await field.fill('Read the guidelines');
   await page.keyboard.press('Enter');
-  await expect(title(page, on)).toBeVisible();
+  await expect(title(page, 'Read the guidelines')).toBeVisible();
   expect(starts).toEqual([409, 409, 201]);
+  expect(await carl.working()).toEqual([]);
   await carl.close();
   await elsewhere.close();
 });
