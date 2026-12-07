@@ -1,4 +1,5 @@
 import type { NotificationKind, TaskEventKind, XpKind } from '@nucleate/shared';
+import { timeWorked } from './text/time-worked';
 export { crewWords } from './text/event-crew';
 export { emailPreferenceWords } from './text/email-preferences';
 export { noticeEntryWords } from './text/notification-entry';
@@ -785,6 +786,8 @@ export const text = {
     joined: ' joined the chapter.',
     onboarded: ' finished onboarding.',
     shared: (by: string) => `${by} shared a session`,
+    /** Under the line of a session its member shared: how long they worked, and on what. */
+    sharedOn: (minutes: number, on: string) => `${timeWorked(minutes)} on “${on}”.`,
     wrapped: (by: string) => `${by} wrapped up`,
     published: (by: string) => `${by} published an event`,
     backToFeed: 'Back to feed',

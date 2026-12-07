@@ -101,7 +101,7 @@ export function PublicationScreen({
         recovery={recovery}
         fallback={fallback}
       >
-        {({ title, body, by, at, kind, scheduled }) => {
+        {({ title, body, by, at, kind, scheduled, minutes }) => {
           const moment = new Date(at);
           const zone = timeZoneOrDevice(member.timeZone);
           return (
@@ -113,7 +113,9 @@ export function PublicationScreen({
                 {(kind === 'event' ? words.published : words.shared)(by.name)} ·{' '}
                 <time dateTime={at}>{text.when(dayOf(moment, zone), timeOfDay(moment, zone))}</time>
               </p>
-              <p className="leading-reading whitespace-pre-wrap wrap-anywhere">{body}</p>
+              <p className="leading-reading whitespace-pre-wrap wrap-anywhere">
+                {minutes === undefined ? body : words.sharedOn(minutes, body)}
+              </p>
               {scheduled && (
                 <Link
                   className={titleLink}

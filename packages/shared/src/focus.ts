@@ -9,8 +9,14 @@ export type FocusLength = (typeof focusLengths)[number];
 /** A session left running is stopped when it has counted this much: four hours. */
 export const focusStopMinutes = 240;
 
-/** What a session is on is one line, as long as a task's title at most: a task's title can be it. */
-export const focusLimits = { label: taskLimits.title } as const;
+/**
+ * What a session is on is one line, as long as a task's title at most: a task's title can be it.
+ * What got done in it is one line too, a sentence's length.
+ */
+export const focusLimits = { label: taskLimits.title, done: 140 } as const;
+
+/** A session that ends with less than this worked is not recorded (docs/GAMIFICATION.md). */
+export const focusLeastMinutes = 5;
 
 /**
  * Where a session stands. `complete`: its length has been counted, and only ending it is left.
@@ -81,14 +87,36 @@ export const startFocusSchema = z
 export type StartFocus = z.infer<typeof startFocusSchema>;
 
 /**
+ * What a recorded session ends with (story 7.2): one line on what got done, and whether the
+ * chapter's feed is told. A shared session shows the chapter that line, what the session was on
+ * and how long it was worked; one that is not shared stays its member's own.
+ */
+export const focusRecordSchema = z.strictObject({
+  done: oneLine(focusLimits.done),
+  share: z.boolean(),
+});
+
+/**
  * What ending a session sends. A session that was stopped after four hours is ended with its
- * member's own answer, how long they really worked; any other is ended with nothing, and keeps
- * the time it counted.
+ * member's own answer, how long they really worked; any other keeps the time it counted. One
+ * that was worked `focusLeastMinutes` or more is ended with its record; a shorter one with none,
+ * since nothing of it is kept.
  */
 export const endFocusSchema = z.strictObject({
   workedMinutes: z.int().min(0).max(focusStopMinutes).optional(),
+  record: focusRecordSchema.optional(),
 });
 export type EndFocus = z.infer<typeof endFocusSchema>;
+
+/** Whether a session that worked this long is recorded when it ends. */
+export const isRecorded = (workedMs: number) => workedMs >= focusLeastMinutes * minute;
+
+/**
+ * What a member has said of a session that has not ended yet, as a page keeps it through a
+ * reload: the line as far as it is written, and the choice to share once they have made one.
+ */
+export const recordDraftSchema = z.object({ done: z.string(), share: z.boolean().optional() });
+export type RecordDraft = z.infer<typeof recordDraftSchema>;
 
 export const focusSessionSchema = z.object({
   id: z.string(),
@@ -103,13 +131,15 @@ export const focusSessionSchema = z.object({
 export type FocusSession = z.infer<typeof focusSessionSchema>;
 
 /**
- * A member's own focus, which nobody else is told: the session they are in, if any, and the tasks
- * they hold in progress, which a session can be started on.
+ * A member's own focus, which nobody else is told: the session they are in, if any, the tasks
+ * they hold in progress, which a session can be started on, and whether they shared the last
+ * session they recorded, which is what the choice starts as for the next.
  */
 export const focusSchema = z.object({
   memberId: z.string().min(1),
   session: focusSessionSchema.nullable(),
   tasks: z.array(z.object({ id: z.string(), title: z.string() })),
+  share: z.boolean(),
 });
 export type Focus = z.infer<typeof focusSchema>;
 

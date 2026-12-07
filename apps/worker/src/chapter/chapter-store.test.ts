@@ -59,8 +59,8 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
     ]),
   );
   // Migration 0038 identifies each unfinished membership by its own redemption.
-  // Epic 7 adds focus sessions (0039).
-  expect(first.applied).toHaveLength(40);
+  // Epic 7 adds focus sessions (0039), and what a recorded one ends with (0040).
+  expect(first.applied).toHaveLength(41);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

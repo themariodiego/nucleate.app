@@ -1,13 +1,14 @@
 import {
   focusAt,
+  isRecorded,
   type EndFocus,
   type Focus,
   type FocusSession,
   type StartFocus,
 } from '@nucleate/shared/focus';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { focusSessions, tasks } from './schema';
+import { focusSessions, publications, tasks } from './schema';
 
 // A member's focus sessions (story 7.1). Every function here is handed the member who asks, by
 // their id in this chapter, and reads and writes that member's rows alone: a session's id from an
@@ -46,21 +47,41 @@ function told(row: Row, now: Date): FocusSession {
 const heldBy = (memberId: string) =>
   and(eq(tasks.holderId, memberId), eq(tasks.state, 'in progress'));
 
-/** A member's own focus: their session, if they are in one, and the tasks they can start one on. */
+/**
+ * A member's own focus: their session, if they are in one, the tasks they can start one on, and
+ * their last choice to share, which is how the last session they recorded ended. A session under
+ * five minutes is no row, so it asks nothing and changes no choice.
+ */
 export function focusFor(tx: Transaction, memberId: string, now: Date): Focus {
   const row = tx.select().from(focusSessions).where(current(memberId)).get();
+  const last = tx
+    .select({ shared: focusSessions.shared })
+    .from(focusSessions)
+    .where(and(eq(focusSessions.memberId, memberId), isNotNull(focusSessions.endedAt)))
+    .orderBy(desc(focusSessions.endedAt))
+    .limit(1)
+    .get();
   const held = tx
     .select({ id: tasks.id, title: tasks.title })
     .from(tasks)
     .where(heldBy(memberId))
     .orderBy(tasks.publishedAt, tasks.id)
     .all();
-  return { memberId, session: row ? told(row, now) : null, tasks: held };
+  return {
+    memberId,
+    session: row ? told(row, now) : null,
+    tasks: held,
+    share: last?.shared ?? false,
+  };
 }
 
+/** What a shared session's id starts with among the chapter's publications, as a draft's starts `draft-`. */
+const published = 'session-';
+
 /**
- * Starts a session, unless the member is in one, or the task named is not one they hold in
- * progress. A start that arrives twice, with the id its page made, is the session it started.
+ * Starts a session, unless the member is in one, its id is taken, or the task named is not one
+ * they hold in progress. A start that arrives twice, with the id its page made, is the session it
+ * started.
  */
 export function startFocus(
   tx: Transaction,
@@ -74,8 +95,14 @@ export function startFocus(
     const again = known.memberId === memberId && known.endedAt === null;
     return again ? focusFor(tx, memberId, now) : refused();
   }
-  if (tx.select({ id: focusSessions.id }).from(focusSessions).where(current(memberId)).get())
-    return refused();
+  // An id stays taken by what a session under it published, also once that session went with its
+  // member: a session that ended shared there would have nowhere to publish.
+  const taken = tx
+    .select({ id: publications.id })
+    .from(publications)
+    .where(eq(publications.id, published + id))
+    .get();
+  if (taken ?? tx.select().from(focusSessions).where(current(memberId)).get()) return refused();
   const task =
     taskId === null
       ? undefined
@@ -125,15 +152,19 @@ export function moveFocus(
 }
 
 /**
- * Ends the member's session and keeps how long they worked: the time it counted, or, for a session
- * that was stopped after four hours, the member's own answer. Refused when an answer is missing
- * for a stopped session, or given for one that was not stopped.
+ * Ends the member's session. How long they worked is the time it counted, or, for a session that
+ * was stopped after four hours, the member's own answer. Under five minutes it is not recorded:
+ * its row goes, and nothing is kept of it. Otherwise it is kept with its member's line on what
+ * got done, and told to the chapter's feed if they chose so: one publication, with the line as
+ * its title and what the session was on as its body. Refused when an answer is missing for a
+ * stopped session or given for one that was not stopped, and when a record is missing for a
+ * session that is recorded or given for one that is not.
  */
 export function endFocus(
   tx: Transaction,
   memberId: string,
   id: string,
-  { workedMinutes }: EndFocus,
+  { workedMinutes, record }: EndFocus,
   now: Date,
 ): FocusAnswer | undefined {
   const row = tx
@@ -143,16 +174,51 @@ export function endFocus(
     .get();
   if (!row) return undefined;
   const { state, ms } = standing(row, now);
-  if ((state === 'stopped') !== (workedMinutes !== undefined))
+  const workedSeconds = workedMinutes === undefined ? Math.floor(ms / 1000) : workedMinutes * 60;
+  if (
+    (state === 'stopped') !== (workedMinutes !== undefined) ||
+    isRecorded(workedSeconds * 1000) !== (record !== undefined)
+  )
     return { refused: focusFor(tx, memberId, now) };
-  tx.update(focusSessions)
-    .set({
-      endedAt: now,
-      workedSeconds: workedMinutes === undefined ? Math.floor(ms / 1000) : workedMinutes * 60,
-    })
-    .where(eq(focusSessions.id, id))
-    .run();
+  if (!record) tx.delete(focusSessions).where(eq(focusSessions.id, id)).run();
+  else {
+    tx.update(focusSessions)
+      .set({ endedAt: now, workedSeconds, done: record.done, shared: record.share })
+      .where(eq(focusSessions.id, id))
+      .run();
+    if (record.share)
+      tx.insert(publications)
+        .values({
+          id: published + id,
+          kind: 'session',
+          memberId,
+          title: record.done,
+          body: row.label,
+          publishedAt: now,
+        })
+        .run();
+  }
   return focusFor(tx, memberId, now);
+}
+
+/**
+ * How long the session behind a publication was worked, in whole minutes: what a shared session
+ * shows the chapter of its member's focus time. Nothing for a publication that is no session's,
+ * or whose session went with its member.
+ */
+export function sharedMinutes(tx: Transaction, publicationId: string): number | undefined {
+  if (!publicationId.startsWith(published)) return undefined;
+  const row = tx
+    .select({ workedSeconds: focusSessions.workedSeconds })
+    .from(focusSessions)
+    .where(
+      and(
+        eq(focusSessions.id, publicationId.slice(published.length)),
+        eq(focusSessions.shared, true),
+      ),
+    )
+    .get();
+  return row?.workedSeconds == null ? undefined : Math.floor(row.workedSeconds / 60);
 }
 
 /**

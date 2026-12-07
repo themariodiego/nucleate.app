@@ -72,12 +72,12 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 7: Focus sessions (0/4 done)
 
-**Waiting for you: NA-51 ([watch](https://nucleate-app-evidence.pages.dev/na-51/)).** Merge this epic’s pull request to accept it, or comment `send back NA-51: your reason` on it to return it.
+**Waiting for you: NA-51 ([watch](https://nucleate-app-evidence.pages.dev/na-51/)) and NA-52 ([watch](https://nucleate-app-evidence.pages.dev/na-52/)).** Merge this epic’s pull request to accept them, or comment `send back NA-51: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-51 | 7.1 Start a focus session | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-51/) |
-| NA-52 | 7.2 Finish and share a session | New |  |
+| NA-52 | 7.2 Finish and share a session | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-52/) |
 | NA-53 | 7.3 See who is working now | New |  |
 | NA-54 | 7.4 See my week | New |  |
 

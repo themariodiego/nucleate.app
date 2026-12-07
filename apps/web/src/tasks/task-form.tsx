@@ -12,13 +12,13 @@ import {
   type Template,
 } from '@nucleate/shared';
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
-import { Field, TextArea } from '../ui/field';
+import { Field, sendOnEnter, TextArea } from '../ui/field';
 import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
 import { useLeaveGuard } from '../ui/leave-guard';
 import { lacking, typedFrom, useSendTask, type Lacking } from './send-task';
@@ -27,16 +27,6 @@ import { standingOf } from './task-parts';
 import { StartFromTemplate, templateFromTyped, useSaveTemplate } from './templates';
 
 const words = text.tasks;
-
-/**
- * A title is one line of words, though its field may show it on several: Enter in it breaks no
- * line and presses the form's primary button, as in every field of one line.
- */
-function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-  event.preventDefault();
-  event.currentTarget.form?.requestSubmit();
-}
 
 /**
  * The form a task is written in: what is to be done, why it matters and what done looks like, its

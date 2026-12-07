@@ -1,6 +1,6 @@
-// Wording for the Focus place and the session screen (story 7.1), exported through the shared
-// product catalogue.
-const hours = (count: number) => (count === 1 ? '1 hour' : `${count} hours`);
+// Wording for the Focus place and the session screen (stories 7.1 and 7.2), exported through the
+// shared product catalogue.
+import { timeWorked } from './time-worked';
 
 export const focusWords = {
   working: 'What are you working on?',
@@ -21,6 +21,24 @@ export const focusWords = {
   pause: 'Pause',
   resume: 'Resume',
   end: 'End',
+  // The step End leads to (story 7.2): one line on what got done, and whether the feed is told.
+  done: 'What did you get done?',
+  doneMissing: 'Say in one line what you got done.',
+  share: 'Share to the feed',
+  shareHint: 'Your chapter sees this line, what you worked on and for how long.',
+  tooShort: 'A session shorter than five minutes is not recorded.',
+  // In that sentence's place, when the session passes five minutes while it stands there.
+  passedFive: 'Five minutes have passed. This session will be recorded.',
+  keepGoing: 'Keep going',
+  // The same way back where nothing keeps going: a paused session, and one whose time is up.
+  back: 'Back',
+  endSession: 'End session',
+  // A toast, once the session is over: short enough to be read whole on the narrowest phone.
+  ended: {
+    recorded: 'Session recorded.',
+    shared: 'Session shared to the feed.',
+    short: 'Session not recorded.',
+  },
   stopped: {
     title: 'This session stopped after four hours',
     why: 'A session with no limit stops after four hours. Only you know how much of that time you worked.',
@@ -29,15 +47,7 @@ export const focusWords = {
     choose: 'Choose a time',
     first: 'Choose how long you worked first.',
     save: 'Save time',
-    /** A time worked, in quarters of an hour: "No time", "45 minutes", "1 hour 30 minutes". */
-    worked: (minutes: number) =>
-      minutes === 0
-        ? 'No time'
-        : [
-            minutes >= 60 ? hours(Math.floor(minutes / 60)) : '',
-            minutes % 60 ? `${minutes % 60} minutes` : '',
-          ]
-            .filter(Boolean)
-            .join(' '),
+    noTime: 'With no time, nothing is recorded.',
+    worked: timeWorked,
   },
 };

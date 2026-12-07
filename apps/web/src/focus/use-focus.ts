@@ -97,3 +97,6 @@ export function useFocus() {
     change,
   };
 }
+
+/** What a card that changes the member's focus is handed: the change under way, and the way to make one. */
+export type FocusChanges = Pick<ReturnType<typeof useFocus>, 'pending' | 'change'>;

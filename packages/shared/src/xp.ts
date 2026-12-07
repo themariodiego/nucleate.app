@@ -58,6 +58,8 @@ export type FeedItem = z.infer<typeof feedItemSchema>;
 export const publicationSchema = entry.extend({
   viewerId: idInChapterSchema,
   scheduled: z.literal(true).optional(),
+  /** For a session a member shared (story 7.2): how long they worked, in whole minutes. Its body is what it was on. */
+  minutes: z.int().min(0).optional(),
   kind: z.enum(['session', 'event']),
   title: z.string(),
   body: z.string(),

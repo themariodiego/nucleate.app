@@ -6,6 +6,7 @@ import {
   focusLengths,
   focusMostMs,
   focusStopMinutes,
+  isRecorded,
   startFocusSchema,
   type FocusTimes,
 } from './focus';
@@ -128,6 +129,27 @@ it('takes 25, 50, 90 or no limit as a length, and no other number or field', () 
     expect(startFocusSchema.safeParse({ ...sent, minutes }).success, String(minutes)).toBe(false);
   expect(startFocusSchema.safeParse({ ...sent, minutes: 25, id: 'one' }).success).toBe(false);
   expect(startFocusSchema.safeParse({ ...sent, minutes: 25, memberId: 'm' }).success).toBe(false);
+});
+
+it('ends a recorded session with one line of at most 140 letters and the choice to share, both said', () => {
+  const record = { done: '  Sent   the email ', share: false };
+  expect(endFocusSchema.parse({ record }).record).toEqual({ done: 'Sent the email', share: false });
+  expect(endFocusSchema.safeParse({ workedMinutes: 90, record }).success).toBe(true);
+  for (const wrong of [
+    { done: '   ', share: true },
+    { done: 'x'.repeat(141), share: true },
+    { done: 'Sent' },
+    { share: true },
+    { done: 'Sent', share: 'yes' },
+    { done: 'Sent', share: true, memberId: 'm' },
+  ])
+    expect(endFocusSchema.safeParse({ record: wrong }).success, JSON.stringify(wrong)).toBe(false);
+});
+
+it('records a session from five minutes worked, and none shorter', () => {
+  expect(isRecorded(5 * minute - 1)).toBe(false);
+  expect(isRecorded(5 * minute)).toBe(true);
+  expect(isRecorded(0)).toBe(false);
 });
 
 it('ends with nothing, or with whole minutes from none to four hours', () => {
