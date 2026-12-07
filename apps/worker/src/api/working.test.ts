@@ -1,4 +1,4 @@
-import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { liveEvents, meSchema } from '@nucleate/shared';
@@ -289,6 +289,15 @@ it('wakes the store when a listed session’s time runs out, and tells the tabs 
   await hears(heard, [word]);
   expect(await lead.working()).toEqual(['Anton Example: Write the newsletter']);
   expect(await alarmAt()).toBe(morning + (15 + 240) * minute);
+
+  // A store that slept meanwhile no longer knows the moment it was waiting for. Woken by its
+  // alarm, it finds the session whose time is up, and tells the tabs all the same.
+  await evictDurableObject(store());
+  const later = await lead.tab();
+  after(15 + 240);
+  expect(await runDurableObjectAlarm(store())).toBe(true);
+  await hears(later, [word]);
+  expect(await lead.working()).toEqual([]);
 });
 
 it('drops a member from the list when a lead pauses their membership, and tells the tabs', async () => {
