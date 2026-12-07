@@ -34,6 +34,10 @@ export const xpWords = {
     // Toasts, about thirty letters at most (docs/DESIGN.md, Toast): the page said whose XP.
     saved: (xp: number) => (xp > 0 ? `${xp} XP added.` : `${-xp} XP taken away.`),
     notSaved: 'Not saved. Try again.',
+    // No answer came: the server may have saved it. Sent again, it is still one correction.
+    noAnswer: 'No answer. Save again.',
+    // Saved again after no answer, with other words: the one first sent stands, and no second.
+    alreadySaved: 'Already saved, as first sent.',
     failed: 'This page could not be loaded.',
     own: 'You cannot correct your own XP',
     ownSays: 'Another lead of your chapter can.',

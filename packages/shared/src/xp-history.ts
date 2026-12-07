@@ -59,13 +59,13 @@ export type XpCorrectionRefusal = z.infer<typeof xpCorrectionRefusedSchema>['ref
 /**
  * A correction as a lead's page keeps it while it is written, through a reload: the id it will be
  * sent under, so that one sent twice is one correction, whether it adds, and both fields as typed.
- * `sent` says it was sent under that id: what is changed after that is sent under a new one.
+ * The id stays until the server's answer is known, also when the fields change after a send whose
+ * answer never came: sent with other words, it is refused (`changed`), never made twice.
  */
 export const xpCorrectionDraftSchema = z.object({
   submissionId: z.uuid(),
   adds: z.boolean(),
   amount: z.string(),
   reason: z.string(),
-  sent: z.boolean().optional(),
 });
 export type XpCorrectionDraft = z.infer<typeof xpCorrectionDraftSchema>;

@@ -25,9 +25,11 @@ export const xpApi = {
         await ask(`${person(chapter, id)}/xp-corrections/${made}`, 'PUT', said, as(member))
       ).json(),
     ),
-  /** Why a correction was refused, where the server said why (409). */
+  /** Why a correction was refused, where the server said why (409): nothing for any other words. */
   refused: async (error: unknown) => {
-    const said = conflictOf(error);
-    return said && xpCorrectionRefusedSchema.parse(await said.json()).refused;
+    const said: unknown = await conflictOf(error)
+      ?.json()
+      .catch(() => undefined);
+    return xpCorrectionRefusedSchema.safeParse(said).data?.refused;
   },
 };

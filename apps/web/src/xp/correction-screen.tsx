@@ -7,7 +7,7 @@ import {
 } from '@nucleate/shared/xp-history';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useRef, useState } from 'react';
-import { api, refusalOf, requiresAccessCheck, responseStatus } from '../api';
+import { api, refusalOf, requiresAccessCheck, responseStatus, wasAnswered } from '../api';
 import { Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -86,10 +86,11 @@ type Guard = ReturnType<typeof useTabMember<Person>>['guard'];
 /**
  * The form of one correction. What is typed and chosen is kept in this browser for this lead and
  * this member until it is saved or let go of with Cancel, so a reload loses nothing, and with it
- * the id the correction is sent under: sent again after an answer that never came, it is still one
- * correction, and changed after it was sent, it goes under a new one. Saved or cancelled, the lead
- * is back among the people with the keyboard on the member's Change; a refusal leaves it on the
- * title of the card that says why.
+ * the id the correction is sent under, which stays until what became of it is known. Sent again
+ * after an answer that never came, it is one correction; changed and sent again, the server says
+ * the one first sent stands, and none is made twice (review 2). Saved or cancelled, the lead is
+ * back among the people with the keyboard on the member's Change; a refusal leaves it on the title
+ * of the card that says why.
  */
 function CorrectionForm({
   person,
@@ -114,9 +115,7 @@ function CorrectionForm({
   const [amount, reason] = [useRef<HTMLInputElement>(null), useRef<HTMLTextAreaElement>(null)];
   const said = draft ?? { submissionId: '', adds: true, amount: '', reason: '' };
   const say = (more: Partial<XpCorrectionDraft>) => {
-    const { sent, ...typed } = said;
-    const id = sent || !typed.submissionId ? crypto.randomUUID() : typed.submissionId;
-    keep({ ...typed, submissionId: id, ...more });
+    keep({ ...said, submissionId: said.submissionId || crypto.randomUUID(), ...more });
     setWrong(undefined);
   };
   // Back among the people, where the member's Change takes the keyboard.
@@ -147,7 +146,6 @@ function CorrectionForm({
     sending.current = true;
     setSaving(true);
     const { submissionId } = said;
-    keep({ ...said, sent: true });
     try {
       const kept = await xpApi.correct(
         chapter.slug,
@@ -162,12 +160,12 @@ function CorrectionForm({
     } catch (error) {
       if (responseStatus(error) === 403) onRefused();
       else if (requiresAccessCheck(error)) guard.deny(error);
-      else {
-        // Another tab sent other words under this id: what is here goes under a new one.
-        if ((await xpApi.refused(error)) === 'changed')
-          keep({ ...said, submissionId: crypto.randomUUID() });
-        showToast({ message: words.notSaved });
-      }
+      else if ((await xpApi.refused(error)) === 'changed') {
+        // A correction stands under this id, as it was first sent: what is here is let go of.
+        clearSent(submissionId);
+        showToast({ message: words.alreadySaved });
+        await toPeople();
+      } else showToast({ message: wasAnswered(error) ? words.notSaved : words.noAnswer });
     } finally {
       sending.current = false;
       setSaving(false);
