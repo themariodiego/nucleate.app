@@ -108,8 +108,6 @@ const hears = (heard: string[], words: string[]) =>
   vi.waitFor(() => {
     expect(heard).toEqual(words);
   });
-/** Long enough for a word that was said to have arrived: what a tab that must hear nothing is given. */
-const moment = () => new Promise((resolve) => setTimeout(resolve, 100));
 /**
  * What a tab heard before a later word reached it. Words arrive in the order they were said, so
  * once the tab has the word of a change made afterwards, a task claimed, everything said before
@@ -224,8 +222,7 @@ it('shows a hidden member to nobody else, in what is sent and in what is said to
   after(30);
   expect((await one.focus()).session).toMatchObject({ id, state: 'running', ms: 30 * minute });
   await one.end(id, { record: { done: 'Sent the email', share: false } });
-  await moment();
-  expect(heard).toEqual([]);
+  expect(await heardBefore(heard, () => lead.claim('demo-task-1'))).toEqual([]);
   const kept = await runInDurableObject(store(), (_: ChapterStore, { storage }) =>
     storage.sql
       .exec('SELECT member_id, worked_seconds, done FROM focus_sessions WHERE id = ?', id)
@@ -275,15 +272,13 @@ it('takes a member out of the list the moment they hide, puts them back when the
   await one.show(true);
   expect(await lead.working()).toEqual(['Alma Example: Call the venue']);
   // The list changed twice, and the tabs were told twice: a save that changed nothing said nothing.
-  await moment();
-  expect(heard).toEqual([word, word]);
+  expect(await heardBefore(heard, () => lead.claim('demo-task-1'))).toEqual([word, word]);
 
   // A choice made outside a session changes no list, and no tab hears of it.
   const [two, quiet] = [await signedIn('alpha.member2'), await one.tab()];
   await two.show(false);
   await two.show(true);
-  await moment();
-  expect(quiet).toEqual([]);
+  expect(await heardBefore(quiet, () => lead.claim('demo-task-2'))).toEqual([]);
 });
 
 it('tells the chapter’s open tabs when the list changes, and no tab of another chapter', async () => {
@@ -299,7 +294,7 @@ it('tells the chapter’s open tabs when the list changes, and no tab of another
   await one.resume(id);
   await one.end(id);
   await hears(heard, [word, word, word, word]);
-  expect(inBeta).toEqual([]);
+  expect(await heardBefore(inBeta, () => birk.claim('demo-task-1'))).toEqual([]);
 });
 
 it('wakes the store when a listed session’s time runs out, and tells the tabs then', async () => {
@@ -329,14 +324,24 @@ it('wakes the store when a listed session’s time runs out, and tells the tabs 
   expect(await lead.working()).toEqual(['Anton Example: Write the newsletter']);
   expect(await alarmAt()).toBe(morning + (15 + 240) * minute);
 
-  // A store that slept meanwhile no longer knows the moment it was waiting for. Woken by its
-  // alarm, it finds the session whose time is up, and tells the tabs all the same.
+  // A store that slept meanwhile still has the moment it was waiting for, which it keeps in its
+  // storage. When a member's write comes first at that moment, here a hidden member's start, the
+  // write says nothing of it and leaves the alarm where it was: the wake tells the tabs, once.
   await evictDurableObject(store());
   const later = await lead.tab();
   after(15 + 240);
-  expect(await runDurableObjectAlarm(store())).toBe(true);
-  await hears(later, [word]);
+  const hidden = await signedIn('alpha.coordinator');
+  await hidden.show(false);
+  await hidden.start('Draft the partner email', 50);
   expect(await lead.working()).toEqual([]);
+  expect(await heardBefore(later, () => lead.claim('demo-task-1'))).toEqual([]);
+  expect(await alarmAt()).toBe(morning + (15 + 240) * minute);
+  expect(await runDurableObjectAlarm(store())).toBe(true);
+  expect(await heardBefore(later, () => lead.claim('demo-task-2'))).toEqual([word]);
+  // Nothing is left to wait for among the listed, and a second wake says nothing more.
+  expect(await alarmAt()).not.toBe(morning + (15 + 240) * minute);
+  await runDurableObjectAlarm(store());
+  expect(await heardBefore(later, () => lead.claim('demo-task-3'))).toEqual([]);
 });
 
 it('drops a member from the list when a lead pauses their membership, and tells the tabs', async () => {

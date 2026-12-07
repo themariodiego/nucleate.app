@@ -143,7 +143,7 @@ import {
 } from './event-planning';
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
-import { hasRunOut, nextRunsOut, relisting, workingNow } from './working';
+import { nextRunsOut, relisting, workingNow } from './working';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -242,14 +242,14 @@ function earliest(...times: (Date | undefined)[]) {
   );
 }
 
+/** Where a store keeps the moment it waits for, at which a listed session's time is up (story 7.3). */
+const runsOutKey = 'working.runsOut';
+
 /** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
 export class ChapterStore extends DurableObject<Env> {
   readonly #db;
   // Undefined until a committed pass, null when no event reminder or expiry is scheduled.
   #eventWake: Date | null | undefined;
-  // When a listed session's time next runs out (story 7.3): undefined until a committed pass,
-  // null when none is counting.
-  #runsOut: Date | null | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -519,6 +519,7 @@ export class ChapterStore extends DurableObject<Env> {
       return true;
     });
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
+    if (loaded) this.ctx.storage.kv.delete(runsOutKey);
     if (loaded) await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     return loaded;
   }
@@ -895,8 +896,8 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * A write to the chapter's tasks, their discussion or its settings, for a member here, in one
-   * transaction with the nudges due by then (`nudges.ts`, story 3.7): a task claimed on its due
+   * A write to the chapter's tasks, their discussion, its settings, a member's profile or their
+   * focus session, for a member here, in one transaction with the nudges due by then (`nudges.ts`, story 3.7): a task claimed on its due
    * day is nudged at once, and whatever changed, a zone included, moves the store's one alarm to
    * the next moment anything is due. Nothing is written, and the alarm is left as it is, for
    * anybody who is not an active member here.
@@ -950,23 +951,26 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#eventWake === undefined || (this.#eventWake !== null && this.#eventWake <= now);
   }
 
-  #pass(tx: Transaction, now: Date, eventTimesChanged = true) {
+  /**
+   * One pass of what the store does by the clock. `atWake` says that the store's own wake runs it
+   * (`#deliverAt`) and not a member's write.
+   */
+  #pass(tx: Transaction, now: Date, eventTimesChanged = true, atWake = false) {
     const nudge = nudgePass(tx, now);
     const digest = scheduleDigests(tx, now);
     const eventWake =
       eventTimesChanged || this.#eventDue(now)
         ? remindAboutEvents(tx, now)
         : (this.#eventWake ?? undefined);
-    // A listed session's time is up since the last pass looked (story 7.3): the moment that pass
-    // was waiting for has come. A store that has just woken no longer knows the moment, and asks
-    // whether such a session stands.
-    const ranOut =
-      this.#runsOut === undefined
-        ? hasRunOut(tx, now)
-        : this.#runsOut !== null && this.#runsOut <= now;
-    const runsOut = nextRunsOut(tx, now);
+    // The moment the store waits for, at which a listed session's time is up (story 7.3), is kept
+    // in its storage, so a store that slept still has it. Only the store's own wake tells the tabs
+    // that it has come. A member's write that finds it due leaves it standing, and the alarm with
+    // it: no word is said at the moment of anybody's action but for what that action changed.
+    const awaited = this.ctx.storage.kv.get<number>(runsOutKey);
+    const due = awaited !== undefined && awaited <= now.getTime();
+    const runsOut = due && !atWake ? new Date(awaited) : nextRunsOut(tx, now);
     const wake = earliest(nudge.wake, digest, eventWake, runsOut);
-    return { moved: nudge.moved, wake, eventWake, ranOut, runsOut };
+    return { moved: nudge.moved, wake, eventWake, ranOut: due && atWake, runsOut };
   }
 
   #nextWake(wake: Date | undefined, now: Date) {
@@ -986,7 +990,8 @@ export class ChapterStore extends DurableObject<Env> {
     now = clock.now(),
   ): Promise<void> {
     this.#eventWake = state.eventWake ?? null;
-    this.#runsOut = state.runsOut ?? null;
+    if (state.runsOut) this.ctx.storage.kv.put(runsOutKey, state.runsOut.getTime());
+    else this.ctx.storage.kv.delete(runsOutKey);
     const { moved } = state;
     const wake = this.#nextWake(state.wake, now);
     if (moved) this.broadcast(liveEvents.tasks);
@@ -1008,7 +1013,7 @@ export class ChapterStore extends DurableObject<Env> {
   // Only the final membership check and handoff of one email need to be ordered with a
   // change of preferences or a removal. Take the next job afresh after releasing that gate.
   async #deliverAt(now: Date): Promise<void> {
-    const pass = () => this.#withNotices(now, (tx) => this.#pass(tx, now));
+    const pass = () => this.#withNotices(now, (tx) => this.#pass(tx, now, true, true));
     const state = pass();
     if (!this.#db.select({ id: mailQueue.id }).from(mailQueue).get()) {
       await this.#woken(state);

@@ -80,7 +80,7 @@ export function relisting<Answer>(
 
 /**
  * When the list next changes with nobody doing anything: the first moment after `now` at which a
- * listed session's time is up. The store wakes then, to tell its tabs.
+ * listed session's time is up. The store keeps the moment and wakes then, to tell its tabs.
  */
 export function nextRunsOut(tx: Transaction, now: Date): Date | undefined {
   const moments = candidates(tx)
@@ -88,12 +88,3 @@ export function nextRunsOut(tx: Transaction, now: Date): Date | undefined {
     .filter((at) => at > now.getTime());
   return moments.length > 0 ? new Date(Math.min(...moments)) : undefined;
 }
-
-/**
- * Whether a session's time is up by `now` whose member would be listed and has not ended it yet.
- * A store that has just woken asks this in place of the moment it was waiting for, which it no
- * longer knows; such a session stands until its member ends it, so the answer can be yes again
- * for a time that ran out long ago, and the tabs are then told of nothing new.
- */
-export const hasRunOut = (tx: Transaction, now: Date): boolean =>
-  candidates(tx).some((session) => runsOutAt(session) <= now.getTime());
