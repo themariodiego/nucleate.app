@@ -426,13 +426,14 @@ test('One press makes one correction, what was typed survives a reload, and more
   await expect(title(page, 'People')).toBeVisible();
   expect(sent).toHaveLength(2);
 
-  // A correction that could not be sent is kept, and saved once when it is sent again.
+  // A correction that got no answer is kept, and saved once when it is sent again. With no answer
+  // the server may have saved it, so the page does not say it was not (review 2).
   await page.goto(`/${gamma.slug}/people/${nora}/xp`);
   await amount.fill('2');
   await why.fill('Helped to clear up');
   await page.route('**/xp-corrections/*', (route) => route.abort());
   await save.click();
-  await expect(page.getByText('Not saved. Try again.')).toBeVisible();
+  await expect(page.getByText('No answer. Save again.')).toBeVisible();
   await expect(why).toHaveValue('Helped to clear up');
   await page.unroute('**/xp-corrections/*');
   await save.click();
@@ -627,6 +628,12 @@ test('Both new pages mark their place in the navigation, and the history has a w
     await link.scrollIntoViewIfNeeded();
     await expect(closeUp(link)).toBeVisible();
   });
+  await test.step('Pressed by the keyboard, Back to Home leaves the keyboard on Home’s title', async () => {
+    await openHistory(page, gamma);
+    await page.getByRole('link', { name: 'Back to Home' }).press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/home$`));
+    await expect(closeUp(page.getByRole('heading', { level: 1 }))).toBeFocused();
+  });
 });
 
 test('Home’s way to the XP history is a target 44 pixels high @phone', async ({ page }) => {
@@ -647,12 +654,21 @@ test('The correction’s toasts are said whole on a phone 320 wide @phone', asyn
   await byKeyboard();
   await takeAway('2', 'Counted twice');
 
-  await test.step('A correction that cannot be saved says so whole', async () => {
-    await page.route('**/xp-corrections/*', (route) => route.abort());
+  await test.step('A correction the server did not save says so whole', async () => {
+    await page.route('**/xp-corrections/*', (route) => route.fulfill({ status: 500 }));
     await stopClock(page);
     await button(page, 'Save correction').click();
     await toastSaysWhole(page, 'Not saved. Try again.');
     await expect(closeUp(page.getByText('Not saved. Try again.'))).toBeVisible();
+    await page.unroute('**/xp-corrections/*');
+  });
+  await page.clock.resume();
+  await test.step('A correction that got no answer says so whole', async () => {
+    await page.route('**/xp-corrections/*', (route) => route.abort());
+    await stopClock(page);
+    await button(page, 'Save correction').click();
+    await toastSaysWhole(page, 'No answer. Save again.');
+    await expect(closeUp(page.getByText('No answer. Save again.'))).toBeVisible();
     await page.unroute('**/xp-corrections/*');
   });
   await page.clock.resume();
@@ -701,4 +717,76 @@ test('The XP history stands in the reading column, 720 pixels, as the guide says
     'xpath=ancestor::div[contains(@class, "rounded-card")][1]',
   );
   expect((await card.boundingBox())?.width).toBe(720);
+});
+
+// What the second review sent back (docs/reviews/na-55-review.md), each held by a test of its own.
+
+test('A correction whose answer was lost is made once, also when it is changed and saved again @phone', async ({
+  page,
+}) => {
+  const { gamma, byKeyboard, takeAway } = await greta(page);
+  await page.setViewportSize(narrowest);
+  const sent = new Set<string>();
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/xp-corrections/'))
+      sent.add(request.url());
+  });
+  await byKeyboard();
+  await takeAway('2', 'Counted twice');
+
+  await test.step('Saved, but its answer is lost: the page says no answer came, not that it was not saved', async () => {
+    await page.route('**/xp-corrections/*', async (route) => {
+      const saved = await route.fetch();
+      expect(saved.ok()).toBe(true);
+      await route.abort();
+    });
+    await stopClock(page);
+    await button(page, 'Save correction').click();
+    await toastSaysWhole(page, 'No answer. Save again.');
+    await expect(closeUp(page.getByText('No answer. Save again.'))).toBeVisible();
+    await expect(page.getByText('Not saved. Try again.')).toHaveCount(0);
+    await page.unroute('**/xp-corrections/*');
+  });
+  await page.clock.resume();
+  await test.step('Changed and saved again, it is not made twice: the page says one was saved', async () => {
+    await page.getByLabel('How much XP').fill('3');
+    await stopClock(page);
+    await button(page, 'Save correction').click();
+    await toastSaysWhole(page, 'Already saved, as first sent.');
+    await expect(closeUp(page.getByText('Already saved, as first sent.'))).toBeVisible();
+    await expect(page.getByText('Not saved. Try again.')).toHaveCount(0);
+    await expect(title(page, 'People')).toBeVisible();
+    // Back among the people, whose top holds the logotype: the caption goes along the bottom.
+    await caption(page, 'Changed and saved again, it is not made twice', 'bottom');
+  });
+  await page.clock.resume();
+  // Both presses asked for one correction, under one id.
+  expect(sent.size).toBe(1);
+  await test.step('Nora’s history holds the correction once, as it was first sent', async () => {
+    await gamma.signInAs('nora');
+    await openHistory(page, gamma);
+    await expect(entries(page)).toHaveText([
+      /^Greta Example took away 2 XP: “Counted twice”\./,
+      /^10 XP for finishing “Book a room”\./,
+    ]);
+    await expect(closeUp(total(page, 8))).toBeVisible();
+  });
+});
+
+test('My week writes XP under nought with a minus sign, as Home and the history do @phone', async ({
+  page,
+}) => {
+  const { gamma, nora } = await greta(page);
+  await corrected(gamma, nora, -40, 'Counted a whole event twice');
+  await gamma.signInAs('nora');
+  await page.goto(`/${gamma.slug}/week`);
+  await expect(title(page, 'My week')).toBeVisible();
+  const thisWeek = page.getByRole('table', { name: 'This week' });
+  const xpOfTheWeek = thisWeek
+    .getByRole('row', { name: /^Total\b/ })
+    .getByRole('cell')
+    .last();
+  // 10 for the task and 40 taken away, or the 40 alone where midnight began a new week between.
+  await expect(closeUp(xpOfTheWeek)).toHaveText(/^−(30|40)$/);
+  await expect(thisWeek).not.toContainText(/-\d/);
 });
