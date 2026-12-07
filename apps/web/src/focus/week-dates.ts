@@ -1,11 +1,10 @@
-import { dayOfDate } from '@nucleate/shared';
+import { dayWithoutYear } from '@nucleate/shared';
 import { focusWords } from '../text';
 
 /**
  * The line over a week's table: the dates the week runs between, first day to last, as its
- * chapter's calendar keeps them, each with its year when that is not today's.
+ * chapter's calendar keeps them. Both are told alike and with no year, also where the week runs
+ * across a year's end: the table's name says which week it is, this one or the last.
  */
-export function weekDates(first: string, last: string, today: string): string {
-  const said = (date: string) => dayOfDate(date, 'UTC', new Date(`${today}T12:00:00Z`));
-  return focusWords.week.range(said(first), said(last));
-}
+export const weekDates = (first: string, last: string): string =>
+  focusWords.week.range(dayWithoutYear(first), dayWithoutYear(last));

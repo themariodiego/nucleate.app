@@ -38,19 +38,25 @@ function Figures({ of }: { of: Omit<WeekDay, 'date'> }) {
  * One week, day by day: a row for each day from the week's first, with its focus time, the tasks
  * done on it and its XP, and their total. A day that has not come yet has its row and no figures.
  * A row is named by its weekday alone, which the narrowest phone has room for; the dates of the
- * week stand over the table.
+ * week stand over the table, which is described by them.
  */
 export function WeekDays({ name, days, today }: { name: string; days: WeekDay[]; today: string }) {
-  const title = useId();
+  const [title, dates] = [useId(), useId()];
   const [first, last] = [days.at(0)?.date ?? today, days.at(-1)?.date ?? today];
   return (
     <div className="grid grid-cols-1 content-start gap-4">
       <h3 id={title} className="text-body">
         {name}
       </h3>
-      <p className="text-body-sm text-ink-soft">{weekDates(first, last, today)}</p>
+      <p id={dates} className="text-body-sm text-ink-soft">
+        {weekDates(first, last)}
+      </p>
       {/* Columns of set widths: the two weeks line up, figure under figure, whatever they hold. */}
-      <table aria-labelledby={title} className="w-full table-fixed text-body-sm tabular-nums">
+      <table
+        aria-labelledby={title}
+        aria-describedby={dates}
+        className="w-full table-fixed text-body-sm tabular-nums"
+      >
         <thead>
           <tr className="align-bottom text-ink-soft">
             <th scope="col" className={`${head} w-1/6`}>
