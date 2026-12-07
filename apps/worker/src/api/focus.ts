@@ -24,12 +24,20 @@ const expected = (c: Context<InChapter>) => c.req.header('X-Expected-Member');
 
 /**
  * A member's own focus sessions (story 7.1). Who asks is the session's person and nobody a
- * request names: each route reads and changes the asker's own session alone.
+ * request names: each route but one reads and changes the asker's own session alone.
  */
 export const focus = new Hono<InChapter>()
   .get('/', async (c) =>
     answered(c, await chapterStore(c.env, c.var.chapter).focusFor(c.var.userId, expected(c))),
   )
+  // Who else is working now (story 7.3): the one route here that tells of anybody but the asker,
+  // and only who and on what. The store leaves out whoever chose to be hidden.
+  .get('/working', async (c) => {
+    const store = chapterStore(c.env, c.var.chapter);
+    const working = await store.workingNow(c.var.userId, expected(c));
+    if (working === 'member-changed') return c.body(null, 412);
+    return working ? c.json({ working }) : c.notFound();
+  })
   .post('/', async (c) => {
     const input = await bodyOf(c, startFocusSchema);
     if (!input) return c.body(null, 400);

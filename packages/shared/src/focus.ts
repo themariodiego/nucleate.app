@@ -1,4 +1,4 @@
-import { taskLimits } from './tasks';
+import { shownMemberSchema, taskLimits } from './tasks';
 import { idInChapterSchema, oneLine } from './teams';
 import { z } from './zod';
 
@@ -142,6 +142,17 @@ export const focusSchema = z.object({
   share: z.boolean(),
 });
 export type Focus = z.infer<typeof focusSchema>;
+
+/**
+ * Who else in a member's chapter is working now (story 7.3): each as the other members see a
+ * member, with what their session is on, by name. Nothing of anybody's time is in it, no start,
+ * length, count or state, since a member's focus time is theirs alone. A member who chose not to
+ * be shown is not in it, and neither is whoever asks.
+ */
+export const workingSchema = z.object({
+  working: z.array(z.object({ member: shownMemberSchema, label: z.string() })),
+});
+export type Working = z.infer<typeof workingSchema>['working'];
 
 /** What the local app's third time helper is told (story 7.1): how many minutes pass for the caller's own session. */
 export const sessionMinutesPassSchema = z.object({ minutes: z.int().min(1).max(1440) });

@@ -522,6 +522,7 @@ it('asks the routes of every story so far, and a tool', () => {
       'DELETE /api/c/:chapter/templates/:id',
       'POST /api/demo/c/:chapter/days-pass',
       'GET /api/c/:chapter/sessions',
+      'GET /api/c/:chapter/sessions/working',
       'POST /api/c/:chapter/sessions',
       'POST /api/c/:chapter/sessions/:id/pause',
       'POST /api/c/:chapter/sessions/:id/resume',

@@ -27,7 +27,10 @@ const current = (memberId: string) =>
   and(eq(focusSessions.memberId, memberId), isNull(focusSessions.endedAt));
 
 /** Where a session stands at a moment, by the one rule. */
-const standing = (row: Row, now: Date) =>
+export const standing = (
+  row: Pick<Row, 'startedAt' | 'pausedAt' | 'pausedMs' | 'minutes'>,
+  now: Date,
+) =>
   focusAt(
     {
       startedAt: row.startedAt.getTime(),
