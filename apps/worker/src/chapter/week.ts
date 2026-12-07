@@ -1,15 +1,9 @@
-import {
-  addDays,
-  dateIn,
-  firstInstantOfDate,
-  startingSettings,
-  startOfWeek,
-  weekDays,
-} from '@nucleate/shared';
+import { addDays, dateIn, firstInstantOfDate, startOfWeek, weekDays } from '@nucleate/shared';
 import { focusGoalHours, type Week, type WeekDay } from '@nucleate/shared/focus';
 import { and, eq, gte, isNotNull, lt } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { focusSessions, settings, weeklyGoals, xpLedger } from './schema';
+import { focusSessions, weeklyGoals, xpLedger } from './schema';
+import { settingsForWeek } from './settings';
 
 // A member's own week (story 7.4). Every function here is handed the member who asks, by their id
 // in this chapter, and reads and writes that member's rows alone: no address names a member, so
@@ -32,11 +26,7 @@ const goalOf = (tx: Transaction, memberId: string): number =>
  * counts on the day of its award: the ledger is read for both, and nothing is invented beside it.
  */
 export function weekFor(tx: Transaction, memberId: string, now: Date): Week {
-  const { timeZone, weekStart } =
-    tx
-      .select({ timeZone: settings.timeZone, weekStart: settings.weekStart })
-      .from(settings)
-      .get() ?? startingSettings;
+  const { timeZone, weekStart } = settingsForWeek(tx);
   const today = dateIn(now, timeZone);
   const first = startOfWeek(today, weekDays.indexOf(weekStart));
   const from = firstInstantOfDate(addDays(first, -7), timeZone);

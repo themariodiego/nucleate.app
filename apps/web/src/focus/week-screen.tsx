@@ -42,9 +42,14 @@ const waiting = (
       </div>
       <span className="sr-only">{text.load.waiting}</span>
     </Card>
+    {/* What the days hold is not known before the answer: the card has the empty state's room,
+        the smaller of the two, and nothing stands under it to move when the tables come. */}
     <Card aria-hidden className="grid grid-cols-1 gap-16">
       {waitingLine(words.days, 'text-title-sm')}
-      {waitingLine(words.none)}
+      <div className="grid justify-items-center gap-12 py-8 text-center">
+        {waitingBlock('size-32 rounded-control')}
+        {waitingLine(words.none, 'text-body-sm text-balance')}
+      </div>
     </Card>
   </>
 );
@@ -54,7 +59,7 @@ function SoFar({ minutes, goalHours }: { minutes: number; goalHours: number }) {
   const label = useId();
   const left = goalHours * 60 - minutes;
   return (
-    <div role="group" aria-labelledby={label} className="grid gap-4">
+    <div role="group" aria-labelledby={label} className="grid w-fit max-w-full gap-4">
       <p id={label} className="text-body-sm text-ink-soft">
         {words.soFar}
       </p>
@@ -93,14 +98,17 @@ export function WeekScreen() {
     const order = ++latest.current;
     setChosen(hours);
     sending.current = sending.current.then(async () => {
+      if (order !== latest.current) return;
       const ticket = loaded.guard.ticket();
-      if (order !== latest.current || !ticket) return;
       try {
+        // The week was taken from the screen meanwhile, as when its window is left: nothing is
+        // sent for a member who is not verified, and the goal that is kept comes back with it.
+        if (!ticket) return;
         const data = await focusApi.setGoal(chapter.slug, member.id, hours);
         if (ticket.update({ memberId: data.memberId, data }))
           showToast({ message: words.goalSaved });
       } catch (error) {
-        if (!ticket.current()) return;
+        if (!ticket?.current()) return;
         if (requiresAccessCheck(error)) loaded.guard.deny(error);
         else showToast({ message: words.goalNotSaved });
       } finally {
