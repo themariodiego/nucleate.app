@@ -9635,12 +9635,12 @@
       "story": "7.2",
       "title": "Finish and share a session",
       "parent": "NA-7",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-72-finish-and-share-a-session",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T07:57",
-      "updates": 8,
+      "updated": "2026-12-07T08:11",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-12-07T04:37",
@@ -9689,8 +9689,69 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review 2: approved for QA (docs/reviews/na-52-review.md). Both reviewers fresh, no must-fix; the three must-fix of review 1 are closed by code, by tests that fail without the fix, and on screen. GitHub's Checks passed at b7e30fc with 1,169 browser tests; typecheck, lint, 1,354 unit and Worker tests and pnpm check pass. Should-fix for a later story: (1) two quick taps on End session of the short step choose a length on the Focus place that follows, on small phones; (2) a session that falls under five minutes after the step opened on the question (paused on another device) keeps the question and loses the line with no word; (3) the short step's sentence may not be read by a screen reader; (4) size, 582 product lines and about 690 of tests."
+        },
+        {
+          "at": "2026-12-07T08:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — When I end a session I write one line on what I got done: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "When I end a session I write one line on what I got done",
+              "path": "evidence/NA-52/ac1.webm",
+              "bytes": 1253731
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T08:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — I choose whether to share to the feed, and my last choice is remembered: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "I choose whether to share to the feed, and my last choice is remembered",
+              "path": "evidence/NA-52/ac2.webm",
+              "bytes": 1849479
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T08:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — A session shorter than five minutes is not recorded: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "A session shorter than five minutes is not recorded",
+              "path": "evidence/NA-52/ac3.webm",
+              "bytes": 1638810
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T08:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence, story 7.2 (NA-52): all 3 criteria pass.** Gallery: https://nucleate-app-evidence.pages.dev/na-52/\n\n- AC1 pass, \"When I end a session I write one line on what I got done\": End opens \"What did you get done?\" with the keyboard in the field while the clock runs, an empty line gives \"Say in one line what you got done.\", a written line survives a reload and End session shows \"Session recorded.\", all readable close up. The film shows the builder's reading that the line is required (Q100); the criterion's words only ask that a line is written.\n- AC2 pass, \"I choose whether to share it to the feed, and my last choice is remembered\": the first session starts with \"Share to the feed\" unticked and what sharing shows beneath it, the next session carries the choice as she left it, and a ticked session shows in the feed as \"Nora Example shared a session\" with a page of \"50 minutes on \"Invite the partners\".\"; the film shows the builder's reading (Q101) that a shared session shows line, task and time and is not taken back, which the criterion does not say.\n- AC3 pass, \"A session shorter than five minutes is not recorded\": at four minutes End says \"A session shorter than five minutes is not recorded.\" and asks for no line, a new session ended under five minutes toasts \"Session not recorded.\" and the feed holds only the two shared sessions. The film shows the feed and toasts, not the store; that no row is kept is the worker test's. The told-before-ending step is the builder's reading (Q102).\n\nRecorded with the pinned browser (PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-0/s/021176433597/scratchpad/pw-pinned). The first run broke for a reason of the app, not the browser: after the first step the local dev server stopped answering (reloads aborted, API calls timed out) and all 8 tests failed. I started the app myself, reseeded and ran again with the same browser: 8 of 8 passed. No `no close-up` notes. The videos are 1280 by 720 with captions and close-ups, readable at 390 wide.\n\nRecord again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned build> pnpm e2e:evidence e2e/na-52.spec.ts`"
+        },
+        {
+          "at": "2026-12-07T08:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-52/"
     },
     {
       "key": "NA-53",
