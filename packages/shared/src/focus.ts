@@ -74,7 +74,9 @@ const length = z.literal(focusLengths);
 /**
  * What starting a session sends. The page makes the id, so that a start sent twice is one session.
  * The member says what they are working on, picks one of the tasks they hold, or both: with a task
- * and no words, the session is on the task's title.
+ * and no words, the session is on the task's title. `shown` is who the form told them sees those
+ * words while they work (story 7.3), their chapter or only they: a start under a sentence that is
+ * no longer true is refused. A page that says nothing of it is told nothing wrong.
  */
 export const startFocusSchema = z
   .strictObject({
@@ -82,6 +84,7 @@ export const startFocusSchema = z
     label: oneLine(focusLimits.label).nullable(),
     taskId: idInChapterSchema.nullable(),
     minutes: length.nullable(),
+    shown: z.boolean().optional(),
   })
   .refine(({ label, taskId }) => label !== null || taskId !== null);
 export type StartFocus = z.infer<typeof startFocusSchema>;
@@ -132,14 +135,16 @@ export type FocusSession = z.infer<typeof focusSessionSchema>;
 
 /**
  * A member's own focus, which nobody else is told: the session they are in, if any, the tasks
- * they hold in progress, which a session can be started on, and whether they shared the last
- * session they recorded, which is what the choice starts as for the next.
+ * they hold in progress, which a session can be started on, whether they shared the last session
+ * they recorded, which is what the choice starts as for the next, and whether the others see them
+ * among who is working now, as they chose it (story 7.3).
  */
 export const focusSchema = z.object({
   memberId: z.string().min(1),
   session: focusSessionSchema.nullable(),
   tasks: z.array(z.object({ id: z.string(), title: z.string() })),
   share: z.boolean(),
+  shown: z.boolean(),
 });
 export type Focus = z.infer<typeof focusSchema>;
 

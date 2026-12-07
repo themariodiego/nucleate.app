@@ -61,6 +61,12 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
         await send('/sessions', { id: crypto.randomUUID(), label, taskId: null, minutes }),
         201,
       ),
+    /** A start as the form sends it: with who the member was told sees what they work on. */
+    startTold: (shown: boolean) =>
+      send('/sessions', {
+        ...{ id: crypto.randomUUID(), label: 'Draft the partner email', taskId: null },
+        ...{ minutes: 25, shown },
+      }),
     pause: async (id: string) => moved(await send(`/sessions/${id}/pause`, {})),
     resume: async (id: string) => moved(await send(`/sessions/${id}/resume`, {})),
     end: async (id: string, body: unknown = {}) => moved(await send(`/sessions/${id}/end`, body)),
@@ -113,7 +119,7 @@ const hears = (heard: string[], words: string[]) =>
  * once the tab has the word of a change made afterwards, a task claimed, everything said before
  * it is there: that nothing was said is read from what did arrive, and not from a wait.
  */
-async function heardBefore(tab: string[], claims: () => Promise<Response>) {
+async function heardBefore(tab: string[], claims: () => Response | Promise<Response>) {
   expect((await claims()).status).toBe(200);
   await vi.waitFor(() => {
     expect(tab).toContain(liveEvents.tasks);
@@ -279,6 +285,33 @@ it('takes a member out of the list the moment they hide, puts them back when the
   await two.show(false);
   await two.show(true);
   expect(await heardBefore(quiet, () => lead.claim('demo-task-2'))).toEqual([]);
+});
+
+it('starts no session under a sentence that is no longer true: the form is told who sees the words, and says so with its start', async () => {
+  const [lead, one] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  expect((await one.focus()).shown).toBe(true);
+  await one.show(false);
+  expect((await one.focus()).shown).toBe(false);
+
+  // Her form said "Only you see this", and meanwhile she chose to be seen, on another device.
+  await one.show(true);
+  const refused = await one.startTold(false);
+  expect(refused.status).toBe(409);
+  // Nothing started, and the answer is her focus as it stands, with who sees it now.
+  expect(focusSchema.parse(await refused.json())).toMatchObject({ session: null, shown: true });
+  expect((await one.focus()).session).toBeNull();
+  expect(await lead.working()).toEqual([]);
+
+  // Told what is true, either way, the session starts; so does one from a page that says nothing.
+  expect((await one.startTold(true)).status).toBe(201);
+  expect(await lead.working()).toEqual(['Alma Example: Draft the partner email']);
+  const two = await signedIn('alpha.member2');
+  await two.show(false);
+  expect((await two.startTold(true)).status).toBe(409);
+  expect((await two.startTold(false)).status).toBe(201);
+  expect(await lead.working()).toEqual(['Alma Example: Draft the partner email']);
+  const three = await signedIn('alpha.coordinator');
+  await three.start('Call the venue');
 });
 
 it('tells the chapter’s open tabs when the list changes, and no tab of another chapter', async () => {
