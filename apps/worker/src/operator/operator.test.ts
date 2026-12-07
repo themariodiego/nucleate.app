@@ -316,6 +316,47 @@ it('starts a chapter in the currency of its home country, for its lead and for w
   }
 });
 
+it('lets the lead of a chapter whose home currency this platform does not list set a limit in it, and whoever proposes an event estimate in it', async () => {
+  // Zimbabwe's currency again: no lead may choose it, and the chapter that started in it works
+  // in it all the same.
+  const opened = await (await invited({ ...gamma, country: 'ZW' }))();
+  const headers = { ...opened.headers, Origin: origin, 'Content-Type': 'application/json' };
+  const at = '/api/c/gamma';
+  const send = (path: string, method: string, body: unknown) =>
+    ask(at + path, { method, headers, body: JSON.stringify(body) });
+  const { member } = meSchema.parse(await (await ask(`${at}/me`, { headers })).json());
+
+  const limit = { budgetLimitMinor: 20000, expectedBudgetCurrency: 'ZWG' };
+  const inZwg = expect.stringMatching(/^ZWG\s200\.00$/) as string;
+  const set = await send('/settings', 'PATCH', { ...limit, expectedMember: member.id });
+  expect([set.status, await set.json()]).toMatchObject([
+    200,
+    {
+      settings: { currency: 'ZWG', budgetLimitMinor: 20000 },
+      // The history says the amount as its lead will read it, in the chapter's own currency.
+      history: [{ setting: 'budgetLimitMinor', from: null, to: inZwg }],
+    },
+  ]);
+
+  const proposal = {
+    id: crypto.randomUUID(),
+    expectedMember: member.id,
+    title: 'Open lab evening',
+    goal: 'Show the lab to new volunteers.',
+    audience: 'New volunteers',
+    roughDate: '2028-04-15',
+    needs: 'A meeting room',
+    budgetMinor: 12550,
+    currency: 'ZWG',
+  };
+  expect((await send('/proposals', 'POST', proposal)).status).toBe(204);
+  const kept = await ask(`${at}/proposals/${proposal.id}`, { headers });
+  expect(await kept.json()).toMatchObject({ budgetMinor: 12550, currency: 'ZWG' });
+  // An estimate in another currency is not this chapter's, as in every chapter.
+  const inKroner = { ...proposal, id: crypto.randomUUID(), currency: 'DKK' };
+  expect((await send('/proposals', 'POST', inKroner)).status).toBe(409);
+});
+
 it('starts no chapter whose home country is not said, or is no country with a currency', async () => {
   const named = vi.spyOn(env.CHAPTER, 'getByName');
   const nowhere = { name: gamma.name, slug: gamma.slug, lead: gamma.lead };

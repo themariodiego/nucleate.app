@@ -65,7 +65,7 @@ test('A chapter started in Sweden asks its lead and its members for amounts in S
     await page.goto(`/${gamma.slug}/settings`);
     await expect(await shown(page.getByLabel('Event budget currency'))).toHaveValue('SEK');
     const limit = page.getByRole('textbox', { name: 'Second approval above (SEK)' });
-    await expect(limit).toHaveValue('');
+    await expect(await shown(limit)).toHaveValue('');
   });
   await test.step('A member who proposes an event is asked for an estimate in SEK', async () => {
     await gamma.signInAs('carl');
@@ -94,23 +94,52 @@ test('A chapter started in Sweden asks its lead and its members for amounts in S
   });
 });
 
-test('A chapter whose home currency is newer than the browser lists still shows it', async ({
+test('A chapter whose home currency is newer than the browser lists works in it all the same', async ({
   page,
 }) => {
   // Zimbabwe's currency is of 2024. The browsers of this suite do not list it among the
   // currencies they know, and neither does the Worker; a chapter at home there starts in it.
   const gamma = await gammaWith(page, { carl: 'member' }, 'ZW');
+  const title = 'Open lab evening';
+  const currency = page.getByLabel('Event budget currency');
+  const limit = page.getByRole('textbox', { name: 'Second approval above (ZWG)' });
+  const saved = page.getByText('No changes to save.', { exact: true });
 
   await test.step('Its lead finds ZWG chosen in the settings', async () => {
     await page.goto(`/${gamma.slug}/settings`);
-    const currency = page.getByLabel('Event budget currency');
     await expect(await shown(currency)).toHaveValue('ZWG');
     await expect(currency.getByRole('option', { name: 'ZWG' })).toHaveCount(1);
-    await expect(page.getByRole('textbox', { name: 'Second approval above (ZWG)' })).toBeVisible();
+    await expect(limit).toBeVisible();
   });
-  await test.step('A member is asked for an estimate in ZWG', async () => {
+  await test.step('She sets a limit in ZWG and saves it', async () => {
+    await (await shown(limit)).fill('100');
+    await button(page, 'Save changes').click();
+    await expect(page.getByText('Settings saved.', { exact: true })).toBeVisible();
+    await expect(saved).toBeVisible();
+  });
+  await test.step('She chooses another currency, then the chapter’s own again, and saves a limit', async () => {
+    await currency.selectOption('EUR');
+    await expect(page.getByRole('textbox', { name: 'Second approval above (EUR)' })).toBeVisible();
+    await currency.selectOption('ZWG');
+    await limit.fill('200');
+    await button(page, 'Save changes').click();
+    await expect(saved).toBeVisible();
+    await shown(saved);
+    await page.reload();
+    await expect(currency).toHaveValue('ZWG');
+    await expect(await shown(limit)).toHaveValue('200');
+  });
+  await test.step('A member’s estimate is asked for and kept in ZWG', async () => {
     await gamma.signInAs('carl');
     await page.goto(`/${gamma.slug}/events/proposals/new`);
-    await expect(closeUp(page.getByLabel('Budget estimate (ZWG)'))).toBeVisible();
+    await page.getByLabel('Title', { exact: true }).fill(title);
+    await page.getByLabel('Goal', { exact: true }).fill('Show the lab to new volunteers.');
+    await page.getByLabel('Who is it for?').fill('New volunteers');
+    await page.getByLabel('Rough date').fill('2028-04-15');
+    await page.getByLabel('What does it need?').fill('A meeting room');
+    await closeUp(page.getByLabel('Budget estimate (ZWG)')).fill('125.50');
+    await button(page, 'Submit proposal').click();
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(closeUp(page.getByText(/^ZWG\s125\.50$/))).toBeVisible();
   });
 });
