@@ -1,9 +1,8 @@
-import { budgetMaximum, parseBudget } from './money';
+import { budgetMaximum, currencyCodeSchema as currency, parseBudget } from './money';
 export { budgetMaximum, decimalAmount, displayBudget as showAmount } from './money';
 import { z } from './zod';
 
 const label = z.string().trim().min(1).max(120);
-const currency = z.string().regex(/^[A-Z]{3}$/);
 const minor = z.int().min(0).max(budgetMaximum);
 const line = z.object({ id: z.uuid(), name: label, planned: minor, spent: minor });
 const draft = { id: z.uuid(), submissionId: z.uuid(), name: z.string().max(120) };

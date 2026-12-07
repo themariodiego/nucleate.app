@@ -1,5 +1,13 @@
+import { z } from './zod';
+
 /** Upper bound in the currency’s smallest unit for proposals and event budgets. */
 export const budgetMaximum = 999_999_999_999;
+
+/**
+ * A currency as it is kept and told: the three capitals of its code, whether the reader's platform
+ * lists it or not. The one form for it, in a chapter's settings, a proposal and an event's budget.
+ */
+export const currencyCodeSchema = z.string().regex(/^[A-Z]{3}$/);
 
 /**
  * Every currency the platform offers, A to Z by code, with each of `also` among them: a chapter

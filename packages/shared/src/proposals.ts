@@ -1,4 +1,4 @@
-import { budgetMaximum } from './money';
+import { budgetMaximum, currencyCodeSchema as currency } from './money';
 export { budgetFractionDigits, currencies, displayBudget, parseBudget } from './money';
 import { z } from './zod';
 
@@ -17,7 +17,6 @@ export const proposalLimits = {
   needs: 2000,
   budgetMinor: budgetMaximum,
 } as const;
-const currency = z.string().regex(/^[A-Z]{3}$/);
 const field = (limit: number) => z.string().trim().min(1).max(limit);
 const fields = {
   title: field(proposalLimits.title),

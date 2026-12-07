@@ -1,6 +1,6 @@
 import { chapterNameSchema } from './chapter';
 import { timeZoneSchema } from './dates';
-import { currencies } from './money';
+import { currencies, currencyCodeSchema } from './money';
 import { currencyWithoutHome, proposalLimits } from './proposals';
 import { z } from './zod';
 
@@ -53,7 +53,7 @@ const asSet = {
   weekStart: z.enum(weekDays),
   accent: z.enum(accents),
   leaderboard: z.enum(leaderboards),
-  currency: z.string().refine((code) => currencies().includes(code)),
+  currency: currencyCodeSchema.refine((code) => currencies().includes(code)),
   budgetLimitMinor: z.int().min(0).max(proposalLimits.budgetMinor).nullable(),
   ...sizes,
 };
@@ -72,7 +72,7 @@ export const settingsSchema = z.object({
   ...asSet,
   name: z.string(),
   timeZone: z.string(),
-  currency: z.string(),
+  currency: currencyCodeSchema,
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

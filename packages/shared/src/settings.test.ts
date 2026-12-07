@@ -37,6 +37,10 @@ it('reads a chapter’s currency as its store keeps it, though the reader’s pl
   expect(Intl.supportedValuesOf('currency')).not.toContain(newer);
   const kept = { ...startingSettings, name: 'Gamma', currency: newer };
   expect(settingsSchema.parse(kept)).toEqual(kept);
+  // Listed or not, a currency is the three capitals of its code, as in a proposal and a budget.
+  for (const none of ['zzg', 'ZZ', 'kroner', '']) {
+    expect(settingsSchema.safeParse({ ...kept, currency: none }).success, none).toBe(false);
+  }
   expect(displayBudget(12550, newer).replace(/\s/g, ' ')).toBe('ZZG 125.50');
   // The menu a lead chooses from holds the chapter's own beside the platform's, A to Z, each once.
   expect(currencies(newer)).toEqual([...Intl.supportedValuesOf('currency'), newer].sort());
