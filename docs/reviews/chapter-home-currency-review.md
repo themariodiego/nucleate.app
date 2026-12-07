@@ -1,6 +1,37 @@
 # Chapter home currency · answer A50
 
-**Verdict — send back, first review.** At `5745fe0` on `chore/chapter-home-currency` (base `5fec866`), the fresh code reviewer found two must-fix. The design look, kept to Settings and the proposal form in a chapter started in Sweden, one started in Zimbabwe and Alpha, approved with no must-fix. The checks were not run by the orchestrator, because a must-fix stands.
+**Verdict — approved, second review.** At `1e0f5c0` on `chore/chapter-home-currency` (base `5fec866`), a fresh code reviewer approved with no must-fix and found both must-fix of the first review closed, by code and by tests that fail without the fix. The correction changes no layout (`apps/web/src/settings/change.ts` and its test alone, under `apps/web/src/`), so the design look of the first review stands and was not repeated.
+
+**Checks at `1e0f5c0`.** GitHub's Checks on the draft pull request [#17](https://github.com/themariodiego/nucleate.app/pull/17), the whole-suite run of record: success, 1,157 browser tests passed, none failed ([run](https://github.com/themariodiego/nucleate.app/actions/runs/47748249115/job/146394895526)). On the build machine at the same commit: `pnpm typecheck` and `pnpm lint` exit 0, `pnpm test` 1,347 unit and Worker tests pass, `pnpm check` exits 0 (isolation 230, shell 176.8 KB of 180), and `e2e/chapter-home-currency.spec.ts` passes 3 of 3 on the pinned browser.
+
+| Criterion | Tests | Second code review |
+| --- | --- | --- |
+| C1 · A chapter starts in the currency of its home country | `e2e/chapter-home-currency.spec.ts:23` and `:59`; `apps/worker/src/operator/operator.test.ts:295` and `:360`; `apps/worker/src/chapter/chapter-store.test.ts:139`; `packages/shared/src/chapter.test.ts:77`; the four tests of `packages/shared/src/home-currency.test.ts` | ok |
+| C2 · Two distinct leads for every positive estimate until a lead sets an amount, one for a zero estimate | `e2e/chapter-home-currency.spec.ts:88`; the unchanged AC1 and AC3 of `e2e/na-47.spec.ts`; `budgetLimitMinor: null` at the start in the two Worker tests | ok |
+| C3 · A52 as built | The unchanged `apps/worker/src/api/proposals.test.ts:156` and `e2e/planning-recovery.spec.ts:411`; `apps/web/src/settings/change.test.ts:79`, with a case added at `:89`; `e2e/chapter-home-currency.spec.ts:83` | ok |
+| C4 · A chapter that exists keeps its currency, and a lead can still change it | `apps/worker/src/chapter/chapter-store.test.ts:157`; the unchanged `e2e/planning-recovery.spec.ts:367` and `:411`; `e2e/chapter-home-currency.spec.ts:121` for the chapter's own unlisted currency chosen again | ok. No test saves another currency in a chapter with an unlisted one (should-fix 2 below). |
+
+**The two must-fix of the first review, closed.**
+
+1. `apps/web/src/settings/change.ts:66` drops what a control holds exactly as the chapter keeps it, before the schema reads the rest. `apps/web/src/settings/change.test.ts:96` fails without it on any platform, because its code `ZZG` is listed nowhere. For every setting of the form, no real change goes unsent and none is sent that the lead did not make: the early filter is the same comparison as the final one, and the one value that equals what is kept and must still be said, a limit beside a new currency, is put back at `:87`. Two behaviours differ from before, both consistent with the store: a kept time zone the browser does not name, chosen again, no longer blocks a save, and a size typed again as kept, in a chapter whose sizes are out of order, is no longer refused for the order.
+2. `e2e/chapter-home-currency.spec.ts:115` saves a limit in the Zimbabwe chapter, and `:121` chooses EUR, then ZWG again, saves and reads it after a reload; a member's estimate is shown as `ZWG 125.50`. `apps/worker/src/operator/operator.test.ts:319` adds the PATCH with `expectedBudgetCurrency: 'ZWG'`, a proposal in ZWG and a refusal in DKK.
+
+The first review's should-fix 1 (leaving an unlisted home currency is one-way) is left as built on purpose and asked as **Q99** in `docs/handoff/questions.md`. Should-fix 2 (the table's source) and 3 (one form of a currency) and the three nits were taken: `node scripts/home-currencies.mjs <supplemental directory of cldr-core>` reads a release again and says what differs.
+
+## Should-fix after the second review
+
+None blocks.
+
+1. `apps/web/src/settings/change.ts:71` with `apps/web/src/settings/settings-form.tsx:179` and `:240` — a narrow case of the silent save remains. In a chapter at home in Zimbabwe, the lead saves EUR and chooses ZWG again while that save is under way. The form keeps the choice, the menu no longer offers ZWG, and Save then sends nothing and says nothing until another currency is picked. Drop a held currency the menu cannot offer when the kept one changes, or say words at the menu. It goes away with option A of Q99, which leaves this case out of what it says is built.
+2. `apps/worker/src/operator/operator.test.ts:319` — no test saves another currency in a chapter whose home currency is unlisted; what Q99 says is built rests on one schema line. After the proposal, PATCH `{ currency: 'EUR', expectedBudgetCurrency: 'ZWG' }` and expect 200 with a null limit, then 400 for `{ currency: 'ZWG' }`.
+3. `e2e/chapter-home-currency.spec.ts:101` — the test's premise is a comment. When the suite's Chromium lists ZWG, the test passes with or without the fix. Assert in the page that `Intl.supportedValuesOf('currency')` does not hold ZWG.
+4. `e2e/chapter-home-currency.spec.ts:116`, `:128` with `:131`, and `:67` with `:69` — close-ups that name the field that is filled, two things that do not stand together, or two that may not fit one close-up. This change has no QA films, so nothing fails on it today.
+
+Nits: `packages/shared/src/event-planning.ts:76` and `packages/shared/src/settings.ts:104` still read a currency as any string, beside "the one form" in `packages/shared/src/money.ts:8`; `scripts/lib/home-currencies.mjs:39` reads "came, has not gone" from whether the dates are present, not from the dates; `docs/ENGINEERING.md:75` says "`DK` or `SE`" where "such as" is meant; size, about 1,000 changed lines in 46 files, roughly half of them tests, where the one form of a currency and the CLDR script could each have been a change of their own.
+
+## First review
+
+**Verdict — send back.** At `5745fe0` on `chore/chapter-home-currency` (base `5fec866`), the fresh code reviewer found two must-fix. The design look, kept to Settings and the proposal form in a chapter started in Sweden, one started in Zimbabwe and Alpha, approved with no must-fix. The checks were not run by the orchestrator, because a must-fix stands.
 
 This change is not a board story. Its criteria are the sentences of the product owner's answer A50 (was Q84), with A52 and A27 beside it, in `docs/handoff/questions.md`.
 
