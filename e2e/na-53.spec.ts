@@ -1,0 +1,187 @@
+import { expect, type Page } from '@playwright/test';
+import { phone } from '../scripts/lib/screens.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { caption, closeUp, test } from './support/evidence';
+import {
+  browserOf,
+  button,
+  done,
+  minutesPass,
+  openSession,
+  started,
+  stopClock,
+  time,
+  title,
+} from './support/focus';
+import { gammaWith } from './support/gamma';
+import { misfits } from './support/measure';
+
+const narrowest = { width: 320, height: 568 };
+const sizes = [{ width: phone.viewport.width, height: phone.viewport.height }, narrowest];
+type Gamma = Awaited<ReturnType<typeof gammaWith>>;
+
+/** Who else in the chapter is in a session, on the Focus place. */
+const working = (page: Page) => page.getByRole('list', { name: 'Working now' });
+const rows = (page: Page) => working(page).getByRole('listitem');
+const row = (page: Page, name: string) => rows(page).filter({ hasText: name });
+const nobody = (page: Page) =>
+  page.getByText('Members of your chapter who are in a session will appear here.');
+/** The member's own choice, among their settings on their profile. */
+const seenBy = (page: Page) => page.getByLabel('Who sees that you are in a session');
+
+/** Opens the Focus place and waits until it has asked who is working. */
+async function openFocus(page: Page, gamma: Gamma) {
+  await page.goto(`/${gamma.slug}/focus`);
+  await expect(page.getByRole('heading', { level: 2, name: 'Working now' })).toBeVisible();
+  await expect(working(page).or(nobody(page))).toBeVisible();
+}
+
+async function openProfile(page: Page, gamma: Gamma) {
+  await page.goto(`/${gamma.slug}/profile`);
+  await seenBy(page).scrollIntoViewIfNeeded();
+}
+
+const mark = (page: Page) =>
+  page.evaluate(() => {
+    Object.assign(window, { openedOnce: true });
+  });
+const stillTheSamePage = (page: Page) =>
+  page.evaluate(() => 'openedOnce' in window && performance.getEntriesByType('navigation').length);
+
+test('AC1: I see who in my chapter is in a session and on what, updating live @phone', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const carl = await browserOf(playwright.request, page, gamma, 'carl');
+  const greta = await browserOf(playwright.request, page, gamma, 'greta');
+  await gamma.signInAs('nora');
+
+  await test.step('Nora opens Focus: nobody else in her chapter is in a session', async () => {
+    await openFocus(page, gamma);
+    await expect(closeUp(nobody(page))).toBeVisible();
+    await expect(working(page)).toHaveCount(0);
+    await mark(page);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Carl starts a session in his own browser: Nora sees him and what he is on', async () => {
+    await carl.start('Call the venue', 25);
+    await expect(closeUp(row(page, 'Carl Example'))).toContainText('Call the venue');
+    await expect(nobody(page)).toHaveCount(0);
+  });
+  await test.step('Greta starts one too: both are listed, each with what they work on', async () => {
+    await greta.start('Write the newsletter', 50);
+    await expect(closeUp(working(page))).toBeVisible();
+    await expect(rows(page)).toHaveText([
+      /Carl Example.*Call the venue/,
+      /Greta Example.*Write the newsletter/,
+    ]);
+    // Who and on what, and nothing of anybody's time: no length, no count.
+    await expect(working(page)).not.toContainText(/\d/);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('On a phone the list fits, and nothing sticks out', async () => {
+    const window = page.viewportSize();
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await expect(rows(page)).toHaveCount(2);
+      expect(await misfits(page)).toEqual([]);
+      await expectNoAccessibilityViolations(page);
+    }
+    await caption(page, 'At 390 and 320 wide the list reads the same', 'bottom');
+    if (window) await page.setViewportSize(window);
+  });
+  await test.step('Carl pauses his session: he is no longer working now, and Greta is', async () => {
+    await carl.pause();
+    await expect(row(page, 'Carl Example')).toHaveCount(0);
+    await expect(closeUp(working(page))).toContainText('Greta Example');
+  });
+  await test.step('Carl resumes: he is back in the list', async () => {
+    await carl.resume();
+    await expect(closeUp(row(page, 'Carl Example'))).toContainText('Call the venue');
+  });
+  await test.step('Greta’s 50 minutes run out: her time is up, and she leaves the list', async () => {
+    await greta.minutesPass(50);
+    await expect(row(page, 'Greta Example')).toHaveCount(0);
+    await expect(closeUp(working(page))).toContainText('Carl Example');
+  });
+  await test.step('Carl ends his session: nobody is working, and Nora never reloaded the page', async () => {
+    await carl.end();
+    await expect(closeUp(nobody(page))).toBeVisible();
+    expect(await stillTheSamePage(page)).toBe(1);
+  });
+  await carl.close();
+  await greta.close();
+});
+
+test('AC2: I can hide myself from the list in my settings, and my hidden sessions still count for me @phone', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const greta = await browserOf(playwright.request, page, gamma, 'greta');
+  await greta.start('Write the newsletter', 50);
+  const on = 'Draft the partner email';
+
+  await test.step('Nora is 25 minutes into a session', async () => {
+    await gamma.signInAs('nora');
+    await started(gamma, { label: on, minutes: null });
+    await minutesPass(page, gamma, 25);
+    await openSession(page, gamma, on);
+    await expect(closeUp(time(page))).toHaveText(/^25:\d\d$/);
+  });
+  await test.step('Carl opens Focus: he sees that Greta and Nora are working', async () => {
+    await gamma.signInAs('carl');
+    await openFocus(page, gamma);
+    await expect(closeUp(working(page))).toBeVisible();
+    await expect(rows(page)).toHaveText([
+      /Greta Example.*Write the newsletter/,
+      /Nora Example.*Draft the partner email/,
+    ]);
+  });
+  await test.step('Nora opens her profile: who sees that she is in a session is hers to choose', async () => {
+    await gamma.signInAs('nora');
+    await openProfile(page, gamma);
+    await expect(closeUp(seenBy(page))).toHaveValue('members');
+    await expect(page.getByText('Your sessions are recorded for you either way.')).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('She chooses “Only you” and saves her profile', async () => {
+    await seenBy(page).selectOption({ label: 'Only you' });
+    await button(page, 'Save changes').click();
+    await expect(page.getByText('Profile saved.')).toBeVisible();
+    await expect(closeUp(seenBy(page))).toHaveValue('only-me');
+  });
+  await test.step('Carl looks again: Greta is working, and Nora is nowhere in his list', async () => {
+    await gamma.signInAs('carl');
+    const sent = page.waitForResponse((answer) => answer.url().endsWith('/sessions/working'));
+    await openFocus(page, gamma);
+    await expect(closeUp(working(page))).toContainText('Greta Example');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(page.getByText('Nora Example')).toHaveCount(0);
+    // Not only on the page: what the server sent Carl says nothing of her or of her session.
+    const said = await (await sent).text();
+    expect(said).toContain('Greta Example');
+    expect(said).not.toContain('Nora');
+    expect(said).not.toContain(on);
+  });
+  await test.step('Nora’s hidden session still counts for her: it went on, 25 minutes so far', async () => {
+    await gamma.signInAs('nora');
+    await openSession(page, gamma, on);
+    await expect(title(page, on)).toBeVisible();
+    await expect(closeUp(time(page))).toHaveText(/^25:\d\d$/);
+  });
+  await test.step('She ends it with her line: the session is recorded', async () => {
+    await button(page, 'End').click();
+    await done(page).fill('Sent the email to three partners');
+    await stopClock(page);
+    await button(page, 'End session').click();
+    await expect(closeUp(page.getByText('Session recorded.'))).toBeVisible();
+  });
+  await page.clock.resume();
+  await test.step('Her choice is kept: her profile still says “Only you”', async () => {
+    await openProfile(page, gamma);
+    await expect(closeUp(seenBy(page))).toHaveValue('only-me');
+  });
+  await greta.close();
+});
