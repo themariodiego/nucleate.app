@@ -97,9 +97,15 @@ export function dateIn(moment: Date, timeZone: string): string {
  * kept, and only "this year" is asked of the zone.
  */
 export function dayOfDate(date: string, timeZone: string, now = new Date()): string {
-  const noonOn = (day: string) => new Date(`${day}T12:00:00Z`);
   return dayOf(noonOn(date), 'UTC', noonOn(dateIn(now, timeZone)));
 }
+const noonOn = (day: string) => new Date(`${day}T12:00:00Z`);
+
+/**
+ * A kept date as a person reads it where its year is not in question, as an end of this week or
+ * of the last is: "Mon 28 Dec", whatever year it is now.
+ */
+export const dayWithoutYear = (date: string): string => dayOf(noonOn(date), 'UTC', noonOn(date));
 
 /** The weekday of a kept date, short, as a row of a week is named: "Thu". */
 export const weekdayOf = (date: string): string =>

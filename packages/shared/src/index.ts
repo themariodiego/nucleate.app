@@ -190,6 +190,7 @@ export {
   timeZoneOrDevice,
   timeZones,
   weekdayOf,
+  dayWithoutYear,
 } from './dates';
 export { answerBy, askAt, dueSoonDay, nudgeRules, snoozedUntil } from './nudges';
 export {

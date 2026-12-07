@@ -4,6 +4,7 @@ import {
   dateIn,
   dayOf,
   dayOfDate,
+  dayWithoutYear,
   deviceTimeZone,
   firstInstantOfDate,
   isTimeZone,
@@ -70,6 +71,14 @@ it('tells a kept date as the day it is, the same for every reader, with its year
   const newYear = new Date('2026-12-31T16:00:00Z');
   expect(dayOfDate('2027-01-05', 'Asia/Tokyo', newYear)).toBe('Tue 5 Jan');
   expect(dayOfDate('2027-01-05', 'America/Los_Angeles', newYear)).toBe('Tue 5 Jan 2027');
+});
+
+it('tells a kept date with no year where the year is not in question, on either side of a year’s end', () => {
+  expect(['2026-12-28', '2027-01-03', '2026-11-19'].map(dayWithoutYear)).toEqual([
+    'Mon 28 Dec',
+    'Sun 3 Jan',
+    'Thu 19 Nov',
+  ]);
 });
 
 it('moves a kept date by whole days, across a month’s end and a year’s, with no zone in it', () => {

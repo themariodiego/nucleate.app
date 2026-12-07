@@ -1,4 +1,11 @@
-import { dateIn, startOfWeek, weekdayOf } from '@nucleate/shared';
+import {
+  addDays,
+  dateIn,
+  dayWithoutYear,
+  startOfWeek,
+  taskSchema,
+  weekdayOf,
+} from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
@@ -13,6 +20,11 @@ import { misfits } from './support/measure';
 // what is to be last week's is made today and then a week passes for the whole chapter, through
 // the local app's own route (`days-pass`). The exact edges of a day and of a week are a Worker
 // test's, with the clock in hand (`apps/worker/src/api/week.test.ts`).
+//
+// These tests run at any minute of any day. So nothing here expects "today's row": a session
+// counts on the day it started, which half an hour after midnight was yesterday, and on a Monday
+// was last week. Each test keeps what Nora did with the moment it counts at (`Did`), and holds
+// every row of both weeks against that by the page's own rule (`expectWeek`).
 
 const narrowest = { width: 320, height: 568 };
 const sizes = [{ width: phone.viewport.width, height: phone.viewport.height }, narrowest];
@@ -31,13 +43,82 @@ const total = (page: Page, which: 'This week' | 'Last week') =>
   week(page, which).getByRole('row', { name: /^Total\b/ });
 const figures = (row: Locator) => row.getByRole('cell');
 
-/** Today as Gamma's calendar has it, and the row a day of that calendar stands in: "Mon". */
+/** Today as Gamma's calendar has it. */
 const today = () => dateIn(new Date(), copenhagen);
-async function openWeek(page: Page, gamma: Gamma) {
+/**
+ * Opens the member's week, and answers the day of Gamma's calendar it was read on. The server
+ * read its clock between two readings of this machine's: had midnight struck between them, the
+ * page is opened again, so that the day is known.
+ */
+async function openWeek(page: Page, gamma: Gamma): Promise<string> {
+  const before = today();
   await page.goto(`/${gamma.slug}/week`);
   await expect(title(page, 'My week')).toBeVisible();
   await expect(goal(page)).toBeVisible();
+  return today() === before ? before : openWeek(page, gamma);
 }
+
+/** Something Nora did, with a moment of the day it counts on, and what it adds to that day. */
+interface Did {
+  at: number;
+  focus?: number;
+  tasks?: number;
+  xp?: number;
+}
+const sevenDays = 7 * 24 * 60 * 60_000;
+const onDay = ({ at }: Did) => dateIn(new Date(at), copenhagen);
+/** The focus times these tests come to, each as a row of the week must say it. */
+const time: Record<number, string> = {
+  ...{ 0: '0 min', 25: '25 min', 50: '50 min', 65: '1 h 5 min' },
+  ...{ 75: '1 h 15 min', 90: '1 h 30 min', 115: '1 h 55 min' },
+};
+/** What some days come to by the page's rule: their focus time, tasks done and XP. */
+function figuresOf(did: Did[], dates: string[]) {
+  const theirs = did.filter((one) => dates.includes(onDay(one)));
+  const sum = (pick: (one: Did) => number | undefined) =>
+    theirs.reduce((all, one) => all + (pick(one) ?? 0), 0);
+  const said = time[sum(({ focus }) => focus)];
+  if (said === undefined) throw new Error('A focus time this spec has no words for.');
+  return [said, String(sum(({ tasks }) => tasks)), String(sum(({ xp }) => xp))];
+}
+const daysFrom = (first: string) => Array.from({ length: 7 }, (_, more) => addDays(first, more));
+
+/**
+ * Holds one week of the page against what was done: the dates it runs between, as the line over
+ * its table says them, every day's row, where a day that has not come has no figures, and the
+ * total. `now` is the day the page was read on.
+ */
+async function expectWeek(page: Page, which: 'This week' | 'Last week', did: Did[], now: string) {
+  const dates = daysFrom(addDays(startOfWeek(now), which === 'This week' ? 0 : -7));
+  const [first = '', last = ''] = [dates.at(0), dates.at(-1)];
+  await expect(week(page, which)).toHaveAccessibleDescription(
+    `${dayWithoutYear(first)} to ${dayWithoutYear(last)}`,
+  );
+  for (const date of dates) {
+    const row = figures(day(page, which, weekdayOf(date)));
+    await expect(row, date).toHaveText(date > now ? [''] : figuresOf(did, [date]));
+  }
+  await expect(figures(total(page, which))).toHaveText(figuresOf(did, dates));
+}
+
+/** The row of the day something counts on, in whichever week the page has it, if it has it. */
+function rowOf(page: Page, one: Did, now: string) {
+  const [date, monday] = [onDay(one), startOfWeek(now)];
+  if (date >= monday) return day(page, 'This week', weekdayOf(date));
+  return date >= addDays(monday, -7) ? day(page, 'Last week', weekdayOf(date)) : undefined;
+}
+
+/** Brings a day's row into view and names it for the film, where the page has that day. */
+async function shown(row: Locator | undefined) {
+  await row?.scrollIntoViewIfNeeded();
+  if (row) await expect(closeUp(row)).toBeVisible();
+}
+
+/** The focus time of this week as the page says it over the goal it is held against. */
+const heldAgainst = (did: Did[], now: string, hours: number) =>
+  new RegExp(
+    `this week\\s*${figuresOf(did, daysFrom(startOfWeek(now)))[0] ?? ''}\\s*of ${hours} hours\\.`,
+  );
 
 /** A week passes in Gamma, for everything it holds: the local app's one way to see last week. */
 async function weekPasses(page: Page, gamma: Gamma) {
@@ -48,8 +129,11 @@ async function weekPasses(page: Page, gamma: Gamma) {
   expect(sent.status(), 'a week passes').toBe(204);
 }
 
-/** A task Greta publishes, Nora does and Greta approves, without the page: its XP is Nora's. */
-async function taskDone(gamma: Gamma, name: string, size: 'small' | 'medium') {
+/**
+ * A task Greta publishes, Nora does and Greta approves, without the page: its XP is Nora's.
+ * Answers the moment of the approval, as the task itself tells it: the day it counts on.
+ */
+async function taskDone(gamma: Gamma, name: string, size: 'small' | 'medium'): Promise<number> {
   await gamma.signInAs('greta');
   const clear = { why: 'It matters.', done: 'It is done.' };
   const { id } = await gamma.task({ title: name, ...clear, state: 'open', size });
@@ -58,8 +142,9 @@ async function taskDone(gamma: Gamma, name: string, size: 'small' | 'medium') {
   const handIn = { note: 'Done, as asked.', links: ['https://example.com/proof'] };
   await gamma.send('POST', `${gamma.at}/tasks/${id}/submit`, handIn);
   await gamma.signInAs('greta');
-  await gamma.send('POST', `${gamma.at}/tasks/${id}/approve`, {});
+  const approved = await gamma.send('POST', `${gamma.at}/tasks/${id}/approve`, {});
   await gamma.signInAs('nora');
+  return Date.parse(taskSchema.parse(await approved.json()).approved?.at ?? '');
 }
 
 test('AC1: I can set a weekly focus goal in hours for myself; it starts at two @phone', async ({
@@ -121,24 +206,32 @@ test('AC2: I see this week day by day with focus time, tasks done and XP, and la
   page,
 }) => {
   const gamma = await gammaWith(page, { nora: 'member' });
-  // What will be last week's: fifty minutes of focus and a medium task approved, 25 XP.
   await gamma.signInAs('nora');
-  const then = weekdayOf(today());
-  await recorded(page, gamma, { on: 'Plan the meetup', minutes: 50, done: 'Booked the room' });
-  await taskDone(gamma, 'Book a room for the meetup', 'medium');
+  // What will be a week old: fifty minutes of focus and a medium task approved, 25 XP.
+  const did: Did[] = [];
+  const planned = { on: 'Plan the meetup', minutes: 50, done: 'Booked it' };
+  did.push({ at: await recorded(page, gamma, planned), focus: 50 });
+  const aWeekAgo = { at: await taskDone(gamma, 'Book a room', 'medium'), tasks: 1, xp: 25 };
+  did.push(aWeekAgo);
   await weekPasses(page, gamma);
-  // And this week's: two sessions today, 25 and 65 minutes, and a small task approved, 10 XP.
-  const now = today();
-  await recorded(page, gamma, { on: 'Write the post', minutes: 25, done: 'Drafted it' });
-  await recorded(page, gamma, { on: 'Write the post', minutes: 65, done: 'Posted it' });
-  await taskDone(gamma, 'Thank the speaker', 'small');
-  const [thisDay, lastDay] = [day(page, 'This week', weekdayOf(now)), day(page, 'Last week', then)];
+  for (const one of did) one.at -= sevenDays;
+  // And what is new: two sessions, 25 and 65 minutes, and a small task approved, 10 XP.
+  did.push({
+    at: await recorded(page, gamma, { on: 'Write the post', minutes: 25, done: 'Drafted it' }),
+    focus: 25,
+  });
+  did.push({
+    at: await recorded(page, gamma, { on: 'Write the post', minutes: 65, done: 'Posted it' }),
+    focus: 65,
+  });
+  const justNow = { at: await taskDone(gamma, 'Thank the speaker', 'small'), tasks: 1, xp: 10 };
+  did.push(justNow);
+  let now = '';
 
-  await test.step('Nora opens her week: today has her focus time, a task done and its 10 XP', async () => {
-    await openWeek(page, gamma);
-    await thisDay.scrollIntoViewIfNeeded();
-    await expect(closeUp(thisDay)).toBeVisible();
-    await expect(figures(thisDay)).toHaveText(['1 h 30 min', '1', '10']);
+  await test.step('Nora opens her week: the day she finished a task has its focus time, the task and its 10 XP', async () => {
+    now = await openWeek(page, gamma);
+    await shown(rowOf(page, justNow, now));
+    await expectWeek(page, 'This week', did, now);
   });
   await test.step('This week is told day by day, from Monday to Sunday, with its total', async () => {
     await expect(week(page, 'This week').getByRole('rowheader')).toHaveText([
@@ -146,15 +239,10 @@ test('AC2: I see this week day by day with focus time, tasks done and XP, and la
       'Total',
     ]);
     await expect(closeUp(total(page, 'This week'))).toBeVisible();
-    await expect(figures(total(page, 'This week'))).toHaveText(['1 h 30 min', '1', '10']);
-    // The week it is: from Gamma's Monday to its Sunday, as the line over the table says.
-    await expect(page.getByText(/^Mon \d+ \w+ to Sun \d+ \w+$/)).toHaveCount(2);
-    expect(weekdayOf(startOfWeek(now))).toBe('Mon');
   });
-  await test.step('Last week stands beside it: fifty minutes, a task done and its 25 XP, on the same weekday', async () => {
-    await expect(closeUp(lastDay)).toBeVisible();
-    await expect(figures(lastDay)).toHaveText(['50 min', '1', '25']);
-    await expect(figures(total(page, 'Last week'))).toHaveText(['50 min', '1', '25']);
+  await test.step('Last week stands beside it, day by day: what she did a week ago is on its day, with its 25 XP', async () => {
+    await shown(rowOf(page, aWeekAgo, now));
+    await expectWeek(page, 'Last week', did, now);
     // Beside it: on a computer the two weeks stand side by side, at one height. On a phone,
     // which has no room for two, last week stands right under this week.
     const [one, other] = [
@@ -173,15 +261,15 @@ test('AC2: I see this week day by day with focus time, tasks done and XP, and la
   });
   await test.step('Her focus time this week is held against her goal of two hours', async () => {
     await soFar(page).scrollIntoViewIfNeeded();
-    await expect(closeUp(soFar(page))).toHaveText(/1 h 30 min\s*of 2 hours/);
+    await expect(closeUp(soFar(page))).toHaveText(heldAgainst(did, now, 2));
   });
   await test.step('On a phone last week stands under this week, and nothing sticks out', async () => {
     const window = page.viewportSize();
     for (const size of sizes) {
       await page.setViewportSize(size);
-      await lastDay.scrollIntoViewIfNeeded();
-      await expect(figures(thisDay)).toHaveText(['1 h 30 min', '1', '10']);
-      await expect(figures(lastDay)).toHaveText(['50 min', '1', '25']);
+      await week(page, 'Last week').scrollIntoViewIfNeeded();
+      await expectWeek(page, 'This week', did, now);
+      await expectWeek(page, 'Last week', did, now);
       expect(await misfits(page), `${size.width} wide`).toEqual([]);
       await expectNoAccessibilityViolations(page);
     }
@@ -196,9 +284,10 @@ test('AC3: only I can see my focus time, unless I share a session @phone', async
   const kept = { on: 'Draft the partner email', done: 'Wrote to three partners' };
   const shared = { on: 'Plan the meetup', done: 'Booked the room' };
   await gamma.send('PUT', `${gamma.at}/sessions/goal`, { hours: 5 });
-  await recorded(page, gamma, { ...kept, minutes: 50 });
-  await recorded(page, gamma, { ...shared, minutes: 25, share: true });
-  const weekday = weekdayOf(today());
+  const did: Did[] = [];
+  did.push({ at: await recorded(page, gamma, { ...kept, minutes: 50 }), focus: 50 });
+  const last = { ...shared, minutes: 25, share: true };
+  did.push({ at: await recorded(page, gamma, last), focus: 25 });
   // Everything the server sends this browser about the chapter from here on, with its address.
   const sent: { path: string; body: string }[] = [];
   page.on('response', (answer) => {
@@ -210,10 +299,11 @@ test('AC3: only I can see my focus time, unless I share a session @phone', async
     );
   });
 
-  await test.step('Nora has focused 1 h 15 min today, in two sessions, against her goal of five hours', async () => {
-    await openWeek(page, gamma);
-    await expect(closeUp(soFar(page))).toHaveText(/1 h 15 min\s*of 5 hours/);
-    await expect(figures(day(page, 'This week', weekday)).first()).toHaveText('1 h 15 min');
+  await test.step('Nora’s own week has the time of both her sessions, 1 h 15 min, and her goal of five hours', async () => {
+    const now = await openWeek(page, gamma);
+    await expect(closeUp(soFar(page))).toHaveText(heldAgainst(did, now, 5));
+    await expectWeek(page, 'This week', did, now);
+    await expectWeek(page, 'Last week', did, now);
     await expect(
       page.getByText('Only you see your goal and your focus time.', { exact: false }),
     ).toBeVisible();

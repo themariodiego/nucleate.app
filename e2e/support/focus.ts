@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { dateIn } from '@nucleate/shared';
 import {
   focusSchema,
   workingSchema,
@@ -7,7 +8,7 @@ import {
 } from '@nucleate/shared/focus';
 import { expect, type APIRequest, type Page } from '@playwright/test';
 import { readSettings } from '../../scripts/lib/local-settings.mjs';
-import { names, ownPage, type gammaWith, type Who } from './gamma';
+import { copenhagen, names, ownPage, type gammaWith, type Who } from './gamma';
 
 // What the specs of the focus stories share (Epic 7): a session started and aged without the
 // page, and the names a person finds the session screen's parts by.
@@ -44,18 +45,31 @@ export async function minutesPass(page: Page, gamma: Gamma, minutes: number) {
 
 /**
  * A session of so many minutes, recorded without the page as whoever is signed in (story 7.4): it
- * starts now, the minutes pass for it, and it ends with its line, shared to the feed or not.
+ * starts now, the minutes pass for it, which moves its start back by as much, and it ends with
+ * its line, shared to the feed or not. Answers a moment of the day the session started on by
+ * Gamma's calendar, which is the day it counts on: half an hour after midnight, a session of an
+ * hour started yesterday. The server stamps the start between two readings of this machine's
+ * clock. A start that the two put on different days, on the stroke of Gamma's midnight, is ended
+ * unrecorded, as a session under five minutes is, and begun again: the day is known, not guessed.
  */
 export async function recorded(
   page: Page,
   gamma: Gamma,
   session: { on: string; minutes: number; done: string; share?: boolean },
-) {
+): Promise<number> {
+  const back = session.minutes * 60_000;
+  const dayOf = (read: number) => dateIn(new Date(read - back), copenhagen);
+  const before = Date.now();
   const began = await started(gamma, { label: session.on, minutes: null });
-  const id = focusSchema.parse(await began.json()).session?.id ?? '';
+  const after = Date.now();
+  const end = `${gamma.at}/sessions/${focusSchema.parse(await began.json()).session?.id ?? ''}/end`;
+  if (dayOf(before) !== dayOf(after)) {
+    await gamma.send('POST', end, {});
+    return recorded(page, gamma, session);
+  }
   await minutesPass(page, gamma, session.minutes);
-  const record = { done: session.done, share: session.share ?? false };
-  await gamma.send('POST', `${gamma.at}/sessions/${id}/end`, { record });
+  await gamma.send('POST', end, { record: { done: session.done, share: session.share ?? false } });
+  return after - back;
 }
 
 /** Opens the session screen and waits until it has the session. */
