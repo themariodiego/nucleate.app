@@ -1,5 +1,6 @@
 import {
   focusSchema,
+  weekSchema,
   workingSchema,
   type EndFocus,
   type Focus,
@@ -44,6 +45,12 @@ export const focusApi = {
     workingSchema.parse(
       await (await ask(`${at(chapter)}/working`, 'GET', undefined, as(member))).json(),
     ).working,
+  /** The member's own week, day by day, with the week before and their goal (story 7.4). */
+  week: async (chapter: string, member: string) =>
+    weekSchema.parse(await (await ask(`${at(chapter)}/week`, 'GET', undefined, as(member))).json()),
+  /** Sets the member's own weekly goal, and answers their week with it. */
+  setGoal: async (chapter: string, member: string, hours: number) =>
+    weekSchema.parse(await (await ask(`${at(chapter)}/goal`, 'PUT', { hours }, as(member))).json()),
   /** What a refused change says the focus is: the answer to a change its state did not allow (409). */
   stands: async (error: unknown) => {
     const said = conflictOf(error);

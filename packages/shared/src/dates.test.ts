@@ -12,6 +12,7 @@ import {
   timeOfDay,
   timeZoneNamed,
   timeZoneOrDevice,
+  weekdayOf,
 } from './dates';
 
 it('says a time of day by the clock of the zone it is asked for, in two digits each', () => {
@@ -89,6 +90,7 @@ it('finds the first day of a date’s week, whichever day weeks start on', () =>
   expect(startOfWeek('2026-12-08', 2)).toBe('2026-12-02');
   // Across a year's end.
   expect(startOfWeek('2027-01-02')).toBe('2026-12-28');
+  expect(['2026-12-07', '2026-12-13', '2027-01-02'].map(weekdayOf)).toEqual(['Mon', 'Sun', 'Sat']);
 });
 
 it('finds the moment a date reaches an hour in a zone, in winter and in summer, and on the day the clocks change', () => {

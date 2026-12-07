@@ -101,6 +101,12 @@ export function dayOfDate(date: string, timeZone: string, now = new Date()): str
   return dayOf(noonOn(date), 'UTC', noonOn(dateIn(now, timeZone)));
 }
 
+/** The weekday of a kept date, short, as a row of a week is named: "Thu". */
+export const weekdayOf = (date: string): string =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T12:00:00Z`),
+  );
+
 /** A kept date some days on, or back: "2026-11-19" and 2 is "2026-11-21". The calendar's own arithmetic, with no zone in it. */
 export function addDays(date: string, days: number): string {
   const moved = new Date(`${date}T12:00:00Z`);

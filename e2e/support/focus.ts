@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { workingSchema, type FocusLength, type StartFocus } from '@nucleate/shared/focus';
+import {
+  focusSchema,
+  workingSchema,
+  type FocusLength,
+  type StartFocus,
+} from '@nucleate/shared/focus';
 import { expect, type APIRequest, type Page } from '@playwright/test';
 import { readSettings } from '../../scripts/lib/local-settings.mjs';
 import { names, ownPage, type gammaWith, type Who } from './gamma';
@@ -35,6 +40,22 @@ export async function minutesPass(page: Page, gamma: Gamma, minutes: number) {
     data: { minutes },
   });
   expect(sent.status(), `${minutes} minutes pass`).toBe(204);
+}
+
+/**
+ * A session of so many minutes, recorded without the page as whoever is signed in (story 7.4): it
+ * starts now, the minutes pass for it, and it ends with its line, shared to the feed or not.
+ */
+export async function recorded(
+  page: Page,
+  gamma: Gamma,
+  session: { on: string; minutes: number; done: string; share?: boolean },
+) {
+  const began = await started(gamma, { label: session.on, minutes: null });
+  const id = focusSchema.parse(await began.json()).session?.id ?? '';
+  await minutesPass(page, gamma, session.minutes);
+  const record = { done: session.done, share: session.share ?? false };
+  await gamma.send('POST', `${gamma.at}/sessions/${id}/end`, { record });
 }
 
 /** Opens the session screen and waits until it has the session. */

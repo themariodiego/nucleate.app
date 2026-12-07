@@ -1,5 +1,5 @@
 import { focusLengths, focusLimits, type Focus, type FocusLength } from '@nucleate/shared/focus';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { requiresAccessCheck } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -11,6 +11,7 @@ import { Field } from '../ui/field';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
+import { titleLink } from '../ui/title-link';
 import { focusApi } from './focus-api';
 import { FocusWaiting } from './focus-waiting';
 import { useFocus } from './use-focus';
@@ -197,10 +198,26 @@ export function FocusScreen() {
       )}
     </Card>
   );
-  // Who is working now stands under the form, so that nothing above it moves as people start and stop.
+  // The way to the member's own week (story 7.4), and who is working now, stand under the form:
+  // the list last, so that nothing above it moves as people start and stop.
   return (
     <>
       {form}
+      {view.kind === 'ready' && (
+        <Card className="grid grid-cols-1 gap-4">
+          <h2>
+            <Link
+              to="/$chapter/week"
+              params={{ chapter: chapter.slug }}
+              state={{ pressed: true }}
+              className={titleLink}
+            >
+              {words.week.title}
+            </Link>
+          </h2>
+          <p className="text-body-sm text-ink-soft">{words.week.about}</p>
+        </Card>
+      )}
       {view.kind === 'ready' && <WorkingNow />}
     </>
   );

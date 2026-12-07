@@ -84,6 +84,9 @@ const FocusScreen = lazy(async () => ({
 const SessionScreen = lazy(async () => ({
   default: (await import('./focus/session-screen')).SessionScreen,
 }));
+const WeekScreen = lazy(async () => ({
+  default: (await import('./focus/week-screen')).WeekScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -383,6 +386,16 @@ const session = createRoute({
     </Suspense>
   ),
 });
+// A member's own week (story 7.4), which the Focus place leads to.
+const week = createRoute({
+  getParentRoute: () => chapter,
+  path: 'week',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <WeekScreen />
+    </Suspense>
+  ),
+});
 const teams = createRoute({
   getParentRoute: () => chapter,
   path: 'teams',
@@ -551,6 +564,7 @@ const routes = root.addChildren([
     settings,
     onboarding,
     session,
+    week,
     teams,
     team,
     newTask,
