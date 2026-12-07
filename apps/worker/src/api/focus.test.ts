@@ -264,7 +264,8 @@ it('counts a session with a length up to its length and no further: it is comple
   expect((await alma.focus()).session).toMatchObject({ state: 'complete', ms: 25 * minute });
   after(600);
   expect((await alma.focus()).session).toMatchObject({ state: 'complete', ms: 25 * minute });
-  for (const move of [alma.pause(id), alma.resume(id), alma.end(id, { workedMinutes: 20 })])
+  // The answer alone is refused: the body has the record a session of this length ends with.
+  for (const move of [alma.pause(id), alma.resume(id), alma.end(id, { workedMinutes: 20, record })])
     expect((await move).status).toBe(409);
 
   expect((await alma.end(id, { record })).status).toBe(200);
@@ -276,14 +277,15 @@ it('stops a session with no limit at four hours, and ends it with the member’s
   const { id } = await started(await alma.start({ minutes: null }));
   after(239);
   expect((await alma.focus()).session).toMatchObject({ state: 'running', ms: 239 * minute });
-  // An answer is for a session that was stopped: this one still runs.
-  expect((await alma.end(id, { workedMinutes: 90 })).status).toBe(409);
+  // An answer is for a session that was stopped: this one still runs. Its record is as it should be.
+  expect((await alma.end(id, { workedMinutes: 90, record })).status).toBe(409);
 
   after(240);
   expect((await alma.focus()).session).toMatchObject({ state: 'stopped', ms: 240 * minute });
   after(3000);
   expect((await alma.focus()).session).toMatchObject({ state: 'stopped', ms: 240 * minute });
-  for (const move of [alma.pause(id), alma.resume(id), alma.end(id)]) {
+  // Ended with its record and no answer, it is refused for the missing answer and nothing else.
+  for (const move of [alma.pause(id), alma.resume(id), alma.end(id, { record })]) {
     const refused = await move;
     expect(refused.status).toBe(409);
     expect(focusSchema.parse(await refused.json()).session).toMatchObject({ state: 'stopped' });
