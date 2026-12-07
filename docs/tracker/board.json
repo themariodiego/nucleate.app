@@ -9873,12 +9873,12 @@
       "story": "7.4",
       "title": "See my week",
       "parent": "NA-7",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-74-see-my-week",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T12:22",
-      "updates": 4,
+      "updated": "2026-12-07T12:34",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-12-07T11:09",
@@ -9903,6 +9903,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T12:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1: send back (docs/reviews/na-54-review.md). Design approved; no privacy or isolation finding; no test weakened. Must-fix: (1) e2e/na-54.spec.ts:151 expects the week's line without a year, and the page writes the year when a week crosses New Year, so AC2 is red from 28 December to 10 January every year: expect the very line the page should write, and say a week across a year's end in a test that can name its date, failing first. (2) e2e/na-54.spec.ts:127-133 and :199-200 with e2e/support/focus.ts:56: AC2 and AC3 fail in the first hour or so of the chapter's day, because a recorded session's start is moved back over midnight: assert the row of the day the session started on, never skip by the clock."
         }
       ]
     },
