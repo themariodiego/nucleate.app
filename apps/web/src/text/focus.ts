@@ -2,6 +2,16 @@
 // shared product catalogue.
 import { timeWorked } from './time-worked';
 
+const some = (count: number, one: string) => (count === 1 ? `1 ${one}` : `${count} ${one}s`);
+/** A time in a row of figures, in whole minutes: "0 min", "25 min", "2 h", "1 h 30 min". */
+const shortTime = (minutes: number) =>
+  [
+    minutes >= 60 ? `${Math.floor(minutes / 60)} h` : '',
+    minutes % 60 || minutes < 60 ? `${minutes % 60} min` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
 export const focusWords = {
   working: 'What are you working on?',
   // Under the field since story 7.3: what a member says they work on is shown to their chapter
@@ -55,6 +65,33 @@ export const focusWords = {
   // The member's own choice to be in that list, among the settings on their profile.
   seenWorking: 'Who sees that you are in a session',
   seenWorkingHint: 'Your sessions are recorded for you either way.',
+  // A member's own week (story 7.4): their goal, and this week and the last, day by day.
+  week: {
+    title: 'My week',
+    // On the Focus place, under the way to it.
+    about: 'Your goal, and your week day by day.',
+    soFar: 'Focus time this week',
+    // Under the figure: the goal it is held against, and what is left of it or that it is reached.
+    ofGoal: (hours: number) => `of ${some(hours, 'hour')}.`,
+    toGo: (minutes: number) => `${shortTime(minutes)} to your goal.`,
+    reached: 'You reached your goal this week.',
+    goal: 'Weekly focus goal',
+    goalHint:
+      'Only you see your goal and your focus time. A session you share shows your chapter that session.',
+    hours: (hours: number) => some(hours, 'hour'),
+    // Toasts: short enough to be read whole on the narrowest phone.
+    goalSaved: 'Goal saved.',
+    goalNotSaved: 'Your goal was not saved.',
+    days: 'Day by day',
+    thisWeek: 'This week',
+    lastWeek: 'Last week',
+    range: (first: string, last: string) => `${first} to ${last}`,
+    columns: { day: 'Day', focus: 'Focus', tasks: 'Tasks done', xp: 'XP' },
+    total: 'Total',
+    time: shortTime,
+    none: 'Your sessions, finished tasks and XP will appear here, day by day.',
+    failed: 'Your week could not be loaded.',
+  },
   stopped: {
     title: 'This session stopped after four hours',
     why: 'A session with no limit stops after four hours. Only you know how much of that time you worked.',

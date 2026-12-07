@@ -1,4 +1,4 @@
-import { endFocusSchema, startFocusSchema } from '@nucleate/shared/focus';
+import { endFocusSchema, focusGoalSchema, startFocusSchema } from '@nucleate/shared/focus';
 import { Hono, type Context } from 'hono';
 import { chapterStore } from '../chapter/doors';
 import type { FocusAnswer } from '../chapter/focus';
@@ -37,6 +37,21 @@ export const focus = new Hono<InChapter>()
     const working = await store.workingNow(c.var.userId, expected(c));
     if (working === 'member-changed') return c.body(null, 412);
     return working ? c.json({ working }) : c.notFound();
+  })
+  // The asker's own week and goal (story 7.4). No address here names a member: nobody is told
+  // another's focus time, goal or week, whatever their role.
+  .get('/week', async (c) => {
+    const week = await chapterStore(c.env, c.var.chapter).weekFor(c.var.userId, expected(c));
+    if (week === 'member-changed') return c.body(null, 412);
+    return week ? c.json(week) : c.notFound();
+  })
+  .put('/goal', async (c) => {
+    const input = await bodyOf(c, focusGoalSchema);
+    if (!input) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    const week = await store.setFocusGoal(c.var.userId, input.hours, expected(c));
+    if (week === 'member-changed') return c.body(null, 412);
+    return week ? c.json(week) : c.notFound();
   })
   .post('/', async (c) => {
     const input = await bodyOf(c, startFocusSchema);

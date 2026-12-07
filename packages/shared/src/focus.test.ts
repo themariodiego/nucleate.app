@@ -3,6 +3,8 @@ import {
   endFocusSchema,
   focusAfter,
   focusAt,
+  focusGoalHours,
+  focusGoalSchema,
   focusLengths,
   focusMostMs,
   focusStopMinutes,
@@ -169,4 +171,13 @@ it('ends with nothing, or with whole minutes from none to four hours', () => {
     { seconds: 1 },
   ])
     expect(endFocusSchema.safeParse(sent).success, JSON.stringify(sent)).toBe(false);
+});
+
+it('takes a weekly goal of whole hours from one to forty, and nothing else', () => {
+  expect(focusGoalHours.starts).toBe(2);
+  for (const hours of [1, 2, 40])
+    expect(focusGoalSchema.safeParse({ hours }).success, String(hours)).toBe(true);
+  for (const hours of [0, 41, 2.5, -1, '3', null, undefined])
+    expect(focusGoalSchema.safeParse({ hours }).success, String(hours)).toBe(false);
+  expect(focusGoalSchema.safeParse({ hours: 3, memberId: 'm' }).success).toBe(false);
 });

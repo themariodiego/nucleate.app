@@ -116,6 +116,7 @@ import {
   teamMembers,
   teams,
   templates,
+  weeklyGoals,
   xpLedger,
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
@@ -143,6 +144,7 @@ import {
 } from './event-planning';
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
+import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
 import { feedFor, publicationFor } from './feed';
 import {
@@ -203,6 +205,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    weeklyGoals,
     focusSessions,
     onboardingProgress,
     onboardingSteps,
@@ -822,8 +825,9 @@ export class ChapterStore extends DurableObject<Env> {
       if ('status' in change && change.status === 'removed') {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
-        // Their focus sessions go too: a member's focus time is theirs alone (story 7.1).
-        for (const table of [photos, teamMembers, joinRequests, focusSessions]) {
+        // Their focus sessions go too, and their goal: a member's focus time is theirs alone
+        // (stories 7.1 and 7.4).
+        for (const table of [photos, teamMembers, joinRequests, focusSessions, weeklyGoals]) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
         tx.update(teams)
@@ -1460,9 +1464,9 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * A reading of the chapter's focus for one member (story 7.1, `focus.ts`): who asks is an active
-   * member here, and the tab that asks was opened as that member. The time is the server's one
-   * clock.
+   * A reading of the chapter's focus for one member (story 7.1, `focus.ts`), or a change to what
+   * only they are ever told, their goal: who asks is an active member here, and the tab that asks
+   * was opened as that member. The time is the server's one clock.
    */
   #focus<Answer>(
     userId: string,
@@ -1484,6 +1488,16 @@ export class ChapterStore extends DurableObject<Env> {
   /** Who else in the chapter is working now, for one of its members (story 7.3, `working.ts`). */
   workingNow(userId: string, expected?: string) {
     return this.#focus(userId, expected, workingNow);
+  }
+
+  /** A member's own week, day by day, with the week before (story 7.4, `week.ts`). */
+  weekFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, weekFor);
+  }
+
+  /** Sets a member's own weekly goal, and answers their week. Nobody else is told, and no tab. */
+  setFocusGoal(userId: string, hours: number, expected?: string) {
+    return this.#focus(userId, expected, (tx, memberId, now) => setGoal(tx, memberId, hours, now));
   }
 
   /**

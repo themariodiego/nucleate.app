@@ -156,10 +156,12 @@ test('AC2: I can hide myself from the list in my settings, and my hidden session
   });
   await test.step('She chooses “Only you” and saves her profile', async () => {
     await seenBy(page).selectOption({ label: 'Only you' });
+    await stopClock(page);
     await button(page, 'Save changes').click();
-    await expect(page.getByText('Profile saved.')).toBeVisible();
-    await expect(closeUp(seenBy(page))).toHaveValue('only-me');
+    await expect(closeUp(page.getByText('Profile saved.'))).toBeVisible();
+    await expect(seenBy(page)).toHaveValue('only-me');
   });
+  await page.clock.resume();
   await test.step('Carl looks again: Greta is working, and Nora is nowhere in his list', async () => {
     await gamma.signInAs('carl');
     const sent = page.waitForResponse((answer) => answer.url().endsWith('/sessions/working'));
@@ -238,6 +240,127 @@ test('A form that says only I see my words starts nothing once that is no longer
     await expect(closeUp(title(page, on))).toBeVisible();
     expect(await carl.working()).toEqual([`Nora Example: ${on}`]);
   });
+  await carl.close();
+  await elsewhere.close();
+});
+
+test('One gesture on Start session under a sentence that is no longer true starts nothing: the rest of a double click or a held Enter presses nothing @phone', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const carl = await browserOf(playwright.request, page, gamma, 'carl');
+  const elsewhere = await browserOf(playwright.request, page, gamma, 'nora');
+  const on = 'Draft the partner email';
+  const field = page.getByLabel('What are you working on?');
+  const startAgain = page.getByRole('alert').filter({ hasText: 'Who sees' });
+  // Every start this page sends, by how the server answered it.
+  const starts: number[] = [];
+  page.on('response', (answer) => {
+    if (answer.request().method() === 'POST' && answer.url().endsWith('/sessions'))
+      starts.push(answer.status());
+  });
+  await elsewhere.show(false);
+  await page.goto(`/${gamma.slug}/focus`);
+  await expect(page.getByText('Only you see this while you work.')).toBeVisible();
+  await field.fill(on);
+
+  // On another device she chooses to be seen. The first click of a double click is refused, and
+  // its second click arrives once the new sentence stands there, before she can have read it.
+  await elsewhere.show(true);
+  const box = await button(page, 'Start session').boundingBox();
+  if (!box) throw new Error('Start session is not drawn.');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.click(x, y);
+  await expect(startAgain).toBeVisible();
+  // The second press of the same gesture, as a browser counts it: its click is the second.
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+
+  // The same with Enter held down in the field: the key's repeats send nothing.
+  await elsewhere.show(false);
+  await field.focus();
+  await page.keyboard.down('Enter');
+  await expect(page.getByText('Only you see this while you work.')).toBeVisible();
+  await expect(startAgain).toBeVisible();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+
+  // A press of its own starts the session, on the words she types now. Had the rest of either
+  // gesture pressed anything, the form would be gone, or a session on her first words would
+  // stand in the way of this one.
+  await field.fill('Read the guidelines');
+  await page.keyboard.press('Enter');
+  await expect(title(page, 'Read the guidelines')).toBeVisible();
+  expect(starts).toEqual([409, 409, 201]);
+  expect(await carl.working()).toEqual([]);
+  await carl.close();
+  await elsewhere.close();
+});
+
+test('A refused start that lost its task and whose sentence changed says both, and brings what it says into view on the narrowest phone @phone', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  const clear = { why: 'It matters.', done: 'It is done.' };
+  const { id } = await gamma.task({ title: 'Book the hall', ...clear, state: 'open' });
+  const elsewhere = await browserOf(playwright.request, page, gamma, 'nora');
+  await gamma.send('POST', `${gamma.at}/tasks/${id}/claim`);
+  await page.setViewportSize(narrowest);
+  await page.goto(`/${gamma.slug}/focus`);
+  await page.getByLabel('Or pick one of your tasks').selectOption({ label: 'Book the hall' });
+
+  // On another device she gives the task back and chooses "Only you". Here she presses Start.
+  await gamma.send('POST', `${gamma.at}/tasks/${id}/give-back`, { reason: 'No time this week.' });
+  await elsewhere.show(false);
+  await button(page, 'Start session').click();
+  const said = page.getByRole('alert');
+  await expect(said.filter({ hasText: 'That task is no longer in your hands.' })).toBeVisible();
+  await expect(
+    said.filter({ hasText: 'Who sees what you are working on has changed.' }),
+  ).toBeVisible();
+  // Both stand in the window, over the bar of places, with the button they are about.
+  const bar = await page.locator('[data-bar]').boundingBox();
+  for (const line of await said.all()) {
+    const box = await line.boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0);
+  }
+  await expect(button(page, 'Start session')).toBeInViewport({ ratio: 1 });
+  expect(await misfits(page)).toEqual([]);
+  await expectNoAccessibilityViolations(page);
+  await elsewhere.close();
+});
+
+test('A profile saved from a page that was drawn before I chose “Only you” does not undo the choice @phone', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const carl = await browserOf(playwright.request, page, gamma, 'carl');
+  const elsewhere = await browserOf(playwright.request, page, gamma, 'nora');
+  await openProfile(page, gamma);
+  await expect(seenBy(page)).toHaveValue('members');
+
+  // On another device she chooses "Only you" and starts a session under that sentence.
+  await elsewhere.show(false);
+  await elsewhere.start('Draft the partner email', 25);
+  expect(await carl.working()).toEqual([]);
+  // Here, on the page drawn before, she changes another field and saves.
+  await page.getByLabel('What you study or work on').fill('Biology student');
+  await button(page, 'Save changes').click();
+  await expect(page.getByText('Profile saved.')).toBeVisible();
+  // The save said nothing of a choice she did not touch: it stands, the page now shows it, and
+  // her session is still told to nobody.
+  await expect(seenBy(page)).toHaveValue('only-me');
+  expect(await carl.working()).toEqual([]);
+
+  // A choice she does make on this page is saved as before.
+  await seenBy(page).selectOption({ label: 'The members of Gamma' });
+  await button(page, 'Save changes').click();
+  await expect(seenBy(page)).toHaveValue('members');
+  expect(await carl.working()).toEqual(['Nora Example: Draft the partner email']);
   await carl.close();
   await elsewhere.close();
 });

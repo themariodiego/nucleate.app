@@ -1,5 +1,5 @@
 import { focusLengths, focusLimits, type Focus, type FocusLength } from '@nucleate/shared/focus';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { requiresAccessCheck } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -8,9 +8,12 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
 import { Field } from '../ui/field';
+import { oncePerGesture } from '../ui/keyboard';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
+import { titleLink } from '../ui/title-link';
+import { intoView } from '../ui/window';
 import { focusApi } from './focus-api';
 import { FocusWaiting } from './focus-waiting';
 import { useFocus } from './use-focus';
@@ -64,6 +67,12 @@ function Composer({
   const picked = tasks.some(({ id }) => id === task) ? task : '';
   const taskGone = refusedOn !== '' && tasks.every(({ id }) => id !== refusedOn);
   const seenChanged = told !== shown;
+  // What a refused start is told: each thing that is no longer as the form said, both when both
+  // changed at once; else that a start got no answer.
+  const refusals = [taskGone && words.taskGone, seenChanged && words.seenChanged].filter(
+    (said) => said !== false,
+  );
+  const said = refusals.length > 0 || notSent === 0 ? refusals : [words.notSent];
 
   async function start(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,7 +94,16 @@ function Composer({
   }
 
   return (
-    <form noValidate onSubmit={(event) => void start(event)} className="grid grid-cols-1 gap-24">
+    <form
+      noValidate
+      onSubmit={(event) => void start(event)}
+      // Enter held down in a field sends the form again with every repeat: a repeat sends nothing,
+      // so that a start refused under a sentence that changed is not followed by one unread.
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && event.repeat) event.preventDefault();
+      }}
+      className="grid grid-cols-1 gap-24"
+    >
       <Field
         ref={field}
         name="working"
@@ -123,14 +141,22 @@ function Composer({
         onChange={setLength}
       />
       <div className="grid grid-cols-1 justify-items-start gap-16">
-        <Button type="submit" loading={starting}>
+        {/* A sentence can come to stand under this button the moment a start is refused: the
+            second click of a double click or of two quick taps presses nothing. */}
+        <Button type="submit" loading={starting} {...oncePerGesture()}>
           {words.start}
         </Button>
-        {(taskGone || seenChanged || notSent > 0) && (
-          <p key={`${notSent} ${seenChanged}`} role="alert" className="text-body-sm text-red-ink">
-            {taskGone ? words.taskGone : seenChanged ? words.seenChanged : words.notSent}
+        {said.map((sentence) => (
+          // Under the button, where a small window may not reach: brought into view as it comes.
+          <p
+            key={`${notSent} ${sentence}`}
+            ref={intoView}
+            role="alert"
+            className="text-body-sm text-red-ink"
+          >
+            {sentence}
           </p>
-        )}
+        ))}
       </div>
     </form>
   );
@@ -197,10 +223,26 @@ export function FocusScreen() {
       )}
     </Card>
   );
-  // Who is working now stands under the form, so that nothing above it moves as people start and stop.
+  // The way to the member's own week (story 7.4), and who is working now, stand under the form:
+  // the list last, so that nothing above it moves as people start and stop.
   return (
     <>
       {form}
+      {view.kind === 'ready' && (
+        <Card className="grid grid-cols-1 gap-4">
+          <h2>
+            <Link
+              to="/$chapter/week"
+              params={{ chapter: chapter.slug }}
+              state={{ pressed: true }}
+              className={titleLink}
+            >
+              {words.week.title}
+            </Link>
+          </h2>
+          <p className="text-body-sm text-ink-soft">{words.week.about}</p>
+        </Card>
+      )}
       {view.kind === 'ready' && <WorkingNow />}
     </>
   );

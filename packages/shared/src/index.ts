@@ -181,6 +181,7 @@ export {
   dayOfDate,
   deviceTimeZone,
   firstInstantOfDate,
+  startOfWeek,
   isTimeZone,
   momentOf,
   timeOfDay,
@@ -188,6 +189,8 @@ export {
   timeZoneNamed,
   timeZoneOrDevice,
   timeZones,
+  weekdayOf,
+  dayWithoutYear,
 } from './dates';
 export { answerBy, askAt, dueSoonDay, nudgeRules, snoozedUntil } from './nudges';
 export {

@@ -219,6 +219,10 @@ export function ProfileForm({
 }) {
   const [said, setSaid] = useState(asTyped(member));
   const [keptName, setKeptName] = useState(member.name);
+  // Whether the member chose here who sees that they are in a session. The form is drawn from
+  // what this tab last knew of them, which another device may have changed since: a save says
+  // that choice only when it was made on this page, and the server leaves it as it is otherwise.
+  const [choseWorking, setChoseWorking] = useState(false);
   const [wrong, setWrong] = useState<Wrong>({});
   const [tries, setTries] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -266,6 +270,7 @@ export function ProfileForm({
     if (!ticket || underWay.current) return;
     const asked = profileSchema.safeParse({
       ...said,
+      showWorking: choseWorking ? said.showWorking : undefined,
       skills: skillsFrom(said.skills),
       wants: skillsFrom(said.wants),
     });
@@ -293,6 +298,7 @@ export function ProfileForm({
             if (!first) showToast({ message: words.saved });
             // The fields say what was kept from here on: a name trimmed, each skill once.
             setSaid(asTyped(saved));
+            setChoseWorking(false);
             setKeptName(saved.name);
             onSaved(saved);
           }),
@@ -380,6 +386,7 @@ export function ProfileForm({
             options={{ members: words.members(chapter.name), 'only-me': words.onlyYou }}
             onChange={(choice) => {
               setSaid({ ...said, showWorking: choice === 'members' });
+              setChoseWorking(true);
             }}
           />
         </>

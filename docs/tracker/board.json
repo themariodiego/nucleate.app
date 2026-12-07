@@ -9873,13 +9873,129 @@
       "story": "7.4",
       "title": "See my week",
       "parent": "NA-7",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-74-see-my-week",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-07T13:52",
+      "updates": 14,
+      "comments": [
+        {
+          "at": "2026-12-07T11:09",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-07T11:09",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from c4cb9f6."
+        },
+        {
+          "at": "2026-12-07T12:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for review. Started from c4cb9f6; head 1cdcee7 plus this board commit. Branch `story/na-54`, pushed.\n\n**What is built.** A page of its own, `/<chapter>/week`, \"My week\", which a slim card on the Focus place leads to (Focus stays marked in the navigation). AC1: \"Weekly focus goal\", a menu of whole hours from 1 to 40, two until the member sets another, saved as it is chosen (toast \"Goal saved.\"; a choice that is not saved gives way to the goal that is kept, with \"Your goal was not saved.\"). AC2: the focus time of this week against the goal, and two tables, \"This week\" and \"Last week\", a row for each day with Focus, Tasks done and XP and a total, side by side from 1024 wide and one under the other on a phone. AC3: two routes that name no member, `GET …/sessions/week` and `PUT …/sessions/goal`; the goal in a table of its own, `weekly_goals` (migration 0042).\n\n**Checks, factory loop: 3 rounds.**\n- Round 1: typecheck pass, lint pass, related unit and Worker tests pass, story spec 5 of 6 (AC2 expected the weeks side by side at a phone's width, which was the test's mistake: it now holds beside from 1024 and under below it).\n- Round 2: typecheck pass, lint pass, related tests pass, story spec 8 of 8. Regression: `pnpm test` 1,378 of 1,378; `pnpm check` pass; the focus, profile and navigation specs 82 of 84. The two that failed (`na-25` \"Opened low on a long page…\", `na-51` AC2) failed in the same second because I saved a file of `packages/shared` while the run was on and the local app reloaded its pages. Both pass run again with nothing edited. No test was changed for it.\n- Round 3, after the three should-fix corrections and the last changes, all in one round: typecheck pass, lint pass, `pnpm test` 1,378 of 1,378 in 99 files, `pnpm check` pass (backlog, migrations, isolation, builds, budgets; shell 177.5 KB of 180, 0.4 more than before; `week-screen` 1.9 KB of 60), and 95 of 95 browser tests on the pinned Chromium: `na-54` (8), `na-51`, `na-52`, `na-53`, `na-22` (profile), `na-25` (navigation), `na-27`, `na-34` (days pass), `form-keyboard-recovery`, `smoke`.\n- Not run here, as agreed: the whole browser suite. GitHub's Checks on the draft pull request are the regression run of record.\n- Recorded: `pnpm e2e:evidence e2e/na-54.spec.ts`, 4 of 4, no step without its close-up, frames read at 390 wide. Also recorded once: `na-53` AC2, whose saving step I changed (below); its film still reads.\n- Looked at: My week at 320, 390, 768 and 1280 with a long figure (\"11 h 59 min\", goal reached), empty, loading (the skeleton's first card is the loaded card's height to the pixel at all three widths; the second has the empty state's room), and failed; Focus at 390 and 1440 with the new card.\n\n**The privacy rule, where it is proven.** `apps/worker/src/api/week.test.ts`: as another member and as a lead, every address of the chapter that is read without naming one thing (taken from the Worker's own list), the member's page among the people and the session they shared; no answer holds the words of the session the member kept, none but the asker's own week holds a goal or a day's focus time, the shared session tells its own 12 minutes and not the day's 49; all of it again after `evictDurableObject`. I checked that this test fails when the week reads everybody's sessions. Another chapter: 404 as at no chapter's address, for the read and the write, and the goal stands; both routes are in the isolation suite's list, with a body for the goal and a goal of Beta's own that must stand. In the browser (AC3): everything the server sent the lead's browser while she opens her week, the member's page, the feed, the shared session and Focus (46 answers in the recording). Setting a goal says no word to any tab, so there is no silence to prove.\n\n**Files.** New: `packages/shared/src/focus.ts` (goal and week schemas), `dates.ts` (`startOfWeek`, `weekdayOf`); `apps/worker/src/chapter/week.ts`, `schema.ts` (`weekly_goals`), migration `0042_weekly_goals`, `api/focus.ts` (two routes), `chapter-store.ts` (two methods; a removed member's goal goes; a reset empties it), `settings.ts` (`settingsForWeek`), `nudges.ts` (days that pass make focus sessions older too, for the browser test's \"last week\"); `apps/web/src/focus/week-screen.tsx`, `week-days.tsx`, `focus-api.ts`, `text/focus.ts`, `app.tsx` (route), `shell/chapter-shell.tsx` (reading column), `shell/navigation.tsx` (Focus marked), `styles.css` (`th` in the one weight: this is the app's first table), `focus/focus-screen.tsx` (the card). Tests: `e2e/na-54.spec.ts`, `apps/worker/src/api/week.test.ts`, `e2e/support/focus.ts` (`recorded`), unit tests beside `dates.ts` and `focus.ts`. Documents: ARCHITECTURE (section 5, \"A member's week\"; the week's first day is now read), GAMIFICATION, DESIGN (sections 5), SECURITY_PRIVACY, TEST_STRATEGY, questions Q106 to Q108.\n\n**Tests of earlier stories that this change alters, each for one cause.** `chapter-store.test.ts`: 42 migrations become 43 and 37 tables 38, for the one new table, and `weekly_goals` joins the list of tables. `migration-fixtures.ts` drops the new table too, which the replay needs. `isolation.test.ts`: two routes added to the list, none removed. `na-53.spec.ts` and `na-51.spec.ts`: additions only, but one step (next paragraph).\n\n**The three should-fix items of NA-53's review, each a commit with its test** (`a89f4e0` holds the three tests failing first):\n1. `b8695c3` A stale profile form no longer undoes \"Only you\": the form says who sees the member's sessions only when that choice was made on the page.\n2. `bcea334` Start session takes one press for each gesture (`oncePerGesture`), and Enter held down in the form sends nothing more. The test sends the gesture's second click alone, after the refusal has arrived, and a repeated key; I checked each half fails without its rule. A start that lost its task while the sentence changed now says both.\n3. Same commit: what a refused start says is brought into view as it comes (`intoView`, moved first in `6cbd15d` with no change), held at 320 by 568 against the bar.\nAlso taken, because they lie in specs this story changes anyway (`c72bfad`): NA-53 should-fix 5 (the saving step names the toast, clock stopped), and NA-51 second review, should-fix 4, for the Focus form (a start that gets no answer says so and keeps the words). Not taken: every other should-fix and nit of the three reviews, NA-53's 4 (one line for words and task) included, since it changes words that many tests and Q105 hold.\n\n**Decisions made without asking** (Q106 to Q108 in `docs/handoff/questions.md`):\n- A week is the chapter's: from the day its weeks start on, by its clock, as `docs/GAMIFICATION.md` has the weekly board. This is the first reader of that setting. The member's own time zone is not used (Q106).\n- A session counts on the day it started, once recorded, in whole minutes as a shared session shows them, so a day adds up to what the feed says. A running session and one under five minutes count nothing.\n- \"Tasks done\" and XP are both read from the member's ledger: a `task-approved` entry is one task done on the day of its award. No XP for focus time: story 8.1.\n- One standing goal, whole hours, 1 to 40; last week is shown without a verdict (Q107). What is left is said as \"30 min to your goal.\", never as a failure.\n- A page of its own, a table and no bars (Q108). Home is untouched: its three stats are story 4.3's, and its line still says \"Your tasks and your week will be here.\"\n- A day that has not come has its row and no figures. Nought is in the soft ink.\n- The goal's change is not told to the member's other open tabs; they read it on their next return.\n\n**For the product owner and the reviewer.**\n- Size: 609 lines of source added, 833 of tests and 33 of documents, the generated snapshot and the board apart: over the 600 of ENGINEERING section 3. About 50 lines of source and 150 of tests are the should-fix items. Honestly split it is three change sets, which the commits already are: the Worker's rule with its migration (`4d7ec22`), the page with its spec (`13134c6`), and the corrections from NA-53's review.\n- The shell is at 177.5 KB of 180: 2.5 KB are left for the epics to come.\n- The demo data has no recorded sessions and no goal, because the tests of stories 7.1 and 7.2 hold that a reset leaves none: on the preview Anton's week shows his approved task and no focus time until somebody records a session there.\n- A member in a session does not see the way to My week, since Focus takes them to their session card (the same as Q103).\n- After a reload the page's title has the keyboard's ring, because the link that led there asked for it and a reload keeps that; it is how every linked screen behaves.\n- No hook stopped a command."
+        },
+        {
+          "at": "2026-12-07T12:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T12:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1: send back (docs/reviews/na-54-review.md). Design approved; no privacy or isolation finding; no test weakened. Must-fix: (1) e2e/na-54.spec.ts:151 expects the week's line without a year, and the page writes the year when a week crosses New Year, so AC2 is red from 28 December to 10 January every year: expect the very line the page should write, and say a week across a year's end in a test that can name its date, failing first. (2) e2e/na-54.spec.ts:127-133 and :199-200 with e2e/support/focus.ts:56: AC2 and AC3 fail in the first hour or so of the chapter's day, because a recorded session's start is moved back over midnight: assert the row of the day the session started on, never skip by the clock."
+        },
+        {
+          "at": "2026-12-07T12:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction after review 1, for review. Base of the story c4cb9f6; the review's head b36d77c; the correction is 4e7092d, 0f09bc8, e3d3b62 and this board commit.\n\n**Must-fix 1, the week's line of dates and the year.** Decided: both dates of the line are told alike and with no year, also across a year's end (\"Mon 28 Dec to Sun 3 Jan\"). The table's name says which week it is, this one or the last, so a year was only ever there for one of the two dates. `4e7092d` moves the making of the line into a plain function as it was (`apps/web/src/focus/week-dates.ts`); `0f09bc8` holds the unit test that names the dates (`week-dates.test.ts`), which failed with \"Mon 28 Dec to Sun 3 Jan 2027\" before the year's end, \"Mon 28 Dec 2026 to Sun 3 Jan\" after it and \"Mon 21 Dec 2026 to Sun 27 Dec 2026\" for last week on New Year's Day; `e3d3b62` makes the page write it (`dayWithoutYear` in the one date helper, with its own unit test). The browser tests no longer match a pattern: `expectWeek` expects the very line, built from `startOfWeek` of the day the page was read on with the shared helper, for this week and for last week, as each table's description (`aria-describedby`, which is new: a screen reader now hears the dates with the table).\n\n**Must-fix 2, the first hour of the chapter's day.** Reproduced first: with the Gamma helper's zone set to one where it was 00:40 (not committed), AC2 and AC3 as reviewed were red, AC2 at `:141` and AC3 at `:216`. Now nothing expects \"today's row\". `recorded` (`e2e/support/focus.ts`) answers a moment of the day the session started on, by Gamma's calendar; a start that two readings of the clock put on different days, on the stroke of midnight, is ended unrecorded and begun again, so the day is known. A task's day is read from the moment of its approval as the task itself tells it. `openWeek` answers the day the page was read on and opens it again if midnight struck meanwhile. From those, `expectWeek` holds every row of both tables, the days that have not come, the totals and the line of dates against what was done, by the page's rule; the film's close-ups are on the rows of those days. Nothing is skipped or shifted by the clock, and more is asserted than before (every row, where it was one row and the total). Run on the corrected head with Gamma at Monday 00:45 (`Etc/GMT+12`: the sessions fall in last week and the week before) and at Tuesday 00:45 (`Pacific/Fiji`: they fall on yesterday): AC2 and AC3 green in both projects, 4 of 4 each. On Copenhagen's clock, 8 of 8.\n\n**Checks, this correction: 1 round**, all in the same round on the pinned Chromium: typecheck pass, lint pass, `pnpm test` 1,381 of 1,381 in 100 files, `pnpm check` pass (shell 177.5 KB of 180, as before), browser 52 of 52 (`na-54`, `na-51`, `na-52`, `na-53`, which share the helper file, and `smoke`). `pnpm e2e:evidence e2e/na-54.spec.ts` recorded again, 4 of 4, every step with its close-up; frames of AC2 read at 390 wide. The whole suite is GitHub's, on pull request #20.\n\n**Should-fix and nits taken, because they lie in the lines corrected:** the nit on `e2e/na-54.spec.ts:152`, a helper tested against itself, is gone (the row headers and the line of dates hold where the week starts); and, towards the nit that the tables' dates stand outside them, the line is now the table's description. Nothing else was taken: should-fix 1 to 6 and the other nits stand as the review has them.\n\n**Changed in this correction.** Source 21 lines added and 5 removed (`week-dates.ts`, `week-days.tsx`, `dates.ts`, the index), tests about 200 added and 60 removed (`e2e/na-54.spec.ts`, `e2e/support/focus.ts`, `week-dates.test.ts`, `dates.test.ts`), documents: `docs/DESIGN.md` (the line has no year; the table's description) and `docs/TEST_STRATEGY.md` (how the spec holds at every minute, and how to see it at such an hour without moving a clock). No test of an earlier story was changed. In AC2 and AC3 two captions changed, to be true at any hour: \"the day she finished a task has its focus time, the task and its 10 XP\", \"Last week stands beside it, day by day: what she did a week ago is on its day, with its 25 XP\", and \"Nora's own week has the time of both her sessions, 1 h 15 min, and her goal of five hours\".\n\n**For the reviewer.** One thing is left to the calendar by design: in the hour after a Monday's midnight the film's captions about \"last week\" would stand over rows that the model has moved a week further back; the assertions follow the model and hold, and a recording is made by day. No hook stopped a command."
+        },
+        {
+          "at": "2026-12-07T12:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T12:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "A correction to my hand-over above, where I gave the correction's size from memory: measured against b36d77c it is 30 lines of source added and 8 removed in 4 files, 178 lines of tests added and 46 removed in 4 files, and 2 lines of documents changed."
+        },
+        {
+          "at": "2026-12-07T13:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review 2: approved for QA (docs/reviews/na-54-review.md). Both must-fix of review 1 are closed, each by a test that fails without its correction; no new must-fix from the fresh code and design reviewers; no privacy or isolation finding; no test weakened. Checks at 04f8923: GitHub's whole suite 1,193 passed; typecheck, lint, 1,381 unit tests, pnpm check and the story's 38 browser tests pass on the build machine. Seven should-fix stay open, none blocking."
+        },
+        {
+          "at": "2026-12-07T13:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Set weekly goal, starts at two: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Set weekly goal, starts at two",
+              "path": "evidence/NA-54/ac1.webm",
+              "bytes": 1449215
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T13:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Week by day, last week beside: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Week by day, last week beside",
+              "path": "evidence/NA-54/ac2.webm",
+              "bytes": 1284294
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T13:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Only I see my focus time: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Only I see my focus time",
+              "path": "evidence/NA-54/ac3.webm",
+              "bytes": 1239103
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA of NA-54 on head 55164d5, pinned Chromium, fresh demo data. Films: https://nucleate-app-evidence.pages.dev/na-54/\n\n- AC1 pass: Weekly focus goal reads \"2 hours\" for a new member; Nora sets five, \"Goal saved.\" shows, the page reloaded still says five, Carl's own goal stays two; readable at 390 and 320 wide.\n- AC2 pass: \"This week\" and \"Last week\" tables with Mon to Sun rows, Focus, Tasks done, XP and totals (1 h 30 min, 1, 10 XP beside 50 min, 1, 25 XP), side by side on the wide view, one under the other at phone width.\n- AC3 pass: Nora's week shows her own 1 h 15 min and five-hour goal; a lead sees only her own empty week, Nora's page shows no focus time, the feed and the opened shared session show only the 25 shared minutes, 43 server answers hold none of Nora's time or goal, and another chapter finds no chapter.\n\nNotes for a person: the first step of AC1 has no close-up (known); in AC2 some close-ups of the day rows (Fri to Total) show figures without the column headings, which are read in the frames just before; AC3's \"Greta is told no focus time and no goal\" close-up shows only Nora's name card, so the absence itself is not visible there.\n\nRecord again: PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-54.spec.ts"
+        },
+        {
+          "at": "2026-12-07T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-54/"
     },
     {
       "key": "NA-8",

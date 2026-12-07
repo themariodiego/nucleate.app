@@ -64,8 +64,8 @@ export type SettingName = (typeof settingNames)[number];
 
 /**
  * A chapter's settings, as its store answers them. The leaderboard, the XP of a task and the day
- * the week starts are kept and shown here; what reads them arrives with tasks, XP and the weekly
- * board (Epics 3 and 8). The name, the time zone and the currency are read as they are kept: a
+ * the week starts are kept and shown here; a task reads its XP (Epic 3), a member's own week the
+ * day the week starts (story 7.4), and the weekly board will read both (Epic 8). The name, the time zone and the currency are read as they are kept: a
  * reader's platform may list fewer zones and currencies than the chapter was started or set with.
  */
 export const settingsSchema = z.object({

@@ -699,3 +699,16 @@ export const focusSessions = sqliteTable(
     index('focus_sessions_by_member').on(row.memberId, row.startedAt),
   ],
 );
+
+/**
+ * A member's weekly focus goal, in whole hours (story 7.4), which is theirs alone: a row once they
+ * set one, and until then the goal every member starts with (`focusGoalHours` in
+ * `packages/shared`). It is a table of its own, and no column of the member, so that nothing that
+ * reads a member can tell it to anybody else.
+ */
+export const weeklyGoals = sqliteTable('weekly_goals', {
+  memberId: text()
+    .primaryKey()
+    .references(() => members.id),
+  hours: integer().notNull(),
+});

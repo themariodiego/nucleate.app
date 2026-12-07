@@ -4,13 +4,16 @@ import {
   dateIn,
   dayOf,
   dayOfDate,
+  dayWithoutYear,
   deviceTimeZone,
   firstInstantOfDate,
   isTimeZone,
   momentOf,
+  startOfWeek,
   timeOfDay,
   timeZoneNamed,
   timeZoneOrDevice,
+  weekdayOf,
 } from './dates';
 
 it('says a time of day by the clock of the zone it is asked for, in two digits each', () => {
@@ -70,11 +73,33 @@ it('tells a kept date as the day it is, the same for every reader, with its year
   expect(dayOfDate('2027-01-05', 'America/Los_Angeles', newYear)).toBe('Tue 5 Jan 2027');
 });
 
+it('tells a kept date with no year where the year is not in question, on either side of a year’s end', () => {
+  expect(['2026-12-28', '2027-01-03', '2026-11-19'].map(dayWithoutYear)).toEqual([
+    'Mon 28 Dec',
+    'Sun 3 Jan',
+    'Thu 19 Nov',
+  ]);
+});
+
 it('moves a kept date by whole days, across a month’s end and a year’s, with no zone in it', () => {
   expect(addDays('2026-11-19', 2)).toBe('2026-11-21');
   expect(addDays('2026-11-30', 2)).toBe('2026-12-02');
   expect(addDays('2027-01-01', -2)).toBe('2026-12-30');
   expect(addDays('2026-11-19', 0)).toBe('2026-11-19');
+});
+
+it('finds the first day of a date’s week, whichever day weeks start on', () => {
+  // 7 December 2026 is a Monday.
+  for (const day of ['2026-12-07', '2026-12-09', '2026-12-13'])
+    expect(startOfWeek(day), day).toBe('2026-12-07');
+  expect(startOfWeek('2026-12-14')).toBe('2026-12-14');
+  // A week from Sunday (six days after Monday) and one from Wednesday (two).
+  expect(startOfWeek('2026-12-09', 6)).toBe('2026-12-06');
+  expect(startOfWeek('2026-12-06', 6)).toBe('2026-12-06');
+  expect(startOfWeek('2026-12-08', 2)).toBe('2026-12-02');
+  // Across a year's end.
+  expect(startOfWeek('2027-01-02')).toBe('2026-12-28');
+  expect(['2026-12-07', '2026-12-13', '2027-01-02'].map(weekdayOf)).toEqual(['Mon', 'Sun', 'Sat']);
 });
 
 it('finds the moment a date reaches an hour in a zone, in winter and in summer, and on the day the clocks change', () => {

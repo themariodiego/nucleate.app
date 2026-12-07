@@ -74,6 +74,15 @@ export function settingsForTasks(tx: Transaction) {
   return { xp: { small: xpSmall, medium: xpMedium, large: xpLarge }, timeZone };
 }
 
+/**
+ * What a week is counted by (story 7.4, and the weekly board after it): the chapter's clock, and
+ * the day its weeks start on.
+ */
+export function settingsForWeek(tx: Transaction) {
+  const { timeZone, weekStart } = kept(tx) ?? startingSettings;
+  return { timeZone, weekStart };
+}
+
 /** The chapter's name as its settings keep it, and nothing for a chapter that has no settings row yet. */
 export const nameKept = (tx: Transaction): string | undefined => kept(tx)?.name;
 
