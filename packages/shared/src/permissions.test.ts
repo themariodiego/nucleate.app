@@ -16,7 +16,9 @@ const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[numb
         ? can({ id: 'm1', role }, action, { holder: 'm2', reviewer: null })
         : action === 'edit-comments' || action === 'delete-comments'
           ? can({ id: 'm1', role }, action, { author: 'm2' })
-          : can({ role }, action);
+          : action === 'correct-xp'
+            ? can({ id: 'm1', role }, action, { member: 'm2' })
+            : can({ role }, action);
 
 it('decides every action for every role, as the table says', () => {
   const table = Object.fromEntries(
@@ -43,6 +45,18 @@ it('decides every action for every role, as the table says', () => {
     'see-event-attendees': [false, false, false],
     'delete-comments': [true, false, false],
   });
+});
+
+it('lets a lead correct another member’s XP, never their own, and nobody else any (story 8.1)', () => {
+  const norasXp = { member: 'nora' };
+  expect(can({ id: 'greta', role: 'lead' }, 'correct-xp', norasXp)).toBe(true);
+  // A lead's own XP is another lead's to correct: asked before the role is.
+  expect(can({ id: 'nora', role: 'lead' }, 'correct-xp', norasXp)).toBe(false);
+  for (const role of ['coordinator', 'member'] as const) {
+    expect(can({ id: 'greta', role }, 'correct-xp', norasXp), role).toBe(false);
+    expect(can({ id: 'nora', role }, 'correct-xp', norasXp), role).toBe(false);
+  }
+  expect(whoMay('correct-xp')).toEqual(['lead']);
 });
 
 it('lets a comment’s author alone edit it, whatever their role, and no lead another’s (story 3.6)', () => {

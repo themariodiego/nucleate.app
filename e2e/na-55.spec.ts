@@ -6,6 +6,7 @@ import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
 import { button, end, minutesPass, recorded, start, stopClock, title } from './support/focus';
 import { copenhagen, gammaWith, welcomePlaybook, type Who } from './support/gamma';
+import { holdAnswers } from './support/keyboard';
 import { misfits } from './support/measure';
 import { wrapWorkshop } from './support/wrap-workshop';
 
@@ -374,7 +375,7 @@ test('AC4: a lead can correct XP with a reason, and I can see the correction @ph
   });
 });
 
-test('One press makes one correction, what was typed survives a reload, and more than a member has is not taken away @phone', async ({
+test('One press makes one correction, what was typed survives a reload, and more than a member has is taken away all the same @phone', async ({
   page,
 }) => {
   const gamma = await gammaWith(page, { nora: 'member' });
@@ -397,11 +398,7 @@ test('One press makes one correction, what was typed survives a reload, and more
   await expect(amount).toHaveValue('40');
   await expect(why).toHaveValue('Counted twice');
 
-  // Nora has 10 XP: 40 cannot be taken away, and nothing is written.
-  await save.click();
-  await expect(page.getByText('Nora Example has less XP than that.')).toBeVisible();
-  await expect(amount).toBeFocused();
-  // Nor is anything that is no whole number from 1 to 500.
+  // Nothing is saved that is no whole number from 1 to 500.
   for (const wrong of ['0', '501', '2.5', '-3', 'ten']) {
     await amount.fill(wrong);
     await save.click();
@@ -454,10 +451,28 @@ test('One press makes one correction, what was typed survives a reload, and more
   ]);
   await expect(total(page, 5)).toBeVisible();
 
+  // Nora has 5 XP, and 40 are taken away all the same: nothing a lead is told depends on what a
+  // member holds (review 1). Her XP is under nought, said with a minus sign and in no red.
+  await gamma.signInAs('greta');
+  await page.goto(`/${gamma.slug}/people/${nora}/xp`);
+  await page.getByRole('radio', { name: 'Take away XP' }).check();
+  await amount.fill('40');
+  await why.fill('Counted a whole event twice');
+  await save.click();
+  await expect(title(page, 'People')).toBeVisible();
+  await gamma.signInAs('nora');
+  await openHistory(page, gamma);
+  await expect(entries(page).first()).toHaveText(
+    /^Greta Example took away 40 XP: “Counted a whole event twice”\./,
+  );
+  await expect(page.getByText('You have \u221235 XP.', { exact: true })).toBeVisible();
+
   // A lead does not correct their own XP, and nobody that of somebody who is not here.
   await gamma.signInAs('greta');
   await page.goto(`/${gamma.slug}/people/${await idOf(gamma)}/xp`);
   await expect(title(page, 'You cannot correct your own XP')).toBeVisible();
+  const own = `${gamma.at}/people/${await idOf(gamma)}/xp-corrections/${randomUUID()}`;
+  await gamma.send('PUT', own, { xp: 5, reason: 'For me' }, 403);
   await page.goto(`/${gamma.slug}/people/nobody/xp`);
   await expect(title(page, 'There is nobody here')).toBeVisible();
 });
@@ -505,4 +520,181 @@ test('A long history comes a page at a time, and one that could not be loaded is
   await expect(entries(page).nth(50)).toBeFocused();
   await expect(older).toHaveCount(0);
   expect(await misfits(page)).toEqual([]);
+});
+
+// What the first review sent back (docs/reviews/na-55-review.md), each held by a test of its own.
+
+/** Gamma, where Nora has 10 XP for a small task, and Greta, a lead, is signed in. */
+async function greta(page: Page) {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  const work = await handedIn(gamma, 'nora', 'Book a room', 'small');
+  const nora = await idOf(gamma);
+  await work.approve();
+  await gamma.signInAs('greta');
+  const change = page.getByRole('button', { name: 'Change Nora Example' });
+  return {
+    gamma,
+    nora,
+    change,
+    /** From the people, by the keyboard: Nora's Change, then Correct XP in the sheet. */
+    byKeyboard: async () => {
+      await page.goto(`/${gamma.slug}/people`);
+      await change.focus();
+      await page.keyboard.press('Enter');
+      const correctXp = page.getByRole('dialog').getByRole('button', { name: 'Correct XP' });
+      await correctXp.focus();
+      await page.keyboard.press('Enter');
+      await expect(title(page, 'Correct XP')).toBeVisible();
+    },
+    takeAway: async (xp: string, reason: string) => {
+      await page.getByRole('radio', { name: 'Take away XP' }).check();
+      await page.getByLabel('How much XP').fill(xp);
+      await page.getByLabel('Reason').fill(reason);
+    },
+  };
+}
+
+/** The toast that says `words`, and that all of them are drawn: none is cut off at its end. */
+async function toastSaysWhole(page: Page, words: string) {
+  const said = page.getByText(words, { exact: true });
+  await expect(said).toBeVisible();
+  const { needs, has } = await said.evaluate((element) => ({
+    needs: element.scrollWidth,
+    has: element.clientWidth,
+  }));
+  expect(needs, `“${words}” needs ${needs} pixels and has ${has}`).toBeLessThanOrEqual(has);
+}
+
+test('Correct XP never leaves the keyboard on nothing: on arrival, after Cancel, after a save and after a refusal @phone', async ({
+  page,
+}) => {
+  const { gamma, nora, change, byKeyboard, takeAway } = await greta(page);
+
+  await test.step('Greta goes from Nora’s Change to Correct XP by the keyboard: the title takes it', async () => {
+    await byKeyboard();
+    await expect(closeUp(title(page, 'Correct XP'))).toBeFocused();
+  });
+  await test.step('Cancel leads back to the people, with the keyboard on Nora’s Change', async () => {
+    await takeAway('3', 'Typed and let go');
+    await button(page, 'Cancel').click();
+    await expect(title(page, 'People')).toBeVisible();
+    await expect(closeUp(change)).toBeFocused();
+  });
+  await test.step('What she typed went with Cancel', async () => {
+    await page.goto(`/${gamma.slug}/people/${nora}/xp`);
+    await expect(closeUp(page.getByLabel('How much XP'))).toHaveValue('');
+    await expect(page.getByLabel('Reason')).toHaveValue('');
+  });
+  await test.step('Saved, she is back among the people with the keyboard on Nora’s Change', async () => {
+    await byKeyboard();
+    await takeAway('2', 'Counted twice');
+    await page.getByLabel('Reason').press('Enter');
+    await expect(title(page, 'People')).toBeVisible();
+    await expect(closeUp(change)).toBeFocused();
+  });
+  await test.step('When the server refuses her, the card’s title takes the keyboard', async () => {
+    await byKeyboard();
+    await takeAway('1', 'Refused');
+    await page.route('**/xp-corrections/*', (route) => route.fulfill({ status: 403 }));
+    await button(page, 'Save correction').click();
+    await expect(closeUp(title(page, 'This page is for leads'))).toBeFocused();
+    await page.unroute('**/xp-corrections/*');
+  });
+});
+
+test('Both new pages mark their place in the navigation, and the history has a way back @phone', async ({
+  page,
+}) => {
+  const { gamma, nora } = await greta(page);
+
+  await test.step('On Correct XP, More is marked: it is a page of the people, behind More', async () => {
+    await page.goto(`/${gamma.slug}/people/${nora}/xp`);
+    await expect(title(page, 'Correct XP')).toBeVisible();
+    const more = page.getByRole('button', { name: 'More', exact: true });
+    await expect(closeUp(more)).toHaveAttribute('aria-current', 'true');
+  });
+  await test.step('On her XP history, Home is marked: Home leads to it', async () => {
+    await openHistory(page, gamma);
+    const home = page.getByRole('link', { name: 'Home', exact: true });
+    await expect(closeUp(home)).toHaveAttribute('aria-current', 'true');
+  });
+  await test.step('Back to Home leads home', async () => {
+    const back = page.getByRole('link', { name: 'Back to Home' });
+    await expect(closeUp(back)).toBeVisible();
+    expect((await back.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/home$`));
+  });
+});
+
+test('Home’s way to the XP history is a target 44 pixels high @phone', async ({ page }) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  await page.goto(`/${gamma.slug}/home`);
+  const link = page.getByRole('link', { name: 'XP history' });
+  await link.scrollIntoViewIfNeeded();
+  await expect(closeUp(link)).toBeVisible();
+  const box = await link.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+});
+
+test('The correction’s toasts are said whole on a phone 320 wide @phone', async ({ page }) => {
+  const { byKeyboard, takeAway } = await greta(page);
+  await page.setViewportSize(narrowest);
+  await byKeyboard();
+  await takeAway('2', 'Counted twice');
+
+  await test.step('A correction that cannot be saved says so whole', async () => {
+    await page.route('**/xp-corrections/*', (route) => route.abort());
+    await stopClock(page);
+    await button(page, 'Save correction').click();
+    await toastSaysWhole(page, 'Not saved. Try again.');
+    await expect(closeUp(page.getByText('Not saved. Try again.'))).toBeVisible();
+    await page.unroute('**/xp-corrections/*');
+  });
+  await page.clock.resume();
+  await test.step('Saved, the toast says what was done whole', async () => {
+    await stopClock(page);
+    await button(page, 'Save correction').click();
+    await toastSaysWhole(page, '2 XP taken away.');
+    await expect(closeUp(page.getByText('2 XP taken away.'))).toBeVisible();
+  });
+  await page.clock.resume();
+});
+
+test('While the member is asked for, the correction’s card keeps the form’s own room, at every width @phone', async ({
+  page,
+}) => {
+  const { gamma, nora } = await greta(page);
+  for (const size of [narrowest, ...sizes.slice(0, 1), { width: 1440, height: 900 }]) {
+    const held = await holdAnswers(page, `**/api/c/*/people/${nora}`);
+    await page.setViewportSize(size);
+    await page.goto(`/${gamma.slug}/people/${nora}/xp`);
+    await held.requested;
+    const waiting = page.locator('[aria-busy="true"]');
+    await expect(waiting).toBeVisible();
+    const before = (await waiting.boundingBox())?.height ?? 0;
+    held.answer(true);
+    await expect(title(page, 'Correct XP')).toBeVisible();
+    const after = (await page.locator('form').locator('xpath=..').boundingBox())?.height ?? 0;
+    expect(
+      Math.abs(before - after),
+      `${size.width} wide: ${before} waiting, ${after} loaded`,
+    ).toBeLessThanOrEqual(2);
+    await page.unroute(`**/api/c/*/people/${nora}`);
+  }
+});
+
+test('The XP history stands in the reading column, 720 pixels, as the guide says @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openHistory(page, gamma);
+  const card = title(page, 'XP history').locator(
+    'xpath=ancestor::div[contains(@class, "rounded-card")][1]',
+  );
+  expect((await card.boundingBox())?.width).toBe(720);
 });

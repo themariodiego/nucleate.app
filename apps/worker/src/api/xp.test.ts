@@ -267,36 +267,40 @@ it('lets a lead correct another member’s XP with a reason, once, and tells the
     ...{ by: 'Asta Example', reason: 'Approved twice by mistake' },
   });
 
-  // The same correction arriving again is the one that was made, whatever it says now.
+  // The same correction arriving again is the one that was made. Under its id with other words
+  // it is no correction: refused, and nothing is written (review 1, should-fix 1).
   at('2037-03-26T11:00:00Z');
-  for (const again of [
+  const replay = await lead.correct(anton, { xp: -10, reason: 'Approved twice by mistake' }, id);
+  expect([replay.status, await replay.json()]).toEqual([
+    200,
     { xp: -10, reason: 'Approved twice by mistake' },
-    { xp: 7, reason: 'Something else' },
+  ]);
+  for (const changed of [
+    { xp: 7, reason: 'Approved twice by mistake' },
+    { xp: -10, reason: 'Something else' },
   ]) {
-    const replay = await lead.correct(anton, again, id);
-    expect([replay.status, await replay.json()]).toEqual([
-      200,
-      { xp: -10, reason: 'Approved twice by mistake' },
-    ]);
+    const refused = await lead.correct(anton, changed, id);
+    expect([refused.status, await refused.json()]).toEqual([409, { refused: 'changed' }]);
   }
   // Its id is no way to another member's ledger, and no other lead's to write under.
   expect((await lead.correct(alma, { xp: 5, reason: 'Other' }, id)).status).toBe(404);
   expect(await written()).toEqual(['member2 correction -10']);
 
-  // Nobody's XP is taken under nought: 16 of his 15 is refused, and 15 is not.
-  const tooMuch = await lead.correct(anton, { xp: -16, reason: 'Too much' });
-  expect([tooMuch.status, await tooMuch.json()]).toEqual([409, { refused: 'more-than-held' }]);
-  expect((await lead.correct(anton, { xp: -15, reason: 'All of it' })).status).toBe(200);
-  expect((await lead.correct(alma, { xp: -1, reason: 'She has none' })).status).toBe(409);
-  // A lead's own XP is another lead's to correct.
-  const own = await lead.correct(asta, { xp: 50, reason: 'For me' });
-  expect([own.status, await own.json()]).toEqual([409, { refused: 'own' }]);
+  // What a lead takes away is taken, whatever the member holds: a total may go under nought, so
+  // that no answer to a lead says anything of it (review 1, must-fix 1).
+  expect((await lead.correct(anton, { xp: -16, reason: 'Too much' })).status).toBe(200);
+  expect((await lead.correct(alma, { xp: -1, reason: 'She has none' })).status).toBe(200);
+  expect((await two.history()).xp).toBe(-1);
+  expect((await one.history()).xp).toBe(-1);
+  // A lead's own XP is another lead's to correct: the one permissions function says no.
+  expect((await lead.correct(asta, { xp: 50, reason: 'For me' })).status).toBe(403);
 
   // Each correction is listed in the chapter's history, which its leads read and nobody else:
   // who made it, whose XP, how much and why, newest first.
   const told = chapterSettingsSchema.parse(await (await lead.get('/settings')).json());
   expect(told.history.map((entry) => ('xp' in entry ? entry : entry.id))).toEqual([
-    expect.objectContaining({ by: 'Asta Example', member: 'Anton Example', xp: -15 }),
+    expect.objectContaining({ by: 'Asta Example', member: 'Alma Example', xp: -1 }),
+    expect.objectContaining({ by: 'Asta Example', member: 'Anton Example', xp: -16 }),
     {
       ...{ id: expect.any(String) as string, kind: 'xp-corrected', by: 'Asta Example' },
       ...{ at: '2037-03-26T10:30:00.000Z', member: 'Anton Example', xp: -10 },
@@ -327,7 +331,55 @@ it('lets a lead correct another member’s XP with a reason, once, and tells the
   );
   const signedOut = { method: 'PUT', headers: { Origin: origin }, body: '{}' };
   expect((await ask(`/api/c/alpha/people/${anton}/xp-corrections/x`, signedOut)).status).toBe(401);
-  expect(await written()).toEqual(['member2 correction -10', 'member2 correction -15']);
+  expect(await written()).toEqual([
+    ...['member2 correction -10', 'member2 correction -16', 'member1 correction -1'],
+  ]);
+});
+
+it('answers a lead the same whatever the member holds, and nothing else a lead reads tells it (review 1)', async () => {
+  // Every address of the chapter a lead reads without naming one thing, but the live socket.
+  const reads = worker.routes
+    .filter(({ method, path }) => method === 'GET' && path.startsWith('/api/c/:chapter/'))
+    .map(({ path }) => path.replace('/api/c/:chapter', ''))
+    .filter((path) => !path.includes(':') && path !== '/live');
+  /**
+   * What Asta, a lead, is told when Alma holds what `earn` gives her: the answers to four
+   * corrections, each taking away more than the one before, then every read of hers and Alma's
+   * page among the people. Each starts from the demo chapter afresh, at the same moment; ids are
+   * left out, since each run makes its own.
+   */
+  const leadIsTold = async (
+    earn: (alma: Awaited<ReturnType<typeof signedIn>>) => Promise<void>,
+  ) => {
+    at(thursday);
+    expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
+    const [lead, one] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+    await earn(one);
+    at('2037-03-26T15:00:00Z');
+    const told: string[] = [];
+    for (const xp of [-1, -6, -7, -500]) {
+      const made = await lead.correct(alma, { xp, reason: 'Probe' });
+      told.push(`correct ${xp}: ${made.status} ${await made.text()}`);
+    }
+    for (const path of [...reads, '/people', `/people/${alma}`]) {
+      const read = await lead.get(path);
+      told.push(`${path}: ${read.status} ${await read.text()}`);
+    }
+    return told.map((said) => said.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'id'));
+  };
+  const nothing = await leadIsTold(async () => undefined);
+  // An hour of focus time: 6 XP, which no lead can add up from anything public.
+  const anHour = await leadIsTold(async (one) => {
+    await one.worked(60);
+    expect((await one.history()).xp).toBe(6);
+  });
+  expect(anHour).toEqual(nothing);
+  expect(nothing.slice(0, 4)).toEqual([
+    'correct -1: 200 {"xp":-1,"reason":"Probe"}',
+    'correct -6: 200 {"xp":-6,"reason":"Probe"}',
+    'correct -7: 200 {"xp":-7,"reason":"Probe"}',
+    'correct -500: 200 {"xp":-500,"reason":"Probe"}',
+  ]);
 });
 
 it('corrects a paused member and nobody who is not here, and keeps a correction under its lead’s name', async () => {
