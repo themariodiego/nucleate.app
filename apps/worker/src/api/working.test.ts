@@ -81,6 +81,7 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
         body: JSON.stringify({ minutes }),
       }),
     change: (member: string, change: unknown) => send(`/people/${member}`, change, 'PATCH'),
+    person: (member: string) => ask(`${at}/people/${member}`, { headers }),
     /** Opens a tab's socket into the chapter, as the app's page does, and keeps what it hears. */
     tab: async () => {
       const opened = await ask(`${at}/live`, { headers: { ...headers, Upgrade: 'websocket' } });
@@ -201,6 +202,10 @@ it('shows a hidden member to nobody else, in what is sent and in what is said to
   }
   expect(await lead.working()).toEqual(['Anton Example: Write the newsletter']);
   expect(await alarmAt()).toBe(wake);
+  // That she chose to be hidden is hers to know too: her page, as a lead reads it, does not say.
+  const page = await lead.person(alma);
+  expect(page.status).toBe(200);
+  expect(await page.json()).not.toHaveProperty('showWorking');
 
   // It counts for her as any session does: its time, its end, its record.
   after(30);

@@ -617,7 +617,8 @@ export class ChapterStore extends DurableObject<Env> {
       now,
       (tx, actor) => {
         if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
-        // A choice the profile does not say, to be shown among who is working now, stays as it was.
+        // Whether they are shown among who is working now stays as it was where the profile does
+        // not say it: an update leaves a column alone whose value is undefined.
         const { relisted } = relisting(tx, actor.id, now, () =>
           tx
             .update(members)
@@ -807,7 +808,7 @@ export class ChapterStore extends DurableObject<Env> {
           })
           .run();
       }
-      // Somebody who can open the chapter no longer is among who is working no longer (story 7.3).
+      // A member who is paused or removed leaves who is working now; resumed, they return (story 7.3).
       const { relisted } = relisting(tx, memberId, now, () =>
         tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run(),
       );
