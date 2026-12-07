@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
@@ -11,6 +11,8 @@ const sizes = [{ width: phone.viewport.width, height: phone.viewport.height }, n
 type Gamma = Awaited<ReturnType<typeof gammaWith>>;
 
 const share = (page: Page) => page.getByRole('checkbox', { name: 'Share to the feed' });
+/** The choice as a person reads it, which is what its film moves in on: the box with its words. */
+const sharing = (page: Page) => page.locator('label', { has: share(page) });
 const tooShort = (page: Page) =>
   page.getByText('A session shorter than five minutes is not recorded.');
 /** The chapter's news on Home. */
@@ -32,6 +34,18 @@ async function noraInGamma(page: Page) {
 async function openHome(page: Page, gamma: Gamma) {
   await page.goto(`/${gamma.slug}/home`);
   await expect(feed(page)).toBeVisible();
+}
+
+/** An entry of the feed, which lies under Home's first cards: scrolled to, and named for the film. */
+async function shown(entry: Locator) {
+  await entry.scrollIntoViewIfNeeded();
+  return closeUp(entry);
+}
+
+/** Stops the page's clock for a step that names a toast, which would otherwise leave after four seconds. */
+async function stopClock(page: Page) {
+  await page.clock.install();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
 }
 
 test('AC1: when I end a session I write one line on what I got done @phone', async ({ page }) => {
@@ -76,9 +90,10 @@ test('AC1: when I end a session I write one line on what I got done @phone', asy
     await expect(closeUp(done(page))).toHaveValue('Sent the email to three partners');
   });
   await test.step('End session: the session is recorded, and she is back where a session starts', async () => {
+    await stopClock(page);
     await button(page, 'End session').click();
-    await expect(page.getByText('Session recorded.')).toBeVisible();
-    await expect(closeUp(start(page))).toBeVisible();
+    await expect(closeUp(page.getByText('Session recorded.'))).toBeVisible();
+    await expect(start(page)).toBeVisible();
   });
 });
 
@@ -94,9 +109,10 @@ test('AC2: I choose whether to share it to the feed, and my last choice is remem
   await test.step('Nora ends her first session: sharing to the feed is hers to choose, and not chosen', async () => {
     await inSession(page, gamma, 'Read the grant guidelines', 30);
     await button(page, 'End').click();
-    await expect(closeUp(share(page))).not.toBeChecked();
+    await expect(closeUp(sharing(page))).toBeVisible();
+    await expect(share(page)).not.toBeChecked();
     await expect(
-      page.getByText('Your chapter sees this line, what you worked on and for how long.'),
+      closeUp(page.getByText('Your chapter sees this line, what you worked on and for how long.')),
     ).toBeVisible();
   });
   await test.step('She ends it without sharing: the feed says nothing of it', async () => {
@@ -113,14 +129,15 @@ test('AC2: I choose whether to share it to the feed, and my last choice is remem
     await expect(share(page)).not.toBeChecked();
     await done(page).fill(shared);
     await share(page).check();
-    await expect(closeUp(share(page))).toBeChecked();
+    await expect(closeUp(sharing(page))).toBeVisible();
+    await expect(share(page)).toBeChecked();
   });
   await test.step('End session: her line is in the chapter’s feed', async () => {
     await button(page, 'End session').click();
     await expect(page.getByText('Session shared to the feed.')).toBeVisible();
     await openHome(page, gamma);
     await expect(
-      closeUp(feed(page).getByText(`Nora Example shared a session “${shared}”.`)),
+      await shown(feed(page).getByText(`Nora Example shared a session “${shared}”.`)),
     ).toBeVisible();
     await expect(page.getByText(kept)).toHaveCount(0);
   });
@@ -133,7 +150,8 @@ test('AC2: I choose whether to share it to the feed, and my last choice is remem
   await test.step('The session after that: her last choice is remembered, and sharing is chosen', async () => {
     await inSession(page, gamma, 'Book the room', 10);
     await button(page, 'End').click();
-    await expect(closeUp(share(page))).toBeChecked();
+    await expect(closeUp(sharing(page))).toBeVisible();
+    await expect(share(page)).toBeChecked();
   });
 });
 
@@ -167,23 +185,29 @@ test('AC3: a session shorter than five minutes is not recorded @phone', async ({
     await expect(closeUp(done(page))).toBeVisible();
     await expect(tooShort(page)).toHaveCount(0);
   });
-  await test.step('She writes it and ends: this session is recorded, and shared as her last was', async () => {
+  await test.step('She writes it: sharing is chosen, as when she last ended a session', async () => {
     await done(page).fill('Tidied the folder');
-    await expect(closeUp(share(page))).toBeChecked();
+    await expect(closeUp(sharing(page))).toBeVisible();
+    await expect(share(page)).toBeChecked();
+  });
+  await test.step('End session: this session is recorded and shared', async () => {
     await button(page, 'End session').click();
     await expect(page.getByText('Session shared to the feed.')).toBeVisible();
+    await expect(closeUp(start(page))).toBeVisible();
   });
   await test.step('A new session, ended after four minutes: it is over, and was not recorded', async () => {
     await inSession(page, gamma, 'Rename the files', 4);
     await button(page, 'End').click();
     await expect(tooShort(page)).toBeVisible();
+    await stopClock(page);
     await button(page, 'End session').click();
-    await expect(page.getByText('Session not recorded.')).toBeVisible();
-    await expect(closeUp(start(page))).toBeVisible();
+    await expect(closeUp(page.getByText('Session not recorded.'))).toBeVisible();
+    await expect(start(page)).toBeVisible();
   });
+  await page.clock.resume();
   await test.step('The feed has the two sessions she shared, and nothing of the short one', async () => {
     await openHome(page, gamma);
-    await expect(closeUp(feed(page).getByText('“Tidied the folder”'))).toBeVisible();
+    await expect(await shown(feed(page).getByText('“Tidied the folder”'))).toBeVisible();
     await expect(feed(page).getByText('shared a session')).toHaveCount(2);
   });
 });
