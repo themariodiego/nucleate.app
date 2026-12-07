@@ -61,6 +61,7 @@ export function ChangeSheet({
   open,
   onClose,
   onConfirm,
+  canCorrectXp,
   onCorrectXp,
 }: {
   person: Person;
@@ -69,7 +70,9 @@ export function ChangeSheet({
   open: boolean;
   onClose: (restoreFocus?: boolean) => void;
   onConfirm: (change: MemberChange) => void;
-  /** Leads to the page where this member's XP is corrected (story 8.1): never the lead's own. */
+  /** Whether the lead may correct this member's XP, as the one permissions function says. */
+  canCorrectXp: boolean;
+  /** Leads to the page where this member's XP is corrected (story 8.1). */
   onCorrectXp: () => void;
 }) {
   const [asked, setAsked] = useState<MemberChange>();
@@ -148,10 +151,12 @@ export function ChangeSheet({
                   <Button variant="secondary" {...choose({ status: 'removed' })}>
                     {words.remove(chapter)}
                   </Button>
-                  <Button variant="secondary" {...oncePerGesture(onCorrectXp)}>
-                    {words.correctXp}
-                  </Button>
                 </>
+              )}
+              {canCorrectXp && (
+                <Button variant="secondary" {...oncePerGesture(onCorrectXp)}>
+                  {words.correctXp}
+                </Button>
               )}
               <Button variant="quiet" onClick={close}>
                 {words.cancel}

@@ -637,6 +637,8 @@ declare module '@tanstack/react-router' {
     /** The destination returned by the first successful inbox acknowledgement. */
     notificationTarget?: NotificationTarget;
     more?: string | true;
+    /** The member whose Change on People takes the keyboard: a correction of their XP led back (story 8.1). */
+    changeOf?: string;
   }
 }
 

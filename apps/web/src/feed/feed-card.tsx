@@ -82,10 +82,13 @@ function Finished({ item, zone }: { item: FeedItem; zone: string }) {
   );
 }
 
+// The line of the member's XP is as high as the link beside it, a target of 44 pixels.
 const waitingXp = (
-  <p aria-hidden className="border-b border-line pb-16 text-body-sm">
-    <Bar>{words.yourXp(0)}</Bar>
-  </p>
+  <div aria-hidden className="border-b border-line pb-16 text-body-sm">
+    <p className="flex min-h-control-dense items-center">
+      <Bar>{words.yourXp(0)}</Bar>
+    </p>
+  </div>
 );
 const waitingNews = (
   <p aria-hidden className="text-body-sm">
@@ -229,13 +232,13 @@ export function FeedCard({
       {state.kind === 'ready' && (
         <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
           {/* The total, and beside it the way to every entry behind it (story 8.1). */}
-          <div className="flex flex-wrap items-baseline justify-between gap-x-16 gap-y-4 text-body-sm">
+          <div className="flex flex-wrap items-center justify-between gap-x-16 text-body-sm">
             <p>{words.yourXp(state.data.xp)}</p>
             <Link
               to="/$chapter/xp"
               params={{ chapter: chapter.slug }}
               state={{ pressed: true }}
-              className={inSentence}
+              className={`inline-flex min-h-control-dense items-center ${inSentence}`}
             >
               {words.history}
             </Link>

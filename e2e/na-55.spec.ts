@@ -342,7 +342,7 @@ test('AC4: a lead can correct XP with a reason, and I can see the correction @ph
     await page.getByLabel('Reason').fill(reason);
     await stopClock(page);
     await button(page, 'Save correction').click();
-    await expect(closeUp(page.getByText('10 XP taken away from Nora Example.'))).toBeVisible();
+    await expect(closeUp(page.getByText('10 XP taken away.'))).toBeVisible();
     await expect(title(page, 'People')).toBeVisible();
   });
   await page.clock.resume();
@@ -433,7 +433,7 @@ test('One press makes one correction, what was typed survives a reload, and more
   await why.fill('Helped to clear up');
   await page.route('**/xp-corrections/*', (route) => route.abort());
   await save.click();
-  await expect(page.getByText('The correction was not saved. Try again.')).toBeVisible();
+  await expect(page.getByText('Not saved. Try again.')).toBeVisible();
   await expect(why).toHaveValue('Helped to clear up');
   await page.unroute('**/xp-corrections/*');
   await save.click();

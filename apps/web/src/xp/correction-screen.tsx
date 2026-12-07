@@ -1,4 +1,4 @@
-import { can, type Person } from '@nucleate/shared';
+import { can, whoMay, type Person } from '@nucleate/shared';
 import {
   xpCorrectionDraftSchema,
   xpCorrectionLimits,
@@ -7,7 +7,7 @@ import {
 } from '@nucleate/shared/xp-history';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useRef, useState } from 'react';
-import { api, refusalOf, responseStatus } from '../api';
+import { api, refusalOf, requiresAccessCheck, responseStatus } from '../api';
 import { Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -18,7 +18,8 @@ import { Field, sendOnEnter, TextArea } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
-import { waitingBlock, waitingLine } from '../ui/skeleton';
+import { MemberChanged } from '../ui/member-changed';
+import { waitingBlock, waitingButton, waitingLine } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { useStoredDraft } from '../use-comment-draft';
 import { useTabMember } from '../use-tab-member';
@@ -27,21 +28,48 @@ import { xpApi } from './xp-api';
 const words = xpWords.correct;
 const titleType = 'text-title sm:text-title-lg';
 const directions = { adds: { name: words.adds }, takes: { name: words.takes } };
+/** A hint keeps the room of two lines on a phone, where its words may take two (`steady`). */
+const hintType = 'text-body-sm max-sm:min-h-two-lines';
 
-/** The form while its member is asked for: its own shape, in grey. */
+/**
+ * The form while its member is asked for: its own layout, with a grey bar along each line of its
+ * words and a grey block for each control, the hints and the buttons too, so that the card does
+ * not grow when the form comes. Only the member's name is not known yet.
+ */
 const waiting = (
   <Card aria-busy>
     <div aria-hidden className="grid max-w-form grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-8">
         {waitingLine(words.title, titleType)}
-        {waitingLine(words.whose(text.home.title))}
+        {waitingLine(words.whose(text.home.title), 'text-body-sm wrap-anywhere')}
       </div>
-      {[words.direction, words.amount, words.reason].map((label) => (
+      <div className="grid grid-cols-1 gap-8">
+        {waitingLine(words.direction)}
+        <div className="flex flex-wrap gap-8">
+          {[words.adds, words.takes].map((name) => (
+            <div
+              key={name}
+              className="inline-flex h-control-dense items-center rounded-control bg-line px-16 text-body-sm"
+            >
+              <span className="invisible">{name}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      {[
+        [words.amount, words.amountHint],
+        [words.reason, words.reasonHint],
+      ].map(([label = '', hint = '']) => (
         <div key={label} className="grid grid-cols-1 gap-8">
           {waitingLine(label)}
           {waitingBlock('h-control rounded-field')}
+          {waitingLine(hint, hintType)}
         </div>
       ))}
+      <div className="flex flex-wrap gap-12">
+        {waitingButton(words.save)}
+        {waitingButton(words.cancel)}
+      </div>
     </div>
     <span className="sr-only">{text.load.waiting}</span>
   </Card>
@@ -53,13 +81,25 @@ function amountOf(typed: string): number | undefined {
   return amount >= 1 && amount <= xpCorrectionLimits.most ? amount : undefined;
 }
 
+type Guard = ReturnType<typeof useTabMember<Person>>['guard'];
+
 /**
  * The form of one correction. What is typed and chosen is kept in this browser for this lead and
- * this member until it is saved, so a reload loses nothing, and with it the id the correction is
- * sent under: sent again after an answer that never came, it is still one correction. Saved, the
- * lead is told what the member's ledger now holds, and is back among the people.
+ * this member until it is saved or let go of with Cancel, so a reload loses nothing, and with it
+ * the id the correction is sent under: sent again after an answer that never came, it is still one
+ * correction, and changed after it was sent, it goes under a new one. Saved or cancelled, the lead
+ * is back among the people with the keyboard on the member's Change; a refusal leaves it on the
+ * title of the card that says why.
  */
-function CorrectionForm({ person, onRefused }: { person: Person; onRefused: () => void }) {
+function CorrectionForm({
+  person,
+  guard,
+  onRefused,
+}: {
+  person: Person;
+  guard: Guard;
+  onRefused: () => void;
+}) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
   const navigate = useNavigate();
@@ -74,10 +114,18 @@ function CorrectionForm({ person, onRefused }: { person: Person; onRefused: () =
   const [amount, reason] = [useRef<HTMLInputElement>(null), useRef<HTMLTextAreaElement>(null)];
   const said = draft ?? { submissionId: '', adds: true, amount: '', reason: '' };
   const say = (more: Partial<XpCorrectionDraft>) => {
-    keep({ ...said, submissionId: said.submissionId || crypto.randomUUID(), ...more });
+    const { sent, ...typed } = said;
+    const id = sent || !typed.submissionId ? crypto.randomUUID() : typed.submissionId;
+    keep({ ...typed, submissionId: id, ...more });
     setWrong(undefined);
   };
-  const toPeople = () => navigate({ to: '/$chapter/people', params: { chapter: chapter.slug } });
+  // Back among the people, where the member's Change takes the keyboard.
+  const toPeople = () =>
+    navigate({
+      to: '/$chapter/people',
+      params: { chapter: chapter.slug },
+      state: { changeOf: person.id },
+    });
 
   async function save() {
     if (sending.current) return;
@@ -98,8 +146,9 @@ function CorrectionForm({ person, onRefused }: { person: Person; onRefused: () =
     }
     sending.current = true;
     setSaving(true);
+    const { submissionId } = said;
+    keep({ ...said, sent: true });
     try {
-      const { submissionId } = said;
       const kept = await xpApi.correct(
         chapter.slug,
         member.id,
@@ -108,14 +157,17 @@ function CorrectionForm({ person, onRefused }: { person: Person; onRefused: () =
         asked.data,
       );
       clearSent(submissionId);
-      showToast({ message: words.saved(kept.xp, person.name) });
+      showToast({ message: words.saved(kept.xp) });
       await toPeople();
     } catch (error) {
-      if ((await xpApi.refused(error)) === 'more-than-held') {
-        setWrong({ count, amount: words.moreThanHeld(person.name) });
-        amount.current?.focus();
-      } else if (responseStatus(error) === 403) onRefused();
-      else showToast({ message: words.notSaved });
+      if (responseStatus(error) === 403) onRefused();
+      else if (requiresAccessCheck(error)) guard.deny(error);
+      else {
+        // Another tab sent other words under this id: what is here goes under a new one.
+        if ((await xpApi.refused(error)) === 'changed')
+          keep({ ...said, submissionId: crypto.randomUUID() });
+        showToast({ message: words.notSaved });
+      }
     } finally {
       sending.current = false;
       setSaving(false);
@@ -167,7 +219,7 @@ function CorrectionForm({ person, onRefused }: { person: Person; onRefused: () =
           lines={1}
           name="reason"
           label={words.reason}
-          hint={words.reasonHint(person.name)}
+          hint={words.reasonHint}
           maxLength={xpCorrectionLimits.reason}
           autoComplete="off"
           value={said.reason}
@@ -183,7 +235,14 @@ function CorrectionForm({ person, onRefused }: { person: Person; onRefused: () =
           <Button type="submit" loading={saving} {...oncePerGesture()}>
             {words.save}
           </Button>
-          <Button variant="secondary" onClick={() => void toPeople()}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              // A lead who cancels lets go of what was typed.
+              keep(undefined);
+              void toPeople();
+            }}
+          >
             {words.cancel}
           </Button>
         </div>
@@ -215,7 +274,13 @@ function CorrectionOf({ id, onRefused }: { id: string; onRefused: () => void }) 
   const { state, guard } = useTabMember(chapter.slug, member.id, read);
   if (state.kind === 'checking') return waiting;
   if (state.kind === 'ready' && state.data.status !== 'removed')
-    return <CorrectionForm person={state.data} onRefused={onRefused} />;
+    return <CorrectionForm person={state.data} guard={guard} onRefused={onRefused} />;
+  if (state.kind === 'changed' || (state.kind === 'refused' && responseStatus(state.error) === 401))
+    return (
+      <Card>
+        <MemberChanged heading error={state.kind === 'refused' ? state.error : undefined} />
+      </Card>
+    );
   if (state.kind === 'refused' && refusalOf(state.error) === 'failed')
     return (
       <Card className="grid grid-cols-1 gap-24">
@@ -229,14 +294,15 @@ function CorrectionOf({ id, onRefused }: { id: string; onRefused: () => void }) 
 /**
  * `/<chapter>/people/<id>/xp`: a lead's correction of another member's XP (story 8.1), which the
  * People page's Change leads to. The one permissions function says who may, and the server
- * refuses anybody else whatever a screen shows. A lead's own XP is another lead's to correct.
+ * refuses anybody else whatever a screen shows: a page for leads to anybody else, and to a lead at
+ * their own address, that another lead corrects their XP.
  */
 export function XpCorrectionScreen({ id }: { id: string }) {
   const { member } = useMe();
   const [refused, setRefused] = useState(false);
-  if (refused || !can(member, 'correct-xp'))
-    return <NotForYourRole action="correct-xp" saidByTheServer={refused} />;
-  if (id === member.id) return notice(words.own, words.ownSays);
+  if (refused || !whoMay('correct-xp').includes(member.role))
+    return <NotForYourRole action="correct-xp" saidByTheServer={refused} takesKeyboard={refused} />;
+  if (!can(member, 'correct-xp', { member: id })) return notice(words.own, words.ownSays);
   return (
     <CorrectionOf
       id={id}

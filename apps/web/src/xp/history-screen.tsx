@@ -1,5 +1,6 @@
 import { dayOf, timeOfDay, timeZoneOrDevice, type Award } from '@nucleate/shared';
 import type { XpHistory } from '@nucleate/shared/xp-history';
+import { Link } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { requiresAccessCheck } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -10,6 +11,7 @@ import { EmptyState } from '../ui/empty-state';
 import { oncePerGesture } from '../ui/keyboard';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
+import { inSentence } from '../ui/title-link';
 import { useMemberRows } from '../use-member-rows';
 import { AwardLine } from './award-line';
 import { xpApi } from './xp-api';
@@ -18,9 +20,24 @@ type Guard = ReturnType<typeof useMemberRows<XpHistory>>['guard'];
 const titleType = 'text-title sm:text-title-lg';
 const readFirst = (chapter: string, member: string) => xpApi.history(chapter, member);
 
+/** The way back to Home, which leads here: a target of 44 pixels, in a line of its own. */
+function BackToHome() {
+  const { chapter } = useMe();
+  return (
+    <Link
+      to="/$chapter/$place"
+      params={{ chapter: chapter.slug, place: 'home' }}
+      className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+    >
+      {words.back}
+    </Link>
+  );
+}
+
 /** The history while it is asked for: the card's own shape, in grey, with the empty state's room. */
 const waiting = (
-  <Card aria-busy>
+  <Card aria-busy className="grid grid-cols-1 gap-8">
+    <BackToHome />
     <div aria-hidden className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-8">
         {waitingLine(text.feed.history, titleType)}
@@ -134,23 +151,26 @@ export function XpHistoryScreen() {
   if (loaded.state === 'loading') return waiting;
   const history = loaded.state === 'ready' ? loaded.data : undefined;
   return (
-    <Card className="grid grid-cols-1 gap-24">
-      <div className="grid grid-cols-1 gap-8">
-        <h1 {...heading} className={titleType}>
-          {text.feed.history}
-        </h1>
-        {history && (
-          <>
-            <p className="text-body">{text.feed.yourXp(history.xp)}</p>
-            <p className="text-body-sm text-ink-soft">{words.rules}</p>
-          </>
+    <Card className="grid grid-cols-1 gap-8">
+      <BackToHome />
+      <div className="grid grid-cols-1 gap-24">
+        <div className="grid grid-cols-1 gap-8">
+          <h1 {...heading} className={titleType}>
+            {text.feed.history}
+          </h1>
+          {history && (
+            <>
+              <p className="text-body">{text.feed.yourXp(history.xp)}</p>
+              <p className="text-body-sm text-ink-soft">{words.rules}</p>
+            </>
+          )}
+        </div>
+        {history ? (
+          <Entries key={history.entries[0]?.id} first={history} guard={loaded.guard} />
+        ) : (
+          <NotLoaded says={words.failed} retry={loaded.retry} />
         )}
       </div>
-      {history ? (
-        <Entries key={history.entries[0]?.id} first={history} guard={loaded.guard} />
-      ) : (
-        <NotLoaded says={words.failed} retry={loaded.retry} />
-      )}
     </Card>
   );
 }

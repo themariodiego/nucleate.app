@@ -753,7 +753,8 @@ export const text = {
   // Chapter news and the reader's own awards on Home.
   feed: {
     title: 'Feed',
-    yourXp: (xp: number) => `You have ${xp} XP.`,
+    // A lead's correction can take a total under nought (story 8.1): a minus sign, never a hyphen.
+    yourXp: (xp: number) => `You have ${xp < 0 ? `\u2212${-xp}` : xp} XP.`,
     // The member's own awards, each with what earned it: the task's title follows, in quotes, as
     // a link, and a full stop ends it.
     yourAwards: 'Your XP',
