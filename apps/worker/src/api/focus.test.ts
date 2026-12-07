@@ -1,6 +1,7 @@
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { feedSchema, publicationSchema } from '@nucleate/shared';
 import { focusSchema, type StartFocus } from '@nucleate/shared/focus';
 import type { ChapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
@@ -18,6 +19,8 @@ const seed = { Authorization: 'Bearer ' + env.SEED_TOKEN };
 const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
 const idOf = (person: string) => `member-demo-alpha.${person}`;
+/** What a session of five minutes or more ends with (story 7.2), here kept to its member. */
+const record = { done: 'Sent the email to three partners', share: false };
 
 /** Sets the server's clock to so many minutes after the morning these tests start in. */
 const after = (minutes: number) =>
@@ -40,6 +43,12 @@ async function signedIn(person: string) {
   return {
     headers,
     read: (more: Record<string, string> = {}) => ask(at, { headers: { ...headers, ...more } }),
+    /** The chapter's feed as this member is told it: each entry's kind and title. */
+    feed: async () =>
+      feedSchema
+        .parse(await (await ask('/api/c/alpha/feed', { headers })).json())
+        .items.map((item) => ('subject' in item ? [item.kind, item.subject.title] : [item.kind])),
+    publication: (id: string) => ask(`/api/c/alpha/feed/publications/${id}`, { headers }),
     /** The member's focus as the server tells it now. */
     focus: async () => focusSchema.parse(await (await ask(at, { headers })).json()),
     start: (session: Partial<StartFocus> = {}, more?: Record<string, string>) =>
@@ -84,8 +93,10 @@ const kept = () =>
         minutes: number | null;
         ended_at: number | null;
         worked_seconds: number | null;
+        done: string | null;
+        shared: number;
       }>(
-        'SELECT id, member_id, label, task_id, minutes, ended_at, worked_seconds FROM focus_sessions ORDER BY started_at, id',
+        'SELECT id, member_id, label, task_id, minutes, ended_at, worked_seconds, done, shared FROM focus_sessions ORDER BY started_at, id',
       )
       .toArray(),
   );
@@ -99,7 +110,12 @@ beforeEach(async () => {
 
 it('tells a member their own focus: no session at first, and the tasks they hold in progress', async () => {
   const [alma, other] = [await signedIn('member1'), await signedIn('member2')];
-  expect(await alma.focus()).toEqual({ memberId: idOf('member1'), session: null, tasks: [] });
+  expect(await alma.focus()).toEqual({
+    memberId: idOf('member1'),
+    session: null,
+    tasks: [],
+    share: false,
+  });
 
   expect((await alma.claim('demo-task-1')).status).toBe(200);
   const { tasks } = await alma.focus();
@@ -136,6 +152,8 @@ it('starts a session on the member’s words and counts it by the server’s clo
       minutes: 50,
       ended_at: null,
       worked_seconds: null,
+      done: null,
+      shared: 0,
     },
   ]);
 });
@@ -227,7 +245,7 @@ it('ends a session with the time it counted, and the member can start another', 
   expect((await alma.pause(id)).status).toBe(200);
   after(30);
 
-  const ended = await alma.end(id);
+  const ended = await alma.end(id, { record });
   expect(ended.status).toBe(200);
   expect(focusSchema.parse(await ended.json()).session).toBeNull();
   expect(await kept()).toMatchObject([
@@ -249,7 +267,7 @@ it('counts a session with a length up to its length and no further: it is comple
   for (const move of [alma.pause(id), alma.resume(id), alma.end(id, { workedMinutes: 20 })])
     expect((await move).status).toBe(409);
 
-  expect((await alma.end(id)).status).toBe(200);
+  expect((await alma.end(id, { record })).status).toBe(200);
   expect(await kept()).toMatchObject([{ id, worked_seconds: 25 * 60 }]);
 });
 
@@ -273,11 +291,116 @@ it('stops a session with no limit at four hours, and ends it with the member’s
   // Until it is answered it is the member's one session.
   expect((await alma.start()).status).toBe(409);
 
-  expect((await alma.end(id, { workedMinutes: 90 })).status).toBe(200);
+  expect((await alma.end(id, { workedMinutes: 90, record })).status).toBe(200);
   expect(await kept()).toMatchObject([
     { id, ended_at: morning + 3000 * minute, worked_seconds: 90 * 60 },
   ]);
   expect((await alma.focus()).session).toBeNull();
+});
+
+it('keeps a session of five minutes or more with its line, as its member’s own unless they share it', async () => {
+  const [alma, other] = [await signedIn('member1'), await signedIn('member2')];
+  const before = await other.feed();
+  const { id } = await started(await alma.start({ minutes: null }));
+  after(5);
+  // A session that is recorded ends with its line and the choice, and no other way.
+  const refused = await alma.end(id);
+  expect(refused.status).toBe(409);
+  expect(focusSchema.parse(await refused.json()).session).toMatchObject({ id, ms: 5 * minute });
+  expect((await alma.end(id, { record: { ...record, done: '  Sent   the email ' } })).status).toBe(
+    200,
+  );
+  expect(await kept()).toMatchObject([
+    { id, worked_seconds: 5 * 60, done: 'Sent the email', shared: 0 },
+  ]);
+  // Nobody else is told: the feed is as it was, and no publication answers for the session.
+  expect(await other.feed()).toEqual(before);
+  for (const person of [alma, other])
+    expect((await person.publication(`session-${id}`)).status).toBe(404);
+});
+
+it('tells the chapter’s feed of a session its member shares: the line, what it was on and how long', async () => {
+  const [alma, other] = [await signedIn('member1'), await signedIn('member2')];
+  const sessions = async () => (await other.feed()).filter(([kind]) => kind === 'session').length;
+  const before = await sessions();
+  const { id } = await started(await alma.start({ label: 'Invite the partners', minutes: 50 }));
+  after(50);
+  const shared = { done: 'Sent the invitations', share: true };
+  expect((await alma.end(id, { record: shared })).status).toBe(200);
+  expect(await kept()).toMatchObject([{ id, done: 'Sent the invitations', shared: 1 }]);
+
+  expect((await other.feed())[0]).toEqual(['session', 'Sent the invitations']);
+  const told = await other.publication(`session-${id}`);
+  expect(publicationSchema.parse(await told.json())).toMatchObject({
+    kind: 'session',
+    title: 'Sent the invitations',
+    body: 'Invite the partners',
+    minutes: 50,
+    at: new Date(morning + 50 * minute).toISOString(),
+    by: { id: idOf('member1') },
+  });
+  // A session's own id is no publication, and the end sent again is no second one.
+  expect((await other.publication(id)).status).toBe(404);
+  expect((await alma.end(id, { record: shared })).status).toBe(404);
+  expect(await sessions()).toBe(before + 1);
+});
+
+it('does not record a session under five minutes: nothing of it is kept, shared or asked', async () => {
+  const [alma, other] = [await signedIn('member1'), await signedIn('member2')];
+  const before = await other.feed();
+  const { id } = await started(await alma.start({ minutes: null }));
+  after(4.99);
+  // A record is for a session that is recorded: this one is not yet.
+  expect((await alma.end(id, { record: { ...record, share: true } })).status).toBe(409);
+  const ended = await alma.end(id);
+  expect(ended.status).toBe(200);
+  expect(focusSchema.parse(await ended.json()).session).toBeNull();
+  expect(await kept()).toEqual([]);
+  expect(await other.feed()).toEqual(before);
+
+  // Time that stood paused is not worked: nine minutes on the clock, four of them counted.
+  const second = await started(await alma.start());
+  after(9);
+  expect((await alma.pause(second.id)).status).toBe(200);
+  after(14);
+  expect((await alma.end(second.id)).status).toBe(200);
+  expect(await kept()).toEqual([]);
+});
+
+it('ends a stopped session by its member’s answer: no time is not recorded, a quarter of an hour is', async () => {
+  const alma = await signedIn('member1');
+  const first = await started(await alma.start({ minutes: null }));
+  after(240);
+  expect((await alma.end(first.id, { workedMinutes: 0, record })).status).toBe(409);
+  expect((await alma.end(first.id, { workedMinutes: 15 })).status).toBe(409);
+  expect((await alma.end(first.id, { workedMinutes: 0 })).status).toBe(200);
+  expect(await kept()).toEqual([]);
+
+  const second = await started(await alma.start({ minutes: null }));
+  after(480);
+  expect((await alma.end(second.id, { workedMinutes: 15, record })).status).toBe(200);
+  expect(await kept()).toMatchObject([{ id: second.id, worked_seconds: 15 * 60 }]);
+});
+
+it('remembers each member’s last choice to share: not shared at first, then as their last recorded session ended', async () => {
+  const [alma, other] = [await signedIn('member1'), await signedIn('member2')];
+  /** A session of `minutes` that Alma ends, sharing or not; with no choice it is under five minutes. */
+  const ended = async (from: number, minutes: number, share?: boolean) => {
+    after(from);
+    const { id } = await started(await alma.start());
+    after(from + minutes);
+    const body = share === undefined ? {} : { record: { ...record, share } };
+    return focusSchema.parse(await (await alma.end(id, body)).json()).share;
+  };
+  expect((await alma.focus()).share).toBe(false);
+  expect(await ended(0, 10, true)).toBe(true);
+  // A session that is not recorded asks no choice, and changes none.
+  expect(await ended(20, 4)).toBe(true);
+  expect((await other.focus()).share).toBe(false);
+  expect(await ended(30, 10, false)).toBe(false);
+  // It is told with a session that runs, too: the page offers it when that session ends.
+  after(50);
+  expect(focusSchema.parse(await (await alma.start()).json())).toMatchObject({ share: false });
 });
 
 it('leaves a paused session paused however long it is left', async () => {
@@ -335,7 +458,14 @@ it('refuses what is no start and no end with 400, an id of no session with 404, 
   expect(await kept()).toEqual([]);
 
   const { id } = await started(await alma.start());
-  for (const body of [{ workedMinutes: 241 }, { workedMinutes: -1 }, { workedSeconds: 60 }])
+  for (const body of [
+    { workedMinutes: 241 },
+    { workedMinutes: -1 },
+    { workedSeconds: 60 },
+    { record: { done: '  ', share: false } },
+    { record: { done: 'Sent the email' } },
+    { done: 'Sent the email', share: true },
+  ])
     expect((await alma.end(id, body)).status, JSON.stringify(body)).toBe(400);
   expect((await alma.end(crypto.randomUUID())).status).toBe(404);
   expect((await alma.pause('x'.repeat(65))).status).toBe(404);
@@ -356,7 +486,8 @@ it('forgets a removed member’s sessions, the one that runs and those that ende
     await signedIn('lead'),
   ];
   const first = await started(await alma.start());
-  expect((await alma.end(first.id)).status).toBe(200);
+  after(10);
+  expect((await alma.end(first.id, { record })).status).toBe(200);
   await started(await alma.start());
   const theirs = await started(await other.start());
 

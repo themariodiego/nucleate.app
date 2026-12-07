@@ -667,8 +667,10 @@ export const eventTasks = sqliteTable(
  * since when it is paused (`pausedAt`) and how long it stood paused before (`pausedMs`), from which
  * the one rule (`focusAt`, in `packages/shared`) says where it stands at any moment. An ended
  * session has `endedAt` and `workedSeconds`, the time it counted, or its member's own answer when
- * it was stopped after four hours. A member has one session that has not ended, which the first
- * index holds.
+ * it was stopped after four hours; since story 7.2 also `done`, its member's one line on what got
+ * done, and `shared`, whether they told the feed, which is a row of `publications` beside it. A
+ * session that ended under five minutes is no row at all. A member has one session that has not
+ * ended, which the first index holds.
  */
 export const focusSessions = sqliteTable(
   'focus_sessions',
@@ -685,6 +687,8 @@ export const focusSessions = sqliteTable(
     pausedMs: integer().notNull().default(0),
     endedAt: integer({ mode: 'timestamp_ms' }),
     workedSeconds: integer(),
+    done: text(),
+    shared: integer({ mode: 'boolean' }).notNull().default(false),
   },
   (row) => [
     uniqueIndex('focus_session_current')
