@@ -9477,12 +9477,12 @@
       "story": "7.1",
       "title": "Start a focus session",
       "parent": "NA-7",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-71-start-a-focus-session",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T00:27",
-      "updates": 9,
+      "updated": "2026-12-07T01:12",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-12-06T19:14",
@@ -9537,6 +9537,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T01:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-07T01:12",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Second review: approved for QA at f730764. The review is in docs/reviews/na-51-review.md.\n\nBoth fresh reviewers approved with no must-fix. The first review's must-fix (the keyboard's place when its control leaves the session card) is closed by code and by three browser tests, and was seen closed in the real flow by keyboard.\n\nChecks on f730764: typecheck, lint, 1,333 unit and Worker tests and pnpm check passed on the build machine; the story's spec 14 of 14 on the pinned browser; GitHub's Checks on pull request #16 passed with 1,154 browser tests.\n\nShould-fix, none blocking, for a later story of this epic: the read after a sleep in a window that is not in front, and what a failed one shows; the guide's sentence on the four-hour question and a test for the way in by Start; a test for a change with no answer; typed words lost on Try again and on a reload; one evidence step that names the menu it presses (e2e/na-51.spec.ts:137); the skeleton on a first open for a member who holds a task; the no-answer line's room where the card fills the window; Start session under the bar at 320 by 568; the fixed one-line field; the three pictures between Focus and the session; a way out of \"could not be loaded\"; and size.\n\nFor QA: Q93 to Q95 in docs/handoff/questions.md say how the builder read \"from any screen\" and the four-hour stop. Judge the criteria as the story words them, and say so where a film shows the builder's reading."
         }
       ]
     },
