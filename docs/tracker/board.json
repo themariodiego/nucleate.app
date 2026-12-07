@@ -9873,12 +9873,12 @@
       "story": "7.4",
       "title": "See my week",
       "parent": "NA-7",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-74-see-my-week",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T13:46",
-      "updates": 9,
+      "updated": "2026-12-07T13:52",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-07T11:09",
@@ -9933,8 +9933,69 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review 2: approved for QA (docs/reviews/na-54-review.md). Both must-fix of review 1 are closed, each by a test that fails without its correction; no new must-fix from the fresh code and design reviewers; no privacy or isolation finding; no test weakened. Checks at 04f8923: GitHub's whole suite 1,193 passed; typecheck, lint, 1,381 unit tests, pnpm check and the story's 38 browser tests pass on the build machine. Seven should-fix stay open, none blocking."
+        },
+        {
+          "at": "2026-12-07T13:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Set weekly goal, starts at two: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Set weekly goal, starts at two",
+              "path": "evidence/NA-54/ac1.webm",
+              "bytes": 1449215
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T13:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Week by day, last week beside: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Week by day, last week beside",
+              "path": "evidence/NA-54/ac2.webm",
+              "bytes": 1284294
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T13:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Only I see my focus time: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Only I see my focus time",
+              "path": "evidence/NA-54/ac3.webm",
+              "bytes": 1239103
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA of NA-54 on head 55164d5, pinned Chromium, fresh demo data. Films: https://nucleate-app-evidence.pages.dev/na-54/\n\n- AC1 pass: Weekly focus goal reads \"2 hours\" for a new member; Nora sets five, \"Goal saved.\" shows, the page reloaded still says five, Carl's own goal stays two; readable at 390 and 320 wide.\n- AC2 pass: \"This week\" and \"Last week\" tables with Mon to Sun rows, Focus, Tasks done, XP and totals (1 h 30 min, 1, 10 XP beside 50 min, 1, 25 XP), side by side on the wide view, one under the other at phone width.\n- AC3 pass: Nora's week shows her own 1 h 15 min and five-hour goal; a lead sees only her own empty week, Nora's page shows no focus time, the feed and the opened shared session show only the 25 shared minutes, 43 server answers hold none of Nora's time or goal, and another chapter finds no chapter.\n\nNotes for a person: the first step of AC1 has no close-up (known); in AC2 some close-ups of the day rows (Fri to Total) show figures without the column headings, which are read in the frames just before; AC3's \"Greta is told no focus time and no goal\" close-up shows only Nora's name card, so the absence itself is not visible there.\n\nRecord again: PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-54.spec.ts"
+        },
+        {
+          "at": "2026-12-07T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-54/"
     },
     {
       "key": "NA-8",
