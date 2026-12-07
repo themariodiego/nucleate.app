@@ -29,11 +29,14 @@ const nobody = (page: Page) =>
 /** The member's own choice, among their settings on their profile. */
 const seenBy = (page: Page) => page.getByLabel('Who sees that you are in a session');
 
-/** Opens the Focus place and waits until it has asked who is working. */
+/**
+ * Opens the Focus place, waits until it has asked who is working, and scrolls to the answer as a
+ * person would: the card stands under the form, and its last row can be under a window's foot.
+ */
 async function openFocus(page: Page, gamma: Gamma) {
   await page.goto(`/${gamma.slug}/focus`);
   await expect(page.getByRole('heading', { level: 2, name: 'Working now' })).toBeVisible();
-  await expect(working(page).or(nobody(page))).toBeVisible();
+  await working(page).or(nobody(page)).scrollIntoViewIfNeeded();
 }
 
 async function openProfile(page: Page, gamma: Gamma) {
@@ -73,6 +76,8 @@ test('AC1: I see who in my chapter is in a session and on what, updating live @p
   });
   await test.step('Greta starts one too: both are listed, each with what they work on', async () => {
     await greta.start('Write the newsletter', 50);
+    await expect(row(page, 'Greta Example')).toContainText('Write the newsletter');
+    await working(page).scrollIntoViewIfNeeded();
     await expect(closeUp(working(page))).toBeVisible();
     await expect(rows(page)).toHaveText([
       /Carl Example.*Call the venue/,
@@ -86,6 +91,7 @@ test('AC1: I see who in my chapter is in a session and on what, updating live @p
     const window = page.viewportSize();
     for (const size of sizes) {
       await page.setViewportSize(size);
+      await working(page).scrollIntoViewIfNeeded();
       await expect(rows(page)).toHaveCount(2);
       expect(await misfits(page)).toEqual([]);
       await expectNoAccessibilityViolations(page);
