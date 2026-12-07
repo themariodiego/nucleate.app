@@ -31,8 +31,8 @@ export const focusApi = {
     read(await ask(at(chapter), 'POST', session, as(member))),
   move: async (chapter: string, member: string, id: string, move: 'pause' | 'resume') =>
     read(await ask(`${at(chapter)}/${encodeURIComponent(id)}/${move}`, 'POST', {}, as(member))),
-  end: async (chapter: string, member: string, id: string, worked: EndFocus = {}) =>
-    read(await ask(`${at(chapter)}/${encodeURIComponent(id)}/end`, 'POST', worked, as(member))),
+  end: async (chapter: string, member: string, id: string, ending: EndFocus = {}) =>
+    read(await ask(`${at(chapter)}/${encodeURIComponent(id)}/end`, 'POST', ending, as(member))),
   /** What a refused change says the focus is: the answer to a change its state did not allow (409). */
   stands: async (error: unknown) => {
     const said = conflictOf(error);

@@ -27,7 +27,11 @@ export const focusWords = {
   share: 'Share to the feed',
   shareHint: 'Your chapter sees this line, what you worked on and for how long.',
   tooShort: 'A session shorter than five minutes is not recorded.',
+  // In that sentence's place, when the session passes five minutes while it stands there.
+  passedFive: 'Five minutes have passed. This session will be recorded.',
   keepGoing: 'Keep going',
+  // The same way back where nothing keeps going: a paused session, and one whose time is up.
+  back: 'Back',
   endSession: 'End session',
   // A toast, once the session is over: short enough to be read whole on the narrowest phone.
   ended: {

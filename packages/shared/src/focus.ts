@@ -111,8 +111,12 @@ export type EndFocus = z.infer<typeof endFocusSchema>;
 /** Whether a session that worked this long is recorded when it ends. */
 export const isRecorded = (workedMs: number) => workedMs >= focusLeastMinutes * minute;
 
-/** The line on what got done while it is being written, as a page keeps it through a reload. */
-export const doneDraftSchema = z.object({ done: z.string() });
+/**
+ * What a member has said of a session that has not ended yet, as a page keeps it through a
+ * reload: the line as far as it is written, and the choice to share once they have made one.
+ */
+export const recordDraftSchema = z.object({ done: z.string(), share: z.boolean().optional() });
+export type RecordDraft = z.infer<typeof recordDraftSchema>;
 
 export const focusSessionSchema = z.object({
   id: z.string(),

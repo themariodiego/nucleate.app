@@ -6,11 +6,12 @@ import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { focusWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { Orb } from '../ui/orb';
-import { EndingCard, StoppedAsk } from './ending';
+import { EndingCard, StoppedAsk, useRecordDraft } from './ending';
 import { focusApi } from './focus-api';
 import { SessionWaiting } from './focus-waiting';
 import { SessionClock } from './session-clock';
@@ -77,7 +78,8 @@ const NotSent = ({ count }: { count: number }) =>
  * The session itself (docs/DESIGN.md, section 5): one card with the orb, what the member is
  * working on, the time, and Pause and End, and nothing else. A session with a length counts down
  * to nought and then only ends; one with no limit counts up. End ends nothing yet: it leads to
- * the step that asks what got done (`onEnd`).
+ * the step that asks what got done (`onEnd`), whose buttons come to stand where these stood, as
+ * these do after Keep going: each takes one press for a gesture.
  */
 function RunningCard({
   session,
@@ -112,17 +114,18 @@ function RunningCard({
             variant="secondary"
             loading={pending === move}
             aria-disabled={pending === 'end' || undefined}
-            onClick={() =>
-              void change(move, (chapter, member) =>
-                focusApi.move(chapter, member, session.id, move),
-              )
-            }
+            {...oncePerGesture(
+              () =>
+                void change(move, (chapter, member) =>
+                  focusApi.move(chapter, member, session.id, move),
+                ),
+            )}
           >
             {words[move]}
           </Button>
         )}
         <div className={`grid ${state === 'complete' ? 'col-span-2' : ''}`}>
-          <Button aria-disabled={pending !== undefined || undefined} onClick={onEnd}>
+          <Button aria-disabled={pending !== undefined || undefined} {...oncePerGesture(onEnd)}>
             {words.end}
           </Button>
         </div>
@@ -155,7 +158,9 @@ function SessionCard({
   const { state, ms } = useSessionNow(session, reading, readAgain);
   // Whether the step End leads to stands in the card's place: End opens it, Keep going closes it.
   const [ending, turn] = useReducer((open: boolean) => !open, false);
-  const card = { session, share, ...changes };
+  // What the member has said of the session outlives each card that asks for it.
+  const said = useRecordDraft(session, share);
+  const card = { session, said, ...changes };
   return (
     <KeyboardPlace>
       <div className="relative grid grid-cols-1">

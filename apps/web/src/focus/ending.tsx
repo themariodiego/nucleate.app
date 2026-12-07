@@ -1,9 +1,10 @@
 import {
-  doneDraftSchema,
   focusLimits,
   focusStopMinutes,
   isRecorded,
+  recordDraftSchema,
   type FocusSession,
+  type RecordDraft,
 } from '@nucleate/shared/focus';
 import { useId, useRef, useState } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -12,6 +13,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
 import { sendOnEnter, TextArea } from '../ui/field';
+import { oncePerGesture } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
 import { useStoredDraft } from '../use-comment-draft';
 import { focusApi } from './focus-api';
@@ -22,32 +24,50 @@ import type { FocusChanges } from './use-focus';
 // was left running for four hours, and what both end with.
 
 /**
- * What a session ends with (story 7.2), for both cards that end one: the member's line on what
- * got done and their choice to share it, which starts as they last chose (`share`). The line is
- * kept in this tab while it is written, for this member and this session, so that a reload or a
- * step back to the session loses nothing typed; it goes when the session has ended.
+ * What the member has said of this session so far (story 7.2): the line, and the choice to share
+ * once they have made one; until then it is as they last chose (`share`). Both are kept by the
+ * card that lasts as long as the session, and in this tab for this member and this session, so
+ * that Keep going, the four-hour question and a reload undo nothing said. What is shared cannot
+ * be taken back, so a choice the member made is never made again for them. It goes when the
+ * session has ended.
  */
-function useEnding(session: FocusSession, share: boolean, change: FocusChanges['change']) {
+export function useRecordDraft(session: FocusSession, share: boolean) {
   const { chapter, member } = useMe();
-  const showToast = useToast();
   // The draft has no submission id of its own: the session's id is in its key.
-  const [draft, keep] = useStoredDraft<{ done: string; submissionId?: undefined }>(
-    `focus-done:${chapter.slug}:${member.id}:${session.id}`,
-    doneDraftSchema,
-    ({ done }) => done === '',
+  const [draft, keep] = useStoredDraft<RecordDraft & { submissionId?: undefined }>(
+    `focus-record:${chapter.slug}:${member.id}:${session.id}`,
+    recordDraftSchema,
+    (kept) => kept.done === '' && kept.share === undefined,
     'sessionStorage',
   );
-  const [shared, setShared] = useState(share);
+  return {
+    done: draft?.done ?? '',
+    shared: draft?.share ?? share,
+    say: (more: Partial<RecordDraft>) => {
+      keep({ done: '', ...draft, ...more });
+    },
+    forget: () => {
+      keep(undefined);
+    },
+  };
+}
+type Said = ReturnType<typeof useRecordDraft>;
+
+/**
+ * How both cards that end a session end it: with what the member said of it, once the line is
+ * there, and a word on what became of it.
+ */
+function useEnding(session: FocusSession, said: Said, change: FocusChanges['change']) {
+  const showToast = useToast();
   const [missing, setMissing] = useState(0);
   const line = useRef<HTMLTextAreaElement>(null);
-  const done = draft?.done ?? '';
 
   /**
    * Ends the session and says what became of it. One that is recorded needs its line first; one
    * that is not is ended with nothing. `workedMinutes` is the answer of a session that stopped.
    */
   async function end(recorded: boolean, workedMinutes?: number) {
-    if (recorded && done.trim() === '') {
+    if (recorded && said.done.trim() === '') {
       setMissing((count) => count + 1);
       line.current?.focus();
       return;
@@ -55,22 +75,25 @@ function useEnding(session: FocusSession, share: boolean, change: FocusChanges['
     const result = await change('end', (slug, as) =>
       focusApi.end(slug, as, session.id, {
         ...(workedMinutes !== undefined && { workedMinutes }),
-        ...(recorded && { record: { done, share: shared } }),
+        ...(recorded && { record: { done: said.done, share: said.shared } }),
       }),
     );
     if (result !== 'done') return;
-    keep(undefined);
-    showToast({ message: words.ended[recorded ? (shared ? 'shared' : 'recorded') : 'short'] });
+    said.forget();
+    showToast({
+      message: words.ended[recorded ? (said.shared ? 'shared' : 'recorded') : 'short'],
+    });
   }
-  return { end, line, done, keep, missing, setMissing, shared, setShared };
+  return { end, line, missing, setMissing, said };
 }
 
 /**
- * The line and the choice. The line is one line of words in a field that shows a long one whole.
- * Under the choice stands what sharing shows the chapter, so that it is chosen knowingly.
+ * The line and the choice. The line is one line of words in a field that shows a long one whole,
+ * and keeps the room of its error, so that the card does not move when the error comes. Under the
+ * choice stands what sharing shows the chapter, so that it is chosen knowingly.
  */
 function RecordFields({
-  ending: { line, done, keep, missing, setMissing, shared, setShared },
+  ending: { line, missing, setMissing, said },
   disabled = false,
   autoFocus = false,
 }: {
@@ -91,12 +114,13 @@ function RecordFields({
         autoComplete="off"
         autoFocus={autoFocus}
         disabled={disabled}
-        value={done}
+        value={said.done}
         error={missing && !disabled ? words.doneMissing : undefined}
         errorNumber={missing}
+        steady="line"
         onKeyDown={sendOnEnter}
         onChange={(event) => {
-          keep({ done: event.target.value });
+          said.say({ done: event.target.value });
           setMissing(0);
         }}
       />
@@ -106,11 +130,11 @@ function RecordFields({
             type="checkbox"
             name="share"
             className="size-16 shrink-0 accent-ink"
-            checked={shared}
+            checked={said.shared}
             disabled={disabled}
             aria-describedby={shows}
             onChange={(event) => {
-              setShared(event.target.checked);
+              said.say({ share: event.target.checked });
             }}
           />
           {words.share}
@@ -140,12 +164,12 @@ const offered: Record<string, string> = {
  */
 export function StoppedAsk({
   session,
-  share,
+  said,
   pending,
   change,
-}: { session: FocusSession; share: boolean } & FocusChanges) {
+}: { session: FocusSession; said: Said } & FocusChanges) {
   const heading = useTitleTakesKeyboard();
-  const ending = useEnding(session, share, change);
+  const ending = useEnding(session, said, change);
   const [answer, setAnswer] = useState('');
   const first = useId();
   const chosen = answer !== '';
@@ -206,14 +230,18 @@ export function StoppedAsk({
 /**
  * The step End leads to (story 7.2), in the session card's place: the orb gives way to the
  * question, and what the member is working on and the time stay, since the session goes on until
- * End session is pressed and Keep going leads back to it. A session under five minutes is asked
- * nothing: the card says that it will not be recorded, which is then the member's to weigh.
+ * End session is pressed and Keep going leads back to it (Back, where nothing keeps going: paused,
+ * or with the time up). A session under five minutes is asked nothing: the card says that it will
+ * not be recorded, which is then the member's to weigh. Such a step stays as it was opened: when
+ * its session passes five minutes the sentence says so where it stands, nothing moves, and End
+ * session then leads to the question, as End does. The buttons stand where Pause and End stood,
+ * so each takes one press for a gesture.
  */
 export function EndingCard({
   session,
   state,
   ms,
-  share,
+  said,
   pending,
   change,
   onBack,
@@ -221,13 +249,12 @@ export function EndingCard({
   session: FocusSession;
   state: 'running' | 'paused' | 'complete';
   ms: number;
-  share: boolean;
+  said: Said;
   onBack: () => void;
 } & FocusChanges) {
-  const ending = useEnding(session, share, change);
+  const ending = useEnding(session, said, change);
   const recorded = isRecorded(ms);
-  // The line takes the keyboard when the step opens on it, not when it comes as the time passes.
-  const [opensOnLine] = useState(recorded);
+  const [short, setShort] = useState(!recorded);
   return (
     <Card>
       <form
@@ -235,7 +262,8 @@ export function EndingCard({
         className="grid grid-cols-1 gap-24 text-center"
         onSubmit={(event) => {
           event.preventDefault();
-          void ending.end(recorded);
+          if (short && recorded) setShort(false);
+          else void ending.end(recorded);
         }}
       >
         <div className="grid grid-cols-1 gap-8">
@@ -243,20 +271,20 @@ export function EndingCard({
           <h1 className="text-title wrap-anywhere sm:text-title-lg">{session.label}</h1>
           <SessionClock session={session} ms={ms} />
         </div>
-        {recorded ? (
-          <RecordFields ending={ending} autoFocus={opensOnLine} />
+        {short ? (
+          <p role="status">{recorded ? words.passedFive : words.tooShort}</p>
         ) : (
-          <p className="text-body-sm text-ink-soft">{words.tooShort}</p>
+          <RecordFields ending={ending} autoFocus />
         )}
         <div className="grid grid-cols-2 gap-12">
           <Button
             variant="secondary"
             aria-disabled={pending === 'end' || undefined}
-            onClick={onBack}
+            {...oncePerGesture(onBack)}
           >
-            {words.keepGoing}
+            {state === 'running' ? words.keepGoing : words.back}
           </Button>
-          <Button type="submit" loading={pending === 'end'}>
+          <Button type="submit" loading={pending === 'end'} {...oncePerGesture()}>
             {words.endSession}
           </Button>
         </div>
