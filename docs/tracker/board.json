@@ -9635,13 +9635,26 @@
       "story": "7.2",
       "title": "Finish and share a session",
       "parent": "NA-7",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-72-finish-and-share-a-session",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-07T04:37",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-07T04:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-07T04:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 1e0f5c0."
+        }
+      ]
     },
     {
       "key": "NA-53",
