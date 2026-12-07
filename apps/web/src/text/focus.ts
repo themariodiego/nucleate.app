@@ -1,9 +1,16 @@
-// Wording for the Focus place and the session screen (stories 7.1 and 7.2), exported through the
+// Wording for the Focus place and the session screen (stories 7.1 to 7.3), exported through the
 // shared product catalogue.
 import { timeWorked } from './time-worked';
 
 export const focusWords = {
   working: 'What are you working on?',
+  // Under the field since story 7.3: what a member says they work on is shown to their chapter
+  // while they work, unless they chose to be hidden, and they are told so where they type it.
+  seen: (byChapter: boolean) =>
+    byChapter ? 'Your chapter sees this while you work.' : 'Only you see this while you work.',
+  // The member changed who sees them, in another tab or on another device, since the form was drawn.
+  seenChanged:
+    'Who sees what you are working on has changed. Read the line under the field, then start.',
   myTasks: 'Or pick one of your tasks',
   noTask: 'No task',
   length: 'How long?',
@@ -39,6 +46,15 @@ export const focusWords = {
     shared: 'Session shared to the feed.',
     short: 'Session not recorded.',
   },
+  // Who else in the chapter is in a session (story 7.3), under the form.
+  workingNow: {
+    title: 'Working now',
+    none: 'Members of your chapter who are in a session will appear here.',
+    failed: 'The list of who is working now could not be loaded.',
+  },
+  // The member's own choice to be in that list, among the settings on their profile.
+  seenWorking: 'Who sees that you are in a session',
+  seenWorkingHint: 'Your sessions are recorded for you either way.',
   stopped: {
     title: 'This session stopped after four hours',
     why: 'A session with no limit stops after four hours. Only you know how much of that time you worked.',

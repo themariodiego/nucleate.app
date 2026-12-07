@@ -2,7 +2,16 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
-import { button, done, minutesPass, openSession, start, started, time } from './support/focus';
+import {
+  button,
+  done,
+  minutesPass,
+  openSession,
+  start,
+  started,
+  stopClock,
+  time,
+} from './support/focus';
 import { gammaWith } from './support/gamma';
 import { misfits } from './support/measure';
 
@@ -40,17 +49,6 @@ async function openHome(page: Page, gamma: Gamma) {
 async function shown(entry: Locator) {
   await entry.scrollIntoViewIfNeeded();
   return closeUp(entry);
-}
-
-const clocks = new WeakSet<Page>();
-/**
- * Stops the page's clock for a step that names a toast, which would otherwise leave after four
- * seconds. The clock is installed once for a page, and resumed after the step.
- */
-async function stopClock(page: Page) {
-  if (!clocks.has(page)) await page.clock.install();
-  clocks.add(page);
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
 }
 
 /** Nora's last session was shared, so sharing is what she is offered first. */

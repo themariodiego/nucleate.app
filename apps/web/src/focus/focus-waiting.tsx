@@ -17,6 +17,8 @@ export function FocusWaiting({ tasks }: { tasks: boolean }) {
         <div className="grid gap-8">
           {waitingLine(words.working)}
           {waitingBlock('h-control rounded-field')}
+          {/* Who sees the words is not known before the answer: either sentence has this room. */}
+          {waitingLine(words.seen(true), 'text-body-sm max-sm:min-h-two-lines')}
         </div>
         {tasks && (
           <div className="grid gap-8">

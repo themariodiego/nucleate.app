@@ -148,10 +148,11 @@ async function headersNotServedAt(origin) {
 async function asALeadOfAlpha(page) {
   const alpha = { slug: 'alpha', name: 'Alpha' };
   const profile = { id: 'member-1', email: 'alpha.lead@nucleate.test', photo: null, line: '' };
-  const said = { work: '', skills: [], wants: [], timeZone: null, showEmail: false };
+  const said = { work: '', skills: [], wants: [], timeZone: null };
+  const shown = { showEmail: false, showWorking: true };
   const me = {
     chapter: { ...alpha, accent: 'green' },
-    member: { ...profile, ...said, name: 'Asta Example', role: 'lead' },
+    member: { ...profile, ...said, ...shown, name: 'Asta Example', role: 'lead' },
   };
   await page.route('**/api/session', (route) => route.fulfill({ json: { chapters: [alpha] } }));
   await page.route('**/api/c/alpha/me', (route) => route.fulfill({ json: me }));

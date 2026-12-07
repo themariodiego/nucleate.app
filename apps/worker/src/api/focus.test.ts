@@ -115,6 +115,8 @@ it('tells a member their own focus: no session at first, and the tasks they hold
     session: null,
     tasks: [],
     share: false,
+    // Since story 7.3: whether the others see her among who is working now.
+    shown: true,
   });
 
   expect((await alma.claim('demo-task-1')).status).toBe(200);

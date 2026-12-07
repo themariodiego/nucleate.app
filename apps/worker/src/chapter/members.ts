@@ -99,6 +99,7 @@ export function changed(change: MemberChange, now: Date): Partial<Member> {
     wants: [],
     timeZone: null,
     showEmail: false,
+    showWorking: true,
   };
   return { ...forgotten, status: 'removed', updatedAt: now };
 }

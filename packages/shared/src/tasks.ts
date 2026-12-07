@@ -380,6 +380,8 @@ export const liveEvents = {
   proposals: 'proposals.changed',
   notifications: 'notifications.changed',
   onboarding: 'onboarding.changed',
+  /** The list of who is working now changed (story 7.3). */
+  working: 'working.changed',
 } as const;
 
 /**

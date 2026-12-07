@@ -288,6 +288,13 @@
       "when": 1796618500902,
       "tag": "0040_focus_session_record",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796631827351,
+      "tag": "0041_member_show_working",
+      "breakpoints": true
     }
   ]
 }

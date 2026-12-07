@@ -9759,13 +9759,113 @@
       "story": "7.3",
       "title": "See who is working now",
       "parent": "NA-7",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-73-see-who-is-working-now",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-07T11:05",
+      "updates": 13,
+      "comments": [
+        {
+          "at": "2026-12-07T08:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-07T08:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 9bc0531."
+        },
+        {
+          "at": "2026-12-07T09:21",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T09:21",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for review. Started from 9bc0531; the code to review is `git diff 9bc0531...story/na-53` at 0bbba6c (the commit after it is the board alone).\n\n**What was built.** Under the form on the Focus place a second card, \"Working now\", lists who else in the member's chapter is in a session and on what, and changes by itself. On the profile, \"Who sees that you are in a session\" (the members of the chapter, or Only you) hides a member from it; their sessions are kept and recorded as before.\n\n**Checks, last round (4 rounds in all).**\n- Round 1: typecheck pass · lint pass · related tests FAIL (the upgrade fixture did not rewind the new column; the migration count) · spec pass.\n- Round 2: typecheck pass · lint pass · related pass · spec pass · `pnpm test` pass · `pnpm check` FAIL (the build check's stand-in member had no `showWorking`, so its page drew no shell).\n- Round 3: all pass, at 42d2537.\n- Round 4, after the film's corrections to the spec and one more Worker test: typecheck pass · lint pass · related pass (811) · `e2e/na-53.spec.ts` pass (4 of 4, desktop and phone) · `pnpm test` pass (98 files, 1,364 tests) · `pnpm check` pass (backlog, database, isolation with 231 tests, builds, shell 177.1 KB of 180 KB, unchanged).\n- Step 6, the whole browser suite, was not run on this machine: GitHub's Checks on the draft pull request are the regression run (`docs/ORCHESTRATION.md`, section 11). Run here on the pinned browser: `na-51`, `na-52`, `na-53`, and every spec that opens the profile or Focus (`na-22`, `na-25`, `chapter-recipient-return`, `event-membership`, `person-notification`, `proposal-recovery`, `registration-private-fields`): 106 of 106.\n- Looked at: Focus at 390 and 1440 with two people listed, with nobody, while loading and when the list fails (390 and 320); the profile's choice at 390.\n- Recorded once (`pnpm e2e:evidence e2e/na-53.spec.ts`): 2 of 2, no \"no close-up\" note. Frames read at 390 wide. The first recording showed the list's second row under the window's foot in two steps (the window is 720 high); the spec now scrolls to the list as a person would, and the second recording shows every row.\n\n**Each chapter on its own, and the hidden member** (`apps/worker/src/api/working.test.ts`, 8 tests). A member of Beta asking at Alpha's address is answered as at an address of no chapter, Beta's list holds nobody of Alpha, and the route is in the isolation suite's list. A hidden member is in no answer (the answer's text is searched for their name, their id and their words), no word goes to any tab for their start, pause, resume or end, no alarm is set for their session, their own page as a lead reads it does not say they chose it, and their session counts on, ends and is kept with its 30 minutes and its line. Both tests fail when the rule is taken out of the query (tried). On screen: AC2 reads the answer the page was sent, as well as the list.\n\n**Decisions made without asking.**\n1. The list stands on the Focus place, not on Home as `docs/DESIGN.md` has it: Home is in the shell (177.1 of 180 KB) and a list that grows above the feed would move it. Q103.\n2. \"Working now\" is a session that counts at that moment: not paused, its time not up, not stopped after four hours. The asker is left out. Q104.\n3. A member is listed until they hide; the choice is on the profile, saved with it; hidden is hidden from everybody, a lead included. Q105.\n4. Not in the story: one line under \"What are you working on?\" says \"Your chapter sees this while you work.\" (or \"Only you see this.\"). Until this story those words were the member's own unless they shared the session. Q105.\n5. Live is the way the board has: the store says one word, `working.changed`, and the card asks again. The word is said only when a change put a member in the list or took them out (`relisting`). For a time that runs out the store's alarm now wakes at that moment; `docs/ARCHITECTURE.md` said \"no alarm is set\" for a session and says the new rule now. A store that has just woken can say the word once with nothing new to tell.\n6. Every change to a session now runs the store's pass (`#write`), as every other write of a chapter does, so nudges that are due are written with it.\n7. `showWorking` is optional in what a profile save sends: a page loaded before the choice existed must not undo it. The earlier specs that save a profile without it are unchanged.\n8. The list is by name and tells no time, no order of starting and no state. Rows are no links, so nothing with the keyboard on it leaves the page.\n9. The skeleton is one row: how many are listed is not known, and the card is the page's last.\n\n**Earlier stories' tests that changed.** `e2e/na-52.spec.ts`: `stopClock` moved to `e2e/support/focus.ts`, in a commit of its own, nothing else. `chapter-store.test.ts`: 41 migrations are 42. `migration-fixtures.ts`: the rewind drops the new column, as it drops `focus_sessions`. `scripts/check-builds.mjs`: the stand-in member has the new field. No assertion was weakened.\n\n**Should-fix of the two reviews.** None taken: none lies in the lines this story changes. One is touched the wrong way: the line under the field makes the Focus form one line taller, so NA-51's should-fix 10 (Start session under the bar at 320 by 568) is one line and its gap worse, about 30 pixels.\n\n**Size.** 373 lines added and 40 removed without tests, the generated snapshot and the fixture: over the aim of 400 by 13, under the limit of 600. Tests and helpers: 600 added. Commits: the move first, then the browser tests, the Worker, the page, the line under the field, the build check, the documents.\n\n**For the product owner.** Q103 to Q105. In a window 720 high the list's second row is under the fold on a computer.\n\n**For the reviewer and QA.**\n- One run of `e2e/na-52.spec.ts` AC2 failed at 09:00:00 UTC: the trace shows two `GET …/me` with no answer from 09:00:00.087, after eleven answers in under 40 ms each. It is Monday, and 09:00 UTC is when the local Worker's chapters, every one earlier tests left, run their morning alarms. It passed before and after (12 of 12). Not this story's code, as far as the trace says; I did not prove the cause.\n- The machine restarted at about 09:05 UTC in the middle of a round (exit 137). Nothing was lost; the round was run again whole. On the freshly started app the first two tests of a run timed out at 30 seconds while the app compiled; warmed, 30 of 30.\n- Looked up with Context7 (it answered): Drizzle's nested select in a join, and that `set` ignores a value that is undefined. Not looked up again: alarms and hibernating websockets, which are used only as the store already uses them.\n- The components page has no new sample: the card is no shared component.\n\n**Files.** `packages/shared/src/focus.ts`, `profile.ts`, `tasks.ts` · `apps/worker/src/chapter/working.ts` (new), `chapter-store.ts`, `focus.ts`, `members.ts`, `schema.ts` · `apps/worker/src/api/focus.ts`, `working.test.ts` (new) · migration `0041_member_show_working` · `apps/web/src/focus/working-now.tsx` (new), `focus-screen.tsx`, `focus-waiting.tsx`, `focus-api.ts` · `apps/web/src/profile/profile-form.tsx` · `apps/web/src/text/focus.ts` · `e2e/na-53.spec.ts` (new), `e2e/support/focus.ts` · `docs/ARCHITECTURE.md`, `DESIGN.md`, `GAMIFICATION.md`, `SECURITY_PRIVACY.md`, `TEST_STRATEGY.md`, `handoff/questions.md`."
+        },
+        {
+          "at": "2026-12-07T09:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1: sent back, two must-fix that are one defect and its test (docs/reviews/na-53-review.md). (1) A hidden member's session can make the store say working.changed to every tab of the chapter: after the store has slept, #runsOut is undefined, so the first #pass (apps/worker/src/chapter/chapter-store.ts:963) asks hasRunOut, which is true while any listed session stands at Time is up or stopped, and :993 broadcasts; #changeFocus (:1496) runs that pass for a hidden member's start, pause, resume and end. Tell a run-out from a moment the store can still find after sleeping, or from the alarm's own pass alone, never from a member's write. (2) apps/worker/src/api/working.test.ts:179 does not cover it: add the case (a listed session at time up, evictDurableObject, then the hidden member starts, pauses, resumes and ends; the tab hears nothing) and show it fail without the fix."
+        },
+        {
+          "at": "2026-12-07T09:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction started from 6374f66."
+        },
+        {
+          "at": "2026-12-07T09:58",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T09:58",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over of the correction (send-back 1). Started from 6374f66; the code to review is `git diff 6374f66...story/na-53` at 803d720 (the commit after it is the board alone).\n\n**Must-fix 1 and 2: reproduced, then fixed.** The review's case as a test, written first (`apps/worker/src/api/working.test.ts`, \"says nothing to the tabs for a hidden member's session after the store has slept…\", commit 851d52d): a listed session runs out and is left at \"Time is up\", the store is evicted, the hidden member starts, pauses, resumes and ends. Before the fix the tab heard one `working.changed`, at the hidden member's start; it was as the review read it.\n\nThe fix (54ccb29): the moment the store waits for, at which a listed session's time is up, is kept in the store's own storage (`ctx.storage.kv`, key `working.runsOut`), so a store that slept still has it. Only the store's own wake (`#deliverAt`, the alarm's pass) tells the tabs that it has come. A member's write that finds it due says nothing and leaves the moment and the alarm standing, so the alarm runs next and tells, once. `hasRunOut` and the guess after a sleep are gone, and with them the word a just-woken store could say with nothing new to tell. Loading the demo data forgets the moment. A second test covers the write that arrives at the awaited moment (a hidden member's start after a sleep): no word, the alarm still set for the moment, one word at the wake, none at a second wake. Both fail when the write tells of the moment and when the write drops it (tried).\n\n**Should-fix taken.**\n- 1: no test waits for silence any more. `heardBefore` causes a later word that must arrive (a task claimed, `tasks.changed`) and reads what the tab heard before it, wherever a test proves that nothing was said, Beta's tab included.\n- 2: the line under the field is drawn from the member's focus as the server last told it (`shown` in `focusSchema`), not from the `me` the tab loaded once, and the start says what the line said (`shown` in `startFocusSchema`, optional). Where they differ nothing starts (409 with the focus as it stands): the line changes, \"Who sees what you are working on has changed. Read the line under the field, then start.\" stands under the button, the words typed are kept, and the next press starts. So no session begun under \"Only you see this…\" is listed. Worker test \"starts no session under a sentence that is no longer true…\" and the browser test \"A form that says only I see my words starts nothing once that is no longer true\".\n- 3: \"Only you see this while you work.\"\n- 4: the field keeps the room of two lines on a phone (`steady`), and the skeleton the same; browser test \"The line under the field keeps its room…\" at 390 and 320, which fails without it (tried).\n- 5: nothing built; Q103 now says that a member in a session never sees the list.\n- Nits taken where the lines were open: `#write`'s comment, the comment in `schema.ts`, `browserOf`'s parameter is `request`.\n\n**Left.** Should-fix 6 (size) stands, and this cycle adds to it. The nits: a member with no name is not filtered from the list (no test could reach one cheaply); the skeleton is one row where the empty state is taller; rows in order of name; rows come and go as a hard cut; no sample on the components page; at 320 \"work.\" stands alone on the line's second line.\n\n**Decisions made without asking.**\n1. The moment is kept with the store's synchronous key-value storage, not in a table: no migration, and it is read inside the pass's transaction. Looked up in Cloudflare's documentation through Context7 (SQLite-backed objects, `ctx.storage.kv.get`, `put`, `delete`).\n2. A write that finds the moment due leaves it for the alarm, which is then already due and runs at once. So the word for a time that ran out can come a moment after somebody's write, but it is said by the wake, once, and would have been said then anyway.\n3. A start that says nothing of who was told (an older page) is taken as before.\n4. The sentence about a changed choice also shows when a reading on return to the tab changes the line, not only after a refused start: it compares what the line said when the form was drawn or last started from with what it says now.\n5. Whether a refused start's task is gone is now read from the list that came with the refusal, so a start refused for the sentence keeps the task the member picked.\n\n**Earlier stories' tests that changed.** `apps/worker/src/api/focus.test.ts`, \"tells a member their own focus…\": the expected answer names the new field, `shown: true`; nothing else. No assertion weakened.\n\n**Checks (2 rounds this cycle).**\n- Round 1: typecheck pass · lint pass · related tests pass · spec FAIL: the new room test measured the button against the window, which scrolls at 320 when the error takes the keyboard to the field. It now measures the button against the field.\n- Round 2, at 803d720: typecheck pass · lint pass · related pass (714) · `e2e/na-53.spec.ts` with `na-51` and `na-52` pass (34 of 34) · `pnpm test` pass (98 files, 1,367 tests; `working.test.ts` has 10) · `pnpm check` pass (isolation, builds, shell 177.1 KB of 180 KB, unchanged).\n- The whole browser suite is GitHub's, on pull request #19.\n- Recorded again (`pnpm e2e:evidence e2e/na-53.spec.ts`): 4 of 4, no \"no close-up\" note; frames of the two criteria and of the new test read at 390 wide.\n\n**Size.** This cycle: 81 lines added and 58 removed without tests; tests and helpers 185 added. The story in all: 423 added and 67 removed without tests, the snapshot and the fixture.\n\n**For the reviewer.** The form is one line taller on a phone than at the first hand-over (the kept room), so NA-51's should-fix 10 (Start session under the bar at 320 by 568) is worse by that line. The first two commits of this cycle carry a type error in the test file's helper (`heardBefore` took `Promise<Response>` where `ask` answers `Response | Promise<Response>`), corrected in 3f247d8; every check above is at the tip.\n\n**Files.** `apps/worker/src/chapter/chapter-store.ts`, `working.ts`, `focus.ts`, `schema.ts` (a comment) · `apps/worker/src/api/working.test.ts`, `focus.test.ts` · `packages/shared/src/focus.ts`, `focus.test.ts` · `apps/web/src/focus/focus-screen.tsx`, `focus-waiting.tsx` · `apps/web/src/text/focus.ts` · `e2e/na-53.spec.ts`, `e2e/support/focus.ts` · `docs/ARCHITECTURE.md`, `DESIGN.md`, `SECURITY_PRIVACY.md`, `handoff/questions.md`."
+        },
+        {
+          "at": "2026-12-07T10:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review 2: approved for QA (docs/reviews/na-53-review.md). Both reviewers fresh, no must-fix; the defect of review 1 is closed by code and by a test that fails without the fix. GitHub's Checks passed at c386375 with 1,177 browser tests; typecheck, lint, 1,367 unit and Worker tests and pnpm check pass. Should-fix for the next story, the first three about who sees a member: (1) a stale profile form saved on a second device can undo Only you and list a running session; (2) a double click, a held Enter or two quick taps on Start session under a stale sentence starts the session before the member has read the new one; (3) at 320 by 568 the sentence that says the choice changed stands under the bar; (4) a member who picks a task is listed with its title and the line does not say so; (5) one film step names the select where the toast proves the save; (6) the list goes grey while its window is not the one in use; (7) size."
+        },
+        {
+          "at": "2026-12-07T11:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — See who is in a session and on what, live: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "See who is in a session and on what, live",
+              "path": "evidence/NA-53/ac1.webm",
+              "bytes": 1682336
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T11:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Hide myself in settings; hidden sessions still count: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Hide myself in settings; hidden sessions still count",
+              "path": "evidence/NA-53/ac2.webm",
+              "bytes": 2126792
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T11:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Recorded with the pinned browser (PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-0/s/021176433597/scratchpad/pw-pinned); it ran cleanly, no re-record. App warmed first. Gallery: https://nucleate-app-evidence.pages.dev/na-53/\n\nAC1 PASS - I see who in my chapter is in a session and on what, updating live. Frames: Nora's Focus page shows \"Working now\" empty, then Carl (Call the venue) and Greta (Write the newsletter) appear, Carl drops out on pause and returns on resume, Greta leaves when her time runs out, and the list is empty again without a reload; the list is on the Focus place, as Q103 reads it (not on Home), and a session that does not count at that moment is not listed (Q104). Close-ups read at 390 wide.\nAC2 PASS - I can hide myself from this list in my settings, and my hidden sessions still count for me. Frames: Carl sees Greta and Nora, Nora picks \"Only you\" under \"Who sees that you are in a session\" on her profile and saves, Carl then sees only Greta, and Nora's session carries on (25:37) and ends as \"Session recorded.\"; the film shows the builder's reading (Q105: listed until \"Only you\" is chosen, a line under the field says who sees the words), and it holds the proving words legibly at 390 wide. The brief \"Session recorded.\" toast overlaps the list for a moment, which does not hide the proof.\nNo \"no close-up\" notes in results.json. The two extra tests passed too.\nRecord again: pnpm e2e:evidence e2e/na-53.spec.ts"
+        },
+        {
+          "at": "2026-12-07T11:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-53/"
     },
     {
       "key": "NA-54",

@@ -40,9 +40,10 @@ const skills = () => text({ mode: 'json' }).$type<string[]>().notNull().default(
  * person's: what somebody says of themselves in one chapter is that chapter's alone. `name` is
  * empty until the member has said it, on their first sign-in. `email` is the address they were
  * invited by, shown to the other members only when `showEmail` says so. `timeZone` is null until
- * they choose one. A member who is removed keeps their row, their name and their id, marked
- * `removed`, so that what they did stays under their name (story 2.5); the rest of their profile
- * goes with them.
+ * they choose one. `showWorking` is whether the others see them among who is working now (story
+ * 7.3), which they do until the member says otherwise. A member who is removed keeps their row,
+ * their name and their id, marked `removed`, so that what they did stays under their name (story
+ * 2.5); the rest of their profile goes with them.
  */
 export const members = sqliteTable('members', {
   id,
@@ -59,6 +60,7 @@ export const members = sqliteTable('members', {
   wants: skills(),
   timeZone: text(),
   showEmail: integer({ mode: 'boolean' }).notNull().default(false),
+  showWorking: integer({ mode: 'boolean' }).notNull().default(true),
   updatedAt: integer({ mode: 'timestamp_ms' }),
 });
 

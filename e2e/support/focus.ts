@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { StartFocus } from '@nucleate/shared/focus';
-import { expect, type Page } from '@playwright/test';
+import { workingSchema, type FocusLength, type StartFocus } from '@nucleate/shared/focus';
+import { expect, type APIRequest, type Page } from '@playwright/test';
 import { readSettings } from '../../scripts/lib/local-settings.mjs';
-import type { gammaWith } from './gamma';
+import { names, ownPage, type gammaWith, type Who } from './gamma';
 
 // What the specs of the focus stories share (Epic 7): a session started and aged without the
 // page, and the names a person finds the session screen's parts by.
@@ -52,4 +52,64 @@ export async function end(page: Page, line?: string) {
   if (line !== undefined) await done(page).fill(line);
   await button(page, 'End session').click();
   await expect(start(page)).toBeVisible();
+}
+
+const clocks = new WeakSet<Page>();
+/**
+ * Stops the page's clock for a step that names a toast, which would otherwise leave after four
+ * seconds. The clock is installed once for a page, and resumed after the step.
+ */
+export async function stopClock(page: Page) {
+  if (!clocks.has(page)) await page.clock.install();
+  clocks.add(page);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+}
+
+/**
+ * One of Gamma's people in a browser of their own (story 7.3), while the page is somebody else's:
+ * their session started, moved and made older as their own page would. It leaves the page signed
+ * in as them, so the test says who the page is next.
+ */
+export async function browserOf(request: APIRequest, page: Page, gamma: Gamma, who: Who) {
+  await gamma.signInAs(who);
+  const own = await request.newContext({
+    baseURL: ownPage().Origin,
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+    extraHTTPHeaders: ownPage(),
+  });
+  const sessions = `${gamma.at}/sessions`;
+  let id = '';
+  const send = async (path: string, data: unknown, status = 200, headers = {}) => {
+    const sent = await own.post(path, { data, headers });
+    expect(sent.status(), `${who}: POST ${path}`).toBe(status);
+  };
+  return {
+    start: async (label: string, minutes: FocusLength | null) => {
+      id = randomUUID();
+      await send(sessions, { id, label, taskId: null, minutes }, 201);
+    },
+    pause: () => send(`${sessions}/${id}/pause`, {}),
+    resume: () => send(`${sessions}/${id}/resume`, {}),
+    /** Ends a session of under five minutes, which ends with nothing said. */
+    end: () => send(`${sessions}/${id}/end`, {}),
+    minutesPass: (minutes: number) =>
+      send(`/api/demo/c/${gamma.slug}/session-minutes-pass`, { minutes }, 204, seedToken),
+    /** Who else is working now, as they are told: each by name and what on. */
+    working: async () => {
+      const told = await own.get(`${sessions}/working`);
+      expect(told.status(), `${who}: GET ${sessions}/working`).toBe(200);
+      return workingSchema
+        .parse(await told.json())
+        .working.map(({ member, label }) => `${member.name}: ${label}`);
+    },
+    /** Saves their profile with the choice of who sees that they are in a session, as its page would. */
+    show: async (showWorking: boolean) => {
+      const said = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
+      const saved = await own.put(`${gamma.at}/me`, {
+        data: { ...said, name: names[who], showWorking },
+      });
+      expect(saved.status(), `${who}: PUT ${gamma.at}/me`).toBe(200);
+    },
+    close: () => own.dispose(),
+  };
 }

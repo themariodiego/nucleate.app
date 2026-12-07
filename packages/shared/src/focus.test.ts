@@ -121,6 +121,13 @@ it('starts on words, on a task, or on both, and on nothing else', () => {
   );
 });
 
+it('takes with a start who the member was told sees their words, or nothing of it', () => {
+  const sent = { id, label: 'Read', taskId: null, minutes: 25 };
+  expect(startFocusSchema.parse({ ...sent, shown: false }).shown).toBe(false);
+  expect(startFocusSchema.parse(sent)).not.toHaveProperty('shown');
+  expect(startFocusSchema.safeParse({ ...sent, shown: 'no' }).success).toBe(false);
+});
+
 it('takes 25, 50, 90 or no limit as a length, and no other number or field', () => {
   const sent = { id, label: 'Read', taskId: null };
   for (const minutes of [25, 50, 90, null])

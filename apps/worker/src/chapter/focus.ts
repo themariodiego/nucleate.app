@@ -8,7 +8,7 @@ import {
 } from '@nucleate/shared/focus';
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { focusSessions, publications, tasks } from './schema';
+import { focusSessions, members, publications, tasks } from './schema';
 
 // A member's focus sessions (story 7.1). Every function here is handed the member who asks, by
 // their id in this chapter, and reads and writes that member's rows alone: a session's id from an
@@ -27,7 +27,10 @@ const current = (memberId: string) =>
   and(eq(focusSessions.memberId, memberId), isNull(focusSessions.endedAt));
 
 /** Where a session stands at a moment, by the one rule. */
-const standing = (row: Row, now: Date) =>
+export const standing = (
+  row: Pick<Row, 'startedAt' | 'pausedAt' | 'pausedMs' | 'minutes'>,
+  now: Date,
+) =>
   focusAt(
     {
       startedAt: row.startedAt.getTime(),
@@ -67,11 +70,19 @@ export function focusFor(tx: Transaction, memberId: string, now: Date): Focus {
     .where(heldBy(memberId))
     .orderBy(tasks.publishedAt, tasks.id)
     .all();
+  const member = tx
+    .select({ shown: members.showWorking })
+    .from(members)
+    .where(eq(members.id, memberId))
+    .get();
   return {
     memberId,
     session: row ? told(row, now) : null,
     tasks: held,
     share: last?.shared ?? false,
+    // Whoever asks is a member here, as the store has checked: no row never happens, and would
+    // be answered with the cautious word.
+    shown: member?.shown ?? true,
   };
 }
 
@@ -79,21 +90,22 @@ export function focusFor(tx: Transaction, memberId: string, now: Date): Focus {
 const published = 'session-';
 
 /**
- * Starts a session, unless the member is in one, its id is taken, or the task named is not one
- * they hold in progress. A start that arrives twice, with the id its page made, is the session it
- * started.
+ * Starts a session, unless the member is in one, its id is taken, the task named is not one they
+ * hold in progress, or the form told them something else than is true of who sees what they work
+ * on (story 7.3). A start that arrives twice, with the id its page made, is the session it started.
  */
 export function startFocus(
   tx: Transaction,
   memberId: string,
-  { id, label, taskId, minutes }: StartFocus,
+  { id, label, taskId, minutes, shown }: StartFocus,
   now: Date,
 ): FocusAnswer {
-  const refused = () => ({ refused: focusFor(tx, memberId, now) });
+  const stands = focusFor(tx, memberId, now);
+  const refused = () => ({ refused: stands });
   const known = tx.select().from(focusSessions).where(eq(focusSessions.id, id)).get();
   if (known) {
     const again = known.memberId === memberId && known.endedAt === null;
-    return again ? focusFor(tx, memberId, now) : refused();
+    return again ? stands : refused();
   }
   // An id stays taken by what a session under it published, also once that session went with its
   // member: a session that ended shared there would have nowhere to publish.
@@ -102,7 +114,8 @@ export function startFocus(
     .from(publications)
     .where(eq(publications.id, published + id))
     .get();
-  if (taken ?? tx.select().from(focusSessions).where(current(memberId)).get()) return refused();
+  if (taken ?? stands.session) return refused();
+  if (shown !== undefined && shown !== stands.shown) return refused();
   const task =
     taskId === null
       ? undefined
