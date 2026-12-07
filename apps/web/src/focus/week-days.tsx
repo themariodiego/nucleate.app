@@ -1,7 +1,8 @@
-import { dayOfDate, weekdayOf } from '@nucleate/shared';
+import { weekdayOf } from '@nucleate/shared';
 import type { WeekDay } from '@nucleate/shared/focus';
 import { useId } from 'react';
 import { focusWords } from '../text';
+import { weekDates } from './week-dates';
 
 const words = focusWords.week;
 const cell = 'py-8 pl-8 text-right';
@@ -42,14 +43,12 @@ function Figures({ of }: { of: Omit<WeekDay, 'date'> }) {
 export function WeekDays({ name, days, today }: { name: string; days: WeekDay[]; today: string }) {
   const title = useId();
   const [first, last] = [days.at(0)?.date ?? today, days.at(-1)?.date ?? today];
-  // A date is told as its chapter's calendar keeps it, with its year when that is not today's.
-  const said = (date: string) => dayOfDate(date, 'UTC', new Date(`${today}T12:00:00Z`));
   return (
     <div className="grid grid-cols-1 content-start gap-4">
       <h3 id={title} className="text-body">
         {name}
       </h3>
-      <p className="text-body-sm text-ink-soft">{words.range(said(first), said(last))}</p>
+      <p className="text-body-sm text-ink-soft">{weekDates(first, last, today)}</p>
       {/* Columns of set widths: the two weeks line up, figure under figure, whatever they hold. */}
       <table aria-labelledby={title} className="w-full table-fixed text-body-sm tabular-nums">
         <thead>
