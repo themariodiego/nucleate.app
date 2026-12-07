@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 
 const look =
   'w-full min-w-0 rounded-field border bg-surface px-16 text-body text-ink ease-brand motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-ink-soft';
@@ -85,6 +85,17 @@ export function Field({ label, hint, error, errorNumber, steady, ...rest }: Own<
       <input {...told} className={`h-control text-ellipsis ${className}`} {...rest} />
     </Labelled>
   );
+}
+
+/**
+ * For a `TextArea` of one line, whose words are one line though its field may show them on
+ * several: Enter in it breaks no line and presses the form's primary button, as in every field
+ * of one line.
+ */
+export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
 }
 
 /**

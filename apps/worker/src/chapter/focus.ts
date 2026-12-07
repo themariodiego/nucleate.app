@@ -58,7 +58,7 @@ export function focusFor(tx: Transaction, memberId: string, now: Date): Focus {
     .select({ shared: focusSessions.shared })
     .from(focusSessions)
     .where(and(eq(focusSessions.memberId, memberId), isNotNull(focusSessions.endedAt)))
-    .orderBy(desc(focusSessions.startedAt))
+    .orderBy(desc(focusSessions.endedAt))
     .limit(1)
     .get();
   const held = tx

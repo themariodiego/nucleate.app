@@ -6,10 +6,8 @@ import { button, done, minutesPass, openSession, start, started, time } from './
 import { gammaWith } from './support/gamma';
 import { misfits } from './support/measure';
 
-const sizes = [
-  { width: phone.viewport.width, height: phone.viewport.height },
-  { width: 320, height: 568 },
-];
+const narrowest = { width: 320, height: 568 };
+const sizes = [{ width: phone.viewport.width, height: phone.viewport.height }, narrowest];
 type Gamma = Awaited<ReturnType<typeof gammaWith>>;
 
 const share = (page: Page) => page.getByRole('checkbox', { name: 'Share to the feed' });
@@ -119,7 +117,7 @@ test('AC2: I choose whether to share it to the feed, and my last choice is remem
   });
   await test.step('End session: her line is in the chapter’s feed', async () => {
     await button(page, 'End session').click();
-    await expect(page.getByText('Session recorded and shared to the feed.')).toBeVisible();
+    await expect(page.getByText('Session shared to the feed.')).toBeVisible();
     await openHome(page, gamma);
     await expect(
       closeUp(feed(page).getByText(`Nora Example shared a session “${shared}”.`)),
@@ -173,14 +171,14 @@ test('AC3: a session shorter than five minutes is not recorded @phone', async ({
     await done(page).fill('Tidied the folder');
     await expect(closeUp(share(page))).toBeChecked();
     await button(page, 'End session').click();
-    await expect(page.getByText('Session recorded and shared to the feed.')).toBeVisible();
+    await expect(page.getByText('Session shared to the feed.')).toBeVisible();
   });
   await test.step('A new session, ended after four minutes: it is over, and was not recorded', async () => {
     await inSession(page, gamma, 'Rename the files', 4);
     await button(page, 'End').click();
     await expect(tooShort(page)).toBeVisible();
     await button(page, 'End session').click();
-    await expect(page.getByText('Session ended. It was not recorded.')).toBeVisible();
+    await expect(page.getByText('Session not recorded.')).toBeVisible();
     await expect(closeUp(start(page))).toBeVisible();
   });
   await test.step('The feed has the two sessions she shared, and nothing of the short one', async () => {
@@ -195,7 +193,7 @@ test('An End session that gets no answer says so and keeps the line; pressed aga
 }) => {
   const gamma = await noraInGamma(page);
   // The narrowest phone, where the card fills the window and the line under it has the least room.
-  await page.setViewportSize(sizes[1] ?? null);
+  await page.setViewportSize(narrowest);
   await inSession(page, gamma, 'Draft the partner email', 25);
   await button(page, 'End').click();
   await done(page).fill('Sent the email to three partners');
@@ -225,11 +223,11 @@ test('After four hours with no time worked nothing is asked or recorded; with ti
   await expect(done(page)).toBeFocused();
 
   await really.selectOption({ label: 'No time' });
-  await expect(page.getByText('With no time worked, this session is not recorded.')).toBeVisible();
+  await expect(page.getByText('With no time, nothing is recorded.')).toBeVisible();
   await expect(done(page)).toBeDisabled();
   await expect(share(page)).toBeDisabled();
   await expectNoAccessibilityViolations(page);
   await button(page, 'Save time').click();
-  await expect(page.getByText('Session ended. It was not recorded.')).toBeVisible();
+  await expect(page.getByText('Session not recorded.')).toBeVisible();
   await expect(start(page)).toBeVisible();
 });

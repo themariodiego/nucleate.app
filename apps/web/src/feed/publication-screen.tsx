@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { api, refusalOf, responseStatus } from '../api';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { focusWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { useTabMember } from '../use-tab-member';
@@ -101,7 +101,7 @@ export function PublicationScreen({
         recovery={recovery}
         fallback={fallback}
       >
-        {({ title, body, by, at, kind, scheduled }) => {
+        {({ title, body, by, at, kind, scheduled, minutes }) => {
           const moment = new Date(at);
           const zone = timeZoneOrDevice(member.timeZone);
           return (
@@ -113,7 +113,9 @@ export function PublicationScreen({
                 {(kind === 'event' ? words.published : words.shared)(by.name)} ·{' '}
                 <time dateTime={at}>{text.when(dayOf(moment, zone), timeOfDay(moment, zone))}</time>
               </p>
-              <p className="leading-reading whitespace-pre-wrap wrap-anywhere">{body}</p>
+              <p className="leading-reading whitespace-pre-wrap wrap-anywhere">
+                {minutes === undefined ? body : focusWords.sharedOn(minutes, body)}
+              </p>
               {scheduled && (
                 <Link
                   className={titleLink}
