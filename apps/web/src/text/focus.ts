@@ -7,7 +7,10 @@ export const focusWords = {
   // Under the field since story 7.3: what a member says they work on is shown to their chapter
   // while they work, unless they chose to be hidden, and they are told so where they type it.
   seen: (byChapter: boolean) =>
-    byChapter ? 'Your chapter sees this while you work.' : 'Only you see this.',
+    byChapter ? 'Your chapter sees this while you work.' : 'Only you see this while you work.',
+  // The member changed who sees them, in another tab or on another device, since the form was drawn.
+  seenChanged:
+    'Who sees what you are working on has changed. Read the line under the field, then start.',
   myTasks: 'Or pick one of your tasks',
   noTask: 'No task',
   length: 'How long?',

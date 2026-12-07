@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { FocusLength, StartFocus } from '@nucleate/shared/focus';
+import { workingSchema, type FocusLength, type StartFocus } from '@nucleate/shared/focus';
 import { expect, type APIRequest, type Page } from '@playwright/test';
 import { readSettings } from '../../scripts/lib/local-settings.mjs';
-import { ownPage, type gammaWith, type Who } from './gamma';
+import { names, ownPage, type gammaWith, type Who } from './gamma';
 
 // What the specs of the focus stories share (Epic 7): a session started and aged without the
 // page, and the names a person finds the session screen's parts by.
@@ -70,9 +70,9 @@ export async function stopClock(page: Page) {
  * their session started, moved and made older as their own page would. It leaves the page signed
  * in as them, so the test says who the page is next.
  */
-export async function browserOf(browsers: APIRequest, page: Page, gamma: Gamma, who: Who) {
+export async function browserOf(request: APIRequest, page: Page, gamma: Gamma, who: Who) {
   await gamma.signInAs(who);
-  const own = await browsers.newContext({
+  const own = await request.newContext({
     baseURL: ownPage().Origin,
     storageState: { cookies: await page.context().cookies(), origins: [] },
     extraHTTPHeaders: ownPage(),
@@ -94,6 +94,22 @@ export async function browserOf(browsers: APIRequest, page: Page, gamma: Gamma, 
     end: () => send(`${sessions}/${id}/end`, {}),
     minutesPass: (minutes: number) =>
       send(`/api/demo/c/${gamma.slug}/session-minutes-pass`, { minutes }, 204, seedToken),
+    /** Who else is working now, as they are told: each by name and what on. */
+    working: async () => {
+      const told = await own.get(`${sessions}/working`);
+      expect(told.status(), `${who}: GET ${sessions}/working`).toBe(200);
+      return workingSchema
+        .parse(await told.json())
+        .working.map(({ member, label }) => `${member.name}: ${label}`);
+    },
+    /** Saves their profile with the choice of who sees that they are in a session, as its page would. */
+    show: async (showWorking: boolean) => {
+      const said = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
+      const saved = await own.put(`${gamma.at}/me`, {
+        data: { ...said, name: names[who], showWorking },
+      });
+      expect(saved.status(), `${who}: PUT ${gamma.at}/me`).toBe(200);
+    },
     close: () => own.dispose(),
   };
 }

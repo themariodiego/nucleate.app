@@ -193,8 +193,73 @@ test('AC2: I can hide myself from the list in my settings, and my hidden session
   });
   await test.step('And where she starts her next session, she is told that only she sees it', async () => {
     await openFocus(page, gamma);
-    await expect(closeUp(page.getByText('Only you see this.'))).toBeVisible();
+    await expect(closeUp(page.getByText('Only you see this while you work.'))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await greta.close();
+});
+
+test('A form that says only I see my words starts nothing once that is no longer true @phone', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const carl = await browserOf(playwright.request, page, gamma, 'carl');
+  // Nora on another device, and on this page: the same person twice.
+  const elsewhere = await browserOf(playwright.request, page, gamma, 'nora');
+  const on = 'Draft the partner email';
+  const field = page.getByLabel('What are you working on?');
+  const startAgain = page.getByRole('alert').filter({ hasText: 'Who sees' });
+  await elsewhere.show(false);
+
+  await test.step('Nora is hidden, and her form says that only she sees what she works on', async () => {
+    await page.goto(`/${gamma.slug}/focus`);
+    await expect(closeUp(page.getByText('Only you see this while you work.'))).toBeVisible();
+    await field.fill(on);
+  });
+  await test.step('On another device she chooses to be seen. Here she presses Start session: nothing starts', async () => {
+    await elsewhere.show(true);
+    const stood = await button(page, 'Start session').boundingBox();
+    await button(page, 'Start session').click();
+    await expect(closeUp(startAgain)).toHaveText(
+      'Who sees what you are working on has changed. Read the line under the field, then start.',
+    );
+    // The line under the field says what is true now, her words are kept, and the button stands
+    // where it stood.
+    await expect(page.getByText('Your chapter sees this while you work.')).toBeVisible();
+    await expect(field).toHaveValue(on);
+    expect(await button(page, 'Start session').boundingBox()).toEqual(stood);
+    await expectNoAccessibilityViolations(page);
+    // Nobody was shown a session that began under the other sentence.
+    expect(await carl.working()).toEqual([]);
+  });
+  await test.step('She has read it and starts: her session begins, and her chapter sees it', async () => {
+    await button(page, 'Start session').click();
+    await expect(closeUp(title(page, on))).toBeVisible();
+    expect(await carl.working()).toEqual([`Nora Example: ${on}`]);
+  });
+  await carl.close();
+  await elsewhere.close();
+});
+
+test('The line under the field keeps its room: the button does not move when the error comes @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    await page.goto(`/${gamma.slug}/focus`);
+    await expect(page.getByText('Your chapter sees this while you work.')).toBeVisible();
+    // Under the field's top, wherever the page is scrolled to: the error takes the keyboard to the field.
+    const under = async () =>
+      ((await button(page, 'Start session').boundingBox())?.y ?? 0) -
+      ((await page.getByLabel('What are you working on?').boundingBox())?.y ?? 0);
+    const stood = await under();
+    await button(page, 'Start session').click();
+    await expect(
+      page.getByText('Say what you are working on, or pick one of your tasks.'),
+    ).toBeVisible();
+    expect(await under(), `${size.width} wide`).toBe(stood);
+  }
 });

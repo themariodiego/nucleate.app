@@ -33,11 +33,14 @@ const lengths = Object.fromEntries(
  */
 function Composer({
   tasks,
+  shown,
   starting,
   notSent,
   onStart,
 }: {
   tasks: Focus['tasks'];
+  /** Whether the chapter sees what the member works on, as the server last said (story 7.3). */
+  shown: boolean;
   starting: boolean;
   notSent: number;
   /** Starts the session, and answers whether the server refused it as it stood. */
@@ -45,35 +48,40 @@ function Composer({
     label: string | null;
     taskId: string | null;
     minutes: FocusLength | null;
+    shown: boolean;
   }) => Promise<'refused' | undefined>;
 }) {
   const [working, setWorking] = useState('');
   const [task, setTask] = useState('');
   const [length, setLength] = useState<LengthChoice>('25');
   const [missing, setMissing] = useState(0);
-  const [taskGone, setTaskGone] = useState(false);
+  // The task a refused start named: it is gone when the list that came with the refusal lacks it.
+  const [refusedOn, setRefusedOn] = useState('');
+  // What the line under the field said when the form was drawn, or last started from. The start
+  // says it too, and the server starts nothing under a sentence that is no longer true.
+  const [told, setTold] = useState(shown);
   const field = useRef<HTMLInputElement>(null);
-  const { member } = useMe();
   const picked = tasks.some(({ id }) => id === task) ? task : '';
+  const taskGone = refusedOn !== '' && tasks.every(({ id }) => id !== refusedOn);
+  const seenChanged = told !== shown;
 
   async function start(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setTaskGone(false);
+    setRefusedOn('');
     if (working.trim() === '' && picked === '') {
       setMissing((count) => count + 1);
       field.current?.focus();
       return;
     }
+    setTold(shown);
     const refused = await onStart({
       label: working.trim() === '' ? null : working,
       taskId: picked === '' ? null : picked,
       minutes: lengthOf(length),
+      shown,
     });
-    // Refused with no session to go to: the task is no longer held, and the list is new.
-    if (refused && picked !== '') {
-      setTask('');
-      setTaskGone(true);
-    }
+    // Refused with no session to go to: the task is no longer held, or who sees the words changed.
+    if (refused) setRefusedOn(picked);
   }
 
   return (
@@ -85,9 +93,10 @@ function Composer({
         maxLength={focusLimits.label}
         autoComplete="off"
         value={working}
-        hint={words.seen(member.showWorking)}
+        hint={words.seen(shown)}
         error={missing ? words.missing : undefined}
         errorNumber={missing}
+        steady
         onChange={(event) => {
           setWorking(event.target.value);
           setMissing(0);
@@ -117,9 +126,9 @@ function Composer({
         <Button type="submit" loading={starting}>
           {words.start}
         </Button>
-        {(taskGone || notSent > 0) && (
-          <p key={notSent} role="alert" className="text-body-sm text-red-ink">
-            {taskGone ? words.taskGone : words.notSent}
+        {(taskGone || seenChanged || notSent > 0) && (
+          <p key={`${notSent} ${seenChanged}`} role="alert" className="text-body-sm text-red-ink">
+            {taskGone ? words.taskGone : seenChanged ? words.seenChanged : words.notSent}
           </p>
         )}
       </div>
@@ -170,6 +179,7 @@ export function FocusScreen() {
       {view.kind === 'ready' ? (
         <Composer
           tasks={view.focus.tasks}
+          shown={view.focus.shown}
           starting={pending === 'start'}
           notSent={notSent}
           onStart={async (session) => {
