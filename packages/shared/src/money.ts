@@ -1,6 +1,13 @@
 /** Upper bound in the currency’s smallest unit for proposals and event budgets. */
 export const budgetMaximum = 999_999_999_999;
 
+/**
+ * Every currency the platform offers, A to Z by code, with each of `also` among them: a chapter
+ * starts in its home country's currency, which can be newer than a platform has heard of.
+ */
+export const currencies = (...also: string[]): string[] =>
+  [...new Set([...Intl.supportedValuesOf('currency'), ...also])].sort();
+
 function money(code: string) {
   return new Intl.NumberFormat('en-GB', {
     style: 'currency',

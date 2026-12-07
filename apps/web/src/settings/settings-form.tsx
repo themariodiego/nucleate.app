@@ -2,6 +2,7 @@ import {
   accents,
   budgetFractionDigits,
   chapterNameMost,
+  currencies,
   deviceTimeZone,
   isTimeZone,
   settingNames,
@@ -236,7 +237,7 @@ export function SettingsForm({
       />
       <Choice
         label={words.currency}
-        options={Object.fromEntries(Intl.supportedValuesOf('currency').map((code) => [code, code]))}
+        options={Object.fromEntries(currencies(kept.currency).map((code) => [code, code]))}
         {...control('currency')}
       />
       <Field

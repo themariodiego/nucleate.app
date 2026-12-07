@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
 import { newChapterSchema } from './chapter';
+import { currencies, displayBudget } from './proposals';
 import {
   accents,
   leaderboards,
   settingsChangeSchema,
+  settingsSchema,
   startingSettings,
   weekDays,
   xpInOrderSchema,
@@ -26,6 +28,21 @@ it('starts a chapter with the leaderboard for everyone with an opt-out, a week f
   });
   // Whatever a chapter starts with is something a lead could set.
   expect(takes(startingSettings)).toBe(true);
+});
+
+it('reads a chapter’s currency as its store keeps it, though the reader’s platform does not list it', () => {
+  // A chapter starts in its home country's currency (answer A50), which can be newer than a
+  // browser or the Worker has heard of. A code that no platform lists stands for such a one.
+  const newer = 'ZZG';
+  expect(Intl.supportedValuesOf('currency')).not.toContain(newer);
+  const kept = { ...startingSettings, name: 'Gamma', currency: newer };
+  expect(settingsSchema.parse(kept)).toEqual(kept);
+  expect(displayBudget(12550, newer).replace(/\s/g, ' ')).toBe('ZZG 125.50');
+  // The menu a lead chooses from holds the chapter's own beside the platform's, A to Z, each once.
+  expect(currencies(newer)).toEqual([...Intl.supportedValuesOf('currency'), newer].sort());
+  expect(currencies('DKK')).toEqual(Intl.supportedValuesOf('currency'));
+  // What a lead sets is still a currency the platform has.
+  expect([takes({ currency: 'EUR' }), takes({ currency: newer })]).toEqual([true, false]);
 });
 
 it('takes one setting or several, and neither nothing, nor a setting there is not, nor a word on who or when', () => {

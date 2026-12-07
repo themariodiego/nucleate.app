@@ -86,3 +86,24 @@ test('A chapter started in Sweden asks its lead and its members for amounts in S
     await expect(closeUp(page.getByText('Awaiting a second lead', { exact: true }))).toBeVisible();
   });
 });
+
+test('A chapter whose home currency is newer than the browser lists still shows it', async ({
+  page,
+}) => {
+  // Zimbabwe's currency is of 2024. The browsers of this suite do not list it among the
+  // currencies they know, and neither does the Worker; a chapter at home there starts in it.
+  const gamma = await gammaWith(page, { carl: 'member' }, 'ZW');
+
+  await test.step('Its lead finds ZWG chosen in the settings', async () => {
+    await page.goto(`/${gamma.slug}/settings`);
+    const currency = page.getByLabel('Event budget currency');
+    await expect(closeUp(currency)).toHaveValue('ZWG');
+    await expect(currency.getByRole('option', { name: 'ZWG' })).toHaveCount(1);
+    await expect(page.getByRole('textbox', { name: 'Second approval above (ZWG)' })).toBeVisible();
+  });
+  await test.step('A member is asked for an estimate in ZWG', async () => {
+    await gamma.signInAs('carl');
+    await page.goto(`/${gamma.slug}/events/proposals/new`);
+    await expect(closeUp(page.getByLabel('Budget estimate (ZWG)'))).toBeVisible();
+  });
+});
