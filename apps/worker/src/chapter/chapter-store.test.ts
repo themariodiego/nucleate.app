@@ -61,8 +61,9 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   );
   // Migration 0038 identifies each unfinished membership by its own redemption.
   // Epic 7 adds focus sessions (0039), what a recorded one ends with (0040), and a member's
-  // choice to be shown among who is working now (0041), and their weekly goal (0042).
-  expect(first.applied).toHaveLength(43);
+  // choice to be shown among who is working now (0041), and their weekly goal (0042). Story 8.1
+  // adds who made a correction of XP (0043).
+  expect(first.applied).toHaveLength(44);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

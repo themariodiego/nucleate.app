@@ -122,7 +122,7 @@ import {
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
 import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
-import { awardsFor } from './xp';
+import { awardsFor, correctXp, historyFor } from './xp';
 import {
   feedbackFor,
   feedbackSubject,
@@ -133,6 +133,7 @@ import {
 import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
+import type { XpCorrection } from '@nucleate/shared/xp-history';
 import {
   planningList,
   reviewFor,
@@ -1354,6 +1355,33 @@ export class ChapterStore extends DurableObject<Env> {
       if (expected !== undefined && expected !== actor.id) return 'member-changed';
       const page = feedFor(tx, actor.id, before);
       return before ? page : { ...page, ...awardsFor(tx, actor.id) };
+    });
+  }
+
+  /**
+   * A member's own XP history (story 8.1, `xp.ts`): who asks is an active member here, in the tab
+   * that was opened as them, and is told their own ledger and nobody else's.
+   */
+  xpHistoryFor(userId: string, before?: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
+      return historyFor(tx, actor.id, before);
+    });
+  }
+
+  /**
+   * A lead's correction of another member's XP, by the one permissions function and the server's
+   * clock. No tab is told: the member reads it in their own history, and nobody else is told it.
+   */
+  correctXp(userId: string, memberId: string, id: string, asked: XpCorrection, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
+      if (!can(actor, 'correct-xp')) return 'not-allowed' as const;
+      return correctXp(tx, actor, memberId, id, asked, clock.now());
     });
   }
 

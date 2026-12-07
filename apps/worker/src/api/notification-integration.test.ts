@@ -161,8 +161,9 @@ it('upgrades a populated NA-37 chapter without replaying installed feed migratio
       'publications',
       '__drizzle_migrations',
     ].map((table) => {
-      // Every historical award must retain its original fields and have no event attribution.
-      const columns = table === 'xp_ledger' ? '*, NULL AS event_id' : '*';
+      // Every historical award must retain its original fields and have no event attribution,
+      // and nobody who corrected it (story 8.1).
+      const columns = table === 'xp_ledger' ? '*, NULL AS event_id, NULL AS by_id' : '*';
       return storage.sql.exec('SELECT ' + columns + ' FROM ' + table).toArray();
     });
   });

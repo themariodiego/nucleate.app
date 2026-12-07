@@ -28,6 +28,7 @@ it('decides every action for every role, as the table says', () => {
     'check-in': [false, false, false],
     'manage-event-crew': [false, false, false],
     'manage-members': [true, false, false],
+    'correct-xp': [true, false, false],
     'manage-teams': [true, false, false],
     'answer-join-requests': [true, false, false],
     'manage-onboarding': [true, false, false],

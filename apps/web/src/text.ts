@@ -393,6 +393,7 @@ export const text = {
     to: {
       invite: 'invite people',
       'manage-members': 'change roles, pause memberships and remove people',
+      'correct-xp': 'correct a member’s XP',
       'manage-teams': 'create teams and choose who is on them',
       'manage-onboarding': 'manage onboarding',
       'change-settings': 'change the chapter’s settings',
@@ -760,7 +761,11 @@ export const text = {
       'task-approved': (xp: number) => `${xp} XP for finishing`,
       onboarding: (xp: number) => `${xp} XP for finishing onboarding.`,
       'fast-review': (xp: number) => `${xp} XP for a fast review of`,
-    } satisfies Record<XpKind, (xp: number) => string>,
+      focus: (xp: number) => `${xp} XP for focus time.`,
+    } satisfies Record<Exclude<XpKind, 'correction'>, (xp: number) => string>,
+    // A lead's correction (story 8.1): their reason follows, in quotes, and a full stop ends it.
+    corrected: (by: string, xp: number) =>
+      xp > 0 ? `${by} added ${xp} XP:` : `${by} took away ${-xp} XP:`,
     // One line: what will be listed here.
     none: 'Your chapter’s finished work and news will appear here.',
     cheer: (count: number) => `Cheer · ${count}`,

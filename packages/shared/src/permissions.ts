@@ -30,8 +30,9 @@ export interface CommentSubject {
  * the team coordinator of the team it is asked for may too. `invite` is everything about a
  * chapter's invitations: sending one, seeing who is invited, sending one again and cancelling one.
  * `manage-members` is changing a member's role, pausing or resuming their membership, and
- * removing them (story 2.5). `manage-teams` is creating a team, adding members to it or removing them, and naming its team
- * coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
+ * removing them (story 2.5). `correct-xp` is adding XP to another member's ledger or taking some
+ * away, with a reason the member reads (story 8.1). `manage-teams` is creating a team, adding
+ * members to it or removing them, and naming its team coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
  * `change-settings` is reading the chapter's settings with their history, and changing them
  * (story 2.8). `publish-tasks` is writing a task as a draft, publishing one, and deciding on a
  * member's suggestion (story 3.1), and (story 3.8) keeping a task's words as a template and
@@ -49,6 +50,7 @@ export interface CommentSubject {
 const allowed = {
   invite: { roles: ['lead'] },
   'manage-members': { roles: ['lead'] },
+  'correct-xp': { roles: ['lead'] },
   'manage-teams': { roles: ['lead'] },
   'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
   'manage-onboarding': { roles: ['lead'] },
