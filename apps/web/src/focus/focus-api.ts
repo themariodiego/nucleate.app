@@ -1,4 +1,10 @@
-import { focusSchema, type EndFocus, type Focus, type StartFocus } from '@nucleate/shared/focus';
+import {
+  focusSchema,
+  workingSchema,
+  type EndFocus,
+  type Focus,
+  type StartFocus,
+} from '@nucleate/shared/focus';
 import { ask, conflictOf } from '../api';
 import type { MemberAnswer } from '../tab-member';
 
@@ -23,7 +29,7 @@ async function read(answer: Response): Promise<MemberAnswer<FocusRead>> {
   return { memberId: focus.memberId, data };
 }
 
-/** The routes of a member's own focus sessions (story 7.1), each bound to the member the tab was opened as. */
+/** The routes of a member's focus sessions (story 7.1), each bound to the member the tab was opened as. */
 export const focusApi = {
   read: async (chapter: string, member: string) =>
     read(await ask(at(chapter), 'GET', undefined, as(member))),
@@ -33,6 +39,11 @@ export const focusApi = {
     read(await ask(`${at(chapter)}/${encodeURIComponent(id)}/${move}`, 'POST', {}, as(member))),
   end: async (chapter: string, member: string, id: string, ending: EndFocus = {}) =>
     read(await ask(`${at(chapter)}/${encodeURIComponent(id)}/end`, 'POST', ending, as(member))),
+  /** Who else in the chapter is working now (story 7.3): the one answer here that is not the member's own. */
+  working: async (chapter: string, member: string) =>
+    workingSchema.parse(
+      await (await ask(`${at(chapter)}/working`, 'GET', undefined, as(member))).json(),
+    ).working,
   /** What a refused change says the focus is: the answer to a change its state did not allow (409). */
   stands: async (error: unknown) => {
     const said = conflictOf(error);

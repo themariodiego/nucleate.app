@@ -14,6 +14,7 @@ import { PillChoice } from '../ui/pill-choice';
 import { focusApi } from './focus-api';
 import { FocusWaiting } from './focus-waiting';
 import { useFocus } from './use-focus';
+import { WorkingNow } from './working-now';
 
 const words = focusWords;
 
@@ -132,8 +133,9 @@ function Composer({
 const heldTasks = new Map<string, boolean>();
 
 /**
- * The Focus place (story 7.1): where a session starts. A member who is in a session is taken to
- * it, on whichever device they started it.
+ * The Focus place (story 7.1): where a session starts, and under the form who else in the chapter
+ * is working now (story 7.3). A member who is in a session is taken to it, on whichever device
+ * they started it.
  */
 export function FocusScreen() {
   const { chapter, member } = useMe();
@@ -158,7 +160,7 @@ export function FocusScreen() {
   }, [view, who]);
   if (view.kind === 'checking' || inSession)
     return <FocusWaiting tasks={heldTasks.get(who) ?? false} />;
-  return (
+  const form = (
     <Card className="grid grid-cols-1 gap-24">
       <h1 {...heading} className="text-title sm:text-title-lg">
         {text.places.focus.name}
@@ -182,5 +184,12 @@ export function FocusScreen() {
         <NotLoaded says={words.failed} retry={retry} />
       )}
     </Card>
+  );
+  // Who is working now stands under the form, so that nothing above it moves as people start and stop.
+  return (
+    <>
+      {form}
+      {view.kind === 'ready' && <WorkingNow />}
+    </>
   );
 }

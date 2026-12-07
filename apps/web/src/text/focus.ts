@@ -1,4 +1,4 @@
-// Wording for the Focus place and the session screen (stories 7.1 and 7.2), exported through the
+// Wording for the Focus place and the session screen (stories 7.1 to 7.3), exported through the
 // shared product catalogue.
 import { timeWorked } from './time-worked';
 
@@ -39,6 +39,15 @@ export const focusWords = {
     shared: 'Session shared to the feed.',
     short: 'Session not recorded.',
   },
+  // Who else in the chapter is in a session (story 7.3), under the form.
+  workingNow: {
+    title: 'Working now',
+    none: 'Members of your chapter who are in a session will appear here.',
+    failed: 'The list of who is working now could not be loaded.',
+  },
+  // The member's own choice to be in that list, among the settings on their profile.
+  seenWorking: 'Who sees that you are in a session',
+  seenWorkingHint: 'Your sessions are recorded for you either way.',
   stopped: {
     title: 'This session stopped after four hours',
     why: 'A session with no limit stops after four hours. Only you know how much of that time you worked.',

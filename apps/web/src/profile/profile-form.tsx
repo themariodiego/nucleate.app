@@ -23,7 +23,7 @@ import { api, photoAt, wasAnswered } from '../api';
 import { denyRecipient } from '../notifications/recipient-check';
 import { useVerifiedTickets } from '../ui/verified-panel';
 import { KeepMe } from '../shell/chapter';
-import { text } from '../text';
+import { focusWords, text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
@@ -186,6 +186,7 @@ const asTyped = (member: OwnProfile) => ({
   // Null until the member chooses one: the menu shows the device's, which is not saved for them.
   timeZone: member.timeZone,
   showEmail: member.showEmail,
+  showWorking: member.showWorking,
 });
 
 type Wrong = Partial<Record<'name' | 'skills' | 'wants', string | undefined>>;
@@ -193,7 +194,8 @@ type Wrong = Partial<Record<'name' | 'skills' | 'wants', string | undefined>>;
 /**
  * What a member says of themselves in one chapter, and saves with one button. `first` is the step
  * before every screen of a chapter on their first sign-in there: only the name is needed, and no
- * time zone is saved for them. Otherwise the form also has the time zone and who sees the email.
+ * time zone is saved for them. Otherwise the form also has the time zone, who sees the email and
+ * who sees that the member is in a session (story 7.3).
  *
  * Saving keeps what was typed whatever happens: a refusal or a lost answer is a toast, and the
  * fields stay as they are, so that pressing Save again is all it takes. Two quick presses save once.
@@ -368,6 +370,16 @@ export function ProfileForm({
             options={{ 'only-me': words.onlyYou, members: words.members(chapter.name) }}
             onChange={(choice) => {
               setSaid({ ...said, showEmail: choice === 'members' });
+            }}
+          />
+          <Choice
+            name="showWorking"
+            label={focusWords.seenWorking}
+            hint={focusWords.seenWorkingHint}
+            value={said.showWorking ? 'members' : 'only-me'}
+            options={{ members: words.members(chapter.name), 'only-me': words.onlyYou }}
+            onChange={(choice) => {
+              setSaid({ ...said, showWorking: choice === 'members' });
             }}
           />
         </>
