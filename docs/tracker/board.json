@@ -9635,12 +9635,12 @@
       "story": "7.2",
       "title": "Finish and share a session",
       "parent": "NA-7",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-72-finish-and-share-a-session",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T06:49",
-      "updates": 7,
+      "updated": "2026-12-07T07:57",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-07T04:37",
@@ -9683,6 +9683,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T07:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review 2: approved for QA (docs/reviews/na-52-review.md). Both reviewers fresh, no must-fix; the three must-fix of review 1 are closed by code, by tests that fail without the fix, and on screen. GitHub's Checks passed at b7e30fc with 1,169 browser tests; typecheck, lint, 1,354 unit and Worker tests and pnpm check pass. Should-fix for a later story: (1) two quick taps on End session of the short step choose a length on the Focus place that follows, on small phones; (2) a session that falls under five minutes after the step opened on the question (paused on another device) keeps the question and loses the line with no word; (3) the short step's sentence may not be read by a screen reader; (4) size, 582 product lines and about 690 of tests."
         }
       ]
     },
