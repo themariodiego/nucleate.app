@@ -9477,12 +9477,12 @@
       "story": "7.1",
       "title": "Start a focus session",
       "parent": "NA-7",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-71-start-a-focus-session",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T01:25",
-      "updates": 17,
+      "updated": "2026-12-07T18:58",
+      "updates": 18,
       "comments": [
         {
           "at": "2026-12-06T19:14",
@@ -9625,6 +9625,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-07T18:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 7."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-51/"
@@ -9635,12 +9641,12 @@
       "story": "7.2",
       "title": "Finish and share a session",
       "parent": "NA-7",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-72-finish-and-share-a-session",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T08:11",
-      "updates": 13,
+      "updated": "2026-12-07T18:58",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-07T04:37",
@@ -9749,6 +9755,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-07T18:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 7."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-52/"
@@ -9759,12 +9771,12 @@
       "story": "7.3",
       "title": "See who is working now",
       "parent": "NA-7",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-73-see-who-is-working-now",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T11:05",
-      "updates": 13,
+      "updated": "2026-12-07T18:58",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-07T08:18",
@@ -9863,6 +9875,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-07T18:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 7."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-53/"
@@ -9873,12 +9891,12 @@
       "story": "7.4",
       "title": "See my week",
       "parent": "NA-7",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-74-see-my-week",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T13:52",
-      "updates": 14,
+      "updated": "2026-12-07T18:58",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-12-07T11:09",
@@ -9993,6 +10011,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-07T18:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 7."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-54/"
