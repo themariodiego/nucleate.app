@@ -367,7 +367,7 @@ it('answers a lead the same whatever the member holds, and nothing else a lead r
     }
     return told.map((said) => said.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'id'));
   };
-  const nothing = await leadIsTold(async () => undefined);
+  const nothing = await leadIsTold(() => Promise.resolve());
   // An hour of focus time: 6 XP, which no lead can add up from anything public.
   const anHour = await leadIsTold(async (one) => {
     await one.worked(60);
