@@ -24,6 +24,7 @@ import {
   onboardingProgress,
   photos,
   feedFeedback,
+  focusSessions,
   publications,
   settings,
   submissions,
@@ -192,6 +193,10 @@ const aged: { table: SQLiteTable; moments: SQLiteColumn[]; days?: SQLiteColumn[]
   { table: feedFeedback, moments: [feedFeedback.createdAt] },
   { table: publications, moments: [publications.publishedAt] },
   { table: xpLedger, moments: [xpLedger.createdAt] },
+  {
+    table: focusSessions,
+    moments: [focusSessions.startedAt, focusSessions.pausedAt, focusSessions.endedAt],
+  },
   { table: auditLog, moments: [auditLog.createdAt] },
   { table: onboardingSteps, moments: [onboardingSteps.createdAt] },
   { table: onboardingProgress, moments: [onboardingProgress.createdAt] },

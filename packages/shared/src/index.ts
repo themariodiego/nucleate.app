@@ -181,6 +181,7 @@ export {
   dayOfDate,
   deviceTimeZone,
   firstInstantOfDate,
+  startOfWeek,
   isTimeZone,
   momentOf,
   timeOfDay,

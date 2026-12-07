@@ -182,6 +182,8 @@ const taken: Record<string, () => unknown> = {
     ...{ id: crypto.randomUUID(), label: 'Read the guidelines', taskId: null, minutes: 25 },
   }),
   'POST /api/demo/c/:chapter/session-minutes-pass': () => ({ minutes: 1 }),
+  // A member's weekly goal (story 7.4): another than the one Beta's member set.
+  'PUT /api/c/:chapter/sessions/goal': () => ({ hours: 9 }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -323,9 +325,10 @@ beforeAll(async () => {
   const session = await asked(birk, 'POST', '/api/c/beta/sessions', {
     ...{ id: ofBeta.sessions, label: 'Plan Beta’s lab visit', taskId: null, minutes: null },
   });
+  const goal = await asked(birk, 'PUT', '/api/c/beta/sessions/goal', { hours: 7 });
   expect(
-    [photo, request, invited, draft, comment, template, session].map(({ status }) => status),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201]);
+    [photo, request, invited, draft, comment, template, session, goal].map(({ status }) => status),
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -523,6 +526,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/demo/c/:chapter/days-pass',
       'GET /api/c/:chapter/sessions',
       'GET /api/c/:chapter/sessions/working',
+      'GET /api/c/:chapter/sessions/week',
+      'PUT /api/c/:chapter/sessions/goal',
       'POST /api/c/:chapter/sessions',
       'POST /api/c/:chapter/sessions/:id/pause',
       'POST /api/c/:chapter/sessions/:id/resume',

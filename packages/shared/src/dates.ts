@@ -108,6 +108,16 @@ export function addDays(date: string, days: number): string {
   return moved.toISOString().slice(0, 10);
 }
 
+/**
+ * The first day of the week a kept date falls in: "2026-12-09", a Wednesday, is in the week of
+ * "2026-12-07" where weeks start on Monday. `startsAfterMonday` counts the days from Monday to the
+ * day a week starts on, nought to six.
+ */
+export function startOfWeek(date: string, startsAfterMonday = 0): string {
+  const afterMonday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(date, -((afterMonday - startsAfterMonday + 7) % 7));
+}
+
 /** How far a zone's clock stands from UTC at a moment, in minutes, summer time included. */
 function offsetAt(moment: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-GB', {

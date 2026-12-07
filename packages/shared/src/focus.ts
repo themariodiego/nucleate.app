@@ -159,5 +159,43 @@ export const workingSchema = z.object({
 });
 export type Working = z.infer<typeof workingSchema>['working'];
 
+/**
+ * A member's weekly focus goal, in whole hours (story 7.4): theirs to set, two until they do
+ * (docs/GAMIFICATION.md), and at most a full working week.
+ */
+export const focusGoalHours = { starts: 2, least: 1, most: 40 } as const;
+
+/** What setting the goal sends. */
+export const focusGoalSchema = z.strictObject({
+  hours: z.int().min(focusGoalHours.least).max(focusGoalHours.most),
+});
+
+/**
+ * One day of a member's week: the focus time of the sessions they recorded that started on it, in
+ * whole minutes, each session counted as a session they share tells it; the tasks of theirs that
+ * were approved on it; and the XP they were awarded on it, by the rules that are built.
+ */
+const weekDaySchema = z.object({
+  date: z.iso.date(),
+  focusMinutes: z.int().min(0),
+  tasksDone: z.int().min(0),
+  xp: z.int(),
+});
+export type WeekDay = z.infer<typeof weekDaySchema>;
+
+/**
+ * A member's own week, which nobody else is told (story 7.4): their goal, today as their chapter's
+ * calendar has it, and the seven days of this week and of the week before, first day first. A week
+ * is the chapter's: it starts on the day the chapter's weeks start, by the chapter's clock.
+ */
+export const weekSchema = z.object({
+  memberId: z.string().min(1),
+  goalHours: focusGoalSchema.shape.hours,
+  today: z.iso.date(),
+  thisWeek: z.array(weekDaySchema).length(7),
+  lastWeek: z.array(weekDaySchema).length(7),
+});
+export type Week = z.infer<typeof weekSchema>;
+
 /** What the local app's third time helper is told (story 7.1): how many minutes pass for the caller's own session. */
 export const sessionMinutesPassSchema = z.object({ minutes: z.int().min(1).max(1440) });

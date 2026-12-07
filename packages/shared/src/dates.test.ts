@@ -8,6 +8,7 @@ import {
   firstInstantOfDate,
   isTimeZone,
   momentOf,
+  startOfWeek,
   timeOfDay,
   timeZoneNamed,
   timeZoneOrDevice,
@@ -75,6 +76,19 @@ it('moves a kept date by whole days, across a month’s end and a year’s, with
   expect(addDays('2026-11-30', 2)).toBe('2026-12-02');
   expect(addDays('2027-01-01', -2)).toBe('2026-12-30');
   expect(addDays('2026-11-19', 0)).toBe('2026-11-19');
+});
+
+it('finds the first day of a date’s week, whichever day weeks start on', () => {
+  // 7 December 2026 is a Monday.
+  for (const day of ['2026-12-07', '2026-12-09', '2026-12-13'])
+    expect(startOfWeek(day), day).toBe('2026-12-07');
+  expect(startOfWeek('2026-12-14')).toBe('2026-12-14');
+  // A week from Sunday (six days after Monday) and one from Wednesday (two).
+  expect(startOfWeek('2026-12-09', 6)).toBe('2026-12-06');
+  expect(startOfWeek('2026-12-06', 6)).toBe('2026-12-06');
+  expect(startOfWeek('2026-12-08', 2)).toBe('2026-12-02');
+  // Across a year's end.
+  expect(startOfWeek('2027-01-02')).toBe('2026-12-28');
 });
 
 it('finds the moment a date reaches an hour in a zone, in winter and in summer, and on the day the clocks change', () => {
