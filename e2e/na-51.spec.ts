@@ -1,11 +1,21 @@
-import { randomUUID } from 'node:crypto';
 import { outboxSchema } from '@nucleate/shared';
-import { focusSchema, type StartFocus } from '@nucleate/shared/focus';
+import { focusSchema } from '@nucleate/shared/focus';
 import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
+import {
+  button,
+  done,
+  end,
+  minutesPass,
+  openSession,
+  start,
+  started,
+  time,
+  title,
+} from './support/focus';
 import { gammaWith, ownPage, startingTasks } from './support/gamma';
 import { misfits } from './support/measure';
 import { holdMemberResponse } from './support/member-tab';
@@ -17,7 +27,6 @@ const [, meetup = ''] = startingTasks;
 
 type Gamma = Awaited<ReturnType<typeof gammaWith>>;
 
-const title = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: words });
 /** The way to Focus that every screen of a chapter has: in the rail, or in a phone's bar. */
 const toFocus = (page: Page) =>
   page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: 'Focus' });
@@ -25,10 +34,6 @@ const working = (page: Page) => page.getByLabel('What are you working on?', { ex
 const myTasks = (page: Page) => page.getByLabel('Or pick one of your tasks', { exact: true });
 const lengths = (page: Page) => page.getByRole('radiogroup', { name: 'How long?' });
 const length = (page: Page, name: string) => lengths(page).getByRole('radio', { name });
-const start = (page: Page) => page.getByRole('button', { name: 'Start session' });
-/** The time of the session: what is left of a length, or what has been worked with no limit. */
-const time = (page: Page) => page.getByRole('timer');
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** The names of every button on the screen, in the order they stand. */
 const buttons = (page: Page) => page.getByRole('button').allInnerTexts();
 /** The question a session is asked when it was left running for four hours. */
@@ -36,26 +41,9 @@ const stopped = (page: Page) =>
   page.getByRole('heading', { level: 1, name: 'This session stopped after four hours' });
 const really = (page: Page) => page.getByLabel('How long did you really work?', { exact: true });
 
-/** Starts a session as whoever is signed in, as their page would. */
-const started = (gamma: Gamma, session: Omit<StartFocus, 'id' | 'taskId'>) =>
-  gamma.send('POST', `${gamma.at}/sessions`, { id: randomUUID(), taskId: null, ...session }, 201);
-
 /** The session of whoever is signed in, as the server tells it, or null. */
 const current = async (gamma: Gamma) =>
   focusSchema.parse(await (await gamma.send('GET', `${gamma.at}/sessions`)).json()).session;
-
-/**
- * Lets minutes pass for the session of whoever is signed in, and for nothing else: the local
- * app's one way to see an hour of a session without waiting for it
- * (`POST /api/demo/c/:chapter/session-minutes-pass`).
- */
-async function minutesPass(page: Page, gamma: Gamma, minutes: number) {
-  const sent = await page.request.post(`/api/demo/c/${gamma.slug}/session-minutes-pass`, {
-    headers: seedToken,
-    data: { minutes },
-  });
-  expect(sent.status(), `${minutes} minutes pass`).toBe(204);
-}
 
 /** What a member does who comes back to a tab she left open: the window gets her attention again. */
 const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -78,12 +66,6 @@ async function signInLink(page: Page, gamma: Gamma, who: Parameters<Gamma['email
       .find((letter) => letter.link.includes('/sign-in#'))?.link ?? '';
   await expect.poll(link).not.toBe('');
   return link();
-}
-
-/** Opens the session screen and waits until it has the session. */
-async function openSession(page: Page, gamma: Gamma, on: string) {
-  await page.goto(`/${gamma.slug}/session`);
-  await expect(title(page, on)).toBeVisible();
 }
 
 test('AC1: from any screen I start a session on my own words or one of my tasks, for 25, 50 or 90 minutes or with no limit @phone', async ({
@@ -126,7 +108,7 @@ test('AC1: from any screen I start a session on my own words or one of my tasks,
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/session$`));
   });
   await test.step('End: she is back where a session starts', async () => {
-    await button(page, 'End').click();
+    await end(page);
     await expect(closeUp(start(page))).toBeVisible();
     await expect(working(page)).toHaveValue('');
   });
@@ -142,8 +124,7 @@ test('AC1: from any screen I start a session on my own words or one of my tasks,
     await expect(closeUp(time(page))).toHaveText(/^0:0\d$/);
   });
   // She ends it, as the step before this one has shown.
-  await button(page, 'End').click();
-  await expect(start(page)).toBeVisible();
+  await end(page);
   for (const [name, shown] of [
     ['25 minutes', /^(25:00|24:5\d)$/],
     ['90 minutes', /^1:(30:00|29:5\d)$/],
@@ -155,8 +136,7 @@ test('AC1: from any screen I start a session on my own words or one of my tasks,
       await expect(closeUp(time(page))).toHaveText(shown);
     });
     // Between two lengths she ends the session, which the step above this loop has shown.
-    await button(page, 'End').click();
-    await expect(start(page)).toBeVisible();
+    await end(page);
   }
 });
 
@@ -233,7 +213,7 @@ test('AC2: the session screen shows the orb, the time, Pause and End, and nothin
     await caption(page, 'At 390 and 320 wide the card reads the same', 'bottom');
   });
   await test.step('End: the session is over, and she is back where a session starts', async () => {
-    await button(page, 'End').click();
+    await end(page);
     await expect(closeUp(start(page))).toBeVisible();
     expect(await current(gamma)).toBeNull();
   });
@@ -326,6 +306,8 @@ test('AC4: a session left running stops after four hours and asks me how long I 
     await expect(button(page, 'Save time')).not.toHaveAttribute('aria-disabled');
   });
   await test.step('She saves: the session is over, and she is back where a session starts', async () => {
+    // A session that is recorded ends with one line on what got done (story 7.2).
+    await done(page).fill('Merged the two contact lists');
     await button(page, 'Save time').click();
     await expect(closeUp(start(page))).toBeVisible();
     await expect(title(page, 'Focus')).toBeVisible();
