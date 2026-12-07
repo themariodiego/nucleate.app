@@ -1,9 +1,11 @@
 /**
  * The currency a chapter starts in, by its home country (answer A50): the ISO 4217 code of the
  * currency in use today in each country and territory of ISO 3166-1, by its two-letter code, and
- * in Kosovo (XK). Antarctica has none and is not here. Read from Unicode's CLDR, release 49
- * (`supplemental/currencyData.json` of `cldr-core`): where a country has a currency of its own
- * beside another's, its own (Panama: PAB), and otherwise the first that CLDR lists.
+ * in Kosovo (XK). Antarctica has none and is not here. Read on 7 December 2026 from Unicode's
+ * CLDR, release 49 (`supplemental/currencyData.json` and `codeMappings.json` of the npm package
+ * `cldr-core@49.0.0`): where a country has a currency of its own beside another's, its own
+ * (Lesotho: LSL), and otherwise the first that CLDR lists. `scripts/home-currencies.mjs` reads a
+ * release again by that rule (`scripts/lib/home-currencies.mjs`) and says what differs from here.
  *
  * A country that changes its currency changes a pair here and no chapter: a chapter's currency is
  * written to its settings as it starts, and from then on is a lead's to change.
