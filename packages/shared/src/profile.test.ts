@@ -39,6 +39,12 @@ it('keeps no time zone until one is chosen, and a chosen one by the platform’s
   expect(takes({ ...profile, timeZone: `Europe/${'x'.repeat(60)}` })).toBe(false);
 });
 
+it('takes the choice to be shown among who is working now, and leaves it unsaid where a save does not say it', () => {
+  expect(profileSchema.parse({ ...profile, showWorking: false }).showWorking).toBe(false);
+  expect(profileSchema.parse(profile)).not.toHaveProperty('showWorking');
+  expect(takes({ ...profile, showWorking: 'no' })).toBe(false);
+});
+
 it('refuses no name, a name of spaces, anything too long, a skill twice and an unknown zone', () => {
   for (const asked of [
     { ...profile, name: '' },

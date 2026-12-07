@@ -86,4 +86,27 @@ it('binds an edited approval limit to its displayed currency and clears the limi
   expect(
     changeFrom({ currency: 'JPY', budgetLimitMinor: '' }, { ...kept, budgetLimitMinor: 100 }),
   ).toEqual({ change: { currency: 'JPY', budgetLimitMinor: null, expectedBudgetCurrency: 'DKK' } });
+  // A limit typed beside the new currency is said with it, though it is the number kept: a
+  // change of currency alone would clear it.
+  expect(
+    changeFrom({ currency: 'JPY', budgetLimitMinor: '100' }, { ...kept, budgetLimitMinor: 100 }),
+  ).toEqual({ change: { currency: 'JPY', budgetLimitMinor: 100, expectedBudgetCurrency: 'DKK' } });
+});
+
+it('reads the currency and the time zone a chapter keeps, chosen again, as no change, though this platform lists neither', () => {
+  // A chapter starts in its home country's currency, which can be newer than a browser has heard
+  // of, and keeps the zone it was set to: the menus offer both, so a lead can choose another and
+  // then the chapter's own again. Neither code is one any platform lists.
+  const own = { ...kept, currency: 'ZZG', timeZone: 'Mars/Olympus_Mons' };
+  expect(changeFrom({ currency: 'ZZG', budgetLimitMinor: '125.50' }, own)).toEqual({
+    change: { budgetLimitMinor: 12550, expectedBudgetCurrency: 'ZZG' },
+  });
+  expect(
+    changeFrom({ currency: 'ZZG', timeZone: 'Mars/Olympus_Mons', accent: 'blue' }, own),
+  ).toEqual({ change: { accent: 'blue' } });
+  expect(changeFrom({ currency: 'ZZG', timeZone: 'Mars/Olympus_Mons' }, own)).toEqual({
+    change: {},
+  });
+  // Another that no platform lists is still no currency a lead may set.
+  expect(changeFrom({ currency: 'ZZH', accent: 'blue' }, own)).toHaveProperty('wrong.currency');
 });

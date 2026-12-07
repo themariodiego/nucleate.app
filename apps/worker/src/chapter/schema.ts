@@ -3,8 +3,9 @@ import {
   leaderboards,
   memberStatuses,
   proposalStatuses,
-  startingCurrency,
+  currencyWithoutHome,
   mailKinds,
+  type FocusLength,
   type GuideContent,
   type GuidePublication,
   type MailMessage,
@@ -39,9 +40,10 @@ const skills = () => text({ mode: 'json' }).$type<string[]>().notNull().default(
  * person's: what somebody says of themselves in one chapter is that chapter's alone. `name` is
  * empty until the member has said it, on their first sign-in. `email` is the address they were
  * invited by, shown to the other members only when `showEmail` says so. `timeZone` is null until
- * they choose one. A member who is removed keeps their row, their name and their id, marked
- * `removed`, so that what they did stays under their name (story 2.5); the rest of their profile
- * goes with them.
+ * they choose one. `showWorking` is whether the others see them among who is working now (story
+ * 7.3), which they do until the member says otherwise. A member who is removed keeps their row,
+ * their name and their id, marked `removed`, so that what they did stays under their name (story
+ * 2.5); the rest of their profile goes with them.
  */
 export const members = sqliteTable('members', {
   id,
@@ -58,6 +60,7 @@ export const members = sqliteTable('members', {
   wants: skills(),
   timeZone: text(),
   showEmail: integer({ mode: 'boolean' }).notNull().default(false),
+  showWorking: integer({ mode: 'boolean' }).notNull().default(true),
   updatedAt: integer({ mode: 'timestamp_ms' }),
 });
 
@@ -467,17 +470,19 @@ export const joinRequests = sqliteTable(
 );
 
 /**
- * The chapter's settings (story 2.8): one row, written with the first change a lead makes. Until
- * then the chapter has what every chapter starts with (`startingSettings`) and the name it was
- * started by, which the directory holds. The name is kept here from then on, and the directory is
- * made to say the same.
+ * The chapter's settings (story 2.8): one row, written as the chapter is started, with what every
+ * chapter starts with (`startingSettings`) under its name and in the currency of its home country
+ * (answer A50). A chapter that was started before a chapter said its home country has no row
+ * until the first change a lead makes, and neither has a demo chapter: until then it has
+ * `startingSettings` and the name it was started by, which the directory holds. The name is kept
+ * here from then on, and the directory is made to say the same.
  */
 export const settings = sqliteTable('settings', {
   id: text({ enum: ['chapter'] }).primaryKey(),
   name: text().notNull(),
   timeZone: text().notNull(),
   weekStart: text({ enum: weekDays }).notNull(),
-  currency: text().notNull().default(startingCurrency),
+  currency: text().notNull().default(currencyWithoutHome),
   budgetLimitMinor: integer(),
   accent: text({ enum: accents }).notNull(),
   leaderboard: text({ enum: leaderboards }).notNull(),
@@ -554,7 +559,7 @@ export const events = sqliteTable('events', {
   id,
   creationTitle: text(),
   approvedBudgetMinor: integer(),
-  budgetCurrency: text().notNull().default(startingCurrency),
+  budgetCurrency: text().notNull().default(currencyWithoutHome),
   version: integer().notNull().default(0),
   ownerId: text()
     .notNull()
@@ -656,3 +661,54 @@ export const eventTasks = sqliteTable(
   },
   (row) => [uniqueIndex('event_checklist_item').on(row.eventId, row.item)],
 );
+
+/**
+ * A member's focus session (story 7.1), which is theirs alone. `label` is what it is on: their
+ * words, or the title of the task they picked as it read at the start, with the task in `taskId`.
+ * `minutes` is its length, or null for no limit. The store keeps times and no state: the start,
+ * since when it is paused (`pausedAt`) and how long it stood paused before (`pausedMs`), from which
+ * the one rule (`focusAt`, in `packages/shared`) says where it stands at any moment. An ended
+ * session has `endedAt` and `workedSeconds`, the time it counted, or its member's own answer when
+ * it was stopped after four hours; since story 7.2 also `done`, its member's one line on what got
+ * done, and `shared`, whether they told the feed, which is a row of `publications` beside it. A
+ * session that ended under five minutes is no row at all. A member has one session that has not
+ * ended, which the first index holds.
+ */
+export const focusSessions = sqliteTable(
+  'focus_sessions',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    label: text().notNull(),
+    taskId: text().references(() => tasks.id),
+    minutes: integer().$type<FocusLength>(),
+    startedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+    pausedAt: integer({ mode: 'timestamp_ms' }),
+    pausedMs: integer().notNull().default(0),
+    endedAt: integer({ mode: 'timestamp_ms' }),
+    workedSeconds: integer(),
+    done: text(),
+    shared: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+  (row) => [
+    uniqueIndex('focus_session_current')
+      .on(row.memberId)
+      .where(sql`ended_at is null`),
+    index('focus_sessions_by_member').on(row.memberId, row.startedAt),
+  ],
+);
+
+/**
+ * A member's weekly focus goal, in whole hours (story 7.4), which is theirs alone: a row once they
+ * set one, and until then the goal every member starts with (`focusGoalHours` in
+ * `packages/shared`). It is a table of its own, and no column of the member, so that nothing that
+ * reads a member can tell it to anybody else.
+ */
+export const weeklyGoals = sqliteTable('weekly_goals', {
+  memberId: text()
+    .primaryKey()
+    .references(() => members.id),
+  hours: integer().notNull(),
+});

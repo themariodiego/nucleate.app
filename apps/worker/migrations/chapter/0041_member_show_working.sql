@@ -1,0 +1,1 @@
+ALTER TABLE `members` ADD `show_working` integer DEFAULT true NOT NULL;

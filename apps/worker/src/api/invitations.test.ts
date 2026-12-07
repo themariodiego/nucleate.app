@@ -209,6 +209,7 @@ it('says nothing of an address beyond the chapter, and keeps the demo people out
   const gamma = {
     name: 'Gamma',
     slug: `gamma-${crypto.randomUUID().slice(0, 8)}`,
+    country: 'DK',
     lead: 'gamma.lead@nucleate.test',
   };
   await env.DIRECTORY.exec(`DELETE FROM invitations; DELETE FROM outbox`);

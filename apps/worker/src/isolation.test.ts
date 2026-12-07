@@ -177,6 +177,13 @@ const taken: Record<string, () => unknown> = {
   'PUT /api/c/:chapter/tasks/:id/comments/:comment': () => ({ body: 'Looks good to me.' }),
   // Days pass in a chapter, for the local app's tests (story 3.7): behind the membership check.
   'POST /api/demo/c/:chapter/days-pass': () => ({ days: 1 }),
+  // A focus session (story 7.1), and minutes that pass for one in the local app's tests.
+  'POST /api/c/:chapter/sessions': () => ({
+    ...{ id: crypto.randomUUID(), label: 'Read the guidelines', taskId: null, minutes: 25 },
+  }),
+  'POST /api/demo/c/:chapter/session-minutes-pass': () => ({ minutes: 1 }),
+  // A member's weekly goal (story 7.4): another than the one Beta's member set.
+  'PUT /api/c/:chapter/sessions/goal': () => ({ hours: 9 }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -289,8 +296,8 @@ const reached = () =>
 beforeAll(async () => {
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
   const [betasLead, birk] = [await signedInAs('beta.lead'), await signedInAs('beta.member1')];
-  // Birk has a photo, asks to join a team and comments on a task; Beta's lead invites a guest,
-  // keeps a draft and saves a template.
+  // Birk has a photo, asks to join a team, comments on a task and is in a focus session; Beta's
+  // lead invites a guest, keeps a draft and saves a template.
   const photo = await ask('/api/c/beta/me/photo', {
     method: 'PUT',
     headers: { ...birk, 'Content-Type': 'image/jpeg' },
@@ -314,9 +321,14 @@ beforeAll(async () => {
     ...{ title: 'A template of Beta’s lead', why: '', done: '', size: 'small' },
     ...{ teamId: ofBeta.teams, playbookId: null },
   });
-  expect([photo, request, invited, draft, comment, template].map(({ status }) => status)).toEqual([
-    ...[200, 200, 201, 201, 201, 201],
-  ]);
+  ofBeta.sessions = crypto.randomUUID();
+  const session = await asked(birk, 'POST', '/api/c/beta/sessions', {
+    ...{ id: ofBeta.sessions, label: 'Plan Beta’s lab visit', taskId: null, minutes: null },
+  });
+  const goal = await asked(birk, 'PUT', '/api/c/beta/sessions/goal', { hours: 7 });
+  expect(
+    [photo, request, invited, draft, comment, template, session, goal].map(({ status }) => status),
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -512,6 +524,15 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/templates',
       'DELETE /api/c/:chapter/templates/:id',
       'POST /api/demo/c/:chapter/days-pass',
+      'GET /api/c/:chapter/sessions',
+      'GET /api/c/:chapter/sessions/working',
+      'GET /api/c/:chapter/sessions/week',
+      'PUT /api/c/:chapter/sessions/goal',
+      'POST /api/c/:chapter/sessions',
+      'POST /api/c/:chapter/sessions/:id/pause',
+      'POST /api/c/:chapter/sessions/:id/resume',
+      'POST /api/c/:chapter/sessions/:id/end',
+      'POST /api/demo/c/:chapter/session-minutes-pass',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

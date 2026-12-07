@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 
 const look =
   'w-full min-w-0 rounded-field border bg-surface px-16 text-body text-ink ease-brand motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-ink-soft';
@@ -20,9 +20,11 @@ interface Noted {
   errorNumber?: number | undefined;
   /**
    * Keeps the room of two lines under the control on a phone, where a sentence may take one line
-   * or two. A narrow form column can need the same room at every viewport width ('always').
+   * or two. A narrow form column can need the same room at every viewport width ('always'). With
+   * 'line' the room of one line is kept also while nothing is said there: for a field with no
+   * hint, in a card that must not move when its error comes.
    */
-  steady?: boolean | 'always' | undefined;
+  steady?: boolean | 'always' | 'line' | undefined;
 }
 
 /** A typed control under its label, with its hint or its error under it: what a field of either kind is made of. */
@@ -35,7 +37,8 @@ function Labelled({
   steady = false,
   children,
 }: Noted & { id: string; children: ReactNode }) {
-  const room = steady === 'always' ? 'min-h-two-lines' : steady ? 'max-sm:min-h-two-lines' : '';
+  const room =
+    steady === 'always' ? 'min-h-two-lines' : steady === true ? 'max-sm:min-h-two-lines' : '';
   return (
     <div className="grid gap-8">
       <label htmlFor={id} className="text-body-sm">
@@ -54,10 +57,14 @@ function Labelled({
         >
           {error}
         </p>
+      ) : hint ? (
+        <p key="hint" id={`${id}-note`} className={`text-body-sm text-ink-soft ${room}`}>
+          {hint}
+        </p>
       ) : (
-        hint && (
-          <p key="hint" id={`${id}-note`} className={`text-body-sm text-ink-soft ${room}`}>
-            {hint}
+        steady === 'line' && (
+          <p key="room" aria-hidden className="text-body-sm">
+            {' '}
           </p>
         )
       )}
@@ -85,6 +92,18 @@ export function Field({ label, hint, error, errorNumber, steady, ...rest }: Own<
       <input {...told} className={`h-control text-ellipsis ${className}`} {...rest} />
     </Labelled>
   );
+}
+
+/**
+ * For a `TextArea` of one line, whose words are one line though its field may show them on
+ * several: Enter in it breaks no line and presses the form's primary button, as in every field
+ * of one line. Once for each press: Enter held down, or still down from the button that brought
+ * the field, sends nothing more.
+ */
+export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  if (!event.repeat) event.currentTarget.form?.requestSubmit();
 }
 
 /**

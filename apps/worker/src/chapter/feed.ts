@@ -1,6 +1,7 @@
 import type { FeedPage, FeedItem, Publication } from '@nucleate/shared';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
+import { sharedMinutes } from './focus';
 import { shownMember, shownMembers } from './members';
 import { events, publications } from './schema';
 
@@ -88,6 +89,7 @@ export function publicationFor(
   if (!row?.publishedAt) return undefined;
   const by = shownMember(tx, row.memberId);
   if (!by) return undefined;
+  const minutes = row.kind === 'session' ? sharedMinutes(tx, id) : undefined;
   return {
     id,
     viewerId,
@@ -101,6 +103,7 @@ export function publicationFor(
         .from(events)
         .where(and(eq(events.id, id), isNotNull(events.publishedAt)))
         .get() && { scheduled: true as const }),
+    ...(minutes !== undefined && { minutes }),
     by,
   };
 }

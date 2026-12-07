@@ -5,8 +5,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./settings-history": "./src/settings-history.ts",
+    "./home-currency": "./src/home-currency.ts",
     "./crew": "./src/crew.ts",
-    "./event-planning": "./src/event-planning.ts"
+    "./event-planning": "./src/event-planning.ts",
+    "./focus": "./src/focus.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

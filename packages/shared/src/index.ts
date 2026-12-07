@@ -9,12 +9,12 @@ export {
   chapterContentsSchema,
   chapterNameMost,
   chapterRefusalSchema,
-  newChapterSchema,
+  chapterStartSchema,
   refusalOf,
   type ChapterContents,
   type ChapterRefusal,
   type ChapterRefused,
-  type NewChapter,
+  type ChapterStart,
 } from './chapter';
 export * from './playbooks';
 export { doorCodeSymbols, isDoorCode } from './door-code';
@@ -181,6 +181,7 @@ export {
   dayOfDate,
   deviceTimeZone,
   firstInstantOfDate,
+  startOfWeek,
   isTimeZone,
   momentOf,
   timeOfDay,
@@ -188,6 +189,8 @@ export {
   timeZoneNamed,
   timeZoneOrDevice,
   timeZones,
+  weekdayOf,
+  dayWithoutYear,
 } from './dates';
 export { answerBy, askAt, dueSoonDay, nudgeRules, snoozedUntil } from './nudges';
 export {
@@ -352,6 +355,8 @@ export {
   type StepKind,
 } from './onboarding';
 export * from './proposals';
+// Focus sessions (story 7.1) load with their screens: values come from `@nucleate/shared/focus`.
+export type * from './focus';
 export type * from './event-planning';
 export {
   eventsSchema,

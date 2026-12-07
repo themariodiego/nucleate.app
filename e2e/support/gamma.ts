@@ -39,11 +39,15 @@ export const written = (task: Partial<NewTask> & Pick<NewTask, 'title' | 'state'
 });
 
 /**
- * Starts Gamma, on Copenhagen's clock, with Greta, its lead, and whoever else is named, each in
- * their role, and a team, Events. The page is signed in as Greta; `signInAs` puts it in the shoes
- * of any of them.
+ * Starts Gamma, at home in Denmark unless another country is named, on Copenhagen's clock, with
+ * Greta, its lead, and whoever else is named, each in their role, and a team, Events. The page is
+ * signed in as Greta; `signInAs` puts it in the shoes of any of them.
  */
-export async function gammaWith(page: Page, others: Partial<Record<Who, Role>> = {}) {
+export async function gammaWith(
+  page: Page,
+  others: Partial<Record<Who, Role>> = {},
+  country = 'DK',
+) {
   const mark = freshMark();
   const slug = `gamma-${mark}`;
   const at = `/api/c/${slug}`;
@@ -55,7 +59,7 @@ export async function gammaWith(page: Page, others: Partial<Record<Who, Role>> =
   };
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
-    data: { name: 'Gamma', slug, lead: email('greta') },
+    data: { name: 'Gamma', slug, country, lead: email('greta') },
   });
   expect(started.status()).toBe(201);
   const signedIn = new Map<string, Cookie[]>();
@@ -84,6 +88,8 @@ export async function gammaWith(page: Page, others: Partial<Record<Who, Role>> =
   return {
     slug,
     at,
+    /** The address one of Gamma's people signs in with. */
+    email: (who: Who) => email(who),
     signInAs,
     send,
     /** The chapter's tasks, as whoever is signed in is told them. */

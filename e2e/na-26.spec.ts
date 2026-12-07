@@ -43,7 +43,7 @@ async function gammaWith(page: Page, others: Partial<Record<Who, Role>> = {}, na
   };
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
-    data: { name, slug, lead: email('greta') },
+    data: { name, slug, country: 'DK', lead: email('greta') },
   });
   expect(started.status()).toBe(201);
   const signedIn = new Map<string, Cookie[]>();

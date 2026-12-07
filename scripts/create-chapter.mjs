@@ -1,6 +1,7 @@
 // pnpm chapter:create: starts a chapter's workspace and invites its first lead. It asks the local
 // app, as `pnpm seed` does, with the operator's token of this machine, which opens nothing else.
 import { parseArgs } from 'node:util';
+import { homeCurrencyOf } from '../packages/shared/src/home-currency.ts';
 import { appForTheMoment } from './lib/dev-server.mjs';
 import { readSettings } from './lib/local-settings.mjs';
 
@@ -14,6 +15,9 @@ const refusals = {
     'A short name is 2 to 32 small letters, digits and hyphens. It starts with a letter, ' +
     'and no hyphen stands at its end or next to another.',
   reserved: (slug) => `The short name ${slug} is kept for the app itself. Choose another.`,
+  country: () =>
+    'A home country is said as its two-letter code, such as DK for Denmark or SE for Sweden. ' +
+    'The chapter starts in that country’s currency.',
   lead: () => 'The lead’s email is not an email address.',
   demo: () =>
     'Alpha, Beta and their people are the demo data’s. Choose another short name, ' +
@@ -30,14 +34,19 @@ function stop(words) {
 const text = /** @type {const} */ ({ type: 'string' });
 const asked = (() => {
   try {
-    return parseArgs({ options: { name: text, slug: text, lead: text } }).values;
+    return parseArgs({ options: { name: text, slug: text, country: text, lead: text } }).values;
   } catch {
     return {};
   }
 })();
 const { name, slug, lead } = asked;
-if (!name || !slug || !lead) {
-  stop('Usage: pnpm chapter:create --name "<Chapter>" --slug <short-name> --lead <email>');
+// Sent as it was typed: whether it is a country is the route's to say.
+const country = asked.country?.trim();
+if (!name || !slug || !country || !lead) {
+  stop(
+    'Usage: pnpm chapter:create --name "<Chapter>" --slug <short-name> --country <two letters> ' +
+      '--lead <email>',
+  );
 }
 const token = readSettings().OPERATOR_TOKEN;
 if (!token) stop('This machine has no operator’s token yet. Run `pnpm app:setup` first.');
@@ -47,14 +56,18 @@ try {
   const answer = await fetch(`${app.origin}/api/operator/chapters`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ name, slug, lead }),
+    body: JSON.stringify({ name, slug, country, lead }),
   });
   /** @type {unknown} */
   const said = await answer.json().catch(() => undefined);
   const refused = typeof said === 'object' && said !== null && 'refused' in said && said.refused;
   if (answer.status === 201) {
+    // The route took the country, so it is two plain letters: in capitals, the code it read.
+    const home = country.toUpperCase();
     process.stdout.write(
       `Created the chapter ${name} at ${app.origin}/${slug}.\n` +
+        `It starts in ${homeCurrencyOf(home)}, the currency of its home country (${home}). ` +
+        'A lead can choose another in its settings.\n' +
         `Invited ${lead} to lead it. The invitation is the only way in, and works once, ` +
         'within 14 days.\n' +
         'No email leaves this machine: the invitation is in the local app’s outbox.\n' +

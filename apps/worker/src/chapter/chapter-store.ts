@@ -5,6 +5,7 @@ import {
   liveEvents,
   membershipEndedReason,
   offBoardStates,
+  startingSettings,
   type Accent,
   type Activity,
   type memberStatuses,
@@ -29,6 +30,7 @@ import {
   type Profile,
   type Role,
   type RoleAction,
+  type Settings,
   type SettingsChange,
   type SettingsChanged,
   type SettingsRefused,
@@ -82,6 +84,7 @@ import {
   auditLog,
   feedFeedback,
   comments,
+  focusSessions,
   invitations,
   joinRequests,
   members,
@@ -113,6 +116,7 @@ import {
   teamMembers,
   teams,
   templates,
+  weeklyGoals,
   xpLedger,
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
@@ -128,7 +132,7 @@ import {
 } from './feedback';
 import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
-import type { CreateDraft, Decision, EditDraft } from '@nucleate/shared';
+import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
 import {
   planningList,
   reviewFor,
@@ -139,6 +143,9 @@ import {
   type Desk,
 } from './event-planning';
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
+import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
+import { setGoal, weekFor } from './week';
+import { nextRunsOut, relisting, workingNow } from './working';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -198,6 +205,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    weeklyGoals,
+    focusSessions,
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
@@ -235,6 +244,9 @@ function earliest(...times: (Date | undefined)[]) {
     undefined,
   );
 }
+
+/** Where a store keeps the moment it waits for, at which a listed session's time is up (story 7.3). */
+const runsOutKey = 'working.runsOut';
 
 /** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
 export class ChapterStore extends DurableObject<Env> {
@@ -274,15 +286,23 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Starts the chapter: what every chapter starts with, and its first lead invited. Once only: a
-   * chapter that holds a playbook, a member or an invitation is not started again and answers
-   * nothing, so whoever starts chapters can never write into one that exists. The answer names
-   * this start: it is what `abandon` asks for.
+   * Starts the chapter: what every chapter starts with, its settings under its name and in the
+   * currency of its home country (answer A50), and its first lead invited. Once only: a chapter
+   * that holds a playbook, a member or an invitation is not started again and answers nothing, so
+   * whoever starts chapters can never write into one that exists. The answer names this start: it
+   * is what `abandon` asks for.
    */
-  start(lead: string, now: Date): string | undefined {
+  start(
+    lead: string,
+    { name, currency }: Pick<Settings, 'name' | 'currency'>,
+    now: Date,
+  ): string | undefined {
     return this.#db.transaction((tx) => {
       if (holdsAnything(tx)) return undefined;
       writeStartingContent(tx, startingRows(now));
+      tx.insert(settings)
+        .values({ id: 'chapter', ...startingSettings, name, currency, updatedAt: now })
+        .run();
       const first = { id: crypto.randomUUID(), email: lead, role: 'lead' as const, createdAt: now };
       tx.insert(invitations).values(first).run();
       return first.id;
@@ -502,6 +522,7 @@ export class ChapterStore extends DurableObject<Env> {
       return true;
     });
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
+    if (loaded) this.ctx.storage.kv.delete(runsOutKey);
     if (loaded) await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     return loaded;
   }
@@ -551,6 +572,7 @@ export class ChapterStore extends DurableObject<Env> {
       wants,
       timeZone,
       showEmail,
+      showWorking,
       redemptionRef,
     } = members;
     const found = this.#db
@@ -566,6 +588,7 @@ export class ChapterStore extends DurableObject<Env> {
         wants,
         timeZone,
         showEmail,
+        showWorking,
         redemptionRef,
       })
       .from(members)
@@ -598,19 +621,25 @@ export class ChapterStore extends DurableObject<Env> {
       now,
       (tx, actor) => {
         if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
-        tx.update(members)
-          .set({ ...profile, updatedAt: now })
-          .where(eq(members.id, actor.id))
-          .run();
+        // Whether they are shown among who is working now stays as it was where the profile does
+        // not say it: an update leaves a column alone whose value is undefined.
+        const { relisted } = relisting(tx, actor.id, now, () =>
+          tx
+            .update(members)
+            .set({ ...profile, updatedAt: now })
+            .where(eq(members.id, actor.id))
+            .run(),
+        );
         stepDone(tx, actor.id, 'profile', now);
-        return actor.id;
+        return { id: actor.id, relisted };
       },
       true,
     );
     if (changed === undefined) return;
     if (changed === 'member-changed') return 'member-changed' as const;
+    if (changed.relisted) this.broadcast(liveEvents.working);
     const saved = this.profileOf(userId);
-    return saved?.id === changed ? saved : undefined;
+    return saved?.id === changed.id ? saved : undefined;
   }
 
   /** Keeps a member's photo, in place of the one before, and answers the new photo's name. */
@@ -733,7 +762,7 @@ export class ChapterStore extends DurableObject<Env> {
     { userId: string; person: Person } | { refused: 'gone' | 'lastLead' | 'identity' } | undefined
   > {
     type Answer =
-      | { userId: string; person: Person; placesChanged: boolean }
+      | { userId: string; person: Person; placesChanged: boolean; relisted: boolean }
       | { refused: 'gone' | 'lastLead' | 'identity' }
       | undefined;
     const answer = this.#db.transaction((tx): Answer => {
@@ -770,7 +799,7 @@ export class ChapterStore extends DurableObject<Env> {
       if (pending && again) {
         const [person] = this.#seen(eq(members.id, memberId), true, true);
         if (!person) throw new Error('The removed membership is missing.');
-        return { userId: member.userId, person, placesChanged: false };
+        return { userId: member.userId, person, placesChanged: false, relisted: false };
       }
       if (pending) {
         tx.insert(auditLog)
@@ -783,7 +812,10 @@ export class ChapterStore extends DurableObject<Env> {
           })
           .run();
       }
-      tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
+      // A member who is paused or removed leaves who is working now; resumed, they return (story 7.3).
+      const { relisted } = relisting(tx, memberId, now, () =>
+        tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run(),
+      );
       if ('status' in change && change.status !== 'active') {
         placesChanged = leaveFutureEvents(tx, memberId, now);
         releaseFutureRoles(tx, memberId, now);
@@ -793,7 +825,9 @@ export class ChapterStore extends DurableObject<Env> {
       if ('status' in change && change.status === 'removed') {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
-        for (const table of [photos, teamMembers, joinRequests]) {
+        // Their focus sessions go too, and their goal: a member's focus time is theirs alone
+        // (stories 7.1 and 7.4).
+        for (const table of [photos, teamMembers, joinRequests, focusSessions, weeklyGoals]) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
         tx.update(teams)
@@ -804,11 +838,12 @@ export class ChapterStore extends DurableObject<Env> {
       // The private removal receipt can include the unnamed row after its contact details were erased.
       const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
       if (!person) throw new Error('A member who was just changed is not there.');
-      return { userId: member.userId, person, placesChanged };
+      return { userId: member.userId, person, placesChanged, relisted };
     });
     if (answer && 'person' in answer && 'status' in change) {
       await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     }
+    if (answer && 'person' in answer && answer.relisted) this.broadcast(liveEvents.working);
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
       this.#closeTabsOf(memberId);
@@ -865,8 +900,8 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * A write to the chapter's tasks, their discussion or its settings, for a member here, in one
-   * transaction with the nudges due by then (`nudges.ts`, story 3.7): a task claimed on its due
+   * A write to the chapter's tasks, their discussion, its settings, a member's profile or their
+   * focus session, for a member here, in one transaction with the nudges due by then (`nudges.ts`, story 3.7): a task claimed on its due
    * day is nudged at once, and whatever changed, a zone included, moves the store's one alarm to
    * the next moment anything is due. Nothing is written, and the alarm is left as it is, for
    * anybody who is not an active member here.
@@ -920,14 +955,26 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#eventWake === undefined || (this.#eventWake !== null && this.#eventWake <= now);
   }
 
-  #pass(tx: Transaction, now: Date, eventTimesChanged = true) {
+  /**
+   * One pass of what the store does by the clock. `atWake` says that the store's own wake runs it
+   * (`#deliverAt`) and not a member's write.
+   */
+  #pass(tx: Transaction, now: Date, eventTimesChanged = true, atWake = false) {
     const nudge = nudgePass(tx, now);
     const digest = scheduleDigests(tx, now);
     const eventWake =
       eventTimesChanged || this.#eventDue(now)
         ? remindAboutEvents(tx, now)
         : (this.#eventWake ?? undefined);
-    return { moved: nudge.moved, wake: earliest(nudge.wake, digest, eventWake), eventWake };
+    // The moment the store waits for, at which a listed session's time is up (story 7.3), is kept
+    // in its storage, so a store that slept still has it. Only the store's own wake tells the tabs
+    // that it has come. A member's write that finds it due leaves it standing, and the alarm with
+    // it: no word is said at the moment of anybody's action but for what that action changed.
+    const awaited = this.ctx.storage.kv.get<number>(runsOutKey);
+    const due = awaited !== undefined && awaited <= now.getTime();
+    const runsOut = due && !atWake ? new Date(awaited) : nextRunsOut(tx, now);
+    const wake = earliest(nudge.wake, digest, eventWake, runsOut);
+    return { moved: nudge.moved, wake, eventWake, ranOut: due && atWake, runsOut };
   }
 
   #nextWake(wake: Date | undefined, now: Date) {
@@ -942,11 +989,17 @@ export class ChapterStore extends DurableObject<Env> {
     return mail && (!wake || mail < wake) ? mail : wake;
   }
 
-  async #woken(state: Nudged & { eventWake: Date | undefined }, now = clock.now()): Promise<void> {
+  async #woken(
+    state: Nudged & { eventWake: Date | undefined; ranOut: boolean; runsOut: Date | undefined },
+    now = clock.now(),
+  ): Promise<void> {
     this.#eventWake = state.eventWake ?? null;
+    if (state.runsOut) this.ctx.storage.kv.put(runsOutKey, state.runsOut.getTime());
+    else this.ctx.storage.kv.delete(runsOutKey);
     const { moved } = state;
     const wake = this.#nextWake(state.wake, now);
     if (moved) this.broadcast(liveEvents.tasks);
+    if (state.ranOut) this.broadcast(liveEvents.working);
     if (wake) await this.ctx.storage.setAlarm(wake.getTime());
     else await this.ctx.storage.deleteAlarm();
   }
@@ -964,7 +1017,7 @@ export class ChapterStore extends DurableObject<Env> {
   // Only the final membership check and handoff of one email need to be ordered with a
   // change of preferences or a removal. Take the next job afresh after releasing that gate.
   async #deliverAt(now: Date): Promise<void> {
-    const pass = () => this.#withNotices(now, (tx) => this.#pass(tx, now));
+    const pass = () => this.#withNotices(now, (tx) => this.#pass(tx, now, true, true));
     const state = pass();
     if (!this.#db.select({ id: mailQueue.id }).from(mailQueue).get()) {
       await this.#woken(state);
@@ -1410,6 +1463,98 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
+  /**
+   * A reading of the chapter's focus for one member (story 7.1, `focus.ts`), or a change to what
+   * only they are ever told, their goal: who asks is an active member here, and the tab that asks
+   * was opened as that member. The time is the server's one clock.
+   */
+  #focus<Answer>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, memberId: string, now: Date) => Answer,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return act(tx, actor.id, clock.now());
+    });
+  }
+
+  focusFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, focusFor);
+  }
+
+  /** Who else in the chapter is working now, for one of its members (story 7.3, `working.ts`). */
+  workingNow(userId: string, expected?: string) {
+    return this.#focus(userId, expected, workingNow);
+  }
+
+  /** A member's own week, day by day, with the week before (story 7.4, `week.ts`). */
+  weekFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, weekFor);
+  }
+
+  /** Sets a member's own weekly goal, and answers their week. Nobody else is told, and no tab. */
+  setFocusGoal(userId: string, hours: number, expected?: string) {
+    return this.#focus(userId, expected, (tx, memberId, now) => setGoal(tx, memberId, hours, now));
+  }
+
+  /**
+   * A change to a member's own session, in one transaction with the store's pass (`#write`), which
+   * moves the alarm to the moment a listed session's time next runs out. The chapter's tabs are
+   * told when the change put the member among who is working now or took them out (story 7.3),
+   * and only then: a hidden member's session says nothing to anybody.
+   */
+  async #changeFocus<Answer>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, memberId: string, now: Date) => Answer,
+  ) {
+    const now = clock.now();
+    const changed = await this.#write(userId, now, (tx, actor) =>
+      expected !== undefined && actor.id !== expected
+        ? ('member-changed' as const)
+        : relisting(tx, actor.id, now, () => act(tx, actor.id, now)),
+    );
+    if (changed === undefined || changed === 'member-changed') return changed;
+    if (changed.relisted) this.broadcast(liveEvents.working);
+    return changed.answer;
+  }
+
+  startFocus(userId: string, input: StartFocus, expected?: string) {
+    return this.#changeFocus(userId, expected, (tx, memberId, now) =>
+      startFocus(tx, memberId, input, now),
+    );
+  }
+
+  moveFocus(userId: string, id: string, move: 'pause' | 'resume', expected?: string) {
+    return this.#changeFocus(userId, expected, (tx, memberId, now) =>
+      moveFocus(tx, memberId, id, move, now),
+    );
+  }
+
+  endFocus(userId: string, id: string, input: EndFocus, expected?: string) {
+    return this.#changeFocus(userId, expected, (tx, memberId, now) =>
+      endFocus(tx, memberId, id, input, now),
+    );
+  }
+
+  /**
+   * Lets minutes pass for the caller's own session, for the local app's browser tests (story
+   * 7.1). In the local app alone: anywhere else it refuses, whatever route led here. Whether
+   * there was a session of theirs to age.
+   */
+  async sessionMinutesPass(userId: string, minutes: number): Promise<boolean> {
+    if (this.env.ENVIRONMENT !== 'local') {
+      throw new Error('Minutes pass by hand in the local app only.');
+    }
+    const passed = await this.#changeFocus(userId, undefined, (tx, memberId) =>
+      sessionMinutesPass(tx, memberId, minutes),
+    );
+    return passed === true;
+  }
+
   planning(userId: string, desk: Desk, id?: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
@@ -1695,7 +1840,7 @@ export class ChapterStore extends DurableObject<Env> {
   /**
    * The chapter's settings with their history (`settings.ts`), for a member who may change them,
    * by the one permissions function, and nothing for anybody else. `startedAs` is the chapter's
-   * name as the directory has it: its name until a lead has set one here.
+   * name as the directory has it: its name while the chapter keeps no settings of its own.
    */
   settingsFor(userId: string, startedAs: string, expectedMember?: string) {
     return this.#db.transaction((tx) => {

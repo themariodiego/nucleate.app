@@ -77,6 +77,16 @@ const SettingsScreen = lazy(async () => ({
   default: (await import('./settings/settings-screen')).SettingsScreen,
 }));
 const PlanningPage = lazy(() => import('./events/planning-page'));
+// The Focus place and the session screen come with their words when one of them is opened.
+const FocusScreen = lazy(async () => ({
+  default: (await import('./focus/focus-screen')).FocusScreen,
+}));
+const SessionScreen = lazy(async () => ({
+  default: (await import('./focus/session-screen')).SessionScreen,
+}));
+const WeekScreen = lazy(async () => ({
+  default: (await import('./focus/week-screen')).WeekScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -190,6 +200,12 @@ function Place(): ReactNode {
     return (
       <Suspense fallback={<BoardOpening />}>
         <BoardScreen />
+      </Suspense>
+    );
+  if (name === 'focus')
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <FocusScreen />
       </Suspense>
     );
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
@@ -355,6 +371,28 @@ const settings = createRoute({
   component: () => (
     <Suspense fallback={<LoadingCard />}>
       <SettingsScreen />
+    </Suspense>
+  ),
+});
+// The session a member is in (story 7.1): the one screen of a chapter the shell draws alone. While
+// its code arrives the window stays empty, as the shell leaves it while the chapter is asked for:
+// the first thing drawn is the card's own shape.
+const session = createRoute({
+  getParentRoute: () => chapter,
+  path: 'session',
+  component: () => (
+    <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
+      <SessionScreen />
+    </Suspense>
+  ),
+});
+// A member's own week (story 7.4), which the Focus place leads to.
+const week = createRoute({
+  getParentRoute: () => chapter,
+  path: 'week',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <WeekScreen />
     </Suspense>
   ),
 });
@@ -525,6 +563,8 @@ const routes = root.addChildren([
     invitations,
     settings,
     onboarding,
+    session,
+    week,
     teams,
     team,
     newTask,

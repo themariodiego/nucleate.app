@@ -27,6 +27,12 @@ const carried = (typed: Typed, kept: Settings): [string, string | number | null]
     return [setting, isSize(setting) ? digits : value];
   });
 
+/** Whether what is held for a setting is not what the chapter keeps, or is what no lead has saved yet. */
+const differsFrom =
+  (kept: Settings, fresh: Typed) =>
+  ([setting, value]: [string, unknown]) =>
+    setting in fresh || value !== kept[setting as SettingName];
+
 /** The settings a failed reading names, each with what is wrong with it. */
 const wrongIn = (
   { issues }: { issues: { path: PropertyKey[] }[] },
@@ -41,9 +47,9 @@ const wrongIn = (
 /**
  * Reads what a lead's form holds as a change to what the chapter keeps: only the settings that
  * differ, so that a save never puts back what another lead changed meanwhile, and none at all
- * when nothing differs. Or, where something cannot be a setting, what is wrong with each: by the
- * schema the server reads a change by, and then, for a change that names a size, by the order of
- * the three sizes, what was typed over what is kept, as the chapter's store holds it.
+ * when nothing differs. Or, where something that differs cannot be a setting, what is wrong with
+ * each: by the schema the server reads a change by, and then, for a change that names a size, by
+ * the order of the three sizes, what was typed over what is kept, as the chapter's store holds it.
  *
  * `fresh` is what the form holds that no lead has saved yet: this device's time zone, offered
  * until a zone is saved. It is sent whatever it is, the zone the chapter started on too, unless
@@ -54,9 +60,12 @@ export function changeFrom(
   kept: Settings,
   fresh: Typed = {},
 ): { change: SettingsChange } | { wrong: Wrong } {
-  const held = { ...fresh, ...typed };
-  if (Object.keys(held).length === 0) return { change: {} };
-  const asked = settingsChangeSchema.safeParse(Object.fromEntries(carried(held, kept)));
+  // What a control holds as the chapter keeps it is no change, and is not read as one: a chapter
+  // keeps its home country's currency and the time zone it was set to though this browser lists
+  // neither, and the menus offer both, so a lead can choose another and then the kept one again.
+  const held = carried({ ...fresh, ...typed }, kept).filter(differsFrom(kept, fresh));
+  if (held.length === 0) return { change: {} };
+  const asked = settingsChangeSchema.safeParse(Object.fromEntries(held));
   if (!asked.success) {
     return {
       wrong: wrongIn(asked.error, (setting) =>
@@ -68,14 +77,15 @@ export function changeFrom(
   if (!inOrder.success && sizes.some((size) => size in asked.data)) {
     return { wrong: wrongIn(inOrder.error, () => 'order') };
   }
-  const differing = Object.entries(asked.data).filter(
-    ([setting, value]) => setting in fresh || value !== kept[setting as SettingName],
-  );
+  // And again as the schema reads it: a name without its outer spaces can be the name kept.
+  const differing = Object.entries(asked.data).filter(differsFrom(kept, fresh));
   const change: SettingsChange = Object.fromEntries(differing);
   if ('budgetLimitMinor' in change || 'currency' in change) {
     change.expectedBudgetCurrency = kept.currency;
-    if (change.currency && 'budgetLimitMinor' in asked.data)
-      change.budgetLimitMinor = asked.data.budgetLimitMinor;
+    // A change of currency clears the limit unless one is said with it: the one the field holds
+    // is said, though it is the number kept.
+    if (change.currency && 'budgetLimitMinor' in typed && !('budgetLimitMinor' in change))
+      change.budgetLimitMinor = kept.budgetLimitMinor;
   }
   return { change };
 }

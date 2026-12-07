@@ -1,10 +1,12 @@
 import type { NotificationKind, TaskEventKind, XpKind } from '@nucleate/shared';
+import { timeWorked } from './text/time-worked';
 export { crewWords } from './text/event-crew';
 export { emailPreferenceWords } from './text/email-preferences';
 export { noticeEntryWords } from './text/notification-entry';
 
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
+export { focusWords } from './text/focus';
 
 /**
  * The public catalogue for product wording, including sections that load with their screen.
@@ -161,11 +163,8 @@ export const text = {
     },
     // Board has content of its own since story 3.1: its words are under `tasks`.
     board: { name: 'Board' },
-    focus: {
-      name: 'Focus',
-      toCome: 'Your focus sessions will be here, with who is working now.',
-      firstStep: ['Set your time zone', 'Change your time zone'],
-    },
+    // Focus has content of its own since story 7.1: its words are in `text/focus.ts`.
+    focus: { name: 'Focus' },
     rank: {
       name: 'Rank',
       toCome: 'The week’s ranking will be here, with the XP from finished work.',
@@ -787,6 +786,8 @@ export const text = {
     joined: ' joined the chapter.',
     onboarded: ' finished onboarding.',
     shared: (by: string) => `${by} shared a session`,
+    /** Under the line of a session its member shared: how long they worked, and on what. */
+    sharedOn: (minutes: number, on: string) => `${timeWorked(minutes)} on “${on}”.`,
     wrapped: (by: string) => `${by} wrapped up`,
     published: (by: string) => `${by} published an event`,
     backToFeed: 'Back to feed',

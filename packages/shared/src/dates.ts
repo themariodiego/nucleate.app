@@ -97,15 +97,37 @@ export function dateIn(moment: Date, timeZone: string): string {
  * kept, and only "this year" is asked of the zone.
  */
 export function dayOfDate(date: string, timeZone: string, now = new Date()): string {
-  const noonOn = (day: string) => new Date(`${day}T12:00:00Z`);
   return dayOf(noonOn(date), 'UTC', noonOn(dateIn(now, timeZone)));
 }
+const noonOn = (day: string) => new Date(`${day}T12:00:00Z`);
+
+/**
+ * A kept date as a person reads it where its year is not in question, as an end of this week or
+ * of the last is: "Mon 28 Dec", whatever year it is now.
+ */
+export const dayWithoutYear = (date: string): string => dayOf(noonOn(date), 'UTC', noonOn(date));
+
+/** The weekday of a kept date, short, as a row of a week is named: "Thu". */
+export const weekdayOf = (date: string): string =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T12:00:00Z`),
+  );
 
 /** A kept date some days on, or back: "2026-11-19" and 2 is "2026-11-21". The calendar's own arithmetic, with no zone in it. */
 export function addDays(date: string, days: number): string {
   const moved = new Date(`${date}T12:00:00Z`);
   moved.setUTCDate(moved.getUTCDate() + days);
   return moved.toISOString().slice(0, 10);
+}
+
+/**
+ * The first day of the week a kept date falls in: "2026-12-09", a Wednesday, is in the week of
+ * "2026-12-07" where weeks start on Monday. `startsAfterMonday` counts the days from Monday to the
+ * day a week starts on, nought to six.
+ */
+export function startOfWeek(date: string, startsAfterMonday = 0): string {
+  const afterMonday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(date, -((afterMonday - startsAfterMonday + 7) % 7));
 }
 
 /** How far a zone's clock stands from UTC at a moment, in minutes, summer time included. */

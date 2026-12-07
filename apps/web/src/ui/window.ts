@@ -24,3 +24,12 @@ const wide = () => {
   const lg = getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg').trim();
   return matchMedia(lg ? `(width >= ${lg})` : 'not all');
 };
+
+/**
+ * For a line that comes to stand where the window may not reach, such as a sentence under a
+ * button near the window's foot: given as the line's `ref`, it brings the line into view as it is
+ * drawn, moving the page no further than that takes, clear of a phone's bar and a toast's room.
+ */
+export const intoView = (line: HTMLElement | null) => {
+  line?.scrollIntoView({ block: 'nearest' });
+};

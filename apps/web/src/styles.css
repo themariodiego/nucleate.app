@@ -257,6 +257,12 @@
     text-wrap: balance;
   }
 
+  /* One weight (docs/DESIGN.md, section 3): a table's headings are known by their place, not by
+     the bold a browser gives them. */
+  th {
+    font-weight: inherit;
+  }
+
   /* A phone gets the tighter card: a smaller corner and less space inside, at one width. */
   @media (width < 480px) {
     :root {

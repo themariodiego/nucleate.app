@@ -9,16 +9,11 @@ import { misfits } from './support/measure';
 
 const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
 // What each place says will appear there, the first step it offers to a member who has not taken
-// it, and the part of her profile the step opens with the keyboard on it. Board, Events and Playbooks have
-// chapter content and first steps of their own.
-type EmptyPlace = Exclude<(typeof places)[number], 'Board' | 'Events' | 'Playbooks'>;
+// it, and the part of her profile the step opens with the keyboard on it. Board, Focus, Events and
+// Playbooks have content and first steps of their own.
+type EmptyPlace = Exclude<(typeof places)[number], 'Board' | 'Focus' | 'Events' | 'Playbooks'>;
 const emptyStates: Record<EmptyPlace, [string, string, string]> = {
   Home: ['Your tasks and your week will be here.', 'Fill in your profile', 'A line about you'],
-  Focus: [
-    'Your focus sessions will be here, with who is working now.',
-    'Set your time zone',
-    'Time zone',
-  ],
   Rank: [
     'The week’s ranking will be here, with the XP from finished work.',
     'Add a photo',
@@ -197,6 +192,13 @@ test('AC3: every place says what will appear there and what I can do first', asy
       await expectNoAccessibilityViolations(page);
     });
   }
+  await test.step('Focus has content since story 7.1: it asks what she is working on, and starts a session', async () => {
+    await rail(page).getByRole('link', { name: 'Focus' }).click();
+    await expect(title(page, 'Focus')).toBeVisible();
+    await expect(closeUp(page.getByLabel('What are you working on?'))).toBeVisible();
+    await expect(closeUp(page.getByRole('button', { name: 'Start session' }))).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
   await test.step('Events offers upcoming dates and a way to open one', async () => {
     await rail(page).getByRole('link', { name: 'Events' }).click();
     await expect(title(page, 'Events')).toBeVisible();
@@ -395,7 +397,7 @@ async function ownChapter(page: Page, name = 'Gamma') {
   const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
-    data: { name, slug, lead },
+    data: { name, slug, country: 'DK', lead },
   });
   expect(started.status()).toBe(201);
   const outbox = await page.request.get(`/api/demo/outbox?to=${lead}`, {

@@ -1,11 +1,11 @@
-import { startingCurrency, type NewProposal, type Proposal } from '@nucleate/shared';
+import { currencyWithoutHome, type NewProposal, type Proposal } from '@nucleate/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { events, members, proposalComments, proposals, settings } from './schema';
 
 function currencyOf(tx: Transaction) {
   return (
-    tx.select({ currency: settings.currency }).from(settings).get()?.currency ?? startingCurrency
+    tx.select({ currency: settings.currency }).from(settings).get()?.currency ?? currencyWithoutHome
   );
 }
 

@@ -27,6 +27,9 @@ const skillsSchema = z
  * What a member says of themselves in one chapter, as they save it. Only the name is needed; spaces
  * alone are no name. Their email is shown to the other members only if `showEmail` says so. The
  * time zone is null until they choose one, and is kept by the platform's own name for it.
+ * `showWorking` is whether the others see them among who is working now (story 7.3). A save that
+ * does not say it leaves the choice as it was: a page loaded before the choice existed must not
+ * undo it.
  */
 export const profileSchema = z.object({
   name: words(profileLimits.name).min(1),
@@ -36,6 +39,7 @@ export const profileSchema = z.object({
   wants: skillsSchema,
   timeZone: timeZoneSchema.nullable(),
   showEmail: z.boolean(),
+  showWorking: z.boolean().optional(),
 });
 export type Profile = z.infer<typeof profileSchema>;
 
@@ -67,13 +71,15 @@ export type Person = z.infer<typeof personSchema>;
 
 /**
  * A member's own profile, as they read it themselves: everything they said, their role, their own
- * email whatever they chose, and their time zone, null until they have chosen one. An empty name
- * is somebody who has not said it yet: their first sign-in.
+ * email whatever they chose, their time zone, null until they have chosen one, and whether the
+ * others see them among who is working now. An empty name is somebody who has not said it yet:
+ * their first sign-in.
  */
 export const ownProfileSchema = personSchema.extend({
   email: z.string(),
   timeZone: z.string().nullable(),
   showEmail: z.boolean(),
+  showWorking: z.boolean(),
   registrationReference: z.string().optional(),
 });
 export type OwnProfile = z.infer<typeof ownProfileSchema>;
