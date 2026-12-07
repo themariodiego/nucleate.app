@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { api, refusalOf, responseStatus } from '../api';
 import { useMe } from '../shell/chapter';
-import { focusWords, text } from '../text';
+import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { useTabMember } from '../use-tab-member';
@@ -114,7 +114,7 @@ export function PublicationScreen({
                 <time dateTime={at}>{text.when(dayOf(moment, zone), timeOfDay(moment, zone))}</time>
               </p>
               <p className="leading-reading whitespace-pre-wrap wrap-anywhere">
-                {minutes === undefined ? body : focusWords.sharedOn(minutes, body)}
+                {minutes === undefined ? body : words.sharedOn(minutes, body)}
               </p>
               {scheduled && (
                 <Link

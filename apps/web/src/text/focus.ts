@@ -1,16 +1,6 @@
 // Wording for the Focus place and the session screen (stories 7.1 and 7.2), exported through the
 // shared product catalogue.
-const some = (count: number, one: string) => (count === 1 ? `1 ${one}` : `${count} ${one}s`);
-/** A time worked, in whole minutes: "No time", "45 minutes", "1 hour 30 minutes". */
-const worked = (minutes: number) =>
-  minutes === 0
-    ? 'No time'
-    : [
-        minutes >= 60 ? some(Math.floor(minutes / 60), 'hour') : '',
-        minutes % 60 ? some(minutes % 60, 'minute') : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
+import { timeWorked } from './time-worked';
 
 export const focusWords = {
   working: 'What are you working on?',
@@ -45,8 +35,6 @@ export const focusWords = {
     shared: 'Session shared to the feed.',
     short: 'Session not recorded.',
   },
-  /** Under the line of a session its member shared: how long they worked, and on what. */
-  sharedOn: (minutes: number, on: string) => `${worked(minutes)} on “${on}”.`,
   stopped: {
     title: 'This session stopped after four hours',
     why: 'A session with no limit stops after four hours. Only you know how much of that time you worked.',
@@ -56,6 +44,6 @@ export const focusWords = {
     first: 'Choose how long you worked first.',
     save: 'Save time',
     noTime: 'With no time, nothing is recorded.',
-    worked,
+    worked: timeWorked,
   },
 };
