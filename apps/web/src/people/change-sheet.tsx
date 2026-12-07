@@ -48,8 +48,8 @@ function questionOf(person: Person, change: MemberChange, isMe: boolean, chapter
 }
 
 /**
- * What a lead can change of one member, in a sheet: each other role, a pause or a resume, and
- * removing them; of themselves, their own role only. Every change is a question first, which takes
+ * What a lead can change of one member, in a sheet: each other role, a pause or a resume,
+ * removing them, and the way to correct their XP; of themselves, their own role only. Every change is a question first, which takes
  * the sheet's place with its own button and Cancel, and the keyboard goes to that button: Enter
  * makes it, and Escape, Cancel or a press on the dimmed page change nothing. A key held down, or
  * the second click of a double click, does not answer the question it opened.
@@ -61,6 +61,7 @@ export function ChangeSheet({
   open,
   onClose,
   onConfirm,
+  onCorrectXp,
 }: {
   person: Person;
   isMe: boolean;
@@ -68,6 +69,8 @@ export function ChangeSheet({
   open: boolean;
   onClose: (restoreFocus?: boolean) => void;
   onConfirm: (change: MemberChange) => void;
+  /** Leads to the page where this member's XP is corrected (story 8.1): never the lead's own. */
+  onCorrectXp: () => void;
 }) {
   const [asked, setAsked] = useState<MemberChange>();
   const choose = (change: MemberChange) =>
@@ -144,6 +147,9 @@ export function ChangeSheet({
                   </Button>
                   <Button variant="secondary" {...choose({ status: 'removed' })}>
                     {words.remove(chapter)}
+                  </Button>
+                  <Button variant="secondary" {...oncePerGesture(onCorrectXp)}>
+                    {words.correctXp}
                   </Button>
                 </>
               )}

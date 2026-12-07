@@ -960,6 +960,8 @@ export const text = {
     pause: 'Pause membership',
     resume: 'Resume membership',
     remove: (chapter: string) => `Remove from ${chapter}`,
+    // Leads to a page of its own (story 8.1).
+    correctXp: 'Correct XP',
     cancel: 'Cancel',
     ask: {
       role: (name: string, role: string) => `Make ${name} ${role}?`,

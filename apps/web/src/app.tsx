@@ -87,9 +87,12 @@ const SessionScreen = lazy(async () => ({
 const WeekScreen = lazy(async () => ({
   default: (await import('./focus/week-screen')).WeekScreen,
 }));
-// A member's XP history (story 8.1) comes with its words when it is opened.
+// A member's XP history and a lead's correction (story 8.1) come with their words when opened.
 const XpHistoryScreen = lazy(async () => ({
   default: (await import('./xp/history-screen')).XpHistoryScreen,
+}));
+const XpCorrectionScreen = lazy(async () => ({
+  default: (await import('./xp/correction-screen')).XpCorrectionScreen,
 }));
 function LoadingCard() {
   return (
@@ -263,6 +266,15 @@ function Team(): ReactNode {
     </Suspense>
   );
 }
+function XpCorrection(): ReactNode {
+  const { id } = getRouteApi('/$chapter/people/$id/xp').useParams();
+  const { member } = useMe();
+  return (
+    <Suspense fallback={<LoadingCard />}>
+      <XpCorrectionScreen key={member.id + ':' + id} id={id} />
+    </Suspense>
+  );
+}
 function Person(): ReactNode {
   const route = getRouteApi('/$chapter/people/$id');
   const { id } = route.useParams();
@@ -409,6 +421,12 @@ const xpHistory = createRoute({
       <XpHistoryScreen />
     </Suspense>
   ),
+});
+// A lead's correction of one member's XP, which the People page's Change leads to.
+const xpCorrection = createRoute({
+  getParentRoute: () => chapter,
+  path: 'people/$id/xp',
+  component: XpCorrection,
 });
 const teams = createRoute({
   getParentRoute: () => chapter,
@@ -580,6 +598,7 @@ const routes = root.addChildren([
     session,
     week,
     xpHistory,
+    xpCorrection,
     teams,
     team,
     newTask,

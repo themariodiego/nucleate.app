@@ -6,7 +6,7 @@ import {
   type Person,
   type Team,
 } from '@nucleate/shared';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { photoAt } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
@@ -244,6 +244,7 @@ function PeopleDirectory({
   description: RefObject<HTMLParagraphElement | null>;
 }) {
   const { chapter, member } = useMe();
+  const navigate = useNavigate();
   const keep = useContext(KeepMe);
   const { people, answered, teams, teamsKnown, change } = directory;
   const [typed, setTyped] = useState('');
@@ -384,6 +385,14 @@ function PeopleDirectory({
           onClose={(restoreFocus = true) => {
             if (!restoreFocus) setAbout(undefined);
             setOpen(false);
+          }}
+          onCorrectXp={() => {
+            // The sheet leaves with its page: the rest of a double click presses nothing there.
+            restOfGestureGoesNowhere();
+            void navigate({
+              to: '/$chapter/people/$id/xp',
+              params: { chapter: chapter.slug, id: selected.id },
+            });
           }}
           onConfirm={(asked) => {
             restOfGestureGoesNowhere();
