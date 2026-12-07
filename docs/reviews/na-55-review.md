@@ -1,5 +1,53 @@
 # NA-55 · Story 8.1 · Earn XP for reviewed work
 
+## Second review
+
+**Verdict — send back.** At `10a4f84` (base `e7ea091`), a fresh code reviewer and a fresh design reviewer each checked the first review's items one by one and then looked at the whole change again. All eight must-fix and should-fix 1 to 3 of the first review are closed. Each reviewer found one new must-fix, both in lines the correction wrote: the form can make the same correction twice, and the history's way back drops the keyboard. All four criteria are still proven by their tests, and no test of an earlier story was weakened, skipped or deleted. The code reviewer read and ran nothing (its shell is limited to git); the design reviewer drove the local app at 320, 390, 768 and 1440.
+
+**Checks at `10a4f84`.** On the build machine: `pnpm typecheck` and `pnpm lint` exit 0, `pnpm test` 1,396 of 1,396 in 102 files, `pnpm check` exit 0 (shell 178.8 KB of 180), `e2e/na-55.spec.ts` 24 of 24 on the pinned browser. GitHub's Checks on [#23](https://github.com/themariodiego/nucleate.app/pull/23) were running when this was written and run again on the corrected head.
+
+**The first review's items.**
+
+| Item | State | Evidence |
+| --- | --- | --- |
+| Must-fix 1, a refusal told a lead about a member's total | closed | `apps/worker/src/chapter/xp.ts:207-229` reads no total; a correction takes what it asks and a total may go under nought. `apps/worker/src/api/xp.test.ts:339-383` gives a lead the same answers with and without the member's focus time. `docs/SECURITY_PRIVACY.md:29`, `:43` and Q111 say it. |
+| Must-fix 2, permissions | closed | `packages/shared/src/permissions.ts:59`, `:165`; asked by the store and both screens. |
+| Must-fix 3, toasts cut | closed | Text width equals scroll width at 320, 390 and 1440. |
+| Must-fix 4, keyboard on nothing | closed | Title on arrival, the member's Change after Save and Cancel, the card's title after a refusal. |
+| Must-fix 5, navigation place | closed | Home at `/xp`, More at `/people/$id/xp`; "Back to Home" 94×44. See the new must-fix 2. |
+| Must-fix 6, Home's link | closed | 68×44. |
+| Must-fix 7, history width | closed | 720 at 1440, 625 at 768. The test (`e2e/na-55.spec.ts:693`) measures 1440 only. |
+| Must-fix 8, skeleton | closed | Same height as the form at 320, 390 and 1440. |
+| Should-fix 1 to 3 | closed | 409 `changed` on a repeat with other words; 401/404/412 to the access check (no test); Cancel discards the draft. |
+
+**Tests that changed with the rules**, each judged a consequence of a changed rule and not a weakening: "more than they have" 409 → 200; a lead's own XP 409 → 403; a repeat with different words → 409 `changed`; 40 XP taken from a member who has 5; shorter demo reasons and close-ups on an entry's sentence in AC3 and AC4; one step title in `e2e/na-54.spec.ts` ("with its XP"), its figures still asserted.
+
+### Must-fix
+
+1. **The form can make the same correction twice** (`apps/web/src/xp/correction-screen.tsx:165-169` with `:116-121`; pinned by `e2e/na-55.spec.ts:435` and `:654`). When a request gets no answer the form says "Not saved. Try again.", though the correction may have been saved, and marks the draft sent, so the next edit goes under a new id and the member gets a second correction. On 409 `changed` it also says "Not saved" and changes the id, though a correction from this form stands under the old one. Right: the app's usual way, `wasAnswered(error) ? notSaved : noAnswer` (`profile-form.tsx:307`, `send-task.ts:112`): after no answer, the "No answer…" words and the same id until the outcome is known; on `changed`, say that one was already saved, never "Not saved".
+2. **"Back to Home" on the XP history drops the keyboard** (`apps/web/src/xp/history-screen.tsx:23-35`). Pressed by keyboard, the keyboard lands on the page's body on Home; it is the only link of the change that leaves its page without `state: { pressed: true }`. `docs/DESIGN.md`, section 4, "Where the keyboard goes when its control leaves". Right: pass the state so Home's title takes the keyboard, with a test.
+
+### Should-fix
+
+1. **Two ways to write XP under nought** (`apps/web/src/focus/week-days.tsx:32`): My week writes "-35" with a hyphen in the day's column and in Total; Home and the history write "−35". One formatter (rule 9). Take this one with the must-fix: this story made the case possible.
+2. **Correct XP's buttons at 320 and 390** (`correction-screen.tsx:234`): Save correction 168 wide with Cancel wrapped under it; other forms give the primary button the form's width and a quiet Cancel.
+3. **Home lists every XP entry above the feed** (55 entries push the Feed 3,000 pixels down at 320). Q112; a few recent entries now that the history exists.
+4. **The history's total is in body type**, where section 2 of the guide makes XP a big figure and section 5, written by this story, says body type. The guide or the page changes.
+5. `apps/worker/src/chapter/xp.ts:157-160`: still no test for the day's cap when the chapter's time zone changes mid-day (first review's should-fix 4).
+6. `e2e/na-54.spec.ts:154` still computes the expected focus XP with `focusXpOf`, the rule under test. Literals.
+7. `e2e/na-55.spec.ts:145` and `:296`: two steps of criteria still name no close-up.
+8. Size: about 1,280 product lines against the "about 600" of `docs/ENGINEERING.md`, section 3. Not to undo now; smaller stories from here.
+
+### Nits
+
+- `apps/web/src/xp/xp-api.ts:31`: `parse` inside the form's catch throws on a 409 of any other body; `safeParse`.
+- `apps/worker/src/chapter/xp.ts:42`: an explicit `id: undefined` overrides the generated id.
+- `apps/web/src/xp/award-line.tsx:33`: the quotes and full stop around a reason are in the component; a reason ending in "." reads with two.
+- The history's skeleton has the empty state's shape (grows 173 pixels at 320 for a member with entries).
+- The rules sentence leaves "day." alone on a line at 1440; the reason's error and hint say one thing two ways.
+- Corrections share the chapter history's hundred entries with settings changes.
+- A week's public XP minus public awards gives a member's focus XP: a decision before story 8.2.
+
 ## First review
 
 **Verdict — send back.** At `06ff2a2` (head of `story/na-55`, base `e7ea091`), the fresh code reviewer and the fresh design reviewer each sent it back. The code reviewer found one defect of privacy and one rule decided outside the permissions function; the design reviewer found six faults on the two new pages. All four criteria have a test that proves them, no earlier test is weakened, and no award is given twice. The code reviewer read and ran nothing (its shell is limited to git); the design reviewer drove the local app at five widths.
