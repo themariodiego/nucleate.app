@@ -1,9 +1,9 @@
 import {
-  newChapterSchema,
+  chapterStartSchema,
   refusalOf,
   type ChapterRefusal,
   type ChapterRefused,
-  type NewChapter,
+  type ChapterStart,
 } from '@nucleate/shared';
 import { homeCurrencyOf } from '@nucleate/shared/home-currency';
 import { eq } from 'drizzle-orm';
@@ -37,8 +37,7 @@ import { servedIn } from '../environment';
  */
 async function startChapter(
   env: Env,
-  { name, slug, lead }: NewChapter,
-  currency: string,
+  { name, slug, lead, currency }: ChapterStart,
   origin: string,
 ) {
   const directory = openDirectory(env);
@@ -70,10 +69,13 @@ async function startChapter(
  * chapter takes neither: a reset writes those names and could not, and the demo door would open
  * into a chapter that a demo person had been invited to lead.
  */
-const ofTheDemo = ({ slug, lead }: NewChapter) =>
+const ofTheDemo = ({ slug, lead }: ChapterStart) =>
   demoChapters.some(
     (demo) => demo.slug === slug || demo.people.some(({ email }) => email === lead),
   );
+
+/** What starts a chapter, its home country read as a currency by the table of countries. */
+const startSchema = chapterStartSchema(homeCurrencyOf);
 
 /** A browser says which page a request that changes something comes from. A command names none. */
 const fromNoPage = createMiddleware(async (c, next) => {
@@ -101,15 +103,12 @@ const fromNoPage = createMiddleware(async (c, next) => {
 export const operator = new Hono<{ Bindings: Env }>()
   .use(servedIn('local'), holderOf('OPERATOR_TOKEN'), fromNoPage)
   .post('/chapters', async (c) => {
-    const asked = newChapterSchema.safeParse(await c.req.json().catch(() => undefined));
+    const asked = startSchema.safeParse(await c.req.json().catch(() => undefined));
     const refuse = (refused: ChapterRefusal | undefined, status: 400 | 409 = 400) =>
       refused ? c.json<ChapterRefused>({ refused }, status) : c.body(null, status);
     if (!asked.success) return refuse(refusalOf(asked.error));
-    // Two letters that are no country, or a country with no currency, start no chapter either.
-    const currency = homeCurrencyOf(asked.data.country);
-    if (!currency) return refuse('country');
     // The switch is the build's: where the demo routes are left out, so are the demo data's names.
     if (__LOCAL_OR_PREVIEW__ && ofTheDemo(asked.data)) return refuse('demo');
-    const taken = await startChapter(c.env, asked.data, currency, new URL(c.req.url).origin);
+    const taken = await startChapter(c.env, asked.data, new URL(c.req.url).origin);
     return taken ? refuse(taken, 409) : c.body(null, 201);
   });

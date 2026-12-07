@@ -365,7 +365,9 @@ it('starts no chapter whose home country is not said, or is no country with a cu
     ...gamma,
     country,
   }));
-  for (const asked of [nowhere, ...said]) {
+  // A wrong country is said before a wrong lead: the first of the four that is wrong.
+  const twice = { ...gamma, country: 'ZZ', lead: 'nobody' };
+  for (const asked of [nowhere, ...said, twice]) {
     const answer = await start(asked);
     expect([answer.status, await answer.json()], JSON.stringify(asked)).toEqual([
       400,

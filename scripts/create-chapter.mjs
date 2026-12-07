@@ -40,8 +40,8 @@ const asked = (() => {
   }
 })();
 const { name, slug, lead } = asked;
-// Read as the route reads it, so that what is said below is the country and currency it started in.
-const country = asked.country?.trim().toUpperCase();
+// Sent as it was typed: whether it is a country is the route's to say.
+const country = asked.country?.trim();
 if (!name || !slug || !country || !lead) {
   stop(
     'Usage: pnpm chapter:create --name "<Chapter>" --slug <short-name> --country <two letters> ' +
@@ -62,9 +62,11 @@ try {
   const said = await answer.json().catch(() => undefined);
   const refused = typeof said === 'object' && said !== null && 'refused' in said && said.refused;
   if (answer.status === 201) {
+    // The route took the country, so it is two plain letters: in capitals, the code it read.
+    const home = country.toUpperCase();
     process.stdout.write(
       `Created the chapter ${name} at ${app.origin}/${slug}.\n` +
-        `It starts in ${homeCurrencyOf(country)}, the currency of its home country (${country}). ` +
+        `It starts in ${homeCurrencyOf(home)}, the currency of its home country (${home}). ` +
         'A lead can choose another in its settings.\n' +
         `Invited ${lead} to lead it. The invitation is the only way in, and works once, ` +
         'within 14 days.\n' +

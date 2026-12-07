@@ -37,7 +37,8 @@ test('The command takes a chapter’s home country and says the currency it star
   });
   await test.step('A home country that is none starts no chapter', async () => {
     await openEvidencePage(page, 'A home country the app does not know');
-    for (const none of ['Sweden', 'ZZ']) {
+    // The last is one letter that capitals would make two of, and South Sudan's code.
+    for (const none of ['Sweden', 'ZZ', 'ß']) {
       const { exitCode, output } = await create(page, none);
       expect(exitCode).toBe(1);
       expect(output).toContain(

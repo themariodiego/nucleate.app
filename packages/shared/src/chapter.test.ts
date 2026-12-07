@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { newChapterSchema, refusalOf, reservedSlugs } from './chapter';
+import { chapterStartSchema, newChapterSchema, refusalOf, reservedSlugs } from './chapter';
 import { sessionSchema } from './index';
 
 const gamma = { name: 'Gamma', slug: 'gamma', country: 'DK', lead: 'gamma.lead@nucleate.test' };
@@ -72,6 +72,25 @@ it('says which of the four cannot be used: the first that is wrong', () => {
   expect(refusal({ name: 7, slug: 'api', lead: '' })).toBe('name');
   expect(refusal({})).toBe('name');
   expect(refusal('gamma')).toBeUndefined();
+});
+
+it('reads a home country as its currency where a chapter is started, and still names the first thing wrong', () => {
+  // Where a chapter is started, the table of countries says the currency; here two pairs do.
+  const started = chapterStartSchema((country) => ({ DK: 'DKK', SE: 'SEK' })[country]);
+  const chapter = { name: gamma.name, slug: gamma.slug, lead: gamma.lead };
+  expect(started.parse(gamma)).toEqual({ ...chapter, currency: 'DKK' });
+  expect(started.parse({ ...gamma, country: ' se ' })).toEqual({ ...chapter, currency: 'SEK' });
+  const refused = (asked: unknown) => {
+    const read = started.safeParse(asked);
+    return read.success ? undefined : refusalOf(read.error);
+  };
+  // Two letters that are no country are refused as a home country is, in its place among the
+  // four: after a short name that is wrong, and before a lead's email that is.
+  expect(refused({ ...gamma, country: 'ZZ' })).toBe('country');
+  expect(refused({ ...gamma, country: 'ZZ', lead: 'nobody' })).toBe('country');
+  expect(refused({ ...gamma, slug: 'Gamma', country: 'ZZ' })).toBe('slug');
+  expect(refused({ ...gamma, lead: 'nobody' })).toBe('lead');
+  expect(refused({ ...gamma, country: 'Denmark' })).toBe('country');
 });
 
 it('reads no chapter whose short name could lead a browser out of the app', () => {

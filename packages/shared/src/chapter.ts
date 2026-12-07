@@ -61,7 +61,8 @@ export const chapterNameSchema = z
 /**
  * A chapter's home country, as it is said once when the chapter is started: the two letters of its
  * ISO 3166-1 code, read without outer spaces and in capitals. The form alone: whether the two
- * letters are a country with a currency is asked where the chapter is started, of `homeCurrencyOf`.
+ * letters are a country with a currency is asked where the chapter is started
+ * (`chapterStartSchema`).
  */
 const homeCountrySchema = z
   .string('country')
@@ -81,6 +82,19 @@ export const newChapterSchema = z.object({
   lead: emailSchema('lead'),
 });
 export type NewChapter = z.infer<typeof newChapterSchema>;
+
+/**
+ * The same as it is read where a chapter is started: with the currency the home country stands
+ * for by `currencyOf`, and no country, which is kept nowhere (answer A50). The caller hands the
+ * table in, because it is no part of the web app. Two letters that are no country, and a country
+ * with no currency, are refused as a home country is and in its place among the four, so that the
+ * first thing wrong is still the one named.
+ */
+export const chapterStartSchema = (currencyOf: (country: string) => string | undefined) =>
+  newChapterSchema
+    .extend({ country: homeCountrySchema.transform(currencyOf).pipe(z.string('country')) })
+    .transform(({ country: currency, ...chapter }) => ({ ...chapter, currency }));
+export type ChapterStart = z.infer<ReturnType<typeof chapterStartSchema>>;
 
 /** Why what was asked cannot start a chapter: the first thing wrong with it. Nothing for what is not four things at all. */
 export const refusalOf = (error: z.ZodError): ChapterRefusal | undefined =>
