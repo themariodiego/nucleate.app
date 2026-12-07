@@ -1,0 +1,45 @@
+# NA-53 · Story 7.3 · See who is working now
+
+**Verdict — send back.** At `0bbba6c` (the code of `story/na-53`, base `9bc0531`; head `89f8ee4` adds the board alone), the fresh design reviewer approved with no must-fix, and the fresh code reviewer sent it back for one defect and the test that should have caught it: a hidden member's own action can make the store say a word to every tab of the chapter. The code reviewer found it by reading and ran nothing. The checks of step 6 were not run, because a must-fix stands.
+
+| Criterion | Test | Code review |
+| --- | --- | --- |
+| AC1 | `AC1: I see who in my chapter is in a session and on what, updating live @phone` (`e2e/na-53.spec.ts:54`) | ok. Another member starts, pauses, resumes, runs out and ends from a browser of their own, and the watcher's page never reloads (`:119`). A time running out is driven by the demo route here; the alarm's path is proven in `apps/worker/src/api/working.test.ts:266`. |
+| AC2 | `AC2: I can hide myself from the list in my settings, and my hidden sessions still count for me @phone` (`e2e/na-53.spec.ts:124`) | ok. It checks the page and the body of the answer the other member was sent (`:166-176`), then that the hidden member's session went on at 25 minutes and was recorded. |
+
+**Other chapters: no finding.** The route reaches only `chapterStore(c.env, c.var.chapter)` behind the membership check (`apps/worker/src/api/focus.ts:35`) and is in the isolation suite's list (`apps/worker/src/isolation.test.ts:525`), where Beta has a running session to find. `#focus` asks `#actor` before reading; `broadcast` reaches this store's sockets alone, opened for active members alone; the alarm's pass reads this store's rows alone; `show_working` is a column of the chapter's own store and nothing is added to the directory. Proven in `apps/worker/src/api/working.test.ts:250` (Beta's tab hears nothing) and `:322` (404 as at no chapter's address, 401, 412).
+
+**A hidden member: no finding beyond the must-fix.** The answer leaves them out, with the raw body checked (`apps/worker/src/chapter/working.ts:29`; `working.test.ts:197-202`). A word is said for a member's change only when their listing changed (`working.ts:76-77`), and no alarm is set for their session (`:86`). No other member's reading carries the choice, a lead's included (`apps/worker/src/chapter/members.ts:15`; `working.test.ts:208`). Hiding while in a session says the word once, which reads to others as a pause or an end.
+
+**The tests of earlier stories that this change alters** all prove what they proved: `stopClock` moved unchanged to `e2e/support/focus.ts:62`; the migration count goes from 41 to 42 for the one new migration; the rollback fixture also drops `show_working`, which the replay in `apps/worker/src/api/crew.test.ts:225` needs; one route is added to the isolation list and none removed; the build check's stand-in member gains `showWorking: true`.
+
+## Must-fix
+
+1. **A hidden member's session can make the store say `working.changed` to every tab of the chapter** (code; `apps/worker/src/chapter/chapter-store.ts:963`). After the store has slept, `#runsOut` is undefined (the constructor's `alarm !== null` branch at `:263` runs no pass), so the first `#pass` asks `hasRunOut` (`apps/worker/src/chapter/working.ts:98`). That is true for as long as any listed session stands at "Time is up" or stopped and not ended, and `:993` then broadcasts. `#changeFocus` (`:1496`) runs that pass for a hidden member's start, pause, resume and end. The word names nobody and the list answers nothing new, but it arrives at the moment of the hidden member's action, and any member can arm it by leaving their own session at "Time is up". It contradicts the comment at `:1487-1488` ("a hidden member's session says nothing to anybody"), `docs/ARCHITECTURE.md:216` ("It is said at no other time") and `docs/SECURITY_PRIVACY.md:43`. Right: a run-out is told from a moment the store can still find after sleeping (kept in storage, or told by the alarm's own pass alone), never from a member's write.
+
+2. **The test that claims it does not cover it** (code; `apps/worker/src/api/working.test.ts:179`, "in what is said to the tabs"). The store is never evicted in it, and the only other session has no limit and is running. Right: add the case — a listed session at time up, `evictDurableObject`, then the hidden member starts, pauses, resumes and ends, and the tab hears nothing — and show it fail without the fix.
+
+## Should-fix
+
+None blocks. The builder may take them with the correction where they lie in the same code; the first two belong to the same promise as the must-fix.
+
+1. `apps/worker/src/api/working.test.ts:111` — `moment()` proves that nothing was heard by waiting 100 ms of real time (at `:214`, `:239`, `:246`). A late word passes it, and `docs/TEST_STRATEGY.md:30` says never by waiting. After the silent change, cause one word that must arrive and assert the tab heard exactly that one.
+2. `apps/web/src/focus/focus-screen.tsx:88` and `apps/web/src/focus/focus-waiting.tsx:22` — "Only you see this." is drawn from the `me` the tab loaded, which the shell reads once (`apps/web/src/shell/chapter-shell.tsx:94`). Both reviewers found it. A member who chose "The members of …" in another tab or on another device is still told "Only you see this." here, and the session started from it is in another member's list at once (`test-results/design/NA-53/focus-stale-only-you.desktop.png`). The sentence should be true at the moment Start session is pressed: take it from the reading the form is drawn from.
+3. Focus, a hidden member's form — "Only you see this." is said without limit, yet the same words go to the chapter if the member ticks "Share to the feed" at the end. Its partner is bounded: "Your chapter sees this while you work." The same bound on both, for example "Only you see this while you work." (`focus-hidden-member.phone.png`).
+4. Focus, the error under the field at 390 by 844 — the field now has a hint of one line, and its error takes two on a phone, so Start session and everything under it drop 18 pixels when the error comes. `docs/DESIGN.md`, section 4, Field: such a field keeps the room of two lines there (`steady`) (`focus-missing.phone.png`).
+5. A member who is in a session never sees the list: it stands on Focus alone, and Focus takes a member in a session straight to the session card. The story is "so that I feel part of a team even when alone". This is the product owner's, with Q103, and not a fault of the screen (`session-B.desktop.png`).
+6. Size — about 1,010 hand-written lines without the snapshot and the board (363 of source, the rest tests and documents), over the 600 of `docs/ENGINEERING.md`, section 3. The hide choice (column, profile, relisting on save) could have been a second change set.
+
+## Nits
+
+- `apps/worker/src/chapter/working.ts:44` — a member with no name yet is not filtered, where other lists ask `ne(members.name, '')` (`apps/worker/src/chapter/tasks.ts:459`). If such a member can reach `POST /sessions`, they are listed as an empty name.
+- `apps/worker/src/chapter/chapter-store.ts:898` — `#write`'s comment still says tasks, discussion and settings; it now carries every focus change too. `apps/worker/src/chapter/schema.ts:44` — a comment line not rewrapped. `e2e/support/focus.ts:73` — the parameter `browsers` is Playwright's `request`.
+- The list loading, then empty, at 390 by 844 — the skeleton is one row and the empty state is 36 pixels taller, so the card grows as the usual answer arrives. Nothing stands under it (`working-loading.phone.png`).
+- A member reading the list at 390 by 844 — rows are in order of name, so a member who starts is put in among the others and the row being read drops 61 pixels. No row is a control.
+- Rows appear and leave as a hard cut, where `docs/DESIGN.md`, section 6, has things fade and rise; no other list in the app does it yet either.
+- The components page has no "Working now" row under "Rows".
+- At 320 by 568 "Your chapter sees this while you work." breaks with "work." alone on its second line.
+
+## What the design reviewer saw
+
+Focus at 390 by 844, 1440 by 900 and 320 by 568: the form's skeleton, the list loading, empty, with one row and with four (a 57-letter name, an 80-letter label with no spaces, a long label with spaces), the list that could not be loaded with the keyboard on Try again, the field's error, a hidden member's form, and forced colours at 1440. Profile at the three sizes: the new choice at rest, with the keyboard on it, and "Only you" chosen and saved. The live run with two to five members signed in at once in separate browsers: the watcher's list changed 30 to 470 ms after each start, pause, resume, end, hide and show, with no reload. While the watcher typed, the field kept the keyboard and its words, and the field, Start session and the top of the "Working now" card did not move by a pixel; only the card's own height changed. Nothing sticks out at 390 or 320. Rows take no keyboard. The form's skeleton is exactly as high as the form at all three sizes. Not looked at: a session whose time runs out.
