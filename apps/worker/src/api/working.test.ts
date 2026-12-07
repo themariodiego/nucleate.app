@@ -81,6 +81,7 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
         body: JSON.stringify({ minutes }),
       }),
     change: (member: string, change: unknown) => send(`/people/${member}`, change, 'PATCH'),
+    claim: (task: string) => send(`/tasks/${task}/claim`, {}),
     person: (member: string) => ask(`${at}/people/${member}`, { headers }),
     /** Opens a tab's socket into the chapter, as the app's page does, and keeps what it hears. */
     tab: async () => {
@@ -109,6 +110,18 @@ const hears = (heard: string[], words: string[]) =>
   });
 /** Long enough for a word that was said to have arrived: what a tab that must hear nothing is given. */
 const moment = () => new Promise((resolve) => setTimeout(resolve, 100));
+/**
+ * What a tab heard before a later word reached it. Words arrive in the order they were said, so
+ * once the tab has the word of a change made afterwards, a task claimed, everything said before
+ * it is there: that nothing was said is read from what did arrive, and not from a wait.
+ */
+async function heardBefore(tab: string[], claims: () => Promise<Response>) {
+  expect((await claims()).status).toBe(200);
+  await vi.waitFor(() => {
+    expect(tab).toContain(liveEvents.tasks);
+  });
+  return tab.splice(0).slice(0, -1);
+}
 
 // The demo chapters start anew in the morning these tests are set in, so that nothing of theirs
 // is overdue and the store's next wake is the one a test is about.
@@ -219,6 +232,32 @@ it('shows a hidden member to nobody else, in what is sent and in what is said to
       .toArray(),
   );
   expect(kept).toEqual([{ member_id: alma, worked_seconds: 30 * 60, done: 'Sent the email' }]);
+});
+
+it('says nothing to the tabs for a hidden member’s session after the store has slept, though a listed session stands at time up', async () => {
+  const [lead, one, two] = [
+    await signedIn('alpha.lead'),
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+  ];
+  await one.show(false);
+  // Anton's 25 minutes run out, the store wakes and tells its tabs, and he leaves his session
+  // standing at "Time is up" for the rest of the day.
+  await two.start('Write the newsletter', 25);
+  const awake = await lead.tab();
+  after(25);
+  expect(await runDurableObjectAlarm(store())).toBe(true);
+  await hears(awake, [word]);
+
+  // The store sleeps. What wakes it is the hidden member, whose session says nothing to anybody.
+  await evictDurableObject(store());
+  const heard = await lead.tab();
+  after(40);
+  const id = await one.start('Draft the partner email', 50);
+  await one.pause(id);
+  await one.resume(id);
+  await one.end(id);
+  expect(await heardBefore(heard, () => lead.claim('demo-task-1'))).toEqual([]);
 });
 
 it('takes a member out of the list the moment they hide, puts them back when they show themselves, and keeps the choice through a save that does not say it', async () => {

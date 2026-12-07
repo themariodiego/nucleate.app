@@ -9763,8 +9763,8 @@
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-73-see-who-is-working-now",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T09:29",
-      "updates": 5,
+      "updated": "2026-12-07T09:32",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-12-07T08:18",
@@ -9795,6 +9795,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review 1: sent back, two must-fix that are one defect and its test (docs/reviews/na-53-review.md). (1) A hidden member's session can make the store say working.changed to every tab of the chapter: after the store has slept, #runsOut is undefined, so the first #pass (apps/worker/src/chapter/chapter-store.ts:963) asks hasRunOut, which is true while any listed session stands at Time is up or stopped, and :993 broadcasts; #changeFocus (:1496) runs that pass for a hidden member's start, pause, resume and end. Tell a run-out from a moment the store can still find after sleeping, or from the alarm's own pass alone, never from a member's write. (2) apps/worker/src/api/working.test.ts:179 does not cover it: add the case (a listed session at time up, evictDurableObject, then the hidden member starts, pauses, resumes and ends; the tab hears nothing) and show it fail without the fix."
+        },
+        {
+          "at": "2026-12-07T09:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction started from 6374f66."
         }
       ]
     },
