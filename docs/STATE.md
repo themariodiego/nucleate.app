@@ -2,10 +2,10 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-12-06 by the orchestrator
+**Updated:** 2026-12-07 by the orchestrator
 **Phase:** 3. Epics 1–6 have been accepted. The six Events stories reached Done on main in [#13](https://github.com/themariodiego/nucleate.app/pull/13) and [#14](https://github.com/themariodiego/nucleate.app/pull/14).
 **Current epic:** 7, Focus sessions, on `epic/7-focus-sessions`, which starts from accepted main at `6f8ad65`.
-**Current stories:** NA-51 (7.1 Start a focus session) is next. NA-52, NA-53 and NA-54 follow in story order. One change from the product owner’s answers of 6 December 2026 waits to be built on `chore/chapter-home-currency`, after NA-51 and before NA-52: a chapter starts in the currency of its home country (A50).
+**Current stories:** NA-51 (7.1 Start a focus session) is In Acceptance. Next, on `chore/chapter-home-currency`: a chapter starts in the currency of its home country (answer A50). Then NA-52, NA-53 and NA-54 in story order.
 **Waiting for acceptance:** Nothing.
 **Models:** This run uses the Claude stage agents of `docs/ORCHESTRATION.md`, section 7.
 
@@ -57,6 +57,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-07 | NA-51 | In Acceptance at `9350028`. The first review sent it back for the keyboard’s place when its control leaves the session card; the second review approved, both reviewers fresh. GitHub’s Checks passed on `f730764` with 1,154 browser tests, 1,333 unit and Worker tests and the budgets. QA passed 4 of 4 and read the films at 390 pixels; the films were recorded on the machine’s own browser after the first recording broke on the pinned one. Thirteen should-fix items wait in the review, and Q93 to Q95 are open. About 1,500 changed lines of source, over the limit. [Review](reviews/na-51-review.md) · [Films](https://nucleate-app-evidence.pages.dev/na-51/) | 4 + 2 | 1 |
 | 2026-12-06 | NA-51 | Built on `story/na-51`: 4 factory-loop rounds, the story’s spec 9 of 9, 1,328 unit and Worker tests, the checks green with the shell at 176.8 KB. The whole browser suite showed 11 failures of Epic 6’s tests, which are the machine’s browser and not the story’s (see "Needs a human"). GitHub’s Checks on [#16](https://github.com/themariodiego/nucleate.app/pull/16) are the regression run. Q93 to Q95 are open. About 1,280 changed lines of product code, over the limit. | 4 | 0 |
 | 2026-12-06 | Epic 6 questions | The product owner answered Q84 to Q89, Q91 and Q92 in the conversation (A50 to A57). All stay as built, with one change: a chapter starts in the currency of its home country, not in DKK (A50). Q86 was left to the orchestrator, who kept it as built (A52). The change is built on `chore/chapter-home-currency` once NA-51 is In Acceptance. [Answers](handoff/questions.md) | | |
 | 2026-12-06 | Epic 7 | Preflight passed on `6f8ad65`. All 72 stories are linked, all 30 Must Have requirements have coverage, and the backlog has no warnings. App doctor passed and the local app loaded the demo chapters. The session runs in the `nucleate-app` environment. | | |
