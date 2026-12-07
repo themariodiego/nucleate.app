@@ -201,7 +201,7 @@ export function FeedCard({
   onboarded: boolean;
   loaded: ReturnType<typeof useRecipient<Feed>>;
 }) {
-  const { member } = useMe();
+  const { chapter, member } = useMe();
   const { state, refresh, guard } = loaded;
   useEffect(() => {
     if (onboarded) refresh();
@@ -228,7 +228,18 @@ export function FeedCard({
       {state.kind === 'checking' && waitingXp}
       {state.kind === 'ready' && (
         <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
-          <p className="text-body-sm">{words.yourXp(state.data.xp)}</p>
+          {/* The total, and beside it the way to every entry behind it (story 8.1). */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-16 gap-y-4 text-body-sm">
+            <p>{words.yourXp(state.data.xp)}</p>
+            <Link
+              to="/$chapter/xp"
+              params={{ chapter: chapter.slug }}
+              state={{ pressed: true }}
+              className={inSentence}
+            >
+              {words.history}
+            </Link>
+          </div>
           {state.data.mine.length > 0 && (
             <ul aria-label={words.yourAwards} className="grid grid-cols-1 gap-4">
               {state.data.mine.map((award) => (

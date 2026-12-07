@@ -7,6 +7,7 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
+export { xpWords } from './text/xp';
 
 /**
  * The public catalogue for product wording, including sections that load with their screen.
@@ -766,6 +767,8 @@ export const text = {
     // A lead's correction (story 8.1): their reason follows, in quotes, and a full stop ends it.
     corrected: (by: string, xp: number) =>
       xp > 0 ? `${by} added ${xp} XP:` : `${by} took away ${-xp} XP:`,
+    // The way from Home to every entry, and that page's title (story 8.1).
+    history: 'XP history',
     // One line: what will be listed here.
     none: 'Your chapter’s finished work and news will appear here.',
     cheer: (count: number) => `Cheer · ${count}`,

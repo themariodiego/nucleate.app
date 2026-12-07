@@ -87,6 +87,10 @@ const SessionScreen = lazy(async () => ({
 const WeekScreen = lazy(async () => ({
   default: (await import('./focus/week-screen')).WeekScreen,
 }));
+// A member's XP history (story 8.1) comes with its words when it is opened.
+const XpHistoryScreen = lazy(async () => ({
+  default: (await import('./xp/history-screen')).XpHistoryScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -396,6 +400,16 @@ const week = createRoute({
     </Suspense>
   ),
 });
+// A member's own XP history (story 8.1), which Home leads to.
+const xpHistory = createRoute({
+  getParentRoute: () => chapter,
+  path: 'xp',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <XpHistoryScreen />
+    </Suspense>
+  ),
+});
 const teams = createRoute({
   getParentRoute: () => chapter,
   path: 'teams',
@@ -565,6 +579,7 @@ const routes = root.addChildren([
     onboarding,
     session,
     week,
+    xpHistory,
     teams,
     team,
     newTask,
