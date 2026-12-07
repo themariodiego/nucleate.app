@@ -9873,12 +9873,12 @@
       "story": "7.4",
       "title": "See my week",
       "parent": "NA-7",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-74-see-my-week",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T12:34",
-      "updates": 5,
+      "updated": "2026-12-07T12:57",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-12-07T11:09",
@@ -9909,6 +9909,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review 1: send back (docs/reviews/na-54-review.md). Design approved; no privacy or isolation finding; no test weakened. Must-fix: (1) e2e/na-54.spec.ts:151 expects the week's line without a year, and the page writes the year when a week crosses New Year, so AC2 is red from 28 December to 10 January every year: expect the very line the page should write, and say a week across a year's end in a test that can name its date, failing first. (2) e2e/na-54.spec.ts:127-133 and :199-200 with e2e/support/focus.ts:56: AC2 and AC3 fail in the first hour or so of the chapter's day, because a recorded session's start is moved back over midnight: assert the row of the day the session started on, never skip by the clock."
+        },
+        {
+          "at": "2026-12-07T12:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction after review 1, for review. Base of the story c4cb9f6; the review's head b36d77c; the correction is 4e7092d, 0f09bc8, e3d3b62 and this board commit.\n\n**Must-fix 1, the week's line of dates and the year.** Decided: both dates of the line are told alike and with no year, also across a year's end (\"Mon 28 Dec to Sun 3 Jan\"). The table's name says which week it is, this one or the last, so a year was only ever there for one of the two dates. `4e7092d` moves the making of the line into a plain function as it was (`apps/web/src/focus/week-dates.ts`); `0f09bc8` holds the unit test that names the dates (`week-dates.test.ts`), which failed with \"Mon 28 Dec to Sun 3 Jan 2027\" before the year's end, \"Mon 28 Dec 2026 to Sun 3 Jan\" after it and \"Mon 21 Dec 2026 to Sun 27 Dec 2026\" for last week on New Year's Day; `e3d3b62` makes the page write it (`dayWithoutYear` in the one date helper, with its own unit test). The browser tests no longer match a pattern: `expectWeek` expects the very line, built from `startOfWeek` of the day the page was read on with the shared helper, for this week and for last week, as each table's description (`aria-describedby`, which is new: a screen reader now hears the dates with the table).\n\n**Must-fix 2, the first hour of the chapter's day.** Reproduced first: with the Gamma helper's zone set to one where it was 00:40 (not committed), AC2 and AC3 as reviewed were red, AC2 at `:141` and AC3 at `:216`. Now nothing expects \"today's row\". `recorded` (`e2e/support/focus.ts`) answers a moment of the day the session started on, by Gamma's calendar; a start that two readings of the clock put on different days, on the stroke of midnight, is ended unrecorded and begun again, so the day is known. A task's day is read from the moment of its approval as the task itself tells it. `openWeek` answers the day the page was read on and opens it again if midnight struck meanwhile. From those, `expectWeek` holds every row of both tables, the days that have not come, the totals and the line of dates against what was done, by the page's rule; the film's close-ups are on the rows of those days. Nothing is skipped or shifted by the clock, and more is asserted than before (every row, where it was one row and the total). Run on the corrected head with Gamma at Monday 00:45 (`Etc/GMT+12`: the sessions fall in last week and the week before) and at Tuesday 00:45 (`Pacific/Fiji`: they fall on yesterday): AC2 and AC3 green in both projects, 4 of 4 each. On Copenhagen's clock, 8 of 8.\n\n**Checks, this correction: 1 round**, all in the same round on the pinned Chromium: typecheck pass, lint pass, `pnpm test` 1,381 of 1,381 in 100 files, `pnpm check` pass (shell 177.5 KB of 180, as before), browser 52 of 52 (`na-54`, `na-51`, `na-52`, `na-53`, which share the helper file, and `smoke`). `pnpm e2e:evidence e2e/na-54.spec.ts` recorded again, 4 of 4, every step with its close-up; frames of AC2 read at 390 wide. The whole suite is GitHub's, on pull request #20.\n\n**Should-fix and nits taken, because they lie in the lines corrected:** the nit on `e2e/na-54.spec.ts:152`, a helper tested against itself, is gone (the row headers and the line of dates hold where the week starts); and, towards the nit that the tables' dates stand outside them, the line is now the table's description. Nothing else was taken: should-fix 1 to 6 and the other nits stand as the review has them.\n\n**Changed in this correction.** Source 21 lines added and 5 removed (`week-dates.ts`, `week-days.tsx`, `dates.ts`, the index), tests about 200 added and 60 removed (`e2e/na-54.spec.ts`, `e2e/support/focus.ts`, `week-dates.test.ts`, `dates.test.ts`), documents: `docs/DESIGN.md` (the line has no year; the table's description) and `docs/TEST_STRATEGY.md` (how the spec holds at every minute, and how to see it at such an hour without moving a clock). No test of an earlier story was changed. In AC2 and AC3 two captions changed, to be true at any hour: \"the day she finished a task has its focus time, the task and its 10 XP\", \"Last week stands beside it, day by day: what she did a week ago is on its day, with its 25 XP\", and \"Nora's own week has the time of both her sessions, 1 h 15 min, and her goal of five hours\".\n\n**For the reviewer.** One thing is left to the calendar by design: in the hour after a Monday's midnight the film's captions about \"last week\" would stand over rows that the model has moved a week further back; the assertions follow the model and hold, and a recording is made by day. No hook stopped a command."
+        },
+        {
+          "at": "2026-12-07T12:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
         }
       ]
     },
