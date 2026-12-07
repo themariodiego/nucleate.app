@@ -42,10 +42,37 @@ async function shown(entry: Locator) {
   return closeUp(entry);
 }
 
-/** Stops the page's clock for a step that names a toast, which would otherwise leave after four seconds. */
+const clocks = new WeakSet<Page>();
+/**
+ * Stops the page's clock for a step that names a toast, which would otherwise leave after four
+ * seconds. The clock is installed once for a page, and resumed after the step.
+ */
 async function stopClock(page: Page) {
-  await page.clock.install();
+  if (!clocks.has(page)) await page.clock.install();
+  clocks.add(page);
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+}
+
+/** Nora's last session was shared, so sharing is what she is offered first. */
+async function lastWasShared(page: Page, gamma: Gamma) {
+  await inSession(page, gamma, 'Invite the partners', 25);
+  await button(page, 'End').click();
+  await share(page).check();
+  await done(page).fill('Sent the invitations');
+  await button(page, 'End session').click();
+  await expect(start(page)).toBeVisible();
+}
+
+/** Where a thing stands in the window, from its top. */
+const topOf = async (thing: Locator) => (await thing.boundingBox())?.y;
+
+/** Enter held down on a button: one press, and then the key's repeats, as a browser sends them. */
+async function holdEnterOn(page: Page, pressed: Locator) {
+  await pressed.focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
 }
 
 test('AC1: when I end a session I write one line on what I got done @phone', async ({ page }) => {
@@ -66,9 +93,12 @@ test('AC1: when I end a session I write one line on what I got done @phone', asy
     await expectNoAccessibilityViolations(page);
   });
   await test.step('End session with nothing written: she is told what is missing', async () => {
+    const stood = await topOf(button(page, 'End session'));
     await button(page, 'End session').click();
     await expect(closeUp(page.getByText('Say in one line what you got done.'))).toBeVisible();
     await expect(done(page)).toBeFocused();
+    // The card is in the middle of the window: the line that came has its room, and nothing moved.
+    expect(await topOf(button(page, 'End session'))).toBe(stood);
     await expect(time(page)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
@@ -120,6 +150,9 @@ test('AC2: I choose whether to share it to the feed, and my last choice is remem
     await button(page, 'End session').click();
     await expect(page.getByText('Session recorded.')).toBeVisible();
     await openHome(page, gamma);
+    await expect(await shown(feed(page).getByRole('listitem').first())).toContainText(
+      'joined the chapter',
+    );
     await expect(page.getByText(kept)).toHaveCount(0);
     await expect(feed(page).getByText('shared a session')).toHaveCount(0);
   });
@@ -153,18 +186,30 @@ test('AC2: I choose whether to share it to the feed, and my last choice is remem
     await expect(closeUp(sharing(page))).toBeVisible();
     await expect(share(page)).toBeChecked();
   });
+  await test.step('She unticks it and keeps going: at End again, and after a reload, it is as she left it', async () => {
+    await share(page).uncheck();
+    await button(page, 'Keep going').click();
+    await button(page, 'End').click();
+    await expect(share(page)).not.toBeChecked();
+    await page.reload();
+    await button(page, 'End').click();
+    await expect(closeUp(sharing(page))).toBeVisible();
+    await expect(share(page)).not.toBeChecked();
+  });
+  await test.step('End session: this one stays her own, and the feed has the one session she shared', async () => {
+    await done(page).fill('Booked the room for Thursday');
+    await button(page, 'End session').click();
+    await expect(page.getByText('Session recorded.')).toBeVisible();
+    await openHome(page, gamma);
+    await expect(await shown(feed(page).getByText('shared a session'))).toHaveCount(1);
+    await expect(page.getByText('Booked the room for Thursday')).toHaveCount(0);
+  });
 });
 
 test('AC3: a session shorter than five minutes is not recorded @phone', async ({ page }) => {
   const gamma = await noraInGamma(page);
   const on = 'Tidy the shared folder';
-  // Her last session was shared, so sharing is what she would be offered first.
-  await inSession(page, gamma, 'Invite the partners', 25);
-  await button(page, 'End').click();
-  await share(page).check();
-  await done(page).fill('Sent the invitations');
-  await button(page, 'End session').click();
-  await expect(start(page)).toBeVisible();
+  await lastWasShared(page, gamma);
 
   await test.step('Nora is four minutes into a session', async () => {
     await inSession(page, gamma, on, 4);
@@ -191,10 +236,12 @@ test('AC3: a session shorter than five minutes is not recorded @phone', async ({
     await expect(share(page)).toBeChecked();
   });
   await test.step('End session: this session is recorded and shared', async () => {
+    await stopClock(page);
     await button(page, 'End session').click();
-    await expect(page.getByText('Session shared to the feed.')).toBeVisible();
-    await expect(closeUp(start(page))).toBeVisible();
+    await expect(closeUp(page.getByText('Session shared to the feed.'))).toBeVisible();
+    await expect(start(page)).toBeVisible();
   });
+  await page.clock.resume();
   await test.step('A new session, ended after four minutes: it is over, and was not recorded', async () => {
     await inSession(page, gamma, 'Rename the files', 4);
     await button(page, 'End').click();
@@ -202,6 +249,8 @@ test('AC3: a session shorter than five minutes is not recorded @phone', async ({
     await stopClock(page);
     await button(page, 'End session').click();
     await expect(closeUp(page.getByText('Session not recorded.'))).toBeVisible();
+    // This page was opened with its clock in the test's hand: a second of it lets the form come.
+    await page.clock.runFor(1000);
     await expect(start(page)).toBeVisible();
   });
   await page.clock.resume();
@@ -210,6 +259,113 @@ test('AC3: a session shorter than five minutes is not recorded @phone', async ({
     await expect(await shown(feed(page).getByText('“Tidied the folder”'))).toBeVisible();
     await expect(feed(page).getByText('shared a session')).toHaveCount(2);
   });
+  await test.step('Her next session, five minutes in: sharing is still chosen, for the short one left no trace', async () => {
+    await inSession(page, gamma, 'Write the summary', 5);
+    await button(page, 'End').click();
+    await expect(closeUp(sharing(page))).toBeVisible();
+    await expect(share(page)).toBeChecked();
+  });
+});
+
+test('One gesture is one press: a double click or a held Enter does not press what comes to stand there', async ({
+  page,
+}) => {
+  const gamma = await noraInGamma(page);
+  const line = 'Sent the email to three partners';
+  const missing = page.getByText('Say in one line what you got done.');
+  // The worst case: her last session was shared, so what ends unseen would go to the feed.
+  await lastWasShared(page, gamma);
+  await inSession(page, gamma, 'Draft the partner email', 25);
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const [, change] = /\/sessions\/[^/]+\/(\w+)$/.exec(request.url()) ?? [];
+    if (request.method() === 'POST' && change) asked.push(change);
+  });
+
+  await test.step('Enter held down on End: the question, and no answer given for her', async () => {
+    await holdEnterOn(page, button(page, 'End'));
+    await expect(done(page)).toBeFocused();
+    await expect(missing).toHaveCount(0);
+  });
+  await test.step('With a line kept from before, Enter held down on Keep going: the session goes on, not paused', async () => {
+    await done(page).fill(line);
+    await holdEnterOn(page, button(page, 'Keep going'));
+    await expect(button(page, 'Pause')).toBeVisible();
+    await expect(page.getByText('Focusing')).toBeVisible();
+  });
+  await test.step('Enter held down on End: the step with her line, and the session has not ended', async () => {
+    await holdEnterOn(page, button(page, 'End'));
+    await expect(done(page)).toHaveValue(line);
+  });
+  await test.step('A double click on Keep going, and one on End: the same', async () => {
+    await button(page, 'Keep going').dblclick();
+    await expect(button(page, 'Pause')).toBeVisible();
+    await button(page, 'End').dblclick();
+    await expect(done(page)).toHaveValue(line);
+    await button(page, 'Keep going').dblclick();
+    await expect(page.getByText('Focusing')).toBeVisible();
+  });
+  await test.step('A press of its own works as ever: Pause, End, and End session ends the session once', async () => {
+    await button(page, 'Pause').click();
+    await expect(page.getByText('Paused')).toBeVisible();
+    await button(page, 'End').click();
+    await button(page, 'End session').dblclick();
+    await expect(page.getByText('Session shared to the feed.')).toBeVisible();
+    // Nothing but those two presses reached the store.
+    expect(asked).toEqual(['pause', 'end']);
+  });
+});
+
+test('A short step whose session passes five minutes says so where it stood, and End session then asks for the line @phone', async ({
+  page,
+}) => {
+  const gamma = await noraInGamma(page);
+  await inSession(page, gamma, 'Tidy the shared folder', 4);
+  await button(page, 'End').click();
+  await expect(tooShort(page)).toBeVisible();
+  const stood = await topOf(button(page, 'End session'));
+
+  // The page is behind the store, as it is for a second at the five-minute line.
+  await minutesPass(page, gamma, 1);
+  await button(page, 'End session').click();
+  await expect(
+    page.getByText('Five minutes have passed. This session will be recorded.'),
+  ).toBeVisible();
+  await expect(tooShort(page)).toHaveCount(0);
+  await expect(done(page)).toHaveCount(0);
+  expect(await topOf(button(page, 'End session'))).toBe(stood);
+  await expectNoAccessibilityViolations(page);
+
+  await button(page, 'End session').click();
+  await expect(done(page)).toBeFocused();
+  await done(page).fill('Tidied the folder');
+  await button(page, 'End session').click();
+  await expect(page.getByText('Session recorded.')).toBeVisible();
+});
+
+test('Where nothing keeps going, paused or with the time up, the way back from the step is Back', async ({
+  page,
+}) => {
+  const gamma = await noraInGamma(page);
+  await inSession(page, gamma, 'Draft the partner email', 25);
+  await button(page, 'Pause').click();
+  await button(page, 'End').click();
+  await expect(button(page, 'Keep going')).toHaveCount(0);
+  await button(page, 'Back').click();
+  await expect(button(page, 'Resume')).toBeVisible();
+  await button(page, 'End').click();
+  await done(page).fill('Sent the email');
+  await button(page, 'End session').click();
+  await expect(start(page)).toBeVisible();
+
+  await started(gamma, { label: 'Read the guidelines', minutes: 25 });
+  await minutesPass(page, gamma, 26);
+  await openSession(page, gamma, 'Read the guidelines');
+  await expect(page.getByText('Time is up')).toBeVisible();
+  await button(page, 'End').click();
+  await expect(button(page, 'Keep going')).toHaveCount(0);
+  await button(page, 'Back').click();
+  await expect(button(page, 'End')).toBeVisible();
 });
 
 test('An End session that gets no answer says so and keeps the line; pressed again, it ends', async ({
