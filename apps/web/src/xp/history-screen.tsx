@@ -20,13 +20,17 @@ type Guard = ReturnType<typeof useMemberRows<XpHistory>>['guard'];
 const titleType = 'text-title sm:text-title-lg';
 const readFirst = (chapter: string, member: string) => xpApi.history(chapter, member);
 
-/** The way back to Home, which leads here: a target of 44 pixels, in a line of its own. */
+/**
+ * The way back to Home, which leads here: a target of 44 pixels, in a line of its own. It leaves
+ * with its page, so Home's title takes the keyboard.
+ */
 function BackToHome() {
   const { chapter } = useMe();
   return (
     <Link
       to="/$chapter/$place"
       params={{ chapter: chapter.slug, place: 'home' }}
+      state={{ pressed: true }}
       className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
     >
       {words.back}
