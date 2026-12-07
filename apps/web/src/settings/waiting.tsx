@@ -1,7 +1,17 @@
-import { accents, chapterNameMost, dayOf, timeOfDay, xpLimits } from '@nucleate/shared';
+import {
+  accents,
+  chapterNameMost,
+  dayOf,
+  startingSettings,
+  timeOfDay,
+  xpLimits,
+} from '@nucleate/shared';
 import { settingsWords as words, text } from '../text';
 import { waitingBlock as block, waitingLine as line } from '../ui/skeleton';
 import { sizes } from './change';
+
+/** A currency's code, for the room it takes in a label: every chapter's is three capitals. */
+const aCurrency = startingSettings.currency;
 
 /** A menu under its label, with its line of help. */
 const choice = (label: string, hint: string, room = '') => (
@@ -48,7 +58,7 @@ export const formWaiting = (
       {block('h-control-dense rounded-field')}
     </div>
     <div className="grid gap-8">
-      {line(words.budgetLimit('DKK'))}
+      {line(words.budgetLimit(aCurrency))}
       {block('h-control rounded-field')}
       {line(words.budgetHint, 'text-body-sm')}
     </div>

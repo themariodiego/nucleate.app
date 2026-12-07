@@ -34,7 +34,7 @@ async function gammaWith(page: Page, people: Record<string, 'member' | 'coordina
   const nameOf = (who: string) => `${who[0]?.toUpperCase() ?? ''}${who.slice(1)} Example`;
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
-    data: { name: 'Gamma', slug, lead: email('lead') },
+    data: { name: 'Gamma', slug, country: 'DK', lead: email('lead') },
   });
   expect(started.status()).toBe(201);
   const signedIn = new Map<string, Cookie[]>();

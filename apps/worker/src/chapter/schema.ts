@@ -3,7 +3,7 @@ import {
   leaderboards,
   memberStatuses,
   proposalStatuses,
-  startingCurrency,
+  currencyWithoutHome,
   mailKinds,
   type FocusLength,
   type GuideContent,
@@ -468,17 +468,19 @@ export const joinRequests = sqliteTable(
 );
 
 /**
- * The chapter's settings (story 2.8): one row, written with the first change a lead makes. Until
- * then the chapter has what every chapter starts with (`startingSettings`) and the name it was
- * started by, which the directory holds. The name is kept here from then on, and the directory is
- * made to say the same.
+ * The chapter's settings (story 2.8): one row, written as the chapter is started, with what every
+ * chapter starts with (`startingSettings`) under its name and in the currency of its home country
+ * (answer A50). A chapter that was started before a chapter said its home country has no row
+ * until the first change a lead makes, and neither has a demo chapter: until then it has
+ * `startingSettings` and the name it was started by, which the directory holds. The name is kept
+ * here from then on, and the directory is made to say the same.
  */
 export const settings = sqliteTable('settings', {
   id: text({ enum: ['chapter'] }).primaryKey(),
   name: text().notNull(),
   timeZone: text().notNull(),
   weekStart: text({ enum: weekDays }).notNull(),
-  currency: text().notNull().default(startingCurrency),
+  currency: text().notNull().default(currencyWithoutHome),
   budgetLimitMinor: integer(),
   accent: text({ enum: accents }).notNull(),
   leaderboard: text({ enum: leaderboards }).notNull(),
@@ -555,7 +557,7 @@ export const events = sqliteTable('events', {
   id,
   creationTitle: text(),
   approvedBudgetMinor: integer(),
-  budgetCurrency: text().notNull().default(startingCurrency),
+  budgetCurrency: text().notNull().default(currencyWithoutHome),
   version: integer().notNull().default(0),
   ownerId: text()
     .notNull()

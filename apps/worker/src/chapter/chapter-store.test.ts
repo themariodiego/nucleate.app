@@ -1,4 +1,5 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
+import { startingSettings } from '@nucleate/shared';
 import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { ChapterStore } from './chapter-store';
@@ -9,6 +10,8 @@ const newChapter = () => env.CHAPTER.getByName(crypto.randomUUID());
 
 const now = new Date('2026-11-19T12:00:00Z');
 const lead = { userId: 'user-lead', email: 'gamma.lead@nucleate.test', invitationId: null };
+/** What a chapter is started with beside what every chapter is: its name, and its home country's currency. */
+const gamma = { name: 'Gamma', currency: 'DKK' };
 const member = (name: string) => ({
   id: crypto.randomUUID(),
   userId: crypto.randomUUID(),
@@ -82,8 +85,8 @@ it.each(['Alma Example', 'Birk Sample'])(
 
 it('starts a chapter once: a welcome playbook, an onboarding checklist, three example tasks, and its first lead invited', async () => {
   const chapter = newChapter();
-  expect(await chapter.start(lead.email, now)).toEqual(expect.any(String));
-  expect(await chapter.start('another@nucleate.test', now)).toBeUndefined();
+  expect(await chapter.start(lead.email, gamma, now)).toEqual(expect.any(String));
+  expect(await chapter.start('another@nucleate.test', gamma, now)).toBeUndefined();
 
   // Nobody reads it before the lead has joined, and nobody joins who was not invited.
   expect(await chapter.contentsFor(lead.userId)).toBeUndefined();
@@ -119,6 +122,61 @@ it('starts a chapter once: a welcome playbook, an onboarding checklist, three ex
   expect(await chapter.tasksFor('user-other')).toBeUndefined();
 });
 
+/**
+ * What the store tells a chapter's lead: the settings with their history, under the name the
+ * directory has for the chapter, and the currency a proposer is asked for an estimate in.
+ */
+async function toldTo(chapter: DurableObjectStub<ChapterStore>, startedAs: string) {
+  const [kept, asked] = [
+    await chapter.settingsFor(lead.userId, startedAs),
+    await chapter.proposalsFor(lead.userId),
+  ];
+  if (typeof kept !== 'object' || typeof asked !== 'object') throw new Error('Expected a lead.');
+  const { settings, timeZoneSaved, history, older } = kept;
+  return { settings, timeZoneSaved, history, older, asked: asked.currency, id: asked.memberId };
+}
+
+it('starts a chapter in the currency of its home country, before any lead has set anything', async () => {
+  const chapter = newChapter();
+  await chapter.start(lead.email, { name: 'Gamma', currency: 'SEK' }, now);
+  await chapter.join(lead, now);
+
+  // Its settings are its own from the start, under the name it was started by: what the directory
+  // calls it is asked for no more. The limit for a second lead's approval is unset, as in every
+  // chapter (answer A50); nothing is in the history, and no lead has saved a time zone.
+  expect(await toldTo(chapter, 'Another name')).toMatchObject({
+    settings: { ...startingSettings, name: 'Gamma', currency: 'SEK', budgetLimitMinor: null },
+    timeZoneSaved: false,
+    history: [],
+    older: false,
+    // Whoever proposes an event is asked for an estimate in it.
+    asked: 'SEK',
+  });
+});
+
+it('keeps the currency of a chapter that was started before a chapter said its home country', async () => {
+  const chapter = newChapter();
+  await chapter.start(lead.email, { name: 'Gamma', currency: 'SEK' }, now);
+  await chapter.join(lead, now);
+  // Such a chapter was started with no settings of its own, and no migration writes any for it.
+  await runInDurableObject(chapter, (_: ChapterStore, { storage }) => {
+    storage.sql.exec('DELETE FROM settings');
+  });
+  await evictDurableObject(chapter);
+
+  const before = await toldTo(chapter, 'Gamma');
+  expect(before.settings).toEqual({ ...startingSettings, name: 'Gamma' });
+  expect([before.settings.currency, before.asked]).toEqual(['DKK', 'DKK']);
+  // And the currency a lead chose there is the one it keeps: nothing is read from a country again.
+  const euro = { currency: 'EUR', expectedBudgetCurrency: 'DKK' };
+  await chapter.changeSettings(lead.userId, euro, 'Gamma', now, before.id);
+  await evictDurableObject(chapter);
+  expect(await toldTo(chapter, 'Gamma')).toMatchObject({
+    settings: { currency: 'EUR' },
+    asked: 'EUR',
+  });
+});
+
 /** How many rows a chapter's store holds, in every table of the app's own. */
 const rowsIn = (chapter: DurableObjectStub<ChapterStore>) =>
   runInDurableObject(chapter, (_: ChapterStore, { storage: { sql } }) => {
@@ -131,8 +189,8 @@ const rowsIn = (chapter: DurableObjectStub<ChapterStore>) =>
 it('takes a chapter back only for the start that made it, and only while nobody has joined', async () => {
   const [unjoined, joined] = [newChapter(), newChapter()];
   const [started, other] = [
-    await unjoined.start(lead.email, now),
-    await joined.start(lead.email, now),
+    await unjoined.start(lead.email, gamma, now),
+    await joined.start(lead.email, gamma, now),
   ];
   await joined.join(lead, now);
   const before = [await rowsIn(unjoined), await rowsIn(joined)];
@@ -151,7 +209,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
 
 it('lets a lead alone invite, see who is invited and cancel, and invites nobody when one of a list is refused', async () => {
   const chapter = newChapter();
-  await chapter.start(lead.email, now);
+  await chapter.start(lead.email, gamma, now);
   await chapter.join(lead, now);
   const [carl, mia, nora] = ['carl', 'mia', 'nora'].map((first) => `${first}@nucleate.test`);
   // `userId` is who the directory knows an address as: nobody, unless a test says otherwise.
@@ -217,7 +275,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
 
 it('lists who is invited newest first, and those invited at one time by their address', async () => {
   const chapter = newChapter();
-  await chapter.start(lead.email, now);
+  await chapter.start(lead.email, gamma, now);
   await chapter.join(lead, now);
   const invite = (at: Date, ...first: string[]) =>
     chapter.invite(
@@ -243,7 +301,7 @@ it('lists who is invited newest first, and those invited at one time by their ad
 
 it('lets nobody in by an invitation that was cancelled, also once its address is invited again', async () => {
   const chapter = newChapter();
-  await chapter.start(lead.email, now);
+  await chapter.start(lead.email, gamma, now);
   await chapter.join(lead, now);
   const nora = { userId: 'user-nora', email: 'nora@nucleate.test' };
   const invitedAs = async (role: 'lead' | 'member') => {
@@ -268,7 +326,7 @@ it('lets nobody in by an invitation that was cancelled, also once its address is
 it('has no way to swap a chapter’s people but the demo data’s, which never empties a chapter somebody started', async () => {
   expect(Object.getOwnPropertyNames(ChapterStore.prototype)).not.toContain('replaceMembers');
   const [waiting, joined, demo] = [newChapter(), newChapter(), newChapter()];
-  for (const chapter of [waiting, joined]) await chapter.start(lead.email, now);
+  for (const chapter of [waiting, joined]) await chapter.start(lead.email, gamma, now);
   await joined.join(lead, now);
   const asta = member('Asta Example');
 
@@ -768,7 +826,7 @@ it('answers a stranger nothing through every method that takes an asker, and has
 
 it('records only the welcome reader and successful actions, even before Home is opened', async () => {
   const store = newChapter();
-  await store.start(lead.email, now);
+  await store.start(lead.email, gamma, now);
   await store.join(lead, now);
   const steps = async () => (await store.onboardingFor(lead.userId)) ?? [];
   expect((await steps()).every((step) => !step.done)).toBe(true);

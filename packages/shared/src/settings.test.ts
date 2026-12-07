@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
 import { newChapterSchema } from './chapter';
+import { currencies, displayBudget } from './proposals';
 import {
   accents,
   leaderboards,
   settingsChangeSchema,
+  settingsSchema,
   startingSettings,
   weekDays,
   xpInOrderSchema,
@@ -28,6 +30,25 @@ it('starts a chapter with the leaderboard for everyone with an opt-out, a week f
   expect(takes(startingSettings)).toBe(true);
 });
 
+it('reads a chapter’s currency as its store keeps it, though the reader’s platform does not list it', () => {
+  // A chapter starts in its home country's currency (answer A50), which can be newer than a
+  // browser or the Worker has heard of. A code that no platform lists stands for such a one.
+  const newer = 'ZZG';
+  expect(Intl.supportedValuesOf('currency')).not.toContain(newer);
+  const kept = { ...startingSettings, name: 'Gamma', currency: newer };
+  expect(settingsSchema.parse(kept)).toEqual(kept);
+  // Listed or not, a currency is the three capitals of its code, as in a proposal and a budget.
+  for (const none of ['zzg', 'ZZ', 'kroner', '']) {
+    expect(settingsSchema.safeParse({ ...kept, currency: none }).success, none).toBe(false);
+  }
+  expect(displayBudget(12550, newer).replace(/\s/g, ' ')).toBe('ZZG 125.50');
+  // The menu a lead chooses from holds the chapter's own beside the platform's, A to Z, each once.
+  expect(currencies(newer)).toEqual([...Intl.supportedValuesOf('currency'), newer].sort());
+  expect(currencies('DKK')).toEqual(Intl.supportedValuesOf('currency'));
+  // What a lead sets is still a currency the platform has.
+  expect([takes({ currency: 'EUR' }), takes({ currency: newer })]).toEqual([true, false]);
+});
+
 it('takes one setting or several, and neither nothing, nor a setting there is not, nor a word on who or when', () => {
   expect(takes({ accent: 'purple' })).toBe(true);
   expect(takes({ name: 'Gamma', weekStart: 'sunday', xpLarge: 60 })).toBe(true);
@@ -41,7 +62,7 @@ it('takes one setting or several, and neither nothing, nor a setting there is no
 
 it('reads a chapter’s name by the rules a chapter is started by', () => {
   const started = (name: unknown) =>
-    newChapterSchema.safeParse({ name, slug: 'gamma', lead: 'lead@nucleate.test' });
+    newChapterSchema.safeParse({ name, slug: 'gamma', country: 'DK', lead: 'lead@nucleate.test' });
   for (const name of [
     'Gamma',
     '  Gamma Copenhagen ',

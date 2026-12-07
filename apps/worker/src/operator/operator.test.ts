@@ -13,7 +13,7 @@ import worker from '../index';
 const origin = 'https://nucleate.test';
 const operator = { Authorization: `Bearer ${env.OPERATOR_TOKEN}` };
 const seed = { Authorization: `Bearer ${env.SEED_TOKEN}` };
-const gamma = { name: 'Gamma', slug: 'gamma', lead: 'gamma.lead@nucleate.test' };
+const gamma = { name: 'Gamma', slug: 'gamma', country: 'DK', lead: 'gamma.lead@nucleate.test' };
 
 const ask = (path: string, init: RequestInit = {}, where: Env = env) =>
   worker.fetch(new Request(origin + path, init), where);
@@ -133,7 +133,7 @@ it('says why it starts no chapter, and leaves nothing half-made', async () => {
   const before = [await written(), await storesInUse()];
   const named = vi.spyOn(env.CHAPTER, 'getByName');
 
-  const delta = { name: 'Delta', slug: 'delta', lead: 'delta.lead@nucleate.test' };
+  const delta = { ...gamma, name: 'Delta', slug: 'delta', lead: 'delta.lead@nucleate.test' };
   for (const [asked, status, refused] of [
     [{ ...delta, slug: 'gamma' }, 409, 'taken'],
     [{ ...delta, slug: 'api' }, 400, 'reserved'],
@@ -161,6 +161,7 @@ it('starts every chapter when twelve commands ask at once, each for a short name
   const asked = Array.from({ length: 12 }, (_, at) => ({
     name: `Chapter ${at}`,
     slug: `chapter-${at}`,
+    country: 'DK',
     lead: `lead.${at}@nucleate.test`,
   }));
   const answers = await Promise.all(asked.map(async (chapter) => start(chapter)));
@@ -289,4 +290,90 @@ it('keeps each chapter closed to the other’s people, and a person the director
   const theirs = ['/api/c/gamma/me', '/api/c/delta/me', '/api/c/alpha/me'];
   expect(await statuses(theirs, lead.headers)).toEqual([200, 200, 404]);
   expect(await rows(`users WHERE email = '${gamma.lead}'`)).toHaveLength(1);
+});
+
+it('starts a chapter in the currency of its home country, for its lead and for whoever proposes an event', async () => {
+  const { headers } = await (await invited({ ...gamma, country: ' se ' }))();
+  const told = async (path: string) => (await ask(`/api/c/gamma/${path}`, { headers })).json();
+
+  // The lead finds it in the settings before anybody has set one, and the limit for a second
+  // lead's approval unset, as in every chapter (answer A50). Nobody is listed as having chosen it.
+  expect(await told('settings')).toMatchObject({
+    settings: { name: 'Gamma', currency: 'SEK', budgetLimitMinor: null },
+    history: [],
+  });
+  expect(await told('proposals')).toMatchObject({ currency: 'SEK', proposals: [] });
+  // A chapter at home in Denmark starts in kroner, as every chapter did. One at home where the
+  // currency is newer than this platform lists starts in it all the same: Zimbabwe's, of 2024.
+  for (const [slug, country, currency] of [
+    ['delta', 'DK', 'DKK'],
+    ['epsilon', 'ZW', 'ZWG'],
+  ] as const) {
+    const lead = `${slug}.lead@nucleate.test`;
+    const theirs = await (await invited({ ...gamma, slug, country, lead }))();
+    const kept = await ask(`/api/c/${slug}/settings`, { headers: theirs.headers });
+    expect(await kept.json(), country).toMatchObject({ settings: { currency }, history: [] });
+  }
+});
+
+it('lets the lead of a chapter whose home currency this platform does not list set a limit in it, and whoever proposes an event estimate in it', async () => {
+  // Zimbabwe's currency again: no lead may choose it, and the chapter that started in it works
+  // in it all the same.
+  const opened = await (await invited({ ...gamma, country: 'ZW' }))();
+  const headers = { ...opened.headers, Origin: origin, 'Content-Type': 'application/json' };
+  const at = '/api/c/gamma';
+  const send = (path: string, method: string, body: unknown) =>
+    ask(at + path, { method, headers, body: JSON.stringify(body) });
+  const { member } = meSchema.parse(await (await ask(`${at}/me`, { headers })).json());
+
+  const limit = { budgetLimitMinor: 20000, expectedBudgetCurrency: 'ZWG' };
+  const inZwg = expect.stringMatching(/^ZWG\s200\.00$/) as string;
+  const set = await send('/settings', 'PATCH', { ...limit, expectedMember: member.id });
+  expect([set.status, await set.json()]).toMatchObject([
+    200,
+    {
+      settings: { currency: 'ZWG', budgetLimitMinor: 20000 },
+      // The history says the amount as its lead will read it, in the chapter's own currency.
+      history: [{ setting: 'budgetLimitMinor', from: null, to: inZwg }],
+    },
+  ]);
+
+  const proposal = {
+    id: crypto.randomUUID(),
+    expectedMember: member.id,
+    title: 'Open lab evening',
+    goal: 'Show the lab to new volunteers.',
+    audience: 'New volunteers',
+    roughDate: '2028-04-15',
+    needs: 'A meeting room',
+    budgetMinor: 12550,
+    currency: 'ZWG',
+  };
+  expect((await send('/proposals', 'POST', proposal)).status).toBe(204);
+  const kept = await ask(`${at}/proposals/${proposal.id}`, { headers });
+  expect(await kept.json()).toMatchObject({ budgetMinor: 12550, currency: 'ZWG' });
+  // An estimate in another currency is not this chapter's, as in every chapter.
+  const inKroner = { ...proposal, id: crypto.randomUUID(), currency: 'DKK' };
+  expect((await send('/proposals', 'POST', inKroner)).status).toBe(409);
+});
+
+it('starts no chapter whose home country is not said, or is no country with a currency', async () => {
+  const named = vi.spyOn(env.CHAPTER, 'getByName');
+  const nowhere = { name: gamma.name, slug: gamma.slug, lead: gamma.lead };
+  // Antarctica has no currency, and ZZ is no country: two letters are not enough.
+  const said = ['', 'Denmark', 'DNK', 'ZZ', 'AQ', 45, null].map((country) => ({
+    ...gamma,
+    country,
+  }));
+  // A wrong country is said before a wrong lead: the first of the four that is wrong.
+  const twice = { ...gamma, country: 'ZZ', lead: 'nobody' };
+  for (const asked of [nowhere, ...said, twice]) {
+    const answer = await start(asked);
+    expect([answer.status, await answer.json()], JSON.stringify(asked)).toEqual([
+      400,
+      { refused: 'country' },
+    ]);
+  }
+  // Refused before any store was named: nothing is written, and nothing is in a chapter's store.
+  expect([named.mock.calls, await written()]).toEqual([[], [0, 0, 0, 0, 0]]);
 });

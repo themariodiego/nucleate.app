@@ -48,7 +48,7 @@ async function gamma(page: Page, newBrowser: () => Promise<APIRequestContext>) {
   const slug = `gamma-${mark}`;
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
-    data: { name: 'Gamma', slug, lead: email('greta') },
+    data: { name: 'Gamma', slug, country: 'DK', lead: email('greta') },
   });
   expect(started.status()).toBe(201);
   await page.goto(await linkTo(page.request, email('greta')));

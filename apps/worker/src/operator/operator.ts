@@ -1,10 +1,11 @@
 import {
-  newChapterSchema,
+  chapterStartSchema,
   refusalOf,
   type ChapterRefusal,
   type ChapterRefused,
-  type NewChapter,
+  type ChapterStart,
 } from '@nucleate/shared';
+import { homeCurrencyOf } from '@nucleate/shared/home-currency';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -29,12 +30,20 @@ import { servedIn } from '../environment';
  * The chapter's id is made here, at random, and is never something the request named; a store
  * that holds anything refuses to be started. So this can write to a chapter once, as it is made,
  * and to no chapter that exists. It reads no chapter at all.
+ *
+ * The chapter starts in the `currency` of its home country (answer A50). The country is said for
+ * that and kept nowhere: what the chapter keeps is the currency, in its settings, where a lead
+ * can change it.
  */
-async function startChapter(env: Env, { name, slug, lead }: NewChapter, origin: string) {
+async function startChapter(
+  env: Env,
+  { name, slug, lead, currency }: ChapterStart,
+  origin: string,
+) {
   const directory = openDirectory(env);
   const [id, now] = [crypto.randomUUID(), clock.now()];
   const store = storeWithoutMembership(env, id);
-  const started = await store.start(lead, now);
+  const started = await store.start(lead, { name, currency }, now);
   if (!started) throw new Error('A new chapter’s store held something.');
   try {
     await directory.batch([
@@ -60,10 +69,13 @@ async function startChapter(env: Env, { name, slug, lead }: NewChapter, origin: 
  * chapter takes neither: a reset writes those names and could not, and the demo door would open
  * into a chapter that a demo person had been invited to lead.
  */
-const ofTheDemo = ({ slug, lead }: NewChapter) =>
+const ofTheDemo = ({ slug, lead }: ChapterStart) =>
   demoChapters.some(
     (demo) => demo.slug === slug || demo.people.some(({ email }) => email === lead),
   );
+
+/** What starts a chapter, its home country read as a currency by the table of countries. */
+const startSchema = chapterStartSchema(homeCurrencyOf);
 
 /** A browser says which page a request that changes something comes from. A command names none. */
 const fromNoPage = createMiddleware(async (c, next) => {
@@ -91,7 +103,7 @@ const fromNoPage = createMiddleware(async (c, next) => {
 export const operator = new Hono<{ Bindings: Env }>()
   .use(servedIn('local'), holderOf('OPERATOR_TOKEN'), fromNoPage)
   .post('/chapters', async (c) => {
-    const asked = newChapterSchema.safeParse(await c.req.json().catch(() => undefined));
+    const asked = startSchema.safeParse(await c.req.json().catch(() => undefined));
     const refuse = (refused: ChapterRefusal | undefined, status: 400 | 409 = 400) =>
       refused ? c.json<ChapterRefused>({ refused }, status) : c.body(null, status);
     if (!asked.success) return refuse(refusalOf(asked.error));

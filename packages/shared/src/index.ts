@@ -9,12 +9,12 @@ export {
   chapterContentsSchema,
   chapterNameMost,
   chapterRefusalSchema,
-  newChapterSchema,
+  chapterStartSchema,
   refusalOf,
   type ChapterContents,
   type ChapterRefusal,
   type ChapterRefused,
-  type NewChapter,
+  type ChapterStart,
 } from './chapter';
 export * from './playbooks';
 export { doorCodeSymbols, isDoorCode } from './door-code';

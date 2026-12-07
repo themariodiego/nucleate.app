@@ -1,6 +1,7 @@
 import { chapterNameSchema } from './chapter';
 import { timeZoneSchema } from './dates';
-import { proposalLimits, startingCurrency } from './proposals';
+import { currencies, currencyCodeSchema } from './money';
+import { currencyWithoutHome, proposalLimits } from './proposals';
 import { z } from './zod';
 
 /** The days a chapter's week can start on, Monday first. */
@@ -44,14 +45,15 @@ export const xpInOrderSchema = z
   .refine(({ xpMedium, xpLarge }) => xpMedium <= xpLarge, { path: ['xpLarge'] });
 
 // Each setting as a lead may set it. A name by the rules a chapter is started by; a time zone by a
-// name the platform has for it; XP as a whole number within its bounds.
+// name the platform has for it, and a currency by a code it has; XP as a whole number within its
+// bounds.
 const asSet = {
   name: chapterNameSchema,
   timeZone: timeZoneSchema,
   weekStart: z.enum(weekDays),
   accent: z.enum(accents),
   leaderboard: z.enum(leaderboards),
-  currency: z.string().refine((code) => Intl.supportedValuesOf('currency').includes(code)),
+  currency: currencyCodeSchema.refine((code) => currencies().includes(code)),
   budgetLimitMinor: z.int().min(0).max(proposalLimits.budgetMinor).nullable(),
   ...sizes,
 };
@@ -63,18 +65,25 @@ export type SettingName = (typeof settingNames)[number];
 /**
  * A chapter's settings, as its store answers them. The leaderboard, the XP of a task and the day
  * the week starts are kept and shown here; what reads them arrives with tasks, XP and the weekly
- * board (Epics 3 and 8).
+ * board (Epics 3 and 8). The name, the time zone and the currency are read as they are kept: a
+ * reader's platform may list fewer zones and currencies than the chapter was started or set with.
  */
-export const settingsSchema = z.object({ ...asSet, name: z.string(), timeZone: z.string() });
+export const settingsSchema = z.object({
+  ...asSet,
+  name: z.string(),
+  timeZone: z.string(),
+  currency: currencyCodeSchema,
+});
 export type Settings = z.infer<typeof settingsSchema>;
 
 /**
  * What every chapter starts with, until a lead sets something else; its name is the one it was
  * started by. The leaderboard starts with everyone on it, with an opt-out, and the XP is the
- * guide's (docs/GAMIFICATION.md).
+ * guide's (docs/GAMIFICATION.md). The currency is the one setting that is a chapter's own from
+ * the start: its home country's, and this one for a chapter that never said its home country.
  */
 export const startingSettings: Omit<Settings, 'name'> = {
-  currency: startingCurrency,
+  currency: currencyWithoutHome,
   budgetLimitMinor: null,
   timeZone: 'UTC',
   weekStart: 'monday',

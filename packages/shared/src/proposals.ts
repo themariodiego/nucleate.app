@@ -1,8 +1,14 @@
-import { budgetMaximum } from './money';
-export { budgetFractionDigits, displayBudget, parseBudget } from './money';
+import { budgetMaximum, currencyCodeSchema as currency } from './money';
+export { budgetFractionDigits, currencies, displayBudget, parseBudget } from './money';
 import { z } from './zod';
 
-export const startingCurrency = 'DKK';
+/**
+ * Danish kroner, the currency of a chapter that never said its home country: every chapter started
+ * before a chapter said one (answer A50) and the demo's two started in it (answer A27), and keep
+ * it until a lead chooses another. A chapter started since starts in its home country's
+ * (`homeCurrencyOf`), which its store writes to its settings as it starts.
+ */
+export const currencyWithoutHome = 'DKK';
 export const proposalStatuses = ['proposed', 'question', 'second', 'approved', 'declined'] as const;
 export const proposalLimits = {
   title: 160,
@@ -11,7 +17,6 @@ export const proposalLimits = {
   needs: 2000,
   budgetMinor: budgetMaximum,
 } as const;
-const currency = z.string().regex(/^[A-Z]{3}$/);
 const field = (limit: number) => z.string().trim().min(1).max(limit);
 const fields = {
   title: field(proposalLimits.title),
