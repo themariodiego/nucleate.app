@@ -82,6 +82,7 @@ Not rewarded, on purpose: comments, cheers, sign-ins, inviting people. Rewarding
 - As built in story 7.2: End asks first, and the session goes on until End session is pressed; Keep going leads back. The line is needed to end a session that is recorded. A shared session shows the chapter the line, what the session was on and how long it was worked. A session under five minutes is told so before it ends, is asked nothing and leaves nothing. Questions Q100 to Q102 ask whether these stand. No XP is given for focus time yet: that is story 8.1's.
 - Under five minutes: not recorded. Left running: stopped at four hours, and the member is asked how long they really worked. The answer is a quarter of an hour from nought to four hours, and it is what the session keeps as worked.
 - A member's focus time is private. Others see only that someone is working now (unless hidden) and the sessions that person chose to share.
+- As built in story 7.3: "Working now" is on the Focus place, under the form. It lists who else in the chapter is in a session that counts at that moment, with what they are working on and no time: a paused session, one whose time is up and one stopped after four hours are not listed. A member is listed until they choose "Only you" under "Who sees that you are in a session" on their profile; hidden, they are told to nobody, a lead included, and their sessions are kept and recorded as before. The form says under its field who will see the words. Questions Q103 to Q105 ask whether these stand.
 
 ## Perks
 
