@@ -53,3 +53,14 @@ export async function end(page: Page, line?: string) {
   await button(page, 'End session').click();
   await expect(start(page)).toBeVisible();
 }
+
+const clocks = new WeakSet<Page>();
+/**
+ * Stops the page's clock for a step that names a toast, which would otherwise leave after four
+ * seconds. The clock is installed once for a page, and resumed after the step.
+ */
+export async function stopClock(page: Page) {
+  if (!clocks.has(page)) await page.clock.install();
+  clocks.add(page);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+}
