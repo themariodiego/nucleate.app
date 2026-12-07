@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { actions, can, roles, whoMay } from './permissions';
 
-// An action asked of a role alone, or, for the three that take a subject, of a team nobody
-// coordinates, of somebody else's task that names no reviewer and of somebody else's comment: what
-// the role alone decides.
+// An action asked of a role alone, or, for those that take a subject, of a team nobody
+// coordinates, of somebody else's task that names no reviewer, of somebody else's comment, event
+// or XP: what the role alone decides.
 const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[number]) =>
   action === 'check-in' ||
   action === 'see-event-attendees' ||

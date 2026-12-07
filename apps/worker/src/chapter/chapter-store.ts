@@ -1380,7 +1380,7 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
-      if (!can(actor, 'correct-xp')) return 'not-allowed' as const;
+      if (!can(actor, 'correct-xp', { member: memberId })) return 'not-allowed' as const;
       return correctXp(tx, actor, memberId, id, asked, clock.now());
     });
   }

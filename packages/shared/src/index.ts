@@ -65,12 +65,14 @@ export {
   type Action,
   type AuthorAction,
   type CommentSubject,
+  type MemberAction,
   type ReviewAction,
   type ReviewSubject,
   type Role,
   type RoleAction,
   type TeamAction,
   type TeamSubject,
+  type XpSubject,
 } from './permissions';
 export {
   addToTeamSchema,

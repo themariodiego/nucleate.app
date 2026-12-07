@@ -36,7 +36,8 @@ export const xpCorrectionLimits = { most: 500, reason: 140 } as const;
 
 /**
  * What a lead's correction of a member's XP says: how much is added, or taken away where it is
- * under nought, and why. Never nothing, and never without a reason: the member reads both.
+ * under nought, and why. Never nothing, and never without a reason: the member reads both. What is
+ * taken away is taken whatever the member holds, so a member's XP may be under nought.
  */
 export const xpCorrectionSchema = z.strictObject({
   xp: z
@@ -48,18 +49,23 @@ export const xpCorrectionSchema = z.strictObject({
 });
 export type XpCorrection = z.infer<typeof xpCorrectionSchema>;
 
-/** Why a correction was not made: it is of the lead's own XP, or takes away more than the member has. */
-export const xpCorrectionRefusedSchema = z.object({ refused: z.enum(['own', 'more-than-held']) });
+/**
+ * Why a correction was not made: one was made under its id already, with other words. Nothing
+ * else refuses a correction with a reason, so that no answer depends on what the member holds.
+ */
+export const xpCorrectionRefusedSchema = z.object({ refused: z.enum(['changed']) });
 export type XpCorrectionRefusal = z.infer<typeof xpCorrectionRefusedSchema>['refused'];
 
 /**
  * A correction as a lead's page keeps it while it is written, through a reload: the id it will be
  * sent under, so that one sent twice is one correction, whether it adds, and both fields as typed.
+ * `sent` says it was sent under that id: what is changed after that is sent under a new one.
  */
 export const xpCorrectionDraftSchema = z.object({
   submissionId: z.uuid(),
   adds: z.boolean(),
   amount: z.string(),
   reason: z.string(),
+  sent: z.boolean().optional(),
 });
 export type XpCorrectionDraft = z.infer<typeof xpCorrectionDraftSchema>;

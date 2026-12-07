@@ -188,10 +188,13 @@ export function creditFocus(tx: Transaction, memberId: string, now: Date): void 
 /**
  * A lead's correction of another member's XP (story 8.1): one row of the member's ledger, under
  * the id the lead's page made, with the lead and their reason, which the member reads. Nothing for
- * a member who is not here: one who was removed, or who has not said their name. Refused for the
- * lead's own XP, and where it would take away more than the member has, so that nobody's XP is
- * under nought. Each is listed in the chapter's history, for its leads. A correction that arrives twice is the one that was made: it answers what the
- * ledger holds under its id, and writes nothing.
+ * a member who is not here: one who was removed, or who has not said their name. Who may is the
+ * one permissions function's answer, asked before this. What is asked is written whatever the
+ * member holds, so that a total may go under nought: nothing a lead is told depends on a member's
+ * XP, which is theirs alone (review 1, `docs/SECURITY_PRIVACY.md`). Each is listed in the
+ * chapter's history, for its leads. A correction that arrives twice is the one that was made: it
+ * answers what the ledger holds under its id and writes nothing; under its id with other words it
+ * is refused, since what was asked is not what was made.
  */
 export function correctXp(
   tx: Transaction,
@@ -203,13 +206,13 @@ export function correctXp(
 ): XpCorrection | { refused: XpCorrectionRefusal } | undefined {
   const here = and(eq(members.id, memberId), ne(members.status, 'removed'), ne(members.name, ''));
   if (!tx.select({ id: members.id }).from(members).where(here).get()) return undefined;
-  if (memberId === lead.id) return { refused: 'own' };
   const made = tx.select().from(xpLedger).where(eq(xpLedger.id, id)).get();
   if (made) {
     const theirs = made.kind === 'correction' && made.memberId === memberId;
-    return theirs && made.byId === lead.id ? { xp: made.amount, reason: made.reason } : undefined;
+    if (!theirs || made.byId !== lead.id) return undefined;
+    const same = made.amount === asked.xp && made.reason === asked.reason;
+    return same ? asked : { refused: 'changed' };
   }
-  if (xpOf(tx, memberId) + asked.xp < 0) return { refused: 'more-than-held' };
   const { xp: amount, reason } = asked;
   credit(
     tx,
