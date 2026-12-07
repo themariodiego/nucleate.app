@@ -7,6 +7,7 @@ import { focusWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { oncePerGesture } from '../ui/keyboard';
+import { intoView } from '../ui/window';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
@@ -51,10 +52,6 @@ function useSessionNow(
   }, [state, ms, readAt, readWall, readAgain]);
   return { state, ms };
 }
-
-const intoView = (line: HTMLElement | null) => {
-  line?.scrollIntoView({ block: 'nearest' });
-};
 
 /**
  * What a member is told when a change got no answer. It stands under the card and takes no room
