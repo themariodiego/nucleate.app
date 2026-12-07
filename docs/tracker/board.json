@@ -10017,13 +10017,38 @@
       "story": "8.1",
       "title": "Earn XP for reviewed work",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-81-earn-xp-for-reviewed-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-07T20:52",
+      "updates": 4,
+      "comments": [
+        {
+          "at": "2026-12-07T19:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-07T19:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from e7ea091."
+        },
+        {
+          "at": "2026-12-07T20:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T20:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Built on `story/na-55` from `e7ea091`. Story 8.1, four criteria, each with a browser test named for it in `e2e/na-55.spec.ts`, and two more tests there.\n\n**What is built**\n- AC1 (task by its size, onboarding, event crew) was built by stories 3.5, 5.4 and 6.x; this story adds its browser test and the page that shows each entry. Nothing of those awards was changed.\n- AC2: a recorded session earns XP for focus time at its end, in the end's own transaction and by the server's clock (`creditFocus` in `apps/worker/src/chapter/xp.ts`, called by `endFocus`). A day's XP is one for each whole ten minutes of the sessions that ended on that day of the chapter's calendar, six at most; the end of a session writes what the day has earned since the entry before. An end that arrives twice, from two tabs or after the store slept, writes nothing twice.\n- AC3: `/<chapter>/xp`, \"XP history\", a member's own page, reached from a link beside \"You have … XP.\" on Home: the total, one sentence of the rule for focus time, every entry newest first with what earned it and when, fifty at a time. Its address names nobody: a lead is answered their own.\n- AC4: People, Change for a member, \"Correct XP\", a page of its own (`/<chapter>/people/<id>/xp`): Add or Take away, 1 to 500, a reason of one line, which is needed. The member reads who and why on Home and in their history. Each correction is also listed in the chapter's history on the settings page, for its leads, as `docs/SECURITY_PRIVACY.md` says an XP correction is.\n\n**Checks, by round** (pinned browser; the whole browser suite was not run here, as instructed: GitHub's Checks on the draft pull request are that run)\n- Round 1: typecheck pass · lint pass · unit and Worker tests FAIL (1 of 1,394: an upgrade test's reading of the ledger did not know the new column) · story spec pass · specs of what was touched pass (165) · check pass.\n- Round 2: typecheck pass · lint pass · unit and Worker tests pass (1,394) · story spec FAIL (1: an assertion I added expected the keyboard on the first new entry after a mouse's double click, which a second click takes away; the test was wrong, and now holds the double click and the keyboard apart) · other specs pass.\n- Round 3: typecheck pass · lint pass · unit and Worker tests pass (1,394 in 102 files) · story spec pass (6 tests, at desktop and phone size) · with the specs of what was touched 217 pass (na-55, na-54, na-51, na-52, na-53, na-32, na-43, na-22, na-23, na-26, na-27, na-33, home-crew-awards, directory-actions, directory-feedback, person-reading, smoke) · `pnpm check` pass (backlog, database, isolation 236, budgets; the shell is 178.7 KB of 180).\n- Looked at 390 and 1440 wide: XP history with entries and empty, Home, Correct XP as a lead and as a coordinator. The evidence run was recorded and its frames read at 390 wide; the first recording left five steps without a close-up, which now name less or are two steps, and the second left none.\n\n**Size, and how it is split.** About 990 added lines of product code (some 50 of them moved from the feed card), over the limit. Three product commits that each read alone and typecheck: `2935320` the ledger, the rule and both routes with their tests (445 lines), `60aebf0` the XP history page (261), `bca0c1b` the correction page (288). Then `34e7c1a` the spec and `3cf9ba2` the documents.\n\n**Files to open first**\n- `packages/shared/src/xp-history.ts`: the rule (`focusXpOf`) and the shapes.\n- `apps/worker/src/chapter/xp.ts`: `creditFocus`, `historyFor`, `correctXp`; `apps/worker/src/api/xp.ts`: the two routes.\n- `apps/worker/src/api/xp.test.ts`: the day's edges, the end that arrives twice, the store that slept, who is told what.\n- `apps/web/src/xp/history-screen.tsx`, `correction-screen.tsx`, `award-line.tsx`.\n- `e2e/na-55.spec.ts`. Migration `0043_xp_corrections` (who made a correction; an index of the ledger by member and moment).\n\n**Earlier tests that were altered, each as a consequence and none loosened**\n- `e2e/na-54.spec.ts` (story 7.4), AC2 and AC3: its sessions now earn XP, so each test adds what they earned to what it holds every row of both weeks against. The amounts are read from the member's own history with the day each was awarded on, and each is held to the rule for that day (`focusXp` in the spec). Two step captions no longer name a number of XP that was the task's alone (\"with its 10 XP in the day's XP\", \"with its XP\").\n- `apps/worker/src/api/week.test.ts`: three tests expect the XP of their sessions (an hour: 6; fifty minutes that end after Copenhagen's midnight: 5 on the next day, and 6 after ten minutes more; 49 minutes: 4).\n- `packages/shared/src/xp.test.ts` (the list of kinds has two more), `packages/shared/src/permissions.test.ts` (the table has `correct-xp`), `apps/worker/src/chapter/chapter-store.test.ts` (44 migrations, not 43), `apps/worker/src/api/notification-integration.test.ts` (an upgraded ledger's rows have nobody who corrected them), `apps/worker/src/api/migration-fixtures.ts` (rolls the new column and index back, as it does each migration's), `apps/worker/src/isolation.test.ts` (a correction of Beta's that must stand, a body for the new route, and the two routes in its list).\n\n**Decided without asking** (Q110 to Q112 in `docs/handoff/questions.md`)\n- Focus XP is counted for the day, not session by session, so one hour is 6 XP however it is split; 25 and 25 minutes are 2 and then 3. The day is the one the session ended on. Sessions recorded before this story earn nothing afterwards (Q110).\n- A lead does not correct their own XP; at most 500 either way at once; nobody's XP goes under nought; a removed member is corrected no more, a paused one can be; a correction is never edited, a wrong one is corrected by another; no notification and no email (Q111).\n- The history is a page of its own and Home is as it was, with the link; Home's list says the two new kinds as the history does (Q112).\n- \"Correct XP\" stands after \"Remove from <chapter>\" in the Change sheet, so that the keyboard order story 2.5's tests hold is as it was.\n- The correction's draft is kept in this browser's local storage, as a comment's is.\n- No tab is told anything of XP: nothing is broadcast, so a member sees a correction at their next load.\n\n**For the product owner, and for whoever reviews**\n- Not built, and named by no criterion: a \"How XP works\" page (`docs/GAMIFICATION.md`, Guardrails); a word of the XP earned where a session ends; a notification of a correction.\n- Home's list of awards grows by up to a line a day for a member who focuses (Q112).\n- For stories 8.2 and 8.3: a correction can make a week's XP less than nought, and a level \"never goes down\" while a total now can.\n- `docs/STATE.md` holds the open point from story 3.5 that a wrong approval has no correction: taking its XP back is now possible; the task stays approved.\n- On this machine I regenerated migration 0043 once before any commit (to add the index) and cleared the local chapter stores, which had the first form applied. Nothing pushed ever held the first form.\n- No hook refused a command."
+        }
+      ]
     },
     {
       "key": "NA-56",
