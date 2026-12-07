@@ -9878,7 +9878,7 @@
       "criteria": 3,
       "created": "2026-11-19T15:00",
       "updated": "2026-12-07T12:57",
-      "updates": 7,
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-07T11:09",
@@ -9921,6 +9921,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T12:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "A correction to my hand-over above, where I gave the correction's size from memory: measured against b36d77c it is 30 lines of source added and 8 removed in 4 files, 178 lines of tests added and 46 removed in 4 files, and 2 lines of documents changed."
         }
       ]
     },
