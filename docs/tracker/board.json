@@ -9759,12 +9759,12 @@
       "story": "7.3",
       "title": "See who is working now",
       "parent": "NA-7",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-7-stories.md#story-73-see-who-is-working-now",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-07T10:59",
-      "updates": 9,
+      "updated": "2026-12-07T11:05",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-12-07T08:18",
@@ -9819,8 +9819,53 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review 2: approved for QA (docs/reviews/na-53-review.md). Both reviewers fresh, no must-fix; the defect of review 1 is closed by code and by a test that fails without the fix. GitHub's Checks passed at c386375 with 1,177 browser tests; typecheck, lint, 1,367 unit and Worker tests and pnpm check pass. Should-fix for the next story, the first three about who sees a member: (1) a stale profile form saved on a second device can undo Only you and list a running session; (2) a double click, a held Enter or two quick taps on Start session under a stale sentence starts the session before the member has read the new one; (3) at 320 by 568 the sentence that says the choice changed stands under the bar; (4) a member who picks a task is listed with its title and the line does not say so; (5) one film step names the select where the toast proves the save; (6) the list goes grey while its window is not the one in use; (7) size."
+        },
+        {
+          "at": "2026-12-07T11:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — See who is in a session and on what, live: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "See who is in a session and on what, live",
+              "path": "evidence/NA-53/ac1.webm",
+              "bytes": 1682336
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T11:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Hide myself in settings; hidden sessions still count: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Hide myself in settings; hidden sessions still count",
+              "path": "evidence/NA-53/ac2.webm",
+              "bytes": 2126792
+            }
+          ]
+        },
+        {
+          "at": "2026-12-07T11:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Recorded with the pinned browser (PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-0/s/021176433597/scratchpad/pw-pinned); it ran cleanly, no re-record. App warmed first. Gallery: https://nucleate-app-evidence.pages.dev/na-53/\n\nAC1 PASS - I see who in my chapter is in a session and on what, updating live. Frames: Nora's Focus page shows \"Working now\" empty, then Carl (Call the venue) and Greta (Write the newsletter) appear, Carl drops out on pause and returns on resume, Greta leaves when her time runs out, and the list is empty again without a reload; the list is on the Focus place, as Q103 reads it (not on Home), and a session that does not count at that moment is not listed (Q104). Close-ups read at 390 wide.\nAC2 PASS - I can hide myself from this list in my settings, and my hidden sessions still count for me. Frames: Carl sees Greta and Nora, Nora picks \"Only you\" under \"Who sees that you are in a session\" on her profile and saves, Carl then sees only Greta, and Nora's session carries on (25:37) and ends as \"Session recorded.\"; the film shows the builder's reading (Q105: listed until \"Only you\" is chosen, a line under the field says who sees the words), and it holds the proving words legibly at 390 wide. The brief \"Session recorded.\" toast overlaps the list for a moment, which does not hide the proof.\nNo \"no close-up\" notes in results.json. The two extra tests passed too.\nRecord again: pnpm e2e:evidence e2e/na-53.spec.ts"
+        },
+        {
+          "at": "2026-12-07T11:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-53/"
     },
     {
       "key": "NA-54",
