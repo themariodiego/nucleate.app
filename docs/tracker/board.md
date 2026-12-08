@@ -85,7 +85,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-55 | 8.1 Earn XP for reviewed work | In Review | 3/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-55/) |
+| NA-55 | 8.1 Earn XP for reviewed work | In QA | 3/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-55/) |
 | NA-56 | 8.2 See the weekly leaderboard | New |  |
 | NA-57 | 8.3 See my level, streak and milestones | New |  |
 | NA-58 | 8.4 Run a season | New |  |
