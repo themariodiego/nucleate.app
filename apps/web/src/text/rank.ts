@@ -78,10 +78,12 @@ export const rankWords = {
   noAnswer: 'No answer. Check your choice.',
   failed: 'Rank could not be loaded.',
   // A season (story 8.4): its menu, named for a screen reader, its days and where it stands.
-  season: 'Season',
+  season: 'Which season',
   seasonDays: (first: string, last: string, state: 'coming' | 'running' | 'ended') =>
     `${first} to ${last}${{ coming: ' · Starts soon', running: '', ended: ' · Final board' }[state]}`,
   noSeason: 'A season’s board appears here once a lead starts one.',
+  // A season's board before its first day, when nobody can have a place yet.
+  fillsFrom: (day: string) => `The board fills from ${day}, its first day.`,
   // A lead's: starting one leads to its page; ending one asks first, since it cannot be undone.
   startSeason: 'Start a season',
   endSeason,
@@ -98,7 +100,7 @@ export const rankWords = {
   start: {
     whatFor: 'Everyone starts the season at zero XP. Levels carry on.',
     name: 'Name',
-    nameHint: 'One line, such as Spring 2027.',
+    nameHint: (letters: number) => `One line of ${letters} letters at most, such as Spring 2027.`,
     nameMissing: 'Give the season a name.',
     first: 'First day',
     firstHint: (chapter: string) => `Today or later, by ${chapter}’s calendar.`,
@@ -113,6 +115,5 @@ export const rankWords = {
     started: 'Season started.',
     noAnswer: 'No answer. Start it again.',
     running: 'A season is on already.',
-    alreadySaved: 'Already started, as first sent.',
   },
 };

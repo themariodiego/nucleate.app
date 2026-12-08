@@ -3,10 +3,11 @@ import {
   newSeasonSchema,
   seasonDraftSchema,
   seasonLimits,
+  type NewSeason,
   type SeasonDraft,
 } from '@nucleate/shared/rank';
 import { useNavigate } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { responseStatus, wasAnswered } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -23,12 +24,37 @@ const words = rankWords.start;
 type Wrong = Partial<Record<'name' | 'first' | 'last', string>> & { count: number };
 
 /**
+ * Today by the chapter's calendar, which the first day is by: the chapter's time zone is Rank's
+ * answer, read once. Until it comes, nothing; where it never does, the device's today, since the
+ * server says a day that has passed whatever the page offered.
+ */
+function useChaptersToday(chapter: string, member: string) {
+  const [zone, setZone] = useState<string>();
+  useEffect(() => {
+    let wanted = true;
+    rankApi.read(chapter, member).then(
+      (rank) => {
+        if (wanted) setZone(rank.timeZone);
+      },
+      () => {
+        if (wanted) setZone(deviceTimeZone());
+      },
+    );
+    return () => {
+      wanted = false;
+    };
+  }, [chapter, member]);
+  return zone && dateIn(new Date(), zone);
+}
+
+/**
  * The form of one season. What is typed is kept in this browser for this lead until it is
  * started or let go of with Cancel, with the id the season is sent under, so that one sent again
- * after an answer that never came is one season. The words are asked of the shared schema first,
- * each wrong one said under its field with the keyboard on the first; whether the first day has
- * passed is the chapter's clock's, which the server says. Started, refused because one is on, or
- * cancelled, the lead is back on Rank's season with the keyboard on its tab.
+ * after an answer that never came is one season. The first day is the chapter's today until one
+ * is chosen. The words are asked of the shared schema first, each wrong one said under its field
+ * with the keyboard on the first; whether the first day has passed is the chapter's clock's, which
+ * the server says. Started, refused because one is on, or cancelled, the lead is back on Rank's
+ * season with the keyboard on its tab.
  */
 function SeasonForm() {
   const { chapter, member } = useMe();
@@ -48,10 +74,11 @@ function SeasonForm() {
     first: useRef<HTMLInputElement>(null),
     last: useRef<HTMLInputElement>(null),
   };
-  const today = dateIn(new Date(), deviceTimeZone());
-  const said = draft ?? { submissionId: '', name: '', first: today, last: '' };
+  const today = useChaptersToday(chapter.slug, member.id);
+  const kept = draft ?? { submissionId: '', name: '', last: '' };
+  const said = { ...kept, first: kept.first ?? today ?? '' };
   const say = (more: Partial<SeasonDraft>) => {
-    keep({ ...said, submissionId: said.submissionId || crypto.randomUUID(), ...more });
+    keep({ ...kept, submissionId: kept.submissionId || crypto.randomUUID(), ...more });
     setWrong(undefined);
   };
   const toRank = () =>
@@ -65,12 +92,41 @@ function SeasonForm() {
     fields[at].current?.focus();
   };
 
+  /**
+   * Sends the season, and says what became of it. An id that was a season's already, with other
+   * words, was one this page started before and never heard back about: what is here now is
+   * another season, sent once more under an id of its own, which the server starts or refuses
+   * because one is on.
+   */
+  async function send(season: NewSeason, count: number): Promise<void> {
+    try {
+      await rankApi.start(chapter.slug, member.id, season);
+      clearSent(season.id);
+      showToast({ message: words.started });
+      await toRank();
+    } catch (error) {
+      const why = await rankApi.refused(error);
+      if (why === 'changed') {
+        const again = { ...season, id: crypto.randomUUID() };
+        keep({ ...said, submissionId: again.id });
+        await send(again, count);
+      } else if (why === 'past') tell(count, 'first', words.past);
+      else if (why === 'running') {
+        // One is on already: what is here is let go of.
+        clearSent(season.id);
+        showToast({ message: words.running });
+        await toRank();
+      } else if (responseStatus(error) === 403) setRefused(true);
+      else showToast({ message: wasAnswered(error) ? rankWords.notSaved : words.noAnswer });
+    }
+  }
+
   async function save() {
     if (sending.current) return;
     const count = (wrong?.count ?? 0) + 1;
-    // The id is kept before anything is sent, so that one sent again is sent under it.
+    // The id and the first day are kept before anything is sent, so that one sent again is the same.
     const id = said.submissionId || crypto.randomUUID();
-    if (!said.submissionId) keep({ ...said, submissionId: id });
+    keep({ ...said, submissionId: id });
     const asked = newSeasonSchema.safeParse({
       id,
       name: said.name,
@@ -92,20 +148,7 @@ function SeasonForm() {
     sending.current = true;
     setSaving(true);
     try {
-      await rankApi.start(chapter.slug, member.id, asked.data);
-      clearSent(id);
-      showToast({ message: words.started });
-      await toRank();
-    } catch (error) {
-      const why = await rankApi.refused(error);
-      if (why === 'past') tell(count, 'first', words.past);
-      else if (why) {
-        // One is on already, or this one was started as first sent: what is here is let go of.
-        clearSent(id);
-        showToast({ message: why === 'running' ? words.running : words.alreadySaved });
-        await toRank();
-      } else if (responseStatus(error) === 403) setRefused(true);
-      else showToast({ message: wasAnswered(error) ? rankWords.notSaved : words.noAnswer });
+      await send(asked.data, count);
     } finally {
       sending.current = false;
       setSaving(false);
@@ -142,7 +185,11 @@ function SeasonForm() {
           </h1>
           <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
         </div>
-        <Field {...field('name')} hint={words.nameHint} maxLength={seasonLimits.name} />
+        <Field
+          {...field('name')}
+          hint={words.nameHint(seasonLimits.name)}
+          maxLength={seasonLimits.name}
+        />
         <Field {...field('first')} type="date" hint={words.firstHint(chapter.name)} />
         <Field {...field('last')} type="date" hint={words.lastHint} />
         <div className="flex flex-wrap gap-12">
