@@ -10022,7 +10022,7 @@
       "criteria": 4,
       "created": "2026-11-19T15:00",
       "updated": "2026-12-08T01:32",
-      "updates": 19,
+      "updates": 20,
       "comments": [
         {
           "at": "2026-12-07T19:32",
@@ -10177,6 +10177,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. QA: AC1 fails, AC2 to AC4 pass. AC1 (XP for an approved task by its size, for onboarding, for a crewed event): the recording timed out at e2e/na-55.spec.ts:150, step 'He has finished onboarding: 30 XP' (Test timeout of 48665ms exceeded; about 17 s of the budget went on setup). Its video ends on the XP history's loading skeleton: the 30 XP for onboarding, the 15 XP for crewing and the total of 105 are never on screen. Make the AC1 recording finish within its time, for example by giving it room for the human pace or splitting it, and record again. AC2 to AC4 videos: https://nucleate-app-evidence.pages.dev/na-55/ ; AC1's failed video is on the ticket."
+        },
+        {
+          "at": "2026-12-08T01:32",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Needs a person. QA returned the story a third time, past the two returns a run allows: AC2 to AC4 pass with videos in the gallery; AC1's recording timed out at e2e/na-55.spec.ts:150 (48.7 s budget, about 17 s spent in setup) before the 30 XP for onboarding, the 15 XP for crewing and the total of 105 appeared. The same test passes in the checks on GitHub (1,221 passed at e9f2719) and passed in the builder's recording, so this looks like the AC1 test's time budget at human pace, not the product. The orchestrator has stopped: stories 8.2 to 8.5 build on this one."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-55/"
