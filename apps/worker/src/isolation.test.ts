@@ -553,6 +553,7 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/sessions/:id/end',
       'POST /api/demo/c/:chapter/session-minutes-pass',
       'GET /api/c/:chapter/xp',
+      'GET /api/c/:chapter/progress',
       'PUT /api/c/:chapter/people/:id/xp-corrections/:correction',
       'GET /api/c/:chapter/rank',
       'PUT /api/c/:chapter/rank/choice',

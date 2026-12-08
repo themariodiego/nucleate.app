@@ -11,6 +11,8 @@ import { bodyOf, idIn } from './body';
  * anybody else's. `PUT /people/:id/xp-corrections/:correction` is a lead's correction of another
  * member's XP, under an id the lead's page made: sent twice, it is one correction, and the answer
  * is what the ledger holds. Who may is the store's answer, by the one permissions function.
+ * `GET /progress` is the asker's own level, streak and milestones (story 8.3), which name nobody
+ * either: a lead is answered their own.
  */
 export const xp = new Hono<InChapter>()
   .get('/xp', async (c) => {
@@ -23,6 +25,12 @@ export const xp = new Hono<InChapter>()
     );
     if (history === 'member-changed') return c.body(null, 412);
     return history ? c.json(history) : c.notFound();
+  })
+  .get('/progress', async (c) => {
+    const store = chapterStore(c.env, c.var.chapter);
+    const answer = await store.progressFor(c.var.userId, c.req.header('X-Expected-Member'));
+    if (answer === 'member-changed') return c.body(null, 412);
+    return answer ? c.json(answer) : c.notFound();
   })
   .put('/people/:id/xp-corrections/:correction', async (c) => {
     const [member, id] = [idIn(c), idIn(c, 'correction')];
