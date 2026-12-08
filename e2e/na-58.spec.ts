@@ -152,7 +152,7 @@ test('AC1: as a lead, I can start and end a season with a name and dates, and Ra
   });
   await test.step('No season yet: Greta, a lead, can start one', async () => {
     await tab(page, 'Season').click();
-    const none = page.getByText('No season yet. A lead starts one with a name and dates.');
+    const none = page.getByText('A season’s board appears here once a lead starts one.');
     await expect(closeUp(none)).toBeVisible();
     await expect(closeUp(button(page, 'Start a season'))).toBeVisible();
     await expectNoAccessibilityViolations(page);
@@ -324,7 +324,11 @@ async function opensInItsRoom(
   }
   const held = await holdAnswers(page, `**/api/c/${gamma.slug}/rank`);
   if (onSeason) await button(page, 'Cancel').click();
-  else await page.goto(`/${gamma.slug}/rank`);
+  else {
+    // A page of its own: one opened at the address it stands at is reloaded, with its state.
+    await page.goto('about:blank');
+    await page.goto(`/${gamma.slug}/rank`);
+  }
   await held.requested;
   const waiting = page.locator('main [aria-busy="true"]');
   await expect(waiting).toHaveCount(1);
@@ -363,7 +367,7 @@ test('Nothing on Rank moves as it loads, with no season, a running one, an ended
   await gamma.signInAs('greta');
   await measured('no season yet');
   await expect(
-    page.getByText('No season yet. A lead starts one with a name and dates.'),
+    page.getByText('A season’s board appears here once a lead starts one.'),
   ).toBeVisible();
   const spring = await started(gamma, 'Spring push', today);
   await given(gamma, ids.carl ?? '', 30);
