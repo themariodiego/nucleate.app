@@ -1,9 +1,11 @@
+import { addDays } from './dates';
 import { leaderboards, weekDays, type Leaderboard } from './settings';
 import { shownMemberSchema, type ShownMember } from './tasks';
+import { oneLine } from './teams';
 import { z } from './zod';
 
-// Rank, the week's board of a chapter (story 8.2; docs/GAMIFICATION.md, "The weekly board"). It
-// loads with its screen: values come from `@nucleate/shared/rank`.
+// Rank, the week's board of a chapter (story 8.2; docs/GAMIFICATION.md, "The weekly board"), and
+// its seasons (story 8.4). It loads with its screen: values come from `@nucleate/shared/rank`.
 
 /** How many places the top of a board shows, before the asker's own place. */
 const topPlaces = 10;
@@ -28,24 +30,80 @@ const boardSchema = z.object({
 });
 export type Board = z.infer<typeof boardSchema>;
 
+/** Where a season stands: its first day not come yet, running, or ended, by its last day or a lead. */
+export const seasonStates = ['coming', 'running', 'ended'] as const;
+
 /**
- * What Rank tells a member: the chapter's setting and the day its weeks start on, their own
- * choice (`null` where they have made none) and whether they are listed, with this week's board
- * and last week's, each as the ledger and the chapter's settings stand when it is asked for.
+ * A season's board (story 8.4), told as a week's is, from its first day to its last, with its id,
+ * its name and where it stands. An ended season's board is final: what it counts never changes.
+ */
+const seasonSchema = boardSchema.extend({
+  id: z.string().min(1),
+  name: z.string(),
+  last: z.iso.date(),
+  state: z.enum(seasonStates),
+});
+export type Season = z.infer<typeof seasonSchema>;
+
+/**
+ * What Rank tells a member: the chapter's setting, the day its weeks start on and its time zone,
+ * their own choice (`null` where they have made none) and whether they are listed, with this
+ * week's board and last week's, each as the ledger and the chapter's settings stand when it is
+ * asked for, and every season's, newest first.
  */
 export const rankSchema = z.object({
   memberId: z.string().min(1),
   leaderboard: z.enum(leaderboards),
   weekStart: z.enum(weekDays),
+  timeZone: z.string().min(1),
   choice: z.boolean().nullable(),
   listed: z.boolean(),
   thisWeek: boardSchema,
   lastWeek: boardSchema,
+  seasons: z.array(seasonSchema),
 });
 export type Rank = z.infer<typeof rankSchema>;
 
 /** A member's own choice: on Rank, or off it. */
 export const rankChoiceSchema = z.object({ takingPart: z.boolean() });
+
+/** A season's name is one line of this many letters at most, and a season this many days at most. */
+export const seasonLimits = { name: 40, days: 366 } as const;
+
+/**
+ * What a lead sends to start a season (story 8.4): the id their page made, so that one sent twice
+ * is one season; its name; and its first and last days on the chapter's calendar, in order and a
+ * year at most. Whether the first day has passed is the chapter's clock's, which the server asks.
+ */
+export const newSeasonSchema = z
+  .strictObject({
+    id: z.uuid(),
+    name: oneLine(seasonLimits.name),
+    first: z.iso.date(),
+    last: z.iso.date(),
+  })
+  .refine(({ first, last }) => first <= last, { path: ['last'], message: 'order' })
+  .refine(({ first, last }) => last < addDays(first, seasonLimits.days), {
+    path: ['last'],
+    message: 'long',
+  });
+export type NewSeason = z.infer<typeof newSeasonSchema>;
+
+/**
+ * Why a season was not started: one is on already, its first day has passed by the chapter's
+ * clock, or one was started under its id with other words.
+ */
+export const seasonRefusedSchema = z.object({ refused: z.enum(['running', 'past', 'changed']) });
+export type SeasonRefusal = z.infer<typeof seasonRefusedSchema>['refused'];
+
+/** A season as a lead's page keeps it while it is written, through a reload, with the id it is sent under. */
+export const seasonDraftSchema = z.object({
+  submissionId: z.uuid(),
+  name: z.string(),
+  first: z.string(),
+  last: z.string(),
+});
+export type SeasonDraft = z.infer<typeof seasonDraftSchema>;
 
 /**
  * Whether a member is listed on Rank, and so is told the board: by the chapter's setting and their
