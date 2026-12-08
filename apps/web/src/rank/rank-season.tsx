@@ -42,8 +42,9 @@ function StartSeason() {
  * A lead's end of the season that runs, asked first, since it cannot be undone. The answer is
  * Rank after it, drawn with the button where it stood in the window (`steady`); Start a season
  * takes its place and the keyboard. Refused, it stays; with no answer, Rank is read again, since
- * the server may have ended it. Open as Rank is covered, the sheet is open again when it is back
- * (`VerifiedPanel`); whichever way it closes then, the keyboard comes back to End season.
+ * the server may have ended it. Open as Rank is covered, the sheet is open again when it is back,
+ * on Cancel (`VerifiedPanel`); whichever way it closes then, the keyboard comes back to End
+ * season. Where the keyboard was put elsewhere meanwhile, the sheet is closed and it stays there.
  */
 function EndSeason({
   season,
@@ -194,6 +195,7 @@ export function SeasonPanel({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
           me={rank.memberId}
           chapter={chapter.slug}
           from={season.state === 'coming' ? dayOfDate(season.first, rank.timeZone) : undefined}
+          offersTask={!move}
         />
       )}
       {move && (

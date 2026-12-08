@@ -348,6 +348,36 @@ test.describe('On a device whose date is not the chapter’s', () => {
     });
     await page.clock.resume();
   });
+
+  test('Start pressed before the chapter’s today is known keeps no empty first day: today comes, and starts @phone', async ({
+    page,
+  }) => {
+    const { gamma, today } = await gammaOf(page);
+    const held = await holdAnswers(page, `**/api/c/${gamma.slug}/rank`);
+    await page.goto(`/${gamma.slug}/seasons/new`);
+    await expect(title(page, 'Start a season')).toBeVisible();
+    await held.requested;
+    const field = (name: string) => page.getByLabel(name, { exact: true });
+    const missing = page.getByText('Choose the first day.', { exact: true });
+    await test.step('Gamma’s today not known yet, she starts: “Choose the first day.”', async () => {
+      await field('Name').fill('Spring push');
+      await field('Last day').fill(addDays(today, 30));
+      await button(page, 'Start season').click();
+      await expect(closeUp(missing)).toBeVisible();
+    });
+    await test.step('Gamma answers: the first day is its today, and nothing is said against it', async () => {
+      held.answer(true);
+      await expect(closeUp(field('First day'))).toHaveValue(today);
+      await expect(missing).toHaveCount(0);
+    });
+    await test.step('She starts again: the season starts', async () => {
+      await stopClock(page);
+      await button(page, 'Start season').click();
+      await expect(closeUp(page.getByText('Season started.', { exact: true }))).toBeVisible();
+    });
+    await page.clock.resume();
+    await page.unroute(`**/api/c/${gamma.slug}/rank`);
+  });
 });
 
 test('A start that got no answer, changed and sent again later, starts the season now written @phone', async ({
@@ -426,6 +456,31 @@ test('A season not begun yet says when it starts, with no way to work for it yet
   });
 });
 
+test('A running season with nobody placed gives a lead End season alone, at its left, and a member Find a task @phone', async ({
+  page,
+}) => {
+  const { gamma, today } = await gammaOf(page);
+  await started(gamma, 'Spring push', today);
+  await openRank(page, gamma);
+  await tab(page, 'Season').click();
+  const nobody = page.getByText('Nobody has a place this season yet.', { exact: true });
+  await test.step('A lead: nobody has a place yet, and her one move is End season', async () => {
+    await expect(closeUp(nobody)).toBeVisible();
+    await expect(button(page, 'Find a task')).toHaveCount(0);
+    const end = await boxOf(button(page, 'End season'));
+    const menu = await boxOf(seasonMenu(page));
+    expect(Math.abs(end.left - menu.left)).toBeLessThanOrEqual(1);
+  });
+  await test.step('A member: Find a task, under the same words', async () => {
+    await gamma.signInAs('carl');
+    await openRank(page, gamma);
+    await tab(page, 'Season').click();
+    await expect(nobody).toBeVisible();
+    await expect(closeUp(button(page, 'Find a task'))).toBeVisible();
+    await expect(button(page, 'End season')).toHaveCount(0);
+  });
+});
+
 test('The End season sheet keeps the keyboard inside it, and leaving the window keeps Rank’s tab, season and sheet @phone', async ({
   page,
   seasons: { gamma },
@@ -479,6 +534,14 @@ test('The End season sheet keeps the keyboard inside it, and leaving the window 
     await expect(closeUp(sheet.getByRole('heading', { name: 'End Winter push?' }))).toBeVisible();
     await expect(cancel).toBeFocused();
   });
+  await test.step('She leaves with the keyboard on End season: back, it is on Cancel', async () => {
+    await page.keyboard.press('Tab');
+    await expect(end).toBeFocused();
+    await awayAndBack();
+    await expect(sheet.getByRole('heading', { name: 'End Winter push?' })).toBeVisible();
+    expect(await sheet.evaluate((one) => one.matches(':modal'))).toBe(true);
+    await expect(closeUp(cancel)).toBeFocused();
+  });
   await test.step('Cancel: Winter push runs on, as she left it', async () => {
     await cancel.click();
     await expect(sheet).toHaveCount(0);
@@ -486,6 +549,67 @@ test('The End season sheet keeps the keyboard inside it, and leaving the window 
     await expect(closeUp(button(page, 'End season'))).toBeFocused();
   });
 });
+
+test('Leaving with the End season sheet open, a keyboard moved meanwhile closes it and stays where she put it @phone', async ({
+  page,
+  seasons: { gamma },
+}) => {
+  await page.setViewportSize(narrowest);
+  await gamma.signInAs('greta');
+  await openRank(page, gamma);
+  await tab(page, 'Season').click();
+  const sheet = page.getByRole('dialog');
+  const board = page.getByRole('navigation', { name: 'Places' }).getByRole('link', {
+    name: 'Board',
+  });
+  await test.step('She asks to end Winter push: the sheet, with the keyboard on Cancel', async () => {
+    await button(page, 'End season').click();
+    await expect(closeUp(sheet.getByRole('button', { name: 'Cancel' }))).toBeFocused();
+  });
+  await test.step('She leaves the window, and puts the keyboard on Board before Rank is back', async () => {
+    await returnToMemberTab(page, {
+      url: `**/api/c/${gamma.slug}/rank`,
+      covered: async () => {
+        await expect(page.getByRole('tablist')).toHaveCount(0);
+      },
+      whileHeld: async () => {
+        await board.focus();
+        await expect(board).toBeFocused();
+      },
+    });
+    await expect(shownSeason(page)).toHaveText('Winter push');
+    await expect(sheet).toHaveCount(0);
+    await expect(closeUp(board)).toBeFocused();
+  });
+  await test.step('Enter takes her to the board, and Winter push runs on', async () => {
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/board`));
+    await page.goBack();
+    await tab(page, 'Season').click();
+    await expect(closeUp(button(page, 'End season'))).toBeVisible();
+  });
+});
+
+/**
+ * How a menu shows a choice longer than itself: whether the choice's words, in the menu's own
+ * type, are wider than the room inside its edges, and how the browser ends what does not fit. A
+ * native menu clips its own words whatever its style, and reports no width of them, so the words
+ * are measured apart.
+ */
+const cutOf = (menu: Locator) =>
+  menu.evaluate((one: HTMLSelectElement) => {
+    const style = getComputedStyle(one);
+    const words = document.createElement('span');
+    words.style.font = style.font;
+    words.style.whiteSpace = 'pre';
+    words.style.position = 'absolute';
+    words.textContent = one.selectedOptions[0]?.textContent ?? '';
+    document.body.append(words);
+    const wide = words.getBoundingClientRect().width;
+    words.remove();
+    const room = one.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return { overflows: wide > room, ends: style.textOverflow };
+  });
 
 /** Where a thing stands in the window. */
 const boxOf = (thing: Locator) =>
@@ -616,6 +740,11 @@ test('A third tab fits the narrowest phone and moves neither week, and a long se
     const menu = await boxOf(seasonMenu(page));
     expect(menu.height).toBeGreaterThanOrEqual(44);
     expect(await misfits(page), `${size.width} wide`).toEqual([]);
+    if (size === narrowest)
+      await test.step('At 320 the long name is wider than its menu, and ends in an ellipsis', async () => {
+        expect(await cutOf(seasonMenu(page))).toEqual({ overflows: true, ends: 'ellipsis' });
+        await expect(closeUp(seasonMenu(page))).toBeVisible();
+      });
   }
   await caption(
     page,

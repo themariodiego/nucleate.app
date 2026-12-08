@@ -59,6 +59,8 @@ export function PlaceRow({
  * neighbours. Nobody with a place is the empty state, with the way to the work that takes one
  * while there is still time to earn it; a season that has not begun says the day it fills from
  * (`from`, as said), and offers no way to work for it yet, since nothing done before counts.
+ * Where the card has a move of its own under the board, a lead's End season, it is the one button
+ * (`offersTask` false), at the card's left.
  */
 export function Rows({
   board,
@@ -66,12 +68,14 @@ export function Rows({
   me,
   chapter,
   from,
+  offersTask = true,
 }: {
   board: Board;
   period: Period;
   me: string;
   chapter: string;
   from?: string | undefined;
+  offersTask?: boolean;
 }) {
   const navigate = useNavigate();
   const aroundId = useId();
@@ -84,7 +88,7 @@ export function Rows({
         params: { chapter, place: 'board' },
         state: { pressed: true },
       });
-    const open = !from && (period === 'thisWeek' || period === 'season');
+    const open = offersTask && !from && (period === 'thisWeek' || period === 'season');
     return (
       <EmptyState
         action={

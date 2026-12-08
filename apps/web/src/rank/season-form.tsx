@@ -21,7 +21,7 @@ import { useStoredDraft } from '../use-comment-draft';
 import { rankApi } from './rank-api';
 
 const words = rankWords.start;
-type Wrong = Partial<Record<'name' | 'first' | 'last', string>> & { count: number };
+type Wrong = Partial<Record<'name' | 'first' | 'last', string | undefined>> & { count: number };
 
 /**
  * Today by the chapter's calendar, which the first day is by: the chapter's time zone is Rank's
@@ -77,6 +77,12 @@ function SeasonForm() {
   const today = useChaptersToday(chapter.slug, member.id);
   const kept = draft ?? { submissionId: '', name: '', last: '' };
   const said = { ...kept, first: kept.first ?? today ?? '' };
+  // Start pressed before the chapter's today came found no first day; today fills it now.
+  const [known, setKnown] = useState(today);
+  if (known !== today) {
+    setKnown(today);
+    if (kept.first === undefined && wrong?.first) setWrong({ ...wrong, first: undefined });
+  }
   const say = (more: Partial<SeasonDraft>) => {
     keep({ ...kept, submissionId: kept.submissionId || crypto.randomUUID(), ...more });
     setWrong(undefined);
@@ -124,9 +130,10 @@ function SeasonForm() {
   async function save() {
     if (sending.current) return;
     const count = (wrong?.count ?? 0) + 1;
-    // The id and the first day are kept before anything is sent, so that one sent again is the same.
+    // The id and the first day are kept before anything is sent, so that one sent again is the same;
+    // no first day yet is kept as none, which the chapter's today still fills.
     const id = said.submissionId || crypto.randomUUID();
-    keep({ ...said, submissionId: id });
+    keep({ ...kept, ...(said.first !== '' && { first: said.first }), submissionId: id });
     const asked = newSeasonSchema.safeParse({
       id,
       name: said.name,

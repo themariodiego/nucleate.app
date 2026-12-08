@@ -47,6 +47,9 @@ export function Sheet({
       }}
       // Tab goes round the sheet's own controls, and never on to the browser's, which would take
       // the keyboard out of the window, where a page covers what it shows (review of story 8.4).
+      // Its stops are the kinds of control sheets hold today: a sheet that takes a `tabindex="0"`
+      // or a `summary` adds it to the list, and one with radio buttons, which Tab takes as one
+      // stop, counts only the chosen one of a group.
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
         const stops = [

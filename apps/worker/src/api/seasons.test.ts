@@ -203,6 +203,22 @@ it('reads a season’s days by the chapter’s calendar, where its date is not U
   expect((await asta.seasons())[0]?.season).toBe('Summer push 2037-03-29 2037-03-30 ended');
 });
 
+it('ends a begun season no earlier than its first day, where a new time zone’s date is behind it (review 2)', async () => {
+  const asta = await signedIn('alpha.lead');
+  expect((await asta.send('/settings', { timeZone: 'Pacific/Kiritimati' }, 'PATCH')).status).toBe(
+    200,
+  );
+  // Two in the morning of Friday 27 March in Kiritimati: it begins at once.
+  at('2037-03-26T12:00:00Z');
+  const friday = season({ first: '2037-03-27', last: '2037-03-28' });
+  expect((await asta.start(friday)).status).toBe(200);
+  expect((await asta.seasons())[0]?.season).toMatch(/ running$/);
+  // In London it is noon on Thursday 26 March, the day before its first: ended, it ran that day.
+  expect((await asta.send('/settings', { timeZone: 'Europe/London' }, 'PATCH')).status).toBe(200);
+  expect((await asta.end(friday.id)).status).toBe(200);
+  expect((await asta.seasons())[0]?.season).toBe('Spring push 2037-03-27 2037-03-27 ended');
+});
+
 it('keeps an ended season’s final board, starts the next at nought, and levels carry on', async () => {
   const [asta, one] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
   const spring = season();

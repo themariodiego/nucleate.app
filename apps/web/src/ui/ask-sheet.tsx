@@ -15,7 +15,8 @@ export interface Asked {
  * The question before something goes, a comment (story 3.6) or a template (story 3.8): what is
  * asked, what it means, then the answer that does it and Cancel last, at the bottom, where a second
  * tap on a phone lands once the sheet has risen under the finger, and with the keyboard (the one
- * rule for a sheet's buttons, `docs/DESIGN.md`). The rest of the gesture that pressed the answer
+ * rule for a sheet's buttons, `docs/DESIGN.md`), there too when a covered screen opens it again
+ * (`data-sheet-start`, `VerifiedPanel`). The rest of the gesture that pressed the answer
  * goes nowhere, so that nothing under the sheet is pressed as it closes.
  */
 export function AskSheet({
@@ -49,7 +50,7 @@ export function AskSheet({
           >
             {asked.confirm}
           </Button>
-          <Button ref={cancel} variant="secondary" {...oncePerGesture(onCancel)}>
+          <Button ref={cancel} data-sheet-start variant="secondary" {...oncePerGesture(onCancel)}>
             {asked.cancel}
           </Button>
         </div>
