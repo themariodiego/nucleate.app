@@ -10467,13 +10467,105 @@
       "story": "8.3",
       "title": "See my level, streak and milestones",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-83-see-my-level-streak-and-milestones",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-08T13:54",
+      "updates": 10,
+      "comments": [
+        {
+          "at": "2026-12-08T12:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-08T12:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 6e3037f."
+        },
+        {
+          "at": "2026-12-08T13:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T13:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Built on `story/na-57` from `6e3037f`, in two rounds of the factory loop. Story 8.3, three criteria, each with a browser test named for it in `e2e/na-57.spec.ts`, and three more tests there.\n\n**What is built**\n- A card \"Your progress\" on the member's own profile (`/<chapter>/profile`), under the form: their level from all the XP they hold, a bar towards the next level and \"150 XP to level 4.\"; their streak of weeks with one sentence (\"This week counts.\", \"A task or a 25-minute session this week keeps it going.\", at nought \"… starts one.\"); and the five milestones, each Earned or Not yet (\"4 of 10\" for ten tasks).\n- `GET /api/c/:chapter/progress` (beside `GET /xp` in `apps/worker/src/api/xp.ts`), under the chapter's membership check, bound to the tab's member (412 otherwise), naming nobody: a lead is answered their own. Listed in the isolation suite.\n- No table and no migration: it reads what earlier stories record. Approved tasks, crew awards and onboarding from the ledger; sessions from `focus_sessions`; a first playbook from version 1's `publication.by` (story 5.2). The rules (`levelOf`, `streakOf`, thresholds, milestones) are `packages/shared/src/progress.ts`; the reading is `apps/worker/src/chapter/progress.ts`. Weeks come from `weekOf` with the chapter's first day and clock.\n\n**Privacy.** Only the member sees any of it. The person's page others read is unchanged, and the card says \"Only you see your level, streak and milestones.\" `apps/worker/src/api/progress.test.ts` compares everything a lead and another member read (`/progress`, `/people`, `/people/:id`, `/rank`, `/feed`, `/sessions/working`) before and after an hour of a member's focus time: identical. The member's own progress gains the 6 XP and a week of streak.\n\n**Checks, by round** (pinned browser)\n- Round 1: typecheck pass · lint pass · related unit and Worker tests 693 pass · story spec 11 pass (verify and phone).\n- Regression after round 1:\n  - `pnpm test`: 1,424 of 1,424 in 106 files.\n  - `pnpm e2e`: 1,246 passed, 5 failed. The five are the ones known to fail on this machine and pass on GitHub: four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`.\n  - `pnpm check`: pass (backlog, database, isolation, budgets).\n- Round 2, tests only: the measure test also draws the streak's longest sentence (\"… keeps it going.\"). Typecheck, lint, story spec 11 pass, `pnpm check` pass.\n- Looked at 390 and 1440 (`pnpm look /alpha/profile --as alpha.member2`).\n- Recorded with `pnpm e2e:evidence e2e/na-57.spec.ts`: 6 of 6 pass, and no step stayed on the whole screen. Frames read at 390 wide: \"44 XP to level 2.\", \"0 Weeks in a row\", each milestone \"Earned\".\n\n**Size.** 427 added product lines (14 changed), and 663 lines of tests. The shell is 179.0 KB of 180 (178.9 before). The words load with the profile: the card imports its section `apps/web/src/text/progress.ts` itself. Re-exported through `text.ts`, as `rankWords` is, the section went into the shell's shared chunk (+0.5 KB).\n\n**Decided without asking** (`docs/handoff/questions.md`)\n- Q115: progress is the member's alone, on their own profile, and others see none of it. Others seeing a level or a streak would tell them when the member focused.\n- Q116: the level is read from the total as it stands, corrections included. A total at or under nought is level 1 with the whole way said (\"60 XP to level 2.\" at −10); level 10 says \"You reached the top level.\" The other way, \"never goes down\" by the highest total reached, is a running sum in `progressFor`.\n- Q117: a session counts from 25 minutes worked (`docs/GAMIFICATION.md`; the story says \"one session\"). It counts in the week it started, a task in the week of its approval. This week is not missed until it ends. A missed week shows nought, with nothing said of it.\n- Q118: the story's five milestones; \"first review\" (GAMIFICATION) is not built. A first event crewed is the crew award a wrap-up gives. A first playbook is one whose first version the member published; being its owner does not count. No date is shown, and no notification is sent.\n- The card stands under the form, and appears only once the form is drawn, so nothing above it moves. Its skeleton keeps each part's room in every state (measured at 320 and 1440: nothing yet, this week counts, under nought, the top level). Try again leaves the keyboard on the card's title.\n\n**For the product owner**\n- Noticed, not this story's: the XP table's 20 XP for a playbook's first version is still given to nobody (Q118).\n- AC3's last step approves seven more tasks inside the test, because a member holds three at a time. The test has 90 seconds, with the reason written beside it.\n\n**Files**\n- `packages/shared/src/progress.ts` and its test, `packages/shared/package.json` (the `./progress` export).\n- `apps/worker/src/chapter/progress.ts`, `apps/worker/src/chapter/chapter-store.ts` (`progressFor`), `apps/worker/src/api/xp.ts`, `apps/worker/src/api/progress.test.ts`, `apps/worker/src/isolation.test.ts` (the route in its list).\n- `apps/web/src/profile/progress-card.tsx`, `apps/web/src/profile/profile-screens.tsx`, `apps/web/src/text/progress.ts`, `apps/web/src/components-page/` (the bar and two milestone rows).\n- `e2e/na-57.spec.ts`.\n- `docs/GAMIFICATION.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/SECURITY_PRIVACY.md`, `docs/handoff/questions.md`.\n\n**Earlier tests changed:** none, apart from the isolation suite's list of routes, which gains the new one."
+        },
+        {
+          "at": "2026-12-08T13:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review at d954868: approve, no must-fix. Checks: typecheck, lint, test (1,424), check exit 0 (shell 179.0 KB of 180); e2e/na-57.spec.ts 11 of 11. Should-fix 1 to 4 and the nits are in docs/reviews/na-57-review.md, not taken in this story."
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — My level from all my XP, and how far to the next: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "My level from all my XP, and how far to the next",
+              "path": "evidence/NA-57/ac1.webm",
+              "bytes": 765178
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A streak of weeks, reset quietly by a missed week: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A streak of weeks, reset quietly by a missed week",
+              "path": "evidence/NA-57/ac2.webm",
+              "bytes": 591644
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Five milestones earned: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Five milestones earned",
+              "path": "evidence/NA-57/ac3.webm",
+              "bytes": 1272579
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-57 at 43d37de: 3 of 3 criteria pass. One recording, `pnpm e2e:evidence e2e/na-57.spec.ts` on fresh `pnpm seed` data: 6 of 6 tests passed on the first run, none run again. No step noted \"no close-up\". Frames read at full size and at 390 wide.\n\n- **AC1 pass** (my level from all my XP, and how far to the next): Carl's card reads \"1 Level, 50 XP to level 2.\", then \"44 XP to level 2.\" after an hour of focus, then \"3 Level, 150 XP to level 4.\" after 144 XP from Greta, and still level 3 after three empty weeks. Each close-up is readable at 390 for 4 s or more.\n- **AC2 pass** (a streak of weeks, reset quietly by a missed week): \"2 Weeks in a row\" from an approved task and a session in earlier weeks, then \"3 … This week counts.\" after a 25-minute session, then \"0 Weeks in a row\" after two empty weeks with only the usual \"A task or a 25-minute session this week starts one.\" and no word of the missed weeks. Each close-up 4 s or more at 390.\n- **AC3 pass** (five milestones earned): the first step (\"no milestone yet\") stays on the whole screen and is too small to read at 390. The later close-ups prove the criterion anyway: each milestone is readable as \"Not yet\" (or \"1 of 10\") before its step and as \"Earned\" after it. First task about 3.5 s, Onboarding about 4.5 s, First event crewed about 3.5 s, First playbook written about 3.5 s, Ten tasks finished about 4 s, ending on all five Earned.\n\nNoted, not failing: in AC3's last step, while the test approves the seven more tasks as the lead, the screen shows \"Your sign-in changed. Reload page\" for about 1.5 s (41 to 42.5 s) before the profile comes back. It belongs to the test switching users, not to the criterion.\n\nVideos: https://nucleate-app-evidence.pages.dev/na-57/ (ac1.mp4, ac2.mp4, ac3.mp4), and in `evidence/NA-57/`.\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-57.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T13:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-57/"
     },
     {
       "key": "NA-58",

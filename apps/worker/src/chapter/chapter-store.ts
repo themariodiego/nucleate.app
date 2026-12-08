@@ -146,6 +146,7 @@ import {
 } from './event-planning';
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
+import { progressFor } from './progress';
 import { chooseRank, rankFor } from './rank';
 import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
@@ -1535,6 +1536,11 @@ export class ChapterStore extends DurableObject<Env> {
   /** Rank, the week's board, as one member is told it (story 8.2, `rank.ts`). */
   rankFor(userId: string, expected?: string) {
     return this.#focus(userId, expected, rankFor);
+  }
+
+  /** A member's own level, streak and milestones (story 8.3, `progress.ts`), told to them alone. */
+  progressFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, progressFor);
   }
 
   /** A member's own choice about Rank, and Rank as they are told it after it. No tab is told. */

@@ -13,6 +13,7 @@ import { Card } from '../ui/card';
 import { Tag } from '../ui/tag';
 import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
+import { ProgressCard } from './progress-card';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { VerifiedPanel } from '../ui/verified-panel';
@@ -137,7 +138,10 @@ export function FirstSignIn({ me, onSaved }: { me: Me; onSaved: (saved: OwnProfi
   );
 }
 
-/** `/<chapter>/profile`: a member's own profile in that chapter, to change whenever they like. */
+/**
+ * `/<chapter>/profile`: a member's own profile in that chapter, to change whenever they like, and
+ * under it their own progress (story 8.3).
+ */
 export function ProfileScreen() {
   const me = useMe();
   const { chapter, member } = me;
@@ -154,18 +158,22 @@ export function ProfileScreen() {
   return (
     <ProfileAccess key={member.id} me={me}>
       {({ chapter, member }) => (
-        <FormCard
-          title={words.title}
-          form={
-            <ProfileForm chapter={chapter} member={member} start={start} onSaved={keep}>
-              <Button variant="secondary" onClick={asOthersSee}>
-                {words.asOthersSee}
-              </Button>
-            </ProfileForm>
-          }
-        >
-          <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
-        </FormCard>
+        <>
+          <FormCard
+            title={words.title}
+            form={
+              <ProfileForm chapter={chapter} member={member} start={start} onSaved={keep}>
+                <Button variant="secondary" onClick={asOthersSee}>
+                  {words.asOthersSee}
+                </Button>
+              </ProfileForm>
+            }
+          >
+            <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+          </FormCard>
+          {/* The member's own progress, under what others see of them: told to them alone. */}
+          <ProgressCard />
+        </>
       )}
     </ProfileAccess>
   );
