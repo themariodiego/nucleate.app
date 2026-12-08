@@ -10297,13 +10297,26 @@
       "story": "8.2",
       "title": "See the weekly leaderboard",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-82-see-the-weekly-leaderboard",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-08T04:32",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-08T04:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-08T04:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 35c7dfc."
+        }
+      ]
     },
     {
       "key": "NA-57",

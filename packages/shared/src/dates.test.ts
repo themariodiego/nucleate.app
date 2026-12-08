@@ -14,6 +14,7 @@ import {
   timeZoneNamed,
   timeZoneOrDevice,
   weekdayOf,
+  weekOf,
 } from './dates';
 
 it('says a time of day by the clock of the zone it is asked for, in two digits each', () => {
@@ -126,4 +127,26 @@ it.each([
   ['Pacific/Kiritimati', '2026-11-19', '2026-11-18T10:00:00.000Z'],
 ])('finds the first real instant in %s on %s', (zone, date, instant) => {
   expect(firstInstantOfDate(date, zone).toISOString()).toBe(instant);
+});
+
+it('gives the chapter’s week a moment is in: its first date, and the instants it starts and ends, by the zone’s calendar', () => {
+  // Wednesday 9 December 2026, 23:30 in UTC, is Thursday 00:30 in Copenhagen.
+  const late = new Date('2026-12-09T23:30:00Z');
+  expect(weekOf(late, 'UTC', 3)).toEqual({
+    first: '2026-12-03',
+    from: new Date('2026-12-03T00:00:00Z'),
+    until: new Date('2026-12-10T00:00:00Z'),
+  });
+  expect(weekOf(late, 'Europe/Copenhagen', 3)).toEqual({
+    first: '2026-12-10',
+    from: new Date('2026-12-09T23:00:00Z'),
+    until: new Date('2026-12-16T23:00:00Z'),
+  });
+  // The instant a week starts is in that week; the one before it is in the week before.
+  const week = weekOf(late, 'UTC', 0);
+  expect(weekOf(week.from, 'UTC', 0).first).toBe(week.first);
+  expect(weekOf(new Date(week.from.getTime() - 1), 'UTC', 0).first).toBe('2026-11-30');
+  // A week across the day the clocks go forward is an hour short.
+  const spring = weekOf(new Date('2027-03-29T12:00:00Z'), 'Europe/Copenhagen', 0);
+  expect(spring.until.getTime() - spring.from.getTime()).toBe((7 * 24 - 1) * 3_600_000);
 });

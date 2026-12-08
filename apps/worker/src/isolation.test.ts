@@ -189,6 +189,8 @@ const taken: Record<string, () => unknown> = {
   'POST /api/demo/c/:chapter/session-minutes-pass': () => ({ minutes: 1 }),
   // A member's weekly goal (story 7.4): another than the one Beta's member set.
   'PUT /api/c/:chapter/sessions/goal': () => ({ hours: 9 }),
+  // A member's choice about Rank (story 8.2): the other one than Beta's member made.
+  'PUT /api/c/:chapter/rank/choice': () => ({ takingPart: true }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -331,6 +333,8 @@ beforeAll(async () => {
     ...{ id: ofBeta.sessions, label: 'Plan Beta’s lab visit', taskId: null, minutes: null },
   });
   const goal = await asked(birk, 'PUT', '/api/c/beta/sessions/goal', { hours: 7 });
+  // Birk leaves Beta's Rank (story 8.2): a choice of his that must stand.
+  const choice = await asked(birk, 'PUT', '/api/c/beta/rank/choice', { takingPart: false });
   // Beta's lead corrects Birk's XP (story 8.1): an entry of his ledger that must stand.
   ofBeta['xp-corrections'] = crypto.randomUUID();
   const correction = await asked(
@@ -340,10 +344,10 @@ beforeAll(async () => {
     { xp: 4, reason: 'Ran Beta’s stand at the fair.' },
   );
   expect(
-    [photo, request, invited, draft, comment, template, session, goal, correction].map(
+    [photo, request, invited, draft, comment, template, session, goal, correction, choice].map(
       ({ status }) => status,
     ),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200]);
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -550,6 +554,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/demo/c/:chapter/session-minutes-pass',
       'GET /api/c/:chapter/xp',
       'PUT /api/c/:chapter/people/:id/xp-corrections/:correction',
+      'GET /api/c/:chapter/rank',
+      'PUT /api/c/:chapter/rank/choice',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',
