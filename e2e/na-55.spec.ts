@@ -3,7 +3,7 @@ import { dateIn, meSchema, taskSchema, teamsSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { caption, closeUp, test } from './support/evidence';
+import { test as base, caption, closeUp } from './support/evidence';
 import { button, end, minutesPass, recorded, start, stopClock, title } from './support/focus';
 import { copenhagen, gammaWith, welcomePlaybook, type Who } from './support/gamma';
 import { holdAnswers } from './support/keyboard';
@@ -92,13 +92,22 @@ async function withinOneDay(
   }
 }
 
-test('AC1: I receive XP when my task is approved, by its size, when I finish onboarding, and when an event I crewed is wrapped up @phone', async ({
-  page,
-}) => {
-  // Gamma with a workshop that has ended: Nora owns it, and Carl held two of its crew roles.
+/**
+ * What AC1 starts from, made without the page: Gamma with a workshop that has ended, which Nora
+ * owns and in which Carl held two crew roles; Carl in a team; and two tasks he has handed in, a
+ * small one and a large one, that nobody has approved yet. Connecting Claude takes Claude, so
+ * Gamma's lead leaves that step out of its first steps: all that is left of Carl's is the welcome
+ * playbook. The page is left as Carl.
+ *
+ * It is some forty requests, and none of them is the criterion. On a quiet machine they take 3
+ * seconds; in NA-55's first QA recording the local Worker answered each in a third of a second,
+ * and they took 15 of the test's 30, so that it ran out of time before its last three steps. So
+ * they are a fixture with a minute of its own, as Playwright gives a slow fixture, and the test's
+ * own time is for its steps, filmed or not.
+ */
+async function carlsWork(page: Page) {
   const gamma = await wrapWorkshop(page, 'ended');
   const owner = await idOf(gamma);
-  // Connecting Claude takes Claude: Gamma's lead leaves that step out of its first steps.
   await gamma.signInAs('greta');
   const manage = `${gamma.at}/onboarding/manage`;
   const { steps } = (await (await gamma.send('GET', manage)).json()) as {
@@ -113,11 +122,19 @@ test('AC1: I receive XP when my task is approved, by its size, when I finish onb
   const carl = await idOf(gamma);
   await gamma.signInAs('greta');
   await gamma.send('POST', `${gamma.at}/teams/${team?.id ?? ''}/members`, { members: [carl] });
-  // Carl has done two tasks, a small one and a large one. All that is left of his first steps is
-  // the welcome playbook.
   const small = await handedIn(gamma, 'carl', 'Bring the name tags', 'small');
   const large = await handedIn(gamma, 'carl', 'Run the sign-up desk', 'large');
+  return { gamma, owner, small, large };
+}
 
+const test = base.extend<{ carl: Awaited<ReturnType<typeof carlsWork>> }>({
+  carl: [async ({ page }, use) => use(await carlsWork(page)), { timeout: 60_000 }],
+});
+
+test('AC1: I receive XP when my task is approved, by its size, when I finish onboarding, and when an event I crewed is wrapped up @phone', async ({
+  page,
+  carl: { gamma, owner, small, large },
+}) => {
   await test.step('Carl opens his XP history: nothing is approved yet, and he has no XP', async () => {
     await openHistory(page, gamma);
     await expect(closeUp(total(page, 0))).toBeVisible();
