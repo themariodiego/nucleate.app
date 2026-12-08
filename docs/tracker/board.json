@@ -10573,12 +10573,12 @@
       "story": "8.4",
       "title": "Run a season",
       "parent": "NA-8",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-84-run-a-season",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T20:11",
-      "updates": 5,
+      "updated": "2026-12-08T23:07",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-08T14:00",
@@ -10609,6 +10609,24 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. First review: changes needed, returned to the builder (1 of 2). Must-fix: (1) clearing First day on the Start a season page throws 'Invalid time value' and the error never shows (newSeasonSchema refines, packages/shared/src/rank.ts:85-89); (2) Tab from Cancel leaves the End season sheet and the leave guard (apps/web/src/use-tab-member.ts) remounts Rank, losing the tab, the chosen season and the sheet. Should-fix 1-6 and nits in docs/reviews/na-58-review.md; take the should-fix items too where they fit."
+        },
+        {
+          "at": "2026-12-08T20:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 45a0fb4: the first review's must-fix 1 and 2, should-fix 1 to 6 and nits."
+        },
+        {
+          "at": "2026-12-08T23:07",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T23:07",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after the first review (return 1 of 2). Base 45a0fb4; code head 58492d5.\n\n**Must-fix.**\n1. *Clearing First day threw \"Invalid time value\".* `newSeasonSchema` asked the days' order of an empty day; its two refinements now run only when both days are readable (zod's `when`), so \"Choose the first day.\" shows under the field with the keyboard on it. The same 500 came from the Worker (an empty first day): now 400. Tests that failed first: `packages/shared/src/rank.test.ts` (RangeError), `seasons.test.ts` (500 for `{first: ''}`), and `e2e/na-58.spec.ts` \"An emptied first day is said under its field…\" (failed on the old schema after a restart of the local app: Vite does not see a change in `packages/shared` without one).\n2. *The End season sheet let the keyboard out, and leaving reset Rank.* Two causes, two fixes. `Sheet` now takes Tab round its own controls (Tab from the last goes to the first, Shift+Tab from the first to the last), so the keyboard never leaves for the browser's bar; every sheet has it. The remount: `useTabMember` covers by design when the window is left (it publishes `checking`; `tab-member.test.ts` holds that only a fresh read uncovers), and Rank drew its board only while `ready`, so the cover unmounted it and with it the chosen tab, season and sheet. I did not change `use-tab-member.ts`: changing what it publishes would weaken what it protects. Rank now keeps its verified tree off the page while covered with `VerifiedPanel`, the app's one way to do that (People, Teams, Task, Publication…), so Last week keeps its place too; the chosen tab lives on the screen, so the cover is drawn as that tab waits. A modal sheet removed from the page comes back non-modal, so `VerifiedPanel` takes a new opt-in, `keepsSheets`, which opens such a sheet again as a sheet with the keyboard where it was; only Rank sets it (People closes its confirmation when covered, and `directory-feedback.spec.ts:108` holds that: round 1 caught my first, generic version). After Cancel the keyboard returns to End season. Test that failed first: \"The End season sheet keeps the keyboard inside it, and leaving the window keeps Rank's tab, season and sheet\" (failed at Last week after a return), at 320, with the house's `returnToMemberTab`.\n\n**Should-fix.**\n1. The first day defaults to the chapter's today: the page reads Rank once for the chapter's time zone (empty until it answers, the device's today if it never does; the server still refuses a past day). A draft's first day is unset until chosen. Test on a device whose date is not Gamma's.\n2. Worker test in Pacific/Kiritimati: a past first day refused where UTC would take it, the end at that zone's midnight, and a lead's end setting the last day by that zone.\n3. A start refused as `changed` is sent once more under a fresh id: it starts, or is refused as `running`. \"Already started, as first sent.\" is gone. Test: an answer lost, the season ended meanwhile, the name changed and sent again: Summer push starts.\n4. A season before its first day says \"The board fills from Fri 11 Dec, its first day.\" with no Find a task; End season stays at the card's left (test measures it against the menu).\n5. Every menu (`Select`) cuts a long choice with an ellipsis; seen at 320 and 390 on the components page and in Rank.\n6. Name's hint: \"One line of 40 letters at most, such as Spring 2027.\"\n\n**Nits taken.** The menu is named \"Which season\"; a last day of 9999-12-31 is refused (400, was a 500; the length is counted back from the last day); a season ended before its first day is begun and ended that day (`seasons.test.ts` changed from `2037-04-01 2037-04-01` to `2037-03-30 2037-03-30`, the new behaviour, not a weaker check); the doc comment in `chapter/rank.ts` rewrapped; 12 px between the menu and the dates. Not taken: the toast over End season at 390 (the keyboard is on the Season tab, which it does not cover), the form's two buttons wrapping at 320 (as other forms do), a limit on how many seasons `GET /rank` builds.\n\n**Factory loop, 2 rounds.**\n- Round 1: typecheck pass, lint pass, test:related pass (705), na-56/57/58 pass (one `socket hang up` of the API context in na-56 AC3, passed again alone), pnpm test pass (1,435), pnpm e2e 1,265 passed and 6 failed: the five known on this machine and `directory-feedback.spec.ts:108`, mine (above). Fixed.\n- Round 2: typecheck pass, lint pass, test:related pass (705), na-56 + na-57 + na-58 52 of 52, pnpm test pass (1,435 in 107 files), pnpm e2e 1,268 passed, 5 failed: the five known (four of publication-reading, notification-controls:151) and nothing else; pnpm check exit 0.\n- After it, three steps named an option the window does not draw apart: they now name the menu or End season (test only). `pnpm e2e:evidence e2e/na-58.spec.ts` 11 of 11, no step on the whole screen; frames at 390 read.\n- Shell 179.3 KB of 180 (183,648 bytes; this branch's head before 183,445 on this machine: +203 bytes, Sheet's Tab and `keepsSheets`). rank-screen 3.3 KB, season-form 1.6 KB.\n\n**Files.** Shared `rank.ts` and its test; Worker `chapter/seasons.ts`, `chapter/rank.ts`, `api/seasons.test.ts`; web `ui/sheet.tsx`, `ui/verified-panel.tsx`, `ui/select.tsx`, `rank/rank-screen.tsx`, `rank-weeks.tsx`, `rank-season.tsx`, `season-form.tsx`, `text/rank.ts`; `e2e/na-58.spec.ts`; docs DESIGN, ARCHITECTURE, questions (Q119).\n\n**Decisions without asking.** Sheet's Tab ring for every sheet, not the End season sheet alone; the remount fixed in Rank with `VerifiedPanel` rather than in `use-tab-member.ts` (above); the chapter's zone from a Rank read on the season's page; on `changed` a fresh id; a season ended before it began dated today. Recorded under Q119.\n\n**For the reviewer.** The 8.2 leave-guard tests are untouched and pass (`tab-member.test.ts`, the return specs in the full run). Changed earlier tests: the season menu's name in `e2e/na-58.spec.ts`, and the one expectation in `seasons.test.ts` above."
         }
       ]
     },
