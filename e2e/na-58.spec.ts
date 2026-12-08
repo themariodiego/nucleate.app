@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { addDays, dateIn, dayOfDate, meSchema } from '@nucleate/shared';
+import { rankSchema } from '@nucleate/shared/rank';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -8,6 +9,7 @@ import { stopClock, title } from './support/focus';
 import { gammaWith, type Who } from './support/gamma';
 import { holdAnswers } from './support/keyboard';
 import { misfits } from './support/measure';
+import { returnToMemberTab } from './support/member-tab';
 
 // Story 8.4, "Run a season": a lead starts and ends a season of Rank with a name and dates, and
 // Rank has a Season tab. Each test makes a Gamma of its own, whose people earn XP by a lead's
@@ -89,7 +91,8 @@ const tab = (page: Page, name: 'This week' | 'Last week' | 'Season') =>
   page.getByRole('tab', { name, exact: true });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** The menu of Gamma's seasons, and the one it shows. */
-const seasonMenu = (page: Page) => page.getByRole('combobox', { name: 'Season', exact: true });
+const seasonMenu = (page: Page) =>
+  page.getByRole('combobox', { name: 'Which season', exact: true });
 const shownSeason = (page: Page) => seasonMenu(page).locator('option:checked');
 const rows = (page: Page, name: string) =>
   page.getByRole('list', { name, exact: true }).getByRole('listitem');
@@ -300,6 +303,185 @@ test('The season’s page says what is wrong under its field, and a first day th
       closeUp(page.getByRole('heading', { name: 'This page is for leads' })),
     ).toBeVisible();
     await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
+  });
+});
+
+/**
+ * A device whose date is not Gamma's: thirteen hours from Gamma's noon, past its midnight one way
+ * or the other, so that a page that took the device's date for the first day would be a day out.
+ */
+function anotherDay() {
+  const gamma = 12 - new Date().getUTCHours();
+  const device = gamma <= 1 ? gamma + 13 : gamma - 13;
+  return `Etc/GMT${device > 0 ? '-' : '+'}${Math.abs(device)}`;
+}
+
+test.describe('On a device whose date is not the chapter’s', () => {
+  test.use({ timezoneId: anotherDay() });
+
+  test('An emptied first day is said under its field, with the keyboard on it, and the page goes on @phone', async ({
+    page,
+  }) => {
+    const { gamma, today } = await gammaOf(page);
+    const thrown: string[] = [];
+    page.on('pageerror', ({ message }) => thrown.push(message));
+    await page.goto(`/${gamma.slug}/seasons/new`);
+    await expect(title(page, 'Start a season')).toBeVisible();
+    const field = (name: string) => page.getByLabel(name, { exact: true });
+    await test.step('The first day is Gamma’s today, by its calendar, not the device’s', async () => {
+      await expect(closeUp(field('First day'))).toHaveValue(today);
+    });
+    await test.step('She empties it and starts: “Choose the first day.” under it, the keyboard on it', async () => {
+      await field('Name').fill('Spring push');
+      await field('First day').fill('');
+      await field('Last day').fill(addDays(today, 30));
+      await button(page, 'Start season').click();
+      await expect(closeUp(page.getByText('Choose the first day.', { exact: true }))).toBeVisible();
+      await expect(field('First day')).toBeFocused();
+      expect(thrown).toEqual([]);
+    });
+    await test.step('She chooses today again: the season starts', async () => {
+      await field('First day').fill(today);
+      await stopClock(page);
+      await button(page, 'Start season').click();
+      await expect(closeUp(page.getByText('Season started.', { exact: true }))).toBeVisible();
+    });
+    await page.clock.resume();
+  });
+});
+
+test('A start that got no answer, changed and sent again later, starts the season now written @phone', async ({
+  page,
+}) => {
+  const { gamma, today } = await gammaOf(page);
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await page.goto(`/${gamma.slug}/seasons/new`);
+  await expect(field('First day')).toHaveValue(today);
+  await test.step('Spring push reaches the server, and its answer is lost: “No answer. Start it again.”', async () => {
+    await field('Name').fill('Spring push');
+    await field('Last day').fill(addDays(today, 30));
+    await page.route('**/rank/seasons', async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
+    await stopClock(page);
+    await button(page, 'Start season').click();
+    await expect(
+      closeUp(page.getByText('No answer. Start it again.', { exact: true })),
+    ).toBeVisible();
+    await page.unroute('**/rank/seasons');
+  });
+  await page.clock.resume();
+  // Spring push did start, and ends, before Greta comes back to what her page kept.
+  const rank = rankSchema.parse(await (await gamma.send('GET', `${gamma.at}/rank`)).json());
+  await gamma.send('POST', `${gamma.at}/rank/seasons/${rank.seasons[0]?.id ?? ''}/end`);
+  await test.step('She names it Summer push and starts it: it starts, as now written', async () => {
+    await field('Name').fill('Summer push');
+    await stopClock(page);
+    await button(page, 'Start season').click();
+    await expect(closeUp(page.getByText('Season started.', { exact: true }))).toBeVisible();
+  });
+  await page.clock.resume();
+  await test.step('Rank’s Season tab shows Summer push, and Spring push under it', async () => {
+    await expect(closeUp(shownSeason(page))).toHaveText('Summer push');
+    await reads(seasonMenu(page).locator('option'), ['Summer push', 'Spring push']);
+  });
+});
+
+test('The name’s field says how long a name may be @phone', async ({ page }) => {
+  const { gamma } = await gammaOf(page);
+  await page.goto(`/${gamma.slug}/seasons/new`);
+  const name = page.getByLabel('Name', { exact: true });
+  await expect(name).toHaveAccessibleDescription(
+    'One line of 40 letters at most, such as Spring 2027.',
+  );
+  await expect(
+    closeUp(page.getByText('One line of 40 letters at most, such as Spring 2027.')),
+  ).toBeVisible();
+});
+
+test('A season not begun yet says when it starts, with no way to work for it yet, and End season at its left @phone', async ({
+  page,
+}) => {
+  const { gamma, today, said } = await gammaOf(page);
+  const first = addDays(today, 3);
+  await started(gamma, 'Spring push', first);
+  await openRank(page, gamma);
+  await tab(page, 'Season').click();
+  await test.step('Nobody can have a place before its first day: it says when that is', async () => {
+    await expect(
+      closeUp(
+        page.getByText(`The board fills from ${said(first)}, its first day.`, { exact: true }),
+      ),
+    ).toBeVisible();
+    await expect(button(page, 'Find a task')).toHaveCount(0);
+  });
+  await test.step('End season stands at the left of the card, as its menu does', async () => {
+    const end = await boxOf(button(page, 'End season'));
+    const menu = await boxOf(seasonMenu(page));
+    expect(Math.abs(end.left - menu.left)).toBeLessThanOrEqual(1);
+    await expect(closeUp(button(page, 'End season'))).toBeVisible();
+  });
+});
+
+test('The End season sheet keeps the keyboard inside it, and leaving the window keeps Rank’s tab, season and sheet @phone', async ({
+  page,
+  seasons: { gamma },
+}) => {
+  await page.setViewportSize(narrowest);
+  await gamma.signInAs('greta');
+  await openRank(page, gamma);
+  // She goes to another tab of the browser and comes back: Rank is covered until it knows her again.
+  const awayAndBack = () =>
+    returnToMemberTab(page, {
+      url: `**/api/c/${gamma.slug}/rank`,
+      covered: async () => {
+        await expect(page.getByRole('tablist')).toHaveCount(0);
+      },
+    });
+  await test.step('She reads last week, leaves the window and comes back: last week still', async () => {
+    await tab(page, 'Last week').click();
+    await awayAndBack();
+    await expect(closeUp(tab(page, 'Last week'))).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Last week')).toBeFocused();
+  });
+  await test.step('She chooses Autumn push, leaves and comes back: Autumn push still', async () => {
+    await tab(page, 'Season').click();
+    // As a press on it would, the menu takes the keyboard; choosing alone does not give it.
+    await seasonMenu(page).focus();
+    await seasonMenu(page).selectOption({ label: 'Autumn push' });
+    await awayAndBack();
+    await expect(closeUp(shownSeason(page))).toHaveText('Autumn push');
+    await expect(seasonMenu(page)).toBeFocused();
+  });
+  const sheet = page.getByRole('dialog');
+  const [end, cancel] = [
+    sheet.getByRole('button', { name: 'End season' }),
+    sheet.getByRole('button', { name: 'Cancel' }),
+  ];
+  await test.step('In the sheet that ends Winter push, Tab goes round its two answers', async () => {
+    await seasonMenu(page).selectOption({ label: 'Winter push' });
+    await button(page, 'End season').click();
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(closeUp(end)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(end).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cancel).toBeFocused();
+  });
+  await test.step('She leaves the window with the sheet open and comes back: it is still open', async () => {
+    await awayAndBack();
+    await expect(closeUp(sheet.getByRole('heading', { name: 'End Winter push?' }))).toBeVisible();
+    await expect(cancel).toBeFocused();
+  });
+  await test.step('Cancel: Winter push runs on, as she left it', async () => {
+    await cancel.click();
+    await expect(sheet).toHaveCount(0);
+    await expect(closeUp(shownSeason(page))).toHaveText('Winter push');
+    await expect(button(page, 'End season')).toBeFocused();
   });
 });
 
