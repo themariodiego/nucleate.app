@@ -10467,13 +10467,26 @@
       "story": "8.3",
       "title": "See my level, streak and milestones",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-83-see-my-level-streak-and-milestones",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-08T12:05",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-08T12:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-08T12:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 6e3037f."
+        }
+      ]
     },
     {
       "key": "NA-58",
