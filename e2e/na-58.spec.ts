@@ -170,18 +170,20 @@ test('AC1: as a lead, I can start and end a season with a name and dates, and Ra
     await expect(closeUp(page.getByLabel('Last day', { exact: true }))).toHaveValue(last);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Started: Rank’s Season tab shows it, from today to its last day', async () => {
+  await test.step('She starts it: “Season started.”', async () => {
     await stopClock(page);
     await button(page, 'Start season').click();
     await expect(closeUp(page.getByText('Season started.', { exact: true }))).toBeVisible();
     await expect(tab(page, 'Season')).toHaveAttribute('aria-selected', 'true');
     await expect(tab(page, 'Season')).toBeFocused();
+  });
+  await page.clock.resume();
+  await test.step('Rank’s Season tab shows it, from today to its last day', async () => {
     await expect(closeUp(shownSeason(page))).toHaveText('Spring push');
     await expect(
       closeUp(page.getByText(`${said(today)} to ${said(last)}`, { exact: true })),
     ).toBeVisible();
   });
-  await page.clock.resume();
   await test.step('Nora, a member, has the Season tab too, with nothing to end it with', async () => {
     await gamma.signInAs('nora');
     await openRank(page, gamma);
@@ -206,15 +208,17 @@ test('AC1: as a lead, I can start and end a season with a name and dates, and Ra
     ).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
   });
-  await test.step('Ended today: its final board is kept, and she can start the next', async () => {
+  await test.step('She ends it: “Season ended.”', async () => {
     await stopClock(page);
     await page.getByRole('dialog').getByRole('button', { name: 'End season' }).click();
     await expect(closeUp(page.getByText('Season ended.', { exact: true }))).toBeVisible();
+  });
+  await page.clock.resume();
+  await test.step('Ended today: its final board is kept, and she can start the next', async () => {
     const ended = `${said(today)} to ${said(today)} · Final board`;
     await expect(closeUp(page.getByText(ended, { exact: true }))).toBeVisible();
     await expect(button(page, 'Start a season')).toBeFocused();
   });
-  await page.clock.resume();
 });
 
 test('AC2: when a season ends its final board is kept, the next season starts at zero, and levels carry on @phone', async ({
@@ -268,14 +272,16 @@ test('The season’s page says what is wrong under its field, and a first day th
   const field = (name: string) => page.getByLabel(name, { exact: true });
   await expect(field('First day')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
 
-  await test.step('No name and no last day: each is said under its field, the keyboard on the name', async () => {
+  await test.step('No name: it is said under its field, and the keyboard is on the name', async () => {
     await field('Last day').fill('');
     await button(page, 'Start season').click();
     await expect(closeUp(page.getByText('Give the season a name.'))).toBeVisible();
-    await expect(
-      closeUp(page.getByText('Choose a last day on or after the first, within a year.')),
-    ).toBeVisible();
     await expect(field('Name')).toBeFocused();
+  });
+  await test.step('No last day: it is said under that field too', async () => {
+    const said = page.getByText('Choose a last day on or after the first, within a year.');
+    await said.scrollIntoViewIfNeeded();
+    await expect(closeUp(said)).toBeVisible();
   });
   await test.step('A first day that has passed, by Gamma’s calendar: the server says so there', async () => {
     await field('Name').fill('Spring push');
