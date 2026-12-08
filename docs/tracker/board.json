@@ -10467,12 +10467,12 @@
       "story": "8.3",
       "title": "See my level, streak and milestones",
       "parent": "NA-8",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-83-see-my-level-streak-and-milestones",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T13:47",
-      "updates": 5,
+      "updated": "2026-12-08T13:54",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-08T12:05",
@@ -10503,8 +10503,69 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review at d954868: approve, no must-fix. Checks: typecheck, lint, test (1,424), check exit 0 (shell 179.0 KB of 180); e2e/na-57.spec.ts 11 of 11. Should-fix 1 to 4 and the nits are in docs/reviews/na-57-review.md, not taken in this story."
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — My level from all my XP, and how far to the next: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "My level from all my XP, and how far to the next",
+              "path": "evidence/NA-57/ac1.webm",
+              "bytes": 765178
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A streak of weeks, reset quietly by a missed week: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A streak of weeks, reset quietly by a missed week",
+              "path": "evidence/NA-57/ac2.webm",
+              "bytes": 591644
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Five milestones earned: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Five milestones earned",
+              "path": "evidence/NA-57/ac3.webm",
+              "bytes": 1272579
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-57 at 43d37de: 3 of 3 criteria pass. One recording, `pnpm e2e:evidence e2e/na-57.spec.ts` on fresh `pnpm seed` data: 6 of 6 tests passed on the first run, none run again. No step noted \"no close-up\". Frames read at full size and at 390 wide.\n\n- **AC1 pass** (my level from all my XP, and how far to the next): Carl's card reads \"1 Level, 50 XP to level 2.\", then \"44 XP to level 2.\" after an hour of focus, then \"3 Level, 150 XP to level 4.\" after 144 XP from Greta, and still level 3 after three empty weeks. Each close-up is readable at 390 for 4 s or more.\n- **AC2 pass** (a streak of weeks, reset quietly by a missed week): \"2 Weeks in a row\" from an approved task and a session in earlier weeks, then \"3 … This week counts.\" after a 25-minute session, then \"0 Weeks in a row\" after two empty weeks with only the usual \"A task or a 25-minute session this week starts one.\" and no word of the missed weeks. Each close-up 4 s or more at 390.\n- **AC3 pass** (five milestones earned): the first step (\"no milestone yet\") stays on the whole screen and is too small to read at 390. The later close-ups prove the criterion anyway: each milestone is readable as \"Not yet\" (or \"1 of 10\") before its step and as \"Earned\" after it. First task about 3.5 s, Onboarding about 4.5 s, First event crewed about 3.5 s, First playbook written about 3.5 s, Ten tasks finished about 4 s, ending on all five Earned.\n\nNoted, not failing: in AC3's last step, while the test approves the seven more tasks as the lead, the screen shows \"Your sign-in changed. Reload page\" for about 1.5 s (41 to 42.5 s) before the profile comes back. It belongs to the test switching users, not to the criterion.\n\nVideos: https://nucleate-app-evidence.pages.dev/na-57/ (ac1.mp4, ac2.mp4, ac3.mp4), and in `evidence/NA-57/`.\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-57.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T13:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-57/"
     },
     {
       "key": "NA-58",
