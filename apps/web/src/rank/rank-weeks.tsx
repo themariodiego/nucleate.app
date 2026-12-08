@@ -1,6 +1,6 @@
 import { addDays } from '@nucleate/shared';
 import type { Board, Rank, RankRow } from '@nucleate/shared/rank';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { photoAt } from '../api';
 import { weekDates } from '../focus/week-dates';
@@ -12,11 +12,13 @@ import { Segmented, tabId } from '../ui/segmented';
 import { waitingLine } from '../ui/skeleton';
 import { Stat } from '../ui/stat';
 
-type Week = 'thisWeek' | 'lastWeek';
-const weeks = [
-  { id: 'thisWeek', name: words.thisWeek },
-  { id: 'lastWeek', name: words.lastWeek },
-] as const;
+/** What a board counts: this week, last week, a season that runs or is to begin, or one that ended. */
+export type Period = keyof typeof words.periods;
+type Tab = keyof typeof words.tab;
+const tabs = (['thisWeek', 'lastWeek', 'season'] as const).map((id) => ({
+  id,
+  name: words.tab[id],
+}));
 
 /**
  * One member on a board: their place, the top three's in the chapter's accent, their photo, and
@@ -52,23 +54,24 @@ export function PlaceRow({
 }
 
 /**
- * The top of a week's board, and below a quiet gap, under its own small heading, the asker with
- * their neighbours. Nobody with a place is the empty state, with the way to the work that takes
- * one while the week is still on.
+ * The top of a board, and below a quiet gap, under its own small heading, the asker with their
+ * neighbours. Nobody with a place is the empty state, with the way to the work that takes one
+ * while there is still time to earn it.
  */
-function Rows({
+export function Rows({
   board,
-  last,
+  period,
   me,
   chapter,
 }: {
   board: Board;
-  last: boolean;
+  period: Period;
   me: string;
   chapter: string;
 }) {
   const navigate = useNavigate();
   const aroundId = useId();
+  const said = words.periods[period];
   if (board.top.length === 0) {
     // Board's title takes the keyboard, as it does for every way into a place from the page.
     const toBoard = () =>
@@ -77,17 +80,18 @@ function Rows({
         params: { chapter, place: 'board' },
         state: { pressed: true },
       });
+    const open = period === 'thisWeek' || period === 'season';
     return (
       <EmptyState
         action={
-          last ? undefined : (
+          open && (
             <Button variant="secondary" onClick={toBoard}>
               {words.findTask}
             </Button>
           )
         }
       >
-        {words.nobody(last)}
+        {said.nobody}
       </EmptyState>
     );
   }
@@ -108,7 +112,7 @@ function Rows({
   );
   return (
     <div className="grid grid-cols-1 gap-32">
-      {list(board.top, { 'aria-label': words.top(last) })}
+      {list(board.top, { 'aria-label': said.top })}
       {board.around.length > 0 && (
         <div className="grid grid-cols-1 gap-8">
           <h2 id={aroundId} className="text-body-sm text-ink-soft">
@@ -122,33 +126,34 @@ function Rows({
 }
 
 /**
- * The asker's own figures of a week, side by side on one line: their XP, and their place where
+ * The asker's own figures of a board, side by side on one line: their XP, and their place where
  * they took one. Under them, why there is no board (Rank is off, or they are not on it) or no
  * place of theirs on one that others have.
  */
-function Yours({
+export function Yours({
   board,
-  last,
+  period,
   rank,
   chapterName,
 }: {
   board: Board;
-  last: boolean;
+  period: Period;
   rank: Rank;
   chapterName: string;
 }) {
+  const said = words.periods[period];
   const why =
     rank.leaderboard === 'off'
       ? words.off(chapterName)
       : !rank.listed
         ? words.alone
         : board.place === null && board.top.length > 0
-          ? words.noPlace(last)
+          ? said.noPlace
           : undefined;
   return (
-    <div role="group" aria-label={words.yours(last)} className="grid grid-cols-1 gap-8">
+    <div role="group" aria-label={said.yours} className="grid grid-cols-1 gap-8">
       <div className="flex gap-x-32">
-        <Stat figure={text.xp(board.xp)} label={words.xpOf(last)} />
+        <Stat figure={text.xp(board.xp)} label={said.xp} />
         {board.place !== null && (
           <Stat figure={words.place(board.place)} label={words.yourPlace(board.shared)} />
         )}
@@ -159,14 +164,16 @@ function Yours({
 }
 
 /**
- * Rank's weeks while they are asked for: the segmented control, the dates and the member's XP,
- * in their own layout and grey. Whatever comes under the figures comes at the page's foot, so
- * that nothing drawn here moves, whatever the chapter's setting and the member's choice.
+ * Rank while it is asked for: the segmented control, and on a week the dates and the member's
+ * XP, in their own layout and grey. Whatever comes under them comes at the page's foot, so that
+ * nothing drawn here moves, whatever the chapter's setting and the member's choice. A season's
+ * shape is not known until Rank answers, whether there is one or not, so Rank that opens on its
+ * season draws the control alone, and all of the season comes under it.
  */
-export const waitingWeeks = (
+export const waitingRank = (onSeason: boolean) => (
   <div aria-hidden className="grid grid-cols-1 gap-24">
     <div className="grid grid-cols-2 gap-8 sm:flex">
-      {weeks.map(({ id, name }) => (
+      {tabs.map(({ id, name }) => (
         <div
           key={id}
           className="inline-flex h-control-dense items-center justify-center rounded-control border border-transparent bg-line px-16 text-body-sm"
@@ -175,44 +182,62 @@ export const waitingWeeks = (
         </div>
       ))}
     </div>
-    <div className="grid grid-cols-1 gap-16">
-      {waitingLine(words.thisWeek)}
-      <div className="grid gap-4">
-        {waitingLine('0', 'text-display')}
-        {waitingLine(words.xpOf(false))}
+    {!onSeason && (
+      <div className="grid grid-cols-1 gap-16">
+        {waitingLine(words.tab.thisWeek)}
+        <div className="grid gap-4">
+          {waitingLine('0', 'text-display')}
+          {waitingLine(words.periods.thisWeek.xp)}
+        </div>
       </div>
-    </div>
+    )}
   </div>
 );
 
 /**
- * This week's board and last week's, one at a time, chosen by a segmented control: each with the
- * dates it runs between, the asker's own figures, and the board itself where they are listed.
+ * Rank's three boards, one at a time, chosen by a segmented control: this week's and last week's,
+ * each with the dates it runs between, the asker's own figures, and the board itself where they
+ * are listed; and the season's, which its own panel draws. Rank that opens on its season, as it
+ * does after a lead's page for one, gives the keyboard to the season's tab.
  */
 export function RankWeeks({
   rank,
   chapter,
   chapterName,
+  onSeason,
+  season,
 }: {
   rank: Rank;
   chapter: string;
   chapterName: string;
+  onSeason: boolean;
+  season: ReactNode;
 }) {
-  const [week, setWeek] = useState<Week>('thisWeek');
+  const [tab, setTab] = useState<Tab>(onSeason ? 'season' : 'thisWeek');
   const id = useId();
-  const board = rank[week];
-  const last = week === 'lastWeek';
+  useLayoutEffect(() => {
+    if (onSeason) document.getElementById(tabId(id, 'season'))?.focus();
+  }, [onSeason, id]);
+  const week = tab === 'season' ? undefined : tab;
   return (
     <div className="grid grid-cols-1 gap-24">
-      <Segmented label={words.weeks} id={id} choices={weeks} chosen={week} onChoose={setWeek} />
-      <div role="tabpanel" aria-labelledby={tabId(id, week)} className="grid grid-cols-1 gap-24">
-        <div className="grid grid-cols-1 gap-16">
-          <p className="text-body-sm text-ink-soft">
-            {weekDates(board.first, addDays(board.first, 6))}
-          </p>
-          <Yours board={board} last={last} rank={rank} chapterName={chapterName} />
-        </div>
-        {rank.listed && <Rows board={board} last={last} me={rank.memberId} chapter={chapter} />}
+      <Segmented label={words.tabs} id={id} choices={tabs} chosen={tab} onChoose={setTab} />
+      <div role="tabpanel" aria-labelledby={tabId(id, tab)} className="grid grid-cols-1 gap-24">
+        {week ? (
+          <>
+            <div className="grid grid-cols-1 gap-16">
+              <p className="text-body-sm text-ink-soft">
+                {weekDates(rank[week].first, addDays(rank[week].first, 6))}
+              </p>
+              <Yours board={rank[week]} period={week} rank={rank} chapterName={chapterName} />
+            </div>
+            {rank.listed && (
+              <Rows board={rank[week]} period={week} me={rank.memberId} chapter={chapter} />
+            )}
+          </>
+        ) : (
+          season
+        )}
       </div>
     </div>
   );

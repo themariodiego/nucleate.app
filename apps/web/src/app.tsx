@@ -91,6 +91,9 @@ const WeekScreen = lazy(async () => ({
 const RankScreen = lazy(async () => ({
   default: (await import('./rank/rank-screen')).RankScreen,
 }));
+const SeasonScreen = lazy(async () => ({
+  default: (await import('./rank/season-form')).SeasonScreen,
+}));
 const XpHistoryScreen = lazy(async () => ({
   default: (await import('./xp/history-screen')).XpHistoryScreen,
 }));
@@ -203,6 +206,8 @@ function Chapter(): ReactNode {
 }
 function Place(): ReactNode {
   const { place: name } = getRouteApi('/$chapter/$place').useParams();
+  // Read here, where the shell reads its address already, so that Rank's own code reads none.
+  const onSeason = useLocation({ select: ({ state }) => state.season ?? false });
   if (!isPlace(name)) return <NoPageHere />;
   if (name === 'events') return <EventsScreen />;
   if (name === 'playbooks') return <PlaybookScreen />;
@@ -221,7 +226,7 @@ function Place(): ReactNode {
   if (name === 'rank')
     return (
       <Suspense fallback={<LoadingCard />}>
-        <RankScreen />
+        <RankScreen onSeason={onSeason} />
       </Suspense>
     );
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
@@ -431,6 +436,16 @@ const xpHistory = createRoute({
     </Suspense>
   ),
 });
+// A lead's page that starts a season of Rank (story 8.4), which Rank's Season tab leads to.
+const newSeason = createRoute({
+  getParentRoute: () => chapter,
+  path: 'seasons/new',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <SeasonScreen />
+    </Suspense>
+  ),
+});
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
   getParentRoute: () => chapter,
@@ -608,6 +623,7 @@ const routes = root.addChildren([
     week,
     xpHistory,
     xpCorrection,
+    newSeason,
     teams,
     team,
     newTask,
@@ -648,6 +664,8 @@ declare module '@tanstack/react-router' {
     more?: string | true;
     /** The member whose Change on People takes the keyboard: a correction of their XP led back (story 8.1). */
     changeOf?: string;
+    /** Rank opens on its season, with the keyboard on its tab: a lead's page for one led back (story 8.4). */
+    season?: true;
   }
 }
 

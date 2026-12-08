@@ -10,7 +10,8 @@ import { useStaysInWindow } from '../ui/stays-in-window';
 import { useToast } from '../ui/toast';
 import { useMemberRows } from '../use-member-rows';
 import { rankApi } from './rank-api';
-import { RankWeeks, waitingWeeks } from './rank-weeks';
+import { SeasonPanel } from './rank-season';
+import { RankWeeks, waitingRank } from './rank-weeks';
 
 const titleType = 'text-title sm:text-title-lg';
 type Loaded = ReturnType<typeof useMemberRows<Rank>>;
@@ -90,12 +91,13 @@ function YourChoice({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
 
 /**
  * `/<chapter>/rank`: Rank, the week's board (story 8.2). The board first: its rule in one
- * sentence, this week's board and last week's; then, in a quieter card under it, the member's own
- * choice. Who is listed and what each is told is the server's: a member who is not listed is told
- * their own XP alone. While Rank is asked for, the board's card is drawn down to the member's own
- * figures, the same in every state of the setting: all that differs comes under them.
+ * sentence, this week's board, last week's and the season's (story 8.4); then, in a quieter card
+ * under it, the member's own choice. Who is listed and what each is told is the server's: a member
+ * who is not listed is told their own XP alone. While Rank is asked for, the board's card is drawn
+ * down to the member's own figures, the same in every state of the setting: all that differs comes
+ * under them. Rank opens on its season where a lead's page for one led back to it.
  */
-export function RankScreen() {
+export function RankScreen({ onSeason }: { onSeason: boolean }) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
   const loaded = useMemberRows(chapter.slug, member.id, rankApi.read);
@@ -112,10 +114,18 @@ export function RankScreen() {
         {loaded.state === 'loading' && (
           <>
             <span className="sr-only">{text.load.waiting}</span>
-            {waitingWeeks}
+            {waitingRank(onSeason)}
           </>
         )}
-        {rank && <RankWeeks rank={rank} chapter={chapter.slug} chapterName={chapter.name} />}
+        {rank && (
+          <RankWeeks
+            rank={rank}
+            chapter={chapter.slug}
+            chapterName={chapter.name}
+            onSeason={onSeason}
+            season={<SeasonPanel rank={rank} loaded={loaded} />}
+          />
+        )}
         {loaded.state === 'refused' && <NotLoaded says={words.failed} retry={loaded.retry} />}
       </Card>
       {rank && <YourChoice rank={rank} loaded={loaded} />}

@@ -409,6 +409,7 @@ export const text = {
       'assign-tasks': 'assign tasks',
       'review-tasks': 'approve work or ask for changes',
       'review-proposals': 'review event proposals',
+      'run-seasons': 'start and end seasons',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
