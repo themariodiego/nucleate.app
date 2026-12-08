@@ -7,7 +7,7 @@ import {
 } from '@nucleate/shared/rank';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { requiresAccessCheck, responseStatus, wasAnswered } from '../api';
+import { responseStatus, wasAnswered } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { rankWords } from '../text';
@@ -104,7 +104,7 @@ function SeasonForm() {
         clearSent(id);
         showToast({ message: why === 'running' ? words.running : words.alreadySaved });
         await toRank();
-      } else if (responseStatus(error) === 403 || requiresAccessCheck(error)) setRefused(true);
+      } else if (responseStatus(error) === 403) setRefused(true);
       else showToast({ message: wasAnswered(error) ? rankWords.notSaved : words.noAnswer });
     } finally {
       sending.current = false;
