@@ -10297,12 +10297,12 @@
       "story": "8.2",
       "title": "See the weekly leaderboard",
       "parent": "NA-8",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-82-see-the-weekly-leaderboard",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T11:52",
-      "updates": 13,
+      "updated": "2026-12-08T12:01",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-12-08T04:32",
@@ -10381,8 +10381,85 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Third review at 46c4398: approve, no must-fix. Checks: typecheck, lint, test (1,409), check exit 0; e2e/na-56.spec.ts 19 of 19. Open should-fix for Q114 (the room kept above the choice card after Leave me off) are in docs/reviews/na-56-review.md, Third review."
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Top ten this week, then my place with the people above and below: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Top ten this week, then my place with the people above and below",
+              "path": "evidence/NA-56/ac1.webm",
+              "bytes": 1611516
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The board starts again on the first day; last week stays viewable: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The board starts again on the first day; last week stays viewable",
+              "path": "evidence/NA-56/ac2.webm",
+              "bytes": 1248394
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — The board follows the setting; who is not taking part sees only their own: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The board follows the setting; who is not taking part sees only their own",
+              "path": "evidence/NA-56/ac3.webm",
+              "bytes": 1599785
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Same XP shares a place: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Same XP shares a place",
+              "path": "evidence/NA-56/ac4.webm",
+              "bytes": 889208
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T12:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence at 2cd6c30, recorded on fresh demo data (`pnpm seed`), one run, 10 of 10 tests passed in the evidence project. All four criteria pass. Frames checked at full size and at 390 wide; no test noted a step left on the whole screen.\n\n- **AC1: pass.** Nora (13th, 15 XP) sees \"15 XP this week\" and \"13th Your place\", the top ten from Ada 1st with 120 down to Ina 10th with 30, then \"Around your place\": Kai 12th, her own row 13th, Liv 14th; Jon (11th) is in neither list. Each close-up reads at 390 for over two seconds.\n- **AC2: pass.** In a chapter whose weeks start on Tuesday, Carl leads with 30 and Nora is 2nd; a day later the week reads \"Tue 8 Dec to Mon 14 Dec\", 0 XP, \"Nobody has a place this week yet.\"; \"Last week\" still shows Carl 1st with 30 and Nora 2nd with 20; set back to Mondays, the same XP is this week's again.\n- **AC3: pass.** Everyone on Rank: Carl sees all three. Nora presses \"Leave me off\" (\"You left Rank.\"), then sees only \"20 XP this week\" and \"Only you see your XP here.\"; Carl's board lists Carl 1st and Ada 2nd without her. Opt-in: Carl sees only his 30 until he opts in, then he is listed alone, 1st. Rank off: \"Rank is off in Gamma. Only you see your XP here.\" and no board.\n- **AC4: pass.** Carl and Nora both at 30 XP are both \"1st\", Nora reads \"1st Your place, shared\", and Ada with 20 is \"3rd\". Close-up held about seven seconds.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-56/ (answers, four MP4s, same sizes as the local recordings). Copies in `evidence/NA-56/`.\n\nTo record again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-56.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T12:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-56/"
     },
     {
       "key": "NA-57",
