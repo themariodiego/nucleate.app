@@ -10017,12 +10017,12 @@
       "story": "8.1",
       "title": "Earn XP for reviewed work",
       "parent": "NA-8",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-81-earn-xp-for-reviewed-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T01:32",
-      "updates": 20,
+      "updated": "2026-12-08T04:11",
+      "updates": 23,
       "comments": [
         {
           "at": "2026-12-07T19:32",
@@ -10183,6 +10183,24 @@
           "author": "Claude",
           "role": "QA",
           "body": "Needs a person. QA returned the story a third time, past the two returns a run allows: AC2 to AC4 pass with videos in the gallery; AC1's recording timed out at e2e/na-55.spec.ts:150 (48.7 s budget, about 17 s spent in setup) before the 30 XP for onboarding, the 15 XP for crewing and the total of 105 appeared. The same test passes in the checks on GitHub (1,221 passed at e9f2719) and passed in the builder's recording, so this looks like the AC1 test's time budget at human pace, not the product. The orchestrator has stopped: stories 8.2 to 8.5 build on this one."
+        },
+        {
+          "at": "2026-12-08T03:27",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of QA's AC1 return started from 46d1d8e (product code e9f2719; the story's base stays e7ea091)."
+        },
+        {
+          "at": "2026-12-08T04:11",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T04:11",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of QA's AC1 return (the product owner's decision of 8 December 2026: give the AC1 recording enough time, then film again), on `story/na-55` from `46d1d8e`. Product code unchanged at `e9f2719`; the story's base stays `e7ea091`. One factory-loop round. Spec commit `6e45319`; head: the push that follows this comment.\n\n**Where the time went.** AC1 has 30 s of its own; each rest of a recording is added to it (`restInTest`, `e2e/support/evidence.ts`), so what counts is the time outside the rests. QA's trace (`run1`): the setup through the API, 39 requests before the first step, took 14.7 s, with a median of 359 ms a request; the steps then used about 15.6 s outside their rests up to the fifth step, and the 30 s ran out at `:150`, the history still loading. Here, on the same pinned browser, the same 39 requests answer in a median of 29 to 44 ms and the setup takes 3 s: after a fresh seed, with a cold dev server, under a 4-core load and in the whole spec, AC1 passed every time (47 to 49 s with rests). So I could not reproduce the slow Worker itself; the cause is that local Worker answering about twelve times slower during QA's run, and a test whose setup is a third of its budget on a good day. The product is not at fault: the skeleton was a history request still in flight when the time ran out, and the fast run of the same test was already 17 to 28 s of 30 here before this change.\n\n**What changed, and only this**\n- `e2e/na-55.spec.ts`, lines 95 to 136: AC1's setup (the ended workshop, onboarding without Connect Claude, Carl in the team, his two tasks handed in) moved word for word into `carlsWork(page)`, which a fixture of the spec, `carl`, runs with a minute of its own (`{ timeout: 60_000 }`, Playwright's fixture timeout, checked in Playwright's documentation). The spec's `test` is the support's `test` extended with that fixture (`base.extend`, as `e2e/event-promotion-recovery.spec.ts` does); only AC1 asks for it. The two comments inside the setup became the function's doc comment. Line 6: `test as base` in the import.\n- Not changed: any step, caption, close-up or assertion of AC1 (10, 50, 60, 30, 90, 15, 105 and the exact list of four), any other test, any product code, the evidence support. No test skipped, weakened or deleted.\n- `docs/TEST_STRATEGY.md`, section 2, \"Human pace\": one sentence saying that setup which is not the criterion can be a fixture with a time of its own, with this test as the example.\n\n**AC1 against its budget now** (a temporary probe, not committed): recorded, the setup takes 1.0 to 1.6 s of the fixture's 60 s and the steps 9.8 to 10.0 s of the test's own 30 s (the rests, 32 s, are added as before); fast, 11.1 to 11.3 s of 30. A probe that made the setup 25 s slower still passed in the verify project, so the setup no longer counts against the test.\n\n**Checks** (pinned Chromium)\n- Round 1: typecheck pass · lint pass · related tests: none, no source changed · `e2e/na-55.spec.ts` verify and phone 28 of 28 pass · `pnpm test` 1,396 of 1,396 in 102 files · `pnpm check` pass (backlog, database, isolation, budgets; **shell 178.8 KB of 180**, unchanged) · `pnpm e2e` whole suite 1,215 pass, 6 fail: the four desktop tests of `publication-reading.spec.ts` and `notification-controls.spec.ts:151`, known to fail on this machine (see the hand-over of review 2), and `notification-destination.spec.ts:429` \"a refreshed inline comment edit respects the editor\" (a focus check under the suite's load; it passed 3 of 3 alone just after; nothing of this change touches it).\n- Recordings: `pnpm seed && pnpm e2e:evidence e2e/na-55.spec.ts` twice in a row, 14 of 14 pass both times, AC1 in 42.9 s and 42.5 s, no step noted `no close-up`. AC1's videos end on \"His XP is what his entries add up to: 105\" over \"You have 105 XP.\" and \"15 XP for crewing “Chapter workshop”.\"; frames cut at 390 wide read \"30 XP for finishing onboarding.\" with \"You have 90 XP.\", then the 15 XP, then 105.\n\n**Decided without asking**\n- A fixture with its own time rather than a longer budget for the whole test: the strategy says not to give a test more time because it is recorded, and the steps fit their 30 s with room; only the setup, which is not the criterion, gets time of its own.\n- The should-fix of the reviews are untouched, as asked.\n\n**For QA:** record again with `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts`. The setup still runs before the first step on a blank page, as before."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-55/"
