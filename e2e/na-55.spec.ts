@@ -770,6 +770,8 @@ test('A correction whose answer was lost is made once, also when it is changed a
       /^10 XP for finishing “Book a room”\./,
     ]);
     await expect(closeUp(total(page, 8))).toBeVisible();
+    // At 320 the caption takes two lines, over the logotype at the top: it goes along the bottom.
+    await caption(page, 'Nora’s history holds the correction once, as it was first sent', 'bottom');
   });
 });
 
@@ -786,7 +788,10 @@ test('My week writes XP under nought with a minus sign, as Home and the history 
     .getByRole('row', { name: /^Total\b/ })
     .getByRole('cell')
     .last();
-  // 10 for the task and 40 taken away, or the 40 alone where midnight began a new week between.
-  await expect(closeUp(xpOfTheWeek)).toHaveText(/^−(30|40)$/);
-  await expect(thisWeek).not.toContainText(/-\d/);
+  await test.step('Nora’s week has 40 XP taken away: a minus sign, not a hyphen', async () => {
+    await xpOfTheWeek.scrollIntoViewIfNeeded();
+    // 10 for the task and 40 taken away, or the 40 alone where midnight began a new week between.
+    await expect(closeUp(xpOfTheWeek)).toHaveText(/^−(30|40)$/);
+    await expect(thisWeek).not.toContainText(/-\d/);
+  });
 });
