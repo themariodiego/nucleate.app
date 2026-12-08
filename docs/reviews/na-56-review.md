@@ -1,5 +1,33 @@
 # NA-56 · Story 8.2 · See the weekly leaderboard
 
+## Second review
+
+**Verdict — changes needed.** At `58246dd` (base `35c7dfc`; the correction is `a57943b..58246dd`), a fresh code reviewer approves with no must-fix; a fresh design reviewer finds one new must-fix that came with putting the board first. Every item of the first review is closed, save the display-size "−10", left as agreed. All four criteria are proven by their tests; the Rank-off step of AC3 and the no-answer step are stricter than before, and no test was weakened.
+
+**Checks at `58246dd`.** On the build machine: `pnpm typecheck` and `pnpm lint` exit 0, `pnpm test` 1,409 of 1,409 in 104 files, `pnpm check` exit 0 (shell 178.9 KB of 180), `e2e/na-56.spec.ts` 17 of 17 on the pinned browser. GitHub's Checks on [#24](https://github.com/themariodiego/nucleate.app/pull/24) passed at `a57943b` and were running at this head when this was written.
+
+**The first review's items.** Must-fix 1 closed: the board is the first card, its skeleton runs down to the member's own figures, and what differs with the setting comes under them; `e2e/na-56.spec.ts:417-446` measures four states at 320 and 1440. Should-fix 1 to 10 closed (`rankedXpKinds` in `packages/shared/src/xp.ts:47`; `listedOnRank` in `packages/shared/src/rank.ts:57` with `permissions.ts` back to the base; "Top ten this week" always ten rows and "Around your place" its own list; Q113 and two documents name that Rank tells a listed member's corrections). Nits closed, save the "−10".
+
+### Must-fix
+
+1. **Choosing "Show me" pushes its own control out of the window** (320, 390 and 1440; keyboard and pointer). The board's list comes back above the choice card and the radio that has the keyboard ends at 1043 px in a 568 px window at 320 (1263 in 844 at 390, 1278 in 900 at 1440); only the toast is on screen. "Leave me off" moves the other way, 74 px up at 390 and 167 px at 1440, from under the pointer. `docs/DESIGN.md`, section 4, Toast, Room ("The page keeps whatever the keyboard is on 96 pixels clear of the window's bottom edge"), and section 8. Right: keep the chosen pill where it stands in the window when the board above it grows or shrinks, and a test that chooses both ways in a full chapter at 320 and 1440 and measures the pill's place before and after.
+
+### Should-fix
+
+To take in the same correction.
+
+1. **"Find a task" leaves the keyboard on the body** (empty week, 320 and 1440): `document.activeElement` is `<body>` after Enter. Section 4, "Where the keyboard goes when its control leaves". Right: pass `state: { pressed: true }` as the other in-content buttons do.
+2. **"No answer. Choose again." after the choice was kept** (`apps/web/src/text/rank.ts:47`, `apps/web/src/rank/rank-screen.tsx:57-59`): Rank is read again and may show the new choice while the toast asks to redo it. Right: words that fit both outcomes, such as "No answer. Check your choice.".
+3. **Two catalogue sentences joined in the component** (`apps/web/src/rank/rank-weeks.tsx:137`). One entry in `apps/web/src/text/rank.ts`.
+
+### Nits
+
+- The skeleton's week pills are 100 px wide and the tabs 102 at 1440; "Last week" shifts 2 px.
+- The own row's dividers and rounded fill; with no photo the initials lose their disc (legible, acceptable).
+- The choice hint leaves "out." alone on a line at 320; in an opt-in chapter "Leave me off" shows as chosen for a member who never chose.
+- `apps/worker/src/chapter/rank.ts:36` runs past 120 columns; `loaded.refresh()` and a later choice are not ordered (`rank-screen.tsx:59`).
+- `docs/GAMIFICATION.md:72-77`: "final" was taken out of the rule instead of noting the difference under "As built".
+
 ## First review
 
 **Verdict — changes needed.** At `d4bc44c` (base `35c7dfc`), a fresh code reviewer approves with no must-fix; a fresh design reviewer finds one must-fix. All four criteria are proven by their tests. The code reviewer read and ran nothing (its shell is limited to git); the design reviewer drove the local app at 320, 390 and 1440 in fourteen states.
