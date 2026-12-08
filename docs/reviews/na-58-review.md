@@ -1,5 +1,32 @@
 # NA-58 · Story 8.4 · Run a season
 
+## Second review
+
+**Verdict — changes needed (second return, the last).** At `58492d5` (base `4d3e74f`, first review at `204a955`), a fresh code reviewer and a fresh design reviewer both find the first review's must-fix items fixed, and both find one new must-fix that the fix brought in.
+
+**Checks at `58492d5`.** On the build machine: `pnpm typecheck` and `pnpm lint` exit 0, `pnpm test` 1,435 of 1,435, `pnpm check` exit 0 (shell 179.3 KB of 180), `e2e/na-58.spec.ts` 22 of 22 on the pinned browser.
+
+**First review's items.** Clearing First day: fixed, proven in unit, Worker and browser tests. The sheet keeps Tab and leaving keeps the tab, season, Last week and the open sheet: fixed and tested; the other sheets (components page, More, People's change and confirm) still go round their own controls. Chapter's calendar for the default and in a Worker test (Pacific/Kiritimati): fixed. A start refused as changed is sent again under a fresh id: fixed and tested. The 40-letter hint, the 12 px gap, the 9999 date: fixed. The ellipsis shows at 320 and 390 but no test proves it.
+
+**Earlier tests that changed**: one Worker expectation for a season ended before its first day (the agreed new behaviour) and the menu's accessible name in `e2e/na-58.spec.ts`; nothing weakened.
+
+### Must-fix
+
+1. **After a return, the keyboard can land on End season** (`apps/web/src/ui/verified-panel.tsx:85-95`, `keepsSheets`). Open the End season sheet (keyboard on Cancel), leave the window, and while Rank is covered on the way back press Tab so the keyboard is on Board in the navigation. When Rank comes back `showModal()` reopens the sheet and the browser puts the keyboard on its first button, End season; the next Enter, meant for Board, ends the season, which cannot be undone. `docs/DESIGN.md`, section 4: the button that changes nothing has the keyboard. Right: if the keyboard moved elsewhere while covered, close the sheet as People does and leave the keyboard where the person put it; whenever a sheet is reopened, the keyboard goes to Cancel, never to End season. A test step that moves the keyboard off the page while covered. Both reviewers found it (screenshots `design-na-58-r2/J-rank-after-s390.png`, `J-rank-after-s1440.png`).
+2. **Nothing proves the ellipsis** (`apps/web/src/ui/select.tsx:4`, `e2e/na-58.spec.ts:589`): a native select clips its own text, so deleting `truncate` keeps every test green. At 320 assert `text-overflow: ellipsis` and that the name overflows, with a close-up of the menu.
+
+### Should-fix
+
+1. **A running season with nobody placed** (lead, all sizes): Find a task still centred with End season under it at the left. Line them up, or drop Find a task for a lead here.
+2. **A season begun can end before its first day after a time-zone change** (`apps/worker/src/chapter/seasons.ts:75-76`): keep `lastDay` at least `firstDay`.
+3. **A draft can keep an empty first day** (`apps/web/src/rank/season-form.tsx:129`) if Start is pressed before the chapter's today is known: store `first` only when not empty, or wait for today.
+
+### Nits
+
+- `docs/ARCHITECTURE.md:196` says both that a lead's end moves `last_day` to the first day and that such a season is begun and ended that day; drop the first.
+- The sheet's trap (`apps/web/src/ui/sheet.tsx:54`) leaves out `[tabindex="0"]`, `summary` and radio groups; use a tabbable query or say the limit beside it.
+- "Tue 8 Dec to Tue 8 Dec · Final board" for a season ended before it began reads as a day's run.
+
 ## First review
 
 **Verdict — changes needed.** At `204a955` (base `4d3e74f`), the fresh code reviewer approves with no must-fix; the fresh design reviewer finds two must-fix faults a lead meets on the new screens. Both criteria are proven by their tests. The code reviewer read and ran nothing (its shell is limited to git); the design reviewer drove the local app at 320, 390 and 1440 as a lead and as a member.
