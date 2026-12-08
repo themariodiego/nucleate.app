@@ -27,7 +27,7 @@ function Row({ row, mine, chapter }: { row: RankRow; mine: boolean; chapter: str
   const podium = place <= 3 ? 'rounded-control bg-accent text-ink' : '';
   return (
     <li
-      className={`flex items-center gap-12 py-12 text-body-sm ${mine ? '-mx-12 rounded-field bg-canvas px-12' : ''}`}
+      className={`flex items-center gap-12 py-8 text-body-sm ${mine ? '-mx-12 rounded-field bg-canvas px-12' : ''}`}
     >
       <span className={`w-48 shrink-0 py-4 text-center tabular-nums ${podium}`}>
         {words.place(place)}

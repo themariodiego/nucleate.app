@@ -319,7 +319,9 @@ test('AC4: people with the same XP share a place @phone', async ({ page }) => {
     await reads(closeUp(yours(page, 'this')), '30 XP this week 1st Your place, shared');
   });
   await test.step('Ada, with less, comes after the two of them: third', async () => {
-    await reads(closeUp(rows(page, 'Top ten this week').nth(2)), '3rd Ada Example 20 XP');
+    const ada = rows(page, 'Top ten this week').nth(2);
+    await ada.scrollIntoViewIfNeeded();
+    await reads(closeUp(ada), '3rd Ada Example 20 XP');
     await expectNoAccessibilityViolations(page);
   });
 });
@@ -399,11 +401,11 @@ test('Rank fits the narrowest phone, cuts a long name on one line, and keeps its
     await page.unroute(`**/api/c/${gamma.slug}/rank`);
   }
   await expectNoAccessibilityViolations(page);
-  // From 768 up, Rank stands in the reading column, 720 pixels.
+  // Rank stands in a form's column, 440 pixels, as every place but Board: its rows are short.
   const column = await title(page, 'Rank')
     .locator('xpath=ancestor::div[contains(@class, "rounded-card")][1]')
     .boundingBox();
-  expect(column?.width).toBe(720);
+  expect(column?.width).toBe(440);
 });
 
 test('Leaving Rank that is not saved says so whole at 320, and keeps the choice that is kept @phone', async ({
@@ -430,6 +432,8 @@ test('Leaving Rank that is not saved says so whole at 320, and keeps the choice 
     await expect(choice(page, 'Show me')).toBeChecked();
     await expect(choice(page, 'Show me')).toBeFocused();
     await page.unroute('**/rank/choice');
+    // The logotype is at the top of a phone's screen: the caption goes along the bottom.
+    await caption(page, 'The server refuses: “Not saved. Try again.”', 'bottom');
   });
   await page.clock.resume();
   await test.step('No answer comes: “No answer. Choose again.”', async () => {
@@ -438,6 +442,7 @@ test('Leaving Rank that is not saved says so whole at 320, and keeps the choice 
     await choice(page, 'Leave me off').click();
     await toastWhole('No answer. Choose again.');
     await page.unroute('**/rank/choice');
+    await caption(page, 'No answer comes: “No answer. Choose again.”', 'bottom');
   });
   await page.clock.resume();
   await test.step('Saved, the toast is whole too, and the keyboard stays on her choice', async () => {
