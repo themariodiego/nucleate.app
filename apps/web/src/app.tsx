@@ -87,6 +87,13 @@ const SessionScreen = lazy(async () => ({
 const WeekScreen = lazy(async () => ({
   default: (await import('./focus/week-screen')).WeekScreen,
 }));
+// A member's XP history and a lead's correction (story 8.1) come with their words when opened.
+const XpHistoryScreen = lazy(async () => ({
+  default: (await import('./xp/history-screen')).XpHistoryScreen,
+}));
+const XpCorrectionScreen = lazy(async () => ({
+  default: (await import('./xp/correction-screen')).XpCorrectionScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -259,6 +266,15 @@ function Team(): ReactNode {
     </Suspense>
   );
 }
+function XpCorrection(): ReactNode {
+  const { id } = getRouteApi('/$chapter/people/$id/xp').useParams();
+  const { member } = useMe();
+  return (
+    <Suspense fallback={<LoadingCard />}>
+      <XpCorrectionScreen key={member.id + ':' + id} id={id} />
+    </Suspense>
+  );
+}
 function Person(): ReactNode {
   const route = getRouteApi('/$chapter/people/$id');
   const { id } = route.useParams();
@@ -395,6 +411,22 @@ const week = createRoute({
       <WeekScreen />
     </Suspense>
   ),
+});
+// A member's own XP history (story 8.1), which Home leads to.
+const xpHistory = createRoute({
+  getParentRoute: () => chapter,
+  path: 'xp',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <XpHistoryScreen />
+    </Suspense>
+  ),
+});
+// A lead's correction of one member's XP, which the People page's Change leads to.
+const xpCorrection = createRoute({
+  getParentRoute: () => chapter,
+  path: 'people/$id/xp',
+  component: XpCorrection,
 });
 const teams = createRoute({
   getParentRoute: () => chapter,
@@ -565,6 +597,8 @@ const routes = root.addChildren([
     onboarding,
     session,
     week,
+    xpHistory,
+    xpCorrection,
     teams,
     team,
     newTask,
@@ -603,6 +637,8 @@ declare module '@tanstack/react-router' {
     /** The destination returned by the first successful inbox acknowledgement. */
     notificationTarget?: NotificationTarget;
     more?: string | true;
+    /** The member whose Change on People takes the keyboard: a correction of their XP led back (story 8.1). */
+    changeOf?: string;
   }
 }
 

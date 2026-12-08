@@ -155,6 +155,11 @@ const taken: Record<string, () => unknown> = {
     body: 'Add name tags.',
   }),
   'PATCH /api/c/:chapter/people/:id': () => ({ role: 'member' }),
+  // A lead's correction of a member's XP (story 8.1).
+  'PUT /api/c/:chapter/people/:id/xp-corrections/:correction': () => ({
+    xp: 5,
+    reason: 'Helped at the stand.',
+  }),
   'POST /api/c/:chapter/teams/:team/members': () => ({ members: [ofBeta.members] }),
   'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
   'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
@@ -326,9 +331,19 @@ beforeAll(async () => {
     ...{ id: ofBeta.sessions, label: 'Plan Beta’s lab visit', taskId: null, minutes: null },
   });
   const goal = await asked(birk, 'PUT', '/api/c/beta/sessions/goal', { hours: 7 });
+  // Beta's lead corrects Birk's XP (story 8.1): an entry of his ledger that must stand.
+  ofBeta['xp-corrections'] = crypto.randomUUID();
+  const correction = await asked(
+    betasLead,
+    'PUT',
+    `/api/c/beta/people/${ofBeta.people}/xp-corrections/${ofBeta['xp-corrections']}`,
+    { xp: 4, reason: 'Ran Beta’s stand at the fair.' },
+  );
   expect(
-    [photo, request, invited, draft, comment, template, session, goal].map(({ status }) => status),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200]);
+    [photo, request, invited, draft, comment, template, session, goal, correction].map(
+      ({ status }) => status,
+    ),
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -533,6 +548,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/sessions/:id/resume',
       'POST /api/c/:chapter/sessions/:id/end',
       'POST /api/demo/c/:chapter/session-minutes-pass',
+      'GET /api/c/:chapter/xp',
+      'PUT /api/c/:chapter/people/:id/xp-corrections/:correction',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

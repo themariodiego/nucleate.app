@@ -1,4 +1,10 @@
-import { whoMay, type Me, type ReviewAction, type RoleAction } from '@nucleate/shared';
+import {
+  whoMay,
+  type Me,
+  type MemberAction,
+  type ReviewAction,
+  type RoleAction,
+} from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
@@ -100,22 +106,28 @@ const or = new Intl.ListFormat('en', { type: 'disjunction' });
 export function NotForYourRole({
   action,
   saidByTheServer = false,
+  takesKeyboard = false,
 }: {
   /**
    * Never an action asked of one team: a team's page is for everybody, and who may answer its
    * requests is its team coordinator as well as a lead, which no role says. Nor one asked of a
    * comment, which is its author's whatever their role: no page is for that.
    */
-  action: RoleAction | ReviewAction;
+  action: RoleAction | ReviewAction | MemberAction;
   /** The server refused what the shell let through: the role the shell knows is no longer true. */
   saidByTheServer?: boolean;
+  /** The title takes the keyboard: the control it was on went with the page it stood on. */
+  takesKeyboard?: boolean;
 }) {
   const { member, chapter } = useMe();
   const words = text.forRole;
   const who = whoMay(action);
   return (
     <Card>
-      <Notice title={words.title(and.format(who.map((role) => words.roles[role])))}>
+      <Notice
+        title={words.title(and.format(who.map((role) => words.roles[role])))}
+        takesKeyboard={takesKeyboard}
+      >
         <p className="text-body-sm text-ink-soft">
           {words.only(
             or.format(who.map((role) => text.role[role])),

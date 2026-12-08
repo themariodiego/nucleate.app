@@ -1,7 +1,7 @@
 import { weekdayOf } from '@nucleate/shared';
 import type { WeekDay } from '@nucleate/shared/focus';
 import { useId } from 'react';
-import { focusWords } from '../text';
+import { focusWords, text } from '../text';
 import { weekDates } from './week-dates';
 
 const words = focusWords.week;
@@ -29,7 +29,7 @@ function Figures({ of }: { of: Omit<WeekDay, 'date'> }) {
     <>
       {figure(words.time(of.focusMinutes), of.focusMinutes === 0)}
       {figure(String(of.tasksDone), of.tasksDone === 0)}
-      {figure(String(of.xp), of.xp === 0)}
+      {figure(text.xp(of.xp), of.xp === 0)}
     </>
   );
 }

@@ -10017,13 +10017,279 @@
       "story": "8.1",
       "title": "Earn XP for reviewed work",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-81-earn-xp-for-reviewed-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-08T04:27",
+      "updates": 30,
+      "comments": [
+        {
+          "at": "2026-12-07T19:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-07T19:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from e7ea091."
+        },
+        {
+          "at": "2026-12-07T20:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T20:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Built on `story/na-55` from `e7ea091`. Story 8.1, four criteria, each with a browser test named for it in `e2e/na-55.spec.ts`, and two more tests there.\n\n**What is built**\n- AC1 (task by its size, onboarding, event crew) was built by stories 3.5, 5.4 and 6.x; this story adds its browser test and the page that shows each entry. Nothing of those awards was changed.\n- AC2: a recorded session earns XP for focus time at its end, in the end's own transaction and by the server's clock (`creditFocus` in `apps/worker/src/chapter/xp.ts`, called by `endFocus`). A day's XP is one for each whole ten minutes of the sessions that ended on that day of the chapter's calendar, six at most; the end of a session writes what the day has earned since the entry before. An end that arrives twice, from two tabs or after the store slept, writes nothing twice.\n- AC3: `/<chapter>/xp`, \"XP history\", a member's own page, reached from a link beside \"You have … XP.\" on Home: the total, one sentence of the rule for focus time, every entry newest first with what earned it and when, fifty at a time. Its address names nobody: a lead is answered their own.\n- AC4: People, Change for a member, \"Correct XP\", a page of its own (`/<chapter>/people/<id>/xp`): Add or Take away, 1 to 500, a reason of one line, which is needed. The member reads who and why on Home and in their history. Each correction is also listed in the chapter's history on the settings page, for its leads, as `docs/SECURITY_PRIVACY.md` says an XP correction is.\n\n**Checks, by round** (pinned browser; the whole browser suite was not run here, as instructed: GitHub's Checks on the draft pull request are that run)\n- Round 1: typecheck pass · lint pass · unit and Worker tests FAIL (1 of 1,394: an upgrade test's reading of the ledger did not know the new column) · story spec pass · specs of what was touched pass (165) · check pass.\n- Round 2: typecheck pass · lint pass · unit and Worker tests pass (1,394) · story spec FAIL (1: an assertion I added expected the keyboard on the first new entry after a mouse's double click, which a second click takes away; the test was wrong, and now holds the double click and the keyboard apart) · other specs pass.\n- Round 3: typecheck pass · lint pass · unit and Worker tests pass (1,394 in 102 files) · story spec pass (6 tests, at desktop and phone size) · with the specs of what was touched 217 pass (na-55, na-54, na-51, na-52, na-53, na-32, na-43, na-22, na-23, na-26, na-27, na-33, home-crew-awards, directory-actions, directory-feedback, person-reading, smoke) · `pnpm check` pass (backlog, database, isolation 236, budgets; the shell is 178.7 KB of 180).\n- Looked at 390 and 1440 wide: XP history with entries and empty, Home, Correct XP as a lead and as a coordinator. The evidence run was recorded and its frames read at 390 wide; the first recording left five steps without a close-up, which now name less or are two steps, and the second left none.\n\n**Size, and how it is split.** About 990 added lines of product code (some 50 of them moved from the feed card), over the limit. Three product commits that each read alone and typecheck: `2935320` the ledger, the rule and both routes with their tests (445 lines), `60aebf0` the XP history page (261), `bca0c1b` the correction page (288). Then `34e7c1a` the spec and `3cf9ba2` the documents.\n\n**Files to open first**\n- `packages/shared/src/xp-history.ts`: the rule (`focusXpOf`) and the shapes.\n- `apps/worker/src/chapter/xp.ts`: `creditFocus`, `historyFor`, `correctXp`; `apps/worker/src/api/xp.ts`: the two routes.\n- `apps/worker/src/api/xp.test.ts`: the day's edges, the end that arrives twice, the store that slept, who is told what.\n- `apps/web/src/xp/history-screen.tsx`, `correction-screen.tsx`, `award-line.tsx`.\n- `e2e/na-55.spec.ts`. Migration `0043_xp_corrections` (who made a correction; an index of the ledger by member and moment).\n\n**Earlier tests that were altered, each as a consequence and none loosened**\n- `e2e/na-54.spec.ts` (story 7.4), AC2 and AC3: its sessions now earn XP, so each test adds what they earned to what it holds every row of both weeks against. The amounts are read from the member's own history with the day each was awarded on, and each is held to the rule for that day (`focusXp` in the spec). Two step captions no longer name a number of XP that was the task's alone (\"with its 10 XP in the day's XP\", \"with its XP\").\n- `apps/worker/src/api/week.test.ts`: three tests expect the XP of their sessions (an hour: 6; fifty minutes that end after Copenhagen's midnight: 5 on the next day, and 6 after ten minutes more; 49 minutes: 4).\n- `packages/shared/src/xp.test.ts` (the list of kinds has two more), `packages/shared/src/permissions.test.ts` (the table has `correct-xp`), `apps/worker/src/chapter/chapter-store.test.ts` (44 migrations, not 43), `apps/worker/src/api/notification-integration.test.ts` (an upgraded ledger's rows have nobody who corrected them), `apps/worker/src/api/migration-fixtures.ts` (rolls the new column and index back, as it does each migration's), `apps/worker/src/isolation.test.ts` (a correction of Beta's that must stand, a body for the new route, and the two routes in its list).\n\n**Decided without asking** (Q110 to Q112 in `docs/handoff/questions.md`)\n- Focus XP is counted for the day, not session by session, so one hour is 6 XP however it is split; 25 and 25 minutes are 2 and then 3. The day is the one the session ended on. Sessions recorded before this story earn nothing afterwards (Q110).\n- A lead does not correct their own XP; at most 500 either way at once; nobody's XP goes under nought; a removed member is corrected no more, a paused one can be; a correction is never edited, a wrong one is corrected by another; no notification and no email (Q111).\n- The history is a page of its own and Home is as it was, with the link; Home's list says the two new kinds as the history does (Q112).\n- \"Correct XP\" stands after \"Remove from <chapter>\" in the Change sheet, so that the keyboard order story 2.5's tests hold is as it was.\n- The correction's draft is kept in this browser's local storage, as a comment's is.\n- No tab is told anything of XP: nothing is broadcast, so a member sees a correction at their next load.\n\n**For the product owner, and for whoever reviews**\n- Not built, and named by no criterion: a \"How XP works\" page (`docs/GAMIFICATION.md`, Guardrails); a word of the XP earned where a session ends; a notification of a correction.\n- Home's list of awards grows by up to a line a day for a member who focuses (Q112).\n- For stories 8.2 and 8.3: a correction can make a week's XP less than nought, and a level \"never goes down\" while a total now can.\n- `docs/STATE.md` holds the open point from story 3.5 that a wrong approval has no correction: taking its XP back is now possible; the task stays approved.\n- On this machine I regenerated migration 0043 once before any commit (to add the index) and cleared the local chapter stores, which had the first form applied. Nothing pushed ever held the first form.\n- No hook refused a command."
+        },
+        {
+          "at": "2026-12-07T21:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1: send back. The eight must-fix and the should-fix to take are in docs/reviews/na-55-review.md, 'Must-fix of the first review': (1) no answer to a lead may depend on a member's XP total (the 'has less XP than that' refusal leaks it); (2) who may correct XP is asked of the one permissions function; (3) the correction's toasts fit a phone; (4) the keyboard is never left on nothing on Correct XP; (5) the navigation marks a place on both new pages, and the history has a way back; (6) Home's link to the history is 44 high; (7) the history's width and the guide agree; (8) the correction form's skeleton has the form's room."
+        },
+        {
+          "at": "2026-12-07T21:09",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of review 1 started from d094148 (the story's base stays e7ea091)."
+        },
+        {
+          "at": "2026-12-07T22:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T22:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of review 1, on `story/na-55` from `d094148` (the story's base stays `e7ea091`). Four rounds of the factory loop. Failing tests first in `0b8a141`, then the corrections.\n\n**Must-fix, each closed**\n1. *No answer to a lead depends on a member's XP.* Rule chosen: a correction takes what it asks whatever the member holds, so a total may go under nought; the \"more than they have\" refusal is gone (`apps/worker/src/chapter/xp.ts`). New Worker test `answers a lead the same whatever the member holds, and nothing else a lead reads tells it`: four corrections (−1, −6, −7, −500) and every GET a lead reads, plus `/people` and the member's page, compared with and without an hour of her focus time; it failed before (409 against 200). The member reads her total with a minus sign, never red (\"You have −35 XP.\"). Q111 option (3), `docs/SECURITY_PRIVACY.md` (section 2's row and section 4), `docs/GAMIFICATION.md` (the correction; a level for story 8.3) and `docs/ARCHITECTURE.md` say this and its consequences: a week can be under nought, and story 8.3 needs a rule for a level once a total goes down.\n2. *Who may correct is the permissions function's.* `can(actor, 'correct-xp', { member })`: no to one's own XP before the role is asked (`packages/shared/src/permissions.ts`, a `MemberAction`), with its row and a test in `permissions.test.ts`. The store, the page and the Change sheet's button ask it. A lead's own XP is now 403, not 409.\n3. *Toasts fit a phone.* \"10 XP taken away.\", \"10 XP added.\", \"Not saved. Try again.\" Browser test: said whole at 320.\n4. *Keyboard never on nothing.* The title on arrival from the sheet (the sheet's navigation says it was pressed); the member's Change after Save and after Cancel (`changeOf` in the history state); the card's title after a server refusal (`NotForYourRole` takes `takesKeyboard`). Browser test for all four.\n5. *Navigation marked, and a way back.* More on `/people/$id/xp`, Home on `/xp`; \"Back to Home\" at the top of the history, 44 high. Browser test.\n6. *Home's link is 44 high*, and its skeleton line as high. Browser test.\n7. *Reading column.* The history stands in `max-w-reading` (720), as section 5 of `docs/DESIGN.md` says. Browser test.\n8. *Skeleton has the form's room*: pills, hints with their two-line room, both buttons. Browser test at 320, 390 and 1440 (within 2 px).\n\n**Should-fix taken:** 1, a correction sent again under its id with other words is 409 `{ refused: 'changed' }`, and the page sends a draft changed after a send under a new id (Worker test); 2, 401/404/412 go to the guard and a changed member gets `MemberChanged`; 3, Cancel lets go of the draft (in the keyboard test). Also, in lines I touched: a total under nought is written with a minus sign, not a hyphen (only where the total is shown, not on My week); the hint \"One line.\" is now \"A few words on why, which they will read.\" Not taken: 4 to 8 and the other nits.\n\n**Tests of the first build that this alters, and why**\n- `apps/worker/src/api/xp.test.ts`, the correction test: it pinned the refusal at \"more than held\" (409) and a lead's own XP as 409 `own`. Both rules changed by must-fix 1 and 2, so it now expects 200 with totals of −1, and 403. Its replay with other words now expects 409 `changed` (should-fix 1). The chapter's history it reads has the extra rows those make.\n- `e2e/na-55.spec.ts`, \"One press makes one correction…\": it pinned the refusal on the page; it now takes 40 from 5 and reads −35. AC4 and that test name the new toast words. AC3 and AC4 use shorter demo reasons, and close up on an entry's sentence and not its whole row, so that the film's close-ups fit the wider column; what each test checks is the same.\n- No other test was weakened, skipped or deleted.\n\n**Checks, by round** (pinned browser; the whole browser suite runs on GitHub's Checks on draft pull request #23)\n- Round 1: typecheck pass · lint FAIL (an async arrow without await in the new Worker test; prettier on permissions.ts) · related unit and Worker tests pass (851) · story spec FAIL (4: two tests named the old toast words).\n- Round 2: typecheck pass · lint pass · story spec pass (24) · `pnpm test` pass (1,396 in 102 files) · specs of what was touched 265 pass (na-55, na-54, na-51, na-52, na-53, na-32, na-43, na-22, na-23, na-25, na-26, na-27, na-28, na-33, home-crew-awards, directory-actions, directory-feedback, person-reading, smoke) · `pnpm check` pass (backlog, database, isolation, budgets; shell 178.8 KB of 180, +0.1 KB).\n- Round 3: the first recording left 18 steps on the whole screen (the 720-wide column made entries too wide for a close-up). Entry sentence and total as wide as their words, close-ups on the sentence; typecheck, lint pass; na-55, na-54, home-crew-awards, smoke 40 pass; the recording then failed one step (its caption over the logotype at 320), and two steps stayed whole.\n- Round 4: caption along the bottom; shorter demo reasons; story spec 24 pass; recording 12 of 12 pass with no step on the whole screen. Frames read at 390 wide: every proving word reads.\n- Looked at 390 and 1440: XP history, Home, Correct XP.\n\n**Decided without asking**\n- Under nought rather than held at nought where shown: the entries still add up to the total the member reads, and what they earn next shows at once (Q111).\n- \"Back to Home\" stands at the top of the history card, above the title.\n- In the Change sheet, \"Correct XP\" is shown where the permissions function says so, after Remove, as before.\n\n**For whoever reviews:** start at `apps/worker/src/chapter/xp.ts` (`correctXp`), `packages/shared/src/permissions.ts`, the new Worker test at the end of `apps/worker/src/api/xp.test.ts`, then `apps/web/src/xp/correction-screen.tsx` and the six new tests at the end of `e2e/na-55.spec.ts`. About 330 product lines changed in this correction. The lint fix of the new Worker test came in its own last commit (`158be2d`), so commit `fa25bb5` alone does not pass lint. No hook refused a command."
+        },
+        {
+          "at": "2026-12-07T22:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second review: returned (second of two allowed). Review: docs/reviews/na-55-review.md, section Second review. All of the first review's must-fix are closed. Must-fix now: (1) the correction form can make the same correction twice: after no answer it says Not saved and a later edit goes under a new id; on 409 changed it also says Not saved. Use wasAnswered ? notSaved : noAnswer, keep the id until the outcome is known, and on changed say one was already saved. (2) Back to Home on the XP history drops the keyboard to the body: pass state pressed, with a test. Take should-fix 1 with them (one formatter for XP under nought; My week writes a hyphen)."
+        },
+        {
+          "at": "2026-12-07T22:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of review 2 started from aba00ff (the story's base stays e7ea091). Failing tests first in 34d6295."
+        },
+        {
+          "at": "2026-12-08T00:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T00:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of review 2, on `story/na-55` from `32f157f` (the board's move back; the story's base stays `e7ea091`). Three factory-loop rounds. Failing tests first in `34d6295`, then the corrections. Head: see the push that follows this comment (`1bc592b` plus this board commit).\n\n**Must-fix, each closed**\n1. *The form can no longer make the same correction twice* (`apps/web/src/xp/correction-screen.tsx`). The draft keeps its id until what became of it is known, also when the lead changes it after a send with no answer; the `sent` flag is gone (`packages/shared/src/xp-history.ts`, `xpCorrectionDraftSchema`; an old stored draft with `sent` still reads, zod drops the key). With no answer the toast is \"No answer. Save again.\" (`wasAnswered(error) ? notSaved : noAnswer`, as the profile form and the task form). On 409 `changed` the toast is \"Already saved, as first sent.\", the draft is let go of, nothing more is written, and the lead is back on People with the keyboard on the member's Change, as after a save. Browser test `A correction whose answer was lost is made once, also when it is changed and saved again`: the first press reaches the server and its answer is aborted (`route.fetch()` then `route.abort()`), the amount is changed from 2 to 3 and saved again; both presses go under one id, and Nora's history holds one correction, 2 XP, total 8. Both toasts are measured whole at 320.\n2. *Back to Home leaves the keyboard on Home's title* (`apps/web/src/xp/history-screen.tsx`, `state: { pressed: true }`). New step in `Both new pages mark their place…`: Enter on the link, Home's title has the keyboard.\n\n**Should-fix taken:** 1, one formatter: `text.xp` in `apps/web/src/text.ts` writes a minus sign under nought; `text.feed.yourXp` (Home, the history) and My week (`apps/web/src/focus/week-days.tsx`, each day and Total) use it. Browser test `My week writes XP under nought with a minus sign…`. Also the nit: `xpApi.refused` reads the 409's words with `safeParse` and answers nothing for other words (`apps/web/src/xp/xp-api.ts`).\n**Not taken:** should-fix 2 (the buttons at 320 and 390): not in lines this correction touches, and it moves the skeleton test's measure too; should-fix 3 to 8 and the other nits, as asked.\n\n**Tests this changes, and why** (the rule changed, review 2 must-fix 1; nothing weakened, skipped or deleted)\n- `e2e/na-55.spec.ts`, `One press makes one correction…`: the aborted request now expects \"No answer. Save again.\" instead of \"Not saved. Try again.\"; the resend under the same id and the count of corrections are as before.\n- `e2e/na-55.spec.ts`, `The correction's toasts are said whole on a phone 320 wide`: \"Not saved. Try again.\" is now proved with an answered refusal (500), and a new step proves \"No answer. Save again.\" whole for an aborted request.\n\n**Checks, by round** (pinned browser)\n- Round 1: typecheck pass · lint FAIL (an `any` from the 409's JSON in `xp-api.ts`).\n- Round 2: typecheck pass · lint pass · related unit and Worker tests 679 pass · story spec 28 pass · `pnpm test` 1,396 of 1,396 in 102 files · `pnpm e2e` whole suite 1,216 pass, 5 fail: the four desktop tests of `e2e/publication-reading.spec.ts` known to fail on this machine, and `notification-controls.spec.ts:151` \"A chapter named unsubscribe still has its own home\", which fails alone too: its `PUT /api/c/unsubscribe/me` answers 404 because that chapter exists in this machine's local directory from earlier sessions while its local store does not (the first build cleared the local chapter stores); nothing of this story touches that route. GitHub's Checks on #23 run it on a clean machine. · `pnpm check` pass (backlog, database, isolation, budgets; **shell 178.8 KB of 180**, unchanged).\n- Round 3: the recording failed one step (the last caption of the new lost-answer test cut the logotype at 320) and My week's figure was too small to read (no step, the total below the fold). Caption along the bottom; a captioned step that scrolls to the total. Typecheck, lint pass; story spec 28 pass; recording 14 of 14 pass, no step left on the whole screen. Frames read at 390 wide: \"No answer. Save again.\", \"Already saved, as first sent.\", \"You have 8 XP.\", \"−30\".\n- Looked at 390 and 1440: XP history and My week (`pnpm look`).\n- A first whole-suite run stopped at test 356 when this session's dev server reached its time limit; the run above is a second, whole run.\n\n**Decided without asking**\n- On `changed`, the lead goes back to People with the toast, as after a save, and the edited words are let go of: the correction first sent is the one that stands, and a second press must not make another. A lead who still wants the difference makes a new correction.\n- The toast words: \"No answer. Save again.\" (the profile form's) and \"Already saved, as first sent.\" (29 letters).\n- The formatter lives in the catalogue as `text.xp`, since it is how XP is written.\n\n**Files:** `apps/web/src/xp/correction-screen.tsx`, `apps/web/src/xp/xp-api.ts`, `apps/web/src/xp/history-screen.tsx`, `apps/web/src/text.ts`, `apps/web/src/text/xp.ts`, `apps/web/src/focus/week-days.tsx`, `packages/shared/src/xp-history.ts`, `e2e/na-55.spec.ts`, `docs/DESIGN.md` (My week, XP history, Correct XP), `docs/ARCHITECTURE.md` (the page's id rule). About 40 product lines. No hook refused a command."
+        },
+        {
+          "at": "2026-12-08T01:19",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review: approved at e9f2719, no must-fix. Review: docs/reviews/na-55-review.md, section Third review. GitHub's Checks on that head: success, 1,221 browser tests passed. Open should-fix are listed there for later stories."
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — XP for an approved task by size, onboarding, a crewed event: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "fail",
+              "label": "XP for an approved task by size, onboarding, a crewed event",
+              "path": "evidence/NA-55/ac1.webm",
+              "bytes": 951369
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Focus time earns a little XP, capped at 6 a day: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Focus time earns a little XP, capped at 6 a day",
+              "path": "evidence/NA-55/ac2.webm",
+              "bytes": 1652584
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — XP history shows every entry with its reason: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "XP history shows every entry with its reason",
+              "path": "evidence/NA-55/ac3.webm",
+              "bytes": 2183361
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead corrects XP with a reason; the member sees it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead corrects XP with a reason; the member sees it",
+              "path": "evidence/NA-55/ac4.webm",
+              "bytes": 1873217
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-55 (story 8.1), recorded once at `ff46054` (product code `e9f2719`) on fresh demo data, pinned Chromium. Frames cut every two seconds and the last two seconds finely, read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| 1. XP for an approved task by its size, for onboarding, for a crewed event | **fail** | The test timed out in the recording (48.7 s budget) at the step \"He has finished onboarding: 30 XP\". The video shows 0 XP, then \"10 XP for finishing “Bring the name tags”\" and \"50 XP for finishing “Run the sign-up desk”\" with \"You have 60 XP\", readable close up. It ends on the XP history's loading skeleton under the onboarding caption: the 30 XP for onboarding, the 15 XP for crewing the workshop and the total of 105 are never on screen. |\n| 2. Focus time earns a little XP with a daily cap | pass | Close-ups readable at 390: 25 minutes \"2 XP for focus time\", 50 minutes \"3 XP\" more and \"You have 5 XP\", 90 minutes \"1 XP\" more and \"You have 6 XP\", 50 minutes more and still 6 XP, then a medium task \"25 XP for finishing “Book a room”\", \"You have 31 XP\". |\n| 3. XP history, every entry with its reason | pass | Home's \"XP history\" link, then the history with \"You have 33 XP\", \"Greta Example added 5 XP: “Helped at the stand”\", \"3 XP for focus time\", \"25 XP for finishing “Book a room”\", and their dates, each close up for 4 s or more; the 320 wide view; the entry leads to the task; Greta's own history shows only her \"5 XP for a fast review\". |\n| 4. A lead corrects XP with a reason, the member sees it | pass | Change for Nora shows \"Correct XP\"; the page says what she will see; no reason gives \"Say why, in one line.\"; saving gives the toast \"10 XP taken away.\"; the chapter's history reads \"Greta Example took away 10 XP from Nora Example: “Approved twice”\"; Nora's history reads the same with \"You have 15 XP\"; a coordinator gets \"This page is for leads\". |\n\nNo step was noted \"no close-up\" in this run. Steps `e2e/na-55.spec.ts:145` (the welcome playbook opens) and `:296` (the entry of a task leads to the task) name nothing; each is a screen arriving and is not where a criterion is proved, so neither decides a result.\n\n**AC1, error line:** `Test timeout of 48665ms exceeded.` at `e2e/na-55.spec.ts:150` (step \"He has finished onboarding: 30 XP\": it had been running 1.5 s, waiting for \"30 XP for finishing onboarding\"; the setup through the API had taken about 17 s of the budget). The film's catch-up check then failed in teardown (`The video shows the page as it is now`, `e2e/support/evidence.ts:213`). The app was up and the other 13 tests passed after it; the builder's own recording passed. Whatever the cause, the criterion has no video that proves it, so it is a fail and was not recorded again.\n\nGallery (AC2 to AC4; a failed test is not published): https://nucleate-app-evidence.pages.dev/na-55/ . AC1's video is on this ticket as evidence.\n\nRecord again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T01:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. QA: AC1 fails, AC2 to AC4 pass. AC1 (XP for an approved task by its size, for onboarding, for a crewed event): the recording timed out at e2e/na-55.spec.ts:150, step 'He has finished onboarding: 30 XP' (Test timeout of 48665ms exceeded; about 17 s of the budget went on setup). Its video ends on the XP history's loading skeleton: the 30 XP for onboarding, the 15 XP for crewing and the total of 105 are never on screen. Make the AC1 recording finish within its time, for example by giving it room for the human pace or splitting it, and record again. AC2 to AC4 videos: https://nucleate-app-evidence.pages.dev/na-55/ ; AC1's failed video is on the ticket."
+        },
+        {
+          "at": "2026-12-08T01:32",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Needs a person. QA returned the story a third time, past the two returns a run allows: AC2 to AC4 pass with videos in the gallery; AC1's recording timed out at e2e/na-55.spec.ts:150 (48.7 s budget, about 17 s spent in setup) before the 30 XP for onboarding, the 15 XP for crewing and the total of 105 appeared. The same test passes in the checks on GitHub (1,221 passed at e9f2719) and passed in the builder's recording, so this looks like the AC1 test's time budget at human pace, not the product. The orchestrator has stopped: stories 8.2 to 8.5 build on this one."
+        },
+        {
+          "at": "2026-12-08T03:27",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of QA's AC1 return started from 46d1d8e (product code e9f2719; the story's base stays e7ea091)."
+        },
+        {
+          "at": "2026-12-08T04:11",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T04:11",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of QA's AC1 return (the product owner's decision of 8 December 2026: give the AC1 recording enough time, then film again), on `story/na-55` from `46d1d8e`. Product code unchanged at `e9f2719`; the story's base stays `e7ea091`. One factory-loop round. Spec commit `6e45319`; head: the push that follows this comment.\n\n**Where the time went.** AC1 has 30 s of its own; each rest of a recording is added to it (`restInTest`, `e2e/support/evidence.ts`), so what counts is the time outside the rests. QA's trace (`run1`): the setup through the API, 39 requests before the first step, took 14.7 s, with a median of 359 ms a request; the steps then used about 15.6 s outside their rests up to the fifth step, and the 30 s ran out at `:150`, the history still loading. Here, on the same pinned browser, the same 39 requests answer in a median of 29 to 44 ms and the setup takes 3 s: after a fresh seed, with a cold dev server, under a 4-core load and in the whole spec, AC1 passed every time (47 to 49 s with rests). So I could not reproduce the slow Worker itself; the cause is that local Worker answering about twelve times slower during QA's run, and a test whose setup is a third of its budget on a good day. The product is not at fault: the skeleton was a history request still in flight when the time ran out, and the fast run of the same test was already 17 to 28 s of 30 here before this change.\n\n**What changed, and only this**\n- `e2e/na-55.spec.ts`, lines 95 to 136: AC1's setup (the ended workshop, onboarding without Connect Claude, Carl in the team, his two tasks handed in) moved word for word into `carlsWork(page)`, which a fixture of the spec, `carl`, runs with a minute of its own (`{ timeout: 60_000 }`, Playwright's fixture timeout, checked in Playwright's documentation). The spec's `test` is the support's `test` extended with that fixture (`base.extend`, as `e2e/event-promotion-recovery.spec.ts` does); only AC1 asks for it. The two comments inside the setup became the function's doc comment. Line 6: `test as base` in the import.\n- Not changed: any step, caption, close-up or assertion of AC1 (10, 50, 60, 30, 90, 15, 105 and the exact list of four), any other test, any product code, the evidence support. No test skipped, weakened or deleted.\n- `docs/TEST_STRATEGY.md`, section 2, \"Human pace\": one sentence saying that setup which is not the criterion can be a fixture with a time of its own, with this test as the example.\n\n**AC1 against its budget now** (a temporary probe, not committed): recorded, the setup takes 1.0 to 1.6 s of the fixture's 60 s and the steps 9.8 to 10.0 s of the test's own 30 s (the rests, 32 s, are added as before); fast, 11.1 to 11.3 s of 30. A probe that made the setup 25 s slower still passed in the verify project, so the setup no longer counts against the test.\n\n**Checks** (pinned Chromium)\n- Round 1: typecheck pass · lint pass · related tests: none, no source changed · `e2e/na-55.spec.ts` verify and phone 28 of 28 pass · `pnpm test` 1,396 of 1,396 in 102 files · `pnpm check` pass (backlog, database, isolation, budgets; **shell 178.8 KB of 180**, unchanged) · `pnpm e2e` whole suite 1,215 pass, 6 fail: the four desktop tests of `publication-reading.spec.ts` and `notification-controls.spec.ts:151`, known to fail on this machine (see the hand-over of review 2), and `notification-destination.spec.ts:429` \"a refreshed inline comment edit respects the editor\" (a focus check under the suite's load; it passed 3 of 3 alone just after; nothing of this change touches it).\n- Recordings: `pnpm seed && pnpm e2e:evidence e2e/na-55.spec.ts` twice in a row, 14 of 14 pass both times, AC1 in 42.9 s and 42.5 s, no step noted `no close-up`. AC1's videos end on \"His XP is what his entries add up to: 105\" over \"You have 105 XP.\" and \"15 XP for crewing “Chapter workshop”.\"; frames cut at 390 wide read \"30 XP for finishing onboarding.\" with \"You have 90 XP.\", then the 15 XP, then 105.\n\n**Decided without asking**\n- A fixture with its own time rather than a longer budget for the whole test: the strategy says not to give a test more time because it is recorded, and the steps fit their 30 s with room; only the setup, which is not the criterion, gets time of its own.\n- The should-fix of the reviews are untouched, as asked.\n\n**For QA:** record again with `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts`. The setup still runs before the first step on a blank page, as before."
+        },
+        {
+          "at": "2026-12-08T04:15",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fourth review: approved at 4347a6e. Only e2e/na-55.spec.ts and one sentence of docs/TEST_STRATEGY.md changed against the approved e9f2719: AC1's setup runs in a fixture with its own minute; every step and assertion of AC1 is unchanged. docs/reviews/na-55-review.md, section Fourth review."
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — XP for an approved task by its size, onboarding and a crewed event: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "XP for an approved task by its size, onboarding and a crewed event",
+              "path": "evidence/NA-55/ac1.webm",
+              "bytes": 1507715,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Focus time earns a little XP, capped at 6 a day: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Focus time earns a little XP, capped at 6 a day",
+              "path": "evidence/NA-55/ac2.webm",
+              "bytes": 1430564,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — My XP history: every entry with its reason: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "My XP history: every entry with its reason",
+              "path": "evidence/NA-55/ac3.webm",
+              "bytes": 2206830,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead corrects XP with a reason; the member sees it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead corrects XP with a reason; the member sees it",
+              "path": "evidence/NA-55/ac4.webm",
+              "bytes": 1926735,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac4.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, second pass, recorded on `story/na-55` at `843326f` (product code as at `e9f2719`, with the AC1 test correction `4347a6e`), on fresh demo data (`pnpm seed`), pinned browser. All four criteria were filmed and judged afresh on this head; none of the earlier videos is reused, and the gallery's four videos were replaced by these.\n\nThe run: 14 of 14 tests passed in the evidence project (8.2 minutes). No `no close-up` notes on any criterion's test. Frames were cut every two seconds and four a second over the last two, and read at full size and at 390 wide.\n\n- **AC1: pass.** 50.6 s. Carl's history starts at 0 XP, then shows 10 XP for \"Bring the name tags\" (small) and 50 XP for \"Run the sign-up desk\" (large), 30 XP for finishing onboarding after the welcome playbook, and 15 XP for crewing \"Chapter workshop\". Each step has a close-up that can be read at 390 wide. The video ends on \"You have 105 XP.\" in close-up for more than two seconds.\n- **AC2: pass.** 56.0 s. Nora's 25-minute session earns 2 XP for focus time. Another 25 minutes adds 3 (5 for 50 minutes), and 90 minutes more adds 1, up to the cap of 6. Then 50 minutes more adds no entry and she stays at 6. One medium task approved is 25 XP, for a total of 31, held to the end.\n- **AC3: pass.** 56.8 s. From Home's \"XP history\" link, Nora's history shows 33 XP and every entry, newest first, each with its reason and when: Greta Example's correction (+5, \"Helped at the stand\"), 3 XP for focus time, and 25 XP for finishing \"Book a room\". It reads the same at 390 and 320 wide, the task entry leads to the task, and Greta's own history shows only her 5 XP fast review.\n- **AC4: pass.** 58.2 s. Greta, a lead, opens Correct XP from Nora's Change sheet, and the page says what Nora will see. Taking away 10 XP without a reason is refused with \"Say why, in one line.\". With a reason, the toast says \"10 XP taken away.\" The chapter's history reads \"Greta Example took away 10 XP from Nora Example: “Approved twice”.\". Nora's history shows \"Greta Example took away 10 XP: “Approved twice”.\" and 15 XP. Carl, a coordinator, opening the same address is told \"This page is for leads\".\n\nGallery: https://nucleate-app-evidence.pages.dev/na-55/. I checked the gallery after publishing: the page answers 200, all four MP4s download and are byte for byte the files judged here, and AC1's copy decodes cleanly to the end and closes on \"You have 105 XP.\".\n\nOnly demo names are on screen.\n\nTo record again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T04:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-55/"
     },
     {
       "key": "NA-56",

@@ -6,6 +6,7 @@ import {
   taskSchema,
   weekdayOf,
 } from '@nucleate/shared';
+import { focusXpOf, xpHistorySchema } from '@nucleate/shared/xp-history';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
@@ -130,6 +131,32 @@ async function weekPasses(page: Page, gamma: Gamma) {
 }
 
 /**
+ * What the sessions of whoever is signed in earned, oldest first (story 8.1; this spec was written
+ * when focus time earned nothing): an entry of their own XP history for each session, at the
+ * moment of its award, which is the day its XP counts on, as a task's does. `minutes` are the
+ * sessions' lengths in the order recorded. Each amount is held to the day's rule, one XP for every
+ * ten minutes of the sessions that ended on that day and six a day at most, by the day the entry
+ * itself tells: a session that ended after midnight earned for the new day.
+ */
+async function focusXp(gamma: Gamma, minutes: number[]): Promise<Did[]> {
+  const told = await gamma.send('GET', `${gamma.at}/xp`);
+  const earned = xpHistorySchema
+    .parse(await told.json())
+    .entries.filter(({ kind }) => kind === 'focus')
+    .reverse();
+  expect(earned).toHaveLength(minutes.length);
+  const thatDay = new Map<string, number>();
+  return earned.map(({ at, xp }, session) => {
+    const one = { at: Date.parse(at), xp };
+    const before = thatDay.get(onDay(one)) ?? 0;
+    const after = before + (minutes[session] ?? 0);
+    thatDay.set(onDay(one), after);
+    expect(xp, `session ${session + 1}`).toBe(focusXpOf(after) - focusXpOf(before));
+    return one;
+  });
+}
+
+/**
  * A task Greta publishes, Nora does and Greta approves, without the page: its XP is Nora's.
  * Answers the moment of the approval, as the task itself tells it: the day it counts on.
  */
@@ -226,9 +253,12 @@ test('AC2: I see this week day by day with focus time, tasks done and XP, and la
   });
   const justNow = { at: await taskDone(gamma, 'Thank the speaker', 'small'), tasks: 1, xp: 10 };
   did.push(justNow);
+  // Since story 8.1 her three sessions earned XP too, each on the day it ended: 5 a week ago,
+  // and 6 for the 90 minutes since, where both of those ended on one day.
+  did.push(...(await focusXp(gamma, [50, 25, 65])));
   let now = '';
 
-  await test.step('Nora opens her week: the day she finished a task has its focus time, the task and its 10 XP', async () => {
+  await test.step('Nora opens her week: the day she finished a task has it, with its 10 XP in the day’s XP', async () => {
     now = await openWeek(page, gamma);
     await shown(rowOf(page, justNow, now));
     await expectWeek(page, 'This week', did, now);
@@ -240,7 +270,7 @@ test('AC2: I see this week day by day with focus time, tasks done and XP, and la
     ]);
     await expect(closeUp(total(page, 'This week'))).toBeVisible();
   });
-  await test.step('Last week stands beside it, day by day: what she did a week ago is on its day, with its 25 XP', async () => {
+  await test.step('Last week stands beside it, day by day: what she did a week ago is on its day, with its XP', async () => {
     await shown(rowOf(page, aWeekAgo, now));
     await expectWeek(page, 'Last week', did, now);
     // Beside it: on a computer the two weeks stand side by side, at one height. On a phone,
@@ -288,6 +318,8 @@ test('AC3: only I can see my focus time, unless I share a session @phone', async
   did.push({ at: await recorded(page, gamma, { ...kept, minutes: 50 }), focus: 50 });
   const last = { ...shared, minutes: 25, share: true };
   did.push({ at: await recorded(page, gamma, last), focus: 25 });
+  // Since story 8.1 both sessions earned XP, on the day each ended: her own, in her own week.
+  did.push(...(await focusXp(gamma, [50, 25])));
   // Everything the server sends this browser about the chapter from here on, with its address.
   const sent: { path: string; body: string }[] = [];
   page.on('response', (answer) => {

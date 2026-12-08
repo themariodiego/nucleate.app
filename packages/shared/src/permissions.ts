@@ -25,13 +25,20 @@ export interface CommentSubject {
   author: string;
 }
 
+/** A member's XP, as far as who may correct it (story 8.1): whose it is, by their id in the chapter. */
+export interface XpSubject {
+  member: string;
+}
+
 /**
  * Who may do what, as a table: for each thing that can be asked, the roles that may, and whether
  * the team coordinator of the team it is asked for may too. `invite` is everything about a
  * chapter's invitations: sending one, seeing who is invited, sending one again and cancelling one.
  * `manage-members` is changing a member's role, pausing or resuming their membership, and
- * removing them (story 2.5). `manage-teams` is creating a team, adding members to it or removing them, and naming its team
- * coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
+ * removing them (story 2.5). `correct-xp` is adding XP to a member's ledger or taking some away,
+ * with a reason the member reads (story 8.1): asked with whose XP it is (`member`), since nobody
+ * corrects their own, whatever their role, which is asked before anything else. `manage-teams` is creating a team, adding
+ * members to it or removing them, and naming its team coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
  * `change-settings` is reading the chapter's settings with their history, and changing them
  * (story 2.8). `publish-tasks` is writing a task as a draft, publishing one, and deciding on a
  * member's suggestion (story 3.1), and (story 3.8) keeping a task's words as a template and
@@ -49,6 +56,7 @@ export interface CommentSubject {
 const allowed = {
   invite: { roles: ['lead'] },
   'manage-members': { roles: ['lead'] },
+  'correct-xp': { roles: ['lead'], member: true },
   'manage-teams': { roles: ['lead'] },
   'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
   'manage-onboarding': { roles: ['lead'] },
@@ -73,6 +81,7 @@ const allowed = {
     author?: true;
     eventOwner?: true;
     eventCrew?: true;
+    member?: true;
   }
 >;
 export type Action = keyof typeof allowed;
@@ -101,18 +110,23 @@ interface EventSubject {
   holdsRole?: boolean;
 }
 
+/** The actions that are asked for one member's own things, which that member never takes on them. */
+export type MemberAction = {
+  [A in Action]: (typeof allowed)[A] extends { member: true } ? A : never;
+}[Action];
+
 /** The actions that are asked of nothing but the member's role. */
 export type RoleAction = Exclude<
   Action,
-  TeamAction | ReviewAction | AuthorAction | EventOwnerAction
+  TeamAction | ReviewAction | AuthorAction | EventOwnerAction | MemberAction
 >;
 
 /**
  * Whether a member of a chapter may do something there. The one place that decides it: a chapter's
  * store asks here before it does anything, and a screen only to leave out what would be refused.
  * An action asked for one team is asked with the team, and the member's id in the chapter; one
- * asked for a task in review with the task, and one asked for a comment with the comment, the
- * same way.
+ * asked for a task in review with the task, one asked for a comment with the comment, and one
+ * asked of a member's XP with whose it is, the same way.
  */
 export function can(actor: { role: Role }, action: RoleAction): boolean;
 export function can(
@@ -136,12 +150,19 @@ export function can(
   event: EventSubject,
 ): boolean;
 export function can(
+  actor: { id: string; role: Role },
+  action: MemberAction,
+  xp: XpSubject,
+): boolean;
+export function can(
   actor: { id?: string; role: Role },
   action: Action,
-  subject?: TeamSubject | ReviewSubject | CommentSubject | EventSubject,
+  subject?: TeamSubject | ReviewSubject | CommentSubject | EventSubject | XpSubject,
 ) {
-  // Nobody reviews their own work, whatever their role: asked before the role is.
+  // Nobody reviews their own work, nor corrects their own XP, whatever their role: asked before
+  // the role is.
   if (subject && 'holder' in subject && subject.holder === actor.id) return false;
+  if (subject && 'member' in subject && (!actor.id || subject.member === actor.id)) return false;
   if (whoMay(action).includes(actor.role)) return true;
   if (subject && 'coordinator' in subject && 'teamCoordinator' in allowed[action]) {
     return Boolean(subject.coordinator && subject.coordinator === actor.id);

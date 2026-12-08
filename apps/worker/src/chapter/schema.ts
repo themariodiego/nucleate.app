@@ -307,8 +307,10 @@ export const submissions = sqliteTable('submissions', {
  * member, with why (`kind`) and, for an award a task earned, which task. Nothing here is ever
  * changed or deleted, and no total is kept: a member's XP is the sum of their rows, so it cannot
  * drift from them. A task earns a member each kind once, which the unique index holds: a second
- * award of the same kind for the same task writes nothing. `reason` is for the corrections the
- * rules name, which no story has built yet, and empty until then.
+ * award of the same kind for the same task writes nothing. Focus time's XP has neither a task nor
+ * an event: a day's rows of it come to what the day's rule gives (story 8.1, `xp.ts`). A lead's
+ * correction is a row like any other, with the lead who made it (`byId`) and their `reason`, which
+ * every other kind leaves empty.
  */
 export const xpLedger = sqliteTable(
   'xp_ledger',
@@ -322,6 +324,7 @@ export const xpLedger = sqliteTable(
     taskId: text().references(() => tasks.id),
     eventId: text().references(() => events.id),
     reason: text().notNull().default(''),
+    byId: text().references(() => members.id),
     createdAt,
   },
   (row) => [
@@ -330,6 +333,8 @@ export const xpLedger = sqliteTable(
     uniqueIndex('onboarding_xp_once')
       .on(row.memberId)
       .where(sql`kind = 'onboarding'`),
+    // A member's own entries by when: their total, their history, their week and a day's focus XP.
+    index('xp_ledger_by_member').on(row.memberId, row.createdAt),
   ],
 );
 
@@ -492,11 +497,15 @@ export const settings = sqliteTable('settings', {
   updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 });
 
-/** Settings edits, comment deletions and private receipts for revoked registrations. */
+/**
+ * Settings edits, comment deletions, private receipts for revoked registrations, and a lead's
+ * correction of XP (story 8.1), by the id of its row in the ledger, which holds the rest.
+ */
 export type AuditDetail =
   | Pick<SettingChanged, 'setting' | 'from' | 'to'>
   | { taskId: string; authorId: string }
-  | { targetId: string; reference: string };
+  | { targetId: string; reference: string }
+  | { correctionId: string };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
@@ -509,7 +518,9 @@ export const auditLog = sqliteTable('audit_log', {
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({ enum: ['setting', 'comment-deleted', 'membership-removed'] }).notNull(),
+  kind: text({
+    enum: ['setting', 'comment-deleted', 'membership-removed', 'xp-corrected'],
+  }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
 });
