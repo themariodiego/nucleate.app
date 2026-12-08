@@ -1,6 +1,6 @@
 import { addDays } from '@nucleate/shared';
 import type { Board, Rank, RankRow } from '@nucleate/shared/rank';
-import { useId, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { photoAt } from '../api';
 import { weekDates } from '../focus/week-dates';
@@ -14,7 +14,8 @@ import { Stat } from '../ui/stat';
 
 /** What a board counts: this week, last week, a season that runs or is to begin, or one that ended. */
 export type Period = keyof typeof words.periods;
-type Tab = keyof typeof words.tab;
+/** Which of Rank's boards is shown. */
+export type Tab = keyof typeof words.tab;
 const tabs = (['thisWeek', 'lastWeek', 'season'] as const).map((id) => ({
   id,
   name: words.tab[id],
@@ -56,18 +57,21 @@ export function PlaceRow({
 /**
  * The top of a board, and below a quiet gap, under its own small heading, the asker with their
  * neighbours. Nobody with a place is the empty state, with the way to the work that takes one
- * while there is still time to earn it.
+ * while there is still time to earn it; a season that has not begun says the day it fills from
+ * (`from`, as said), and offers no way to work for it yet, since nothing done before counts.
  */
 export function Rows({
   board,
   period,
   me,
   chapter,
+  from,
 }: {
   board: Board;
   period: Period;
   me: string;
   chapter: string;
+  from?: string | undefined;
 }) {
   const navigate = useNavigate();
   const aroundId = useId();
@@ -80,7 +84,7 @@ export function Rows({
         params: { chapter, place: 'board' },
         state: { pressed: true },
       });
-    const open = period === 'thisWeek' || period === 'season';
+    const open = !from && (period === 'thisWeek' || period === 'season');
     return (
       <EmptyState
         action={
@@ -91,7 +95,7 @@ export function Rows({
           )
         }
       >
-        {said.nobody}
+        {from ? words.fillsFrom(from) : said.nobody}
       </EmptyState>
     );
   }
@@ -164,11 +168,12 @@ export function Yours({
 }
 
 /**
- * Rank while it is asked for: the segmented control, and on a week the dates and the member's
- * XP, in their own layout and grey. Whatever comes under them comes at the page's foot, so that
- * nothing drawn here moves, whatever the chapter's setting and the member's choice. A season's
- * shape is not known until Rank answers, whether there is one or not, so Rank that opens on its
- * season draws the control alone, and all of the season comes under it.
+ * Rank while it is asked for, or covered while the member is checked again: the segmented
+ * control, and on a week the dates and the member's XP, in their own layout and grey. Whatever
+ * comes under them comes at the page's foot, so that nothing drawn here moves, whatever the
+ * chapter's setting and the member's choice. A season's shape is not known until Rank answers,
+ * whether there is one or not, so Rank on its season draws the control alone, and all of the
+ * season comes under it.
  */
 export const waitingRank = (onSeason: boolean) => (
   <div aria-hidden className="grid grid-cols-1 gap-24">
@@ -197,23 +202,27 @@ export const waitingRank = (onSeason: boolean) => (
 /**
  * Rank's three boards, one at a time, chosen by a segmented control: this week's and last week's,
  * each with the dates it runs between, the asker's own figures, and the board itself where they
- * are listed; and the season's, which its own panel draws. Rank that opens on its season, as it
- * does after a lead's page for one, gives the keyboard to the season's tab.
+ * are listed; and the season's, which its own panel draws. Which is shown is the screen's, which
+ * draws its cover by it. Rank that opens on its season, as it does after a lead's page for one,
+ * gives the keyboard to the season's tab.
  */
 export function RankWeeks({
   rank,
   chapter,
   chapterName,
+  tab,
+  onTab,
   onSeason,
   season,
 }: {
   rank: Rank;
   chapter: string;
   chapterName: string;
+  tab: Tab;
+  onTab: (tab: Tab) => void;
   onSeason: boolean;
   season: ReactNode;
 }) {
-  const [tab, setTab] = useState<Tab>(onSeason ? 'season' : 'thisWeek');
   const id = useId();
   useLayoutEffect(() => {
     if (onSeason) document.getElementById(tabId(id, 'season'))?.focus();
@@ -221,7 +230,7 @@ export function RankWeeks({
   const week = tab === 'season' ? undefined : tab;
   return (
     <div className="grid grid-cols-1 gap-24">
-      <Segmented label={words.tabs} id={id} choices={tabs} chosen={tab} onChoose={setTab} />
+      <Segmented label={words.tabs} id={id} choices={tabs} chosen={tab} onChoose={onTab} />
       <div role="tabpanel" aria-labelledby={tabId(id, tab)} className="grid grid-cols-1 gap-24">
         {week ? (
           <>

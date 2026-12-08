@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 const shape =
-  'h-control-dense min-w-0 cursor-pointer rounded-field border border-line-strong bg-surface px-8 text-body text-ink ease-brand enabled:hover:border-ink-soft enabled:focus-visible:border-ink motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-ink-soft';
+  'h-control-dense min-w-0 cursor-pointer truncate rounded-field border border-line-strong bg-surface px-8 text-body text-ink ease-brand enabled:hover:border-ink-soft enabled:focus-visible:border-ink motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-ink-soft';
 
 interface SelectProps<Value extends string> extends Omit<
   ComponentProps<'select'>,

@@ -8,10 +8,11 @@ import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
 import { useStaysInWindow } from '../ui/stays-in-window';
 import { useToast } from '../ui/toast';
+import { VerifiedPanel } from '../ui/verified-panel';
 import { useMemberRows } from '../use-member-rows';
 import { rankApi } from './rank-api';
 import { SeasonPanel } from './rank-season';
-import { RankWeeks, waitingRank } from './rank-weeks';
+import { RankWeeks, waitingRank, type Tab } from './rank-weeks';
 
 const titleType = 'text-title sm:text-title-lg';
 type Loaded = ReturnType<typeof useMemberRows<Rank>>;
@@ -96,12 +97,18 @@ function YourChoice({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
  * who is not listed is told their own XP alone. While Rank is asked for, the board's card is drawn
  * down to the member's own figures, the same in every state of the setting: all that differs comes
  * under them. Rank opens on its season where a lead's page for one led back to it.
+ *
+ * Leaving the window covers Rank until the member is known again, as every member's screen is
+ * covered (`useTabMember`); what Rank shows is kept off the page meanwhile (`VerifiedPanel`), so
+ * that the board chosen, the season chosen, an open sheet and the keyboard are where they were.
  */
 export function RankScreen({ onSeason }: { onSeason: boolean }) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
   const loaded = useMemberRows(chapter.slug, member.id, rankApi.read);
   const rank = loaded.state === 'ready' ? loaded.data : undefined;
+  const [tab, setTab] = useState<Tab>(onSeason ? 'season' : 'thisWeek');
+  const panel = { ticket: loaded.guard.ticket, data: rank };
   return (
     <>
       <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-24">
@@ -111,24 +118,31 @@ export function RankScreen({ onSeason }: { onSeason: boolean }) {
           </h1>
           <p className="text-body-sm text-ink-soft">{words.rules}</p>
         </div>
+        {/* The cover is the card's last child, as the board is, so that it reaches as far. */}
+        <VerifiedPanel key={member.id} {...panel} fallback={null}>
+          {(rank) => (
+            <RankWeeks
+              rank={rank}
+              chapter={chapter.slug}
+              chapterName={chapter.name}
+              tab={tab}
+              onTab={setTab}
+              onSeason={onSeason}
+              season={<SeasonPanel rank={rank} loaded={loaded} />}
+            />
+          )}
+        </VerifiedPanel>
         {loaded.state === 'loading' && (
           <>
             <span className="sr-only">{text.load.waiting}</span>
-            {waitingRank(onSeason)}
+            {waitingRank(tab === 'season')}
           </>
-        )}
-        {rank && (
-          <RankWeeks
-            rank={rank}
-            chapter={chapter.slug}
-            chapterName={chapter.name}
-            onSeason={onSeason}
-            season={<SeasonPanel rank={rank} loaded={loaded} />}
-          />
         )}
         {loaded.state === 'refused' && <NotLoaded says={words.failed} retry={loaded.retry} />}
       </Card>
-      {rank && <YourChoice rank={rank} loaded={loaded} />}
+      <VerifiedPanel key={member.id} {...panel} fallback={null}>
+        {(rank) => <YourChoice rank={rank} loaded={loaded} />}
+      </VerifiedPanel>
     </>
   );
 }

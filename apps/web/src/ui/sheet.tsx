@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
  * A sheet: it rises from the bottom on a phone and stands in the middle on a computer, over the
  * page dimmed by 30%. It is the browser's own modal dialog, so the page behind it cannot be reached
  * by keyboard or pointer, Escape closes it, and the keyboard goes back to where it came from when
- * it closes. It opens with the keyboard on its first link.
+ * it closes; Tab goes round its own controls. It opens with the keyboard on its first link.
  *
  * Whether it is open is the caller's (`open`): the shell keeps it in the browser's history, so that
  * the back button closes it. Every way of closing it, Escape and a press on the dimmed page among
@@ -44,6 +44,22 @@ export function Sheet({
       // A press on the dimmed page lands on the dialog itself, outside its card.
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
+      }}
+      // Tab goes round the sheet's own controls, and never on to the browser's, which would take
+      // the keyboard out of the window, where a page covers what it shows (review of story 8.4).
+      onKeyDown={(event) => {
+        if (event.key !== 'Tab') return;
+        const stops = [
+          ...event.currentTarget.querySelectorAll<HTMLElement>(
+            'a[href], button:enabled, input:enabled, select:enabled, textarea:enabled',
+          ),
+        ].filter((stop) => stop.getClientRects().length > 0);
+        const [first, last] = [stops[0], stops.at(-1)];
+        const from = event.shiftKey ? first : last;
+        if (from && document.activeElement === from) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
       }}
       // A drag inside it goes no further than its own edge, to the page behind.
       className="z-20 m-0 mt-auto max-h-dvh w-full max-w-none overscroll-contain bg-transparent backdrop:bg-ink/30 sm:m-auto sm:max-w-form"

@@ -1,7 +1,7 @@
 import { can, dayOfDate } from '@nucleate/shared';
 import type { Rank, Season } from '@nucleate/shared/rank';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { requiresAccessCheck, wasAnswered } from '../api';
 import { useMe } from '../shell/chapter';
 import { rankWords as words } from '../text';
@@ -42,7 +42,8 @@ function StartSeason() {
  * A lead's end of the season that runs, asked first, since it cannot be undone. The answer is
  * Rank after it, drawn with the button where it stood in the window (`steady`); Start a season
  * takes its place and the keyboard. Refused, it stays; with no answer, Rank is read again, since
- * the server may have ended it.
+ * the server may have ended it. Open as Rank is covered, the sheet is open again when it is back
+ * (`VerifiedPanel`); whichever way it closes then, the keyboard comes back to End season.
  */
 function EndSeason({
   season,
@@ -57,6 +58,17 @@ function EndSeason({
   const showToast = useToast();
   const [asking, setAsking] = useState(false);
   const [ending, setEnding] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const asked = useRef(asking);
+  useEffect(() => {
+    // A sheet opened again after a cover gives the keyboard back to nothing when it closes: it
+    // is left in the closed sheet, or on the page.
+    const closed = asked.current && !asking;
+    asked.current = asking;
+    const at = document.activeElement;
+    if (closed && (at === document.body || at?.closest('dialog:not([open])')))
+      button.current?.focus();
+  }, [asking]);
   async function end() {
     setAsking(false);
     setEnding(true);
@@ -85,6 +97,7 @@ function EndSeason({
   return (
     <>
       <Button
+        ref={button}
         variant="secondary"
         loading={ending}
         onClick={() => {
@@ -125,7 +138,7 @@ export function SeasonHead({
 }) {
   const day = (date: string) => dayOfDate(date, timeZone);
   return (
-    <div className="grid grid-cols-1 gap-8">
+    <div className="grid grid-cols-1 gap-12">
       <Select
         label={words.season}
         name="season"
@@ -175,7 +188,13 @@ export function SeasonPanel({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
         <Yours board={season} period={period} rank={rank} chapterName={chapter.name} />
       </div>
       {rank.listed && (
-        <Rows board={season} period={period} me={rank.memberId} chapter={chapter.slug} />
+        <Rows
+          board={season}
+          period={period}
+          me={rank.memberId}
+          chapter={chapter.slug}
+          from={season.state === 'coming' ? dayOfDate(season.first, rank.timeZone) : undefined}
+        />
       )}
       {move && (
         <div ref={place} className="grid grid-cols-1 justify-items-start">

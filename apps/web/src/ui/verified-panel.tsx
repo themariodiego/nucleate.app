@@ -32,7 +32,8 @@ export function focusPanelRecovery(cover: HTMLElement | null) {
 }
 
 /** Keep the verified member's fields and native selection off-document while their tab is checked.
- * Mount a separate panel for each owning member. Only a fresh owner's read can reattach it. */
+ * Mount a separate panel for each owning member. Only a fresh owner's read can reattach it, with
+ * the keyboard where it was, in a sheet that was open too. */
 export function VerifiedPanel<T>({
   data,
   fallback,
@@ -79,6 +80,13 @@ export function VerifiedPanel<T>({
       slot.append(host);
       const saved = focus.current?.version === focusVersion?.current ? focus.current : undefined;
       const restore = keyboardIsOnPage();
+      // A sheet left open as the panel was covered comes back without its modality: a
+      // sheet again, with the keyboard where it was in it.
+      for (const sheet of host.querySelectorAll('dialog'))
+        if (sheet.open && !sheet.matches(':modal')) {
+          sheet.close();
+          sheet.showModal();
+        }
       const place = resolveFocus ? resolveFocus(host, saved?.control) : saved?.control;
       if (saved && place?.isConnected && restore) {
         place.focus({ preventScroll: true });
