@@ -5,8 +5,8 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-08 by the orchestrator
 **Phase:** 3. Epics 1–7 have been accepted. Epic 7, Focus sessions, was merged into main in [#15](https://github.com/themariodiego/nucleate.app/pull/15) on 7 December 2026; its board change waits in [#21](https://github.com/themariodiego/nucleate.app/pull/21).
 **Current epic:** 8, XP, ranks and perks, on `epic/8-xp-ranks-and-perks`, which starts from accepted main at `47492c5`.
-**Current stories:** NA-55 (8.1 Earn XP for reviewed work) is in one more correction on `story/na-55`, by the product owner's decision of 8 December 2026: give the AC1 recording enough time, then film the evidence again. Then NA-56 (8.2), NA-57 (8.3), NA-58 (8.4) and NA-59 (8.5), in order, and the epic gate.
-**Waiting for acceptance:** Nothing new. The board change of Epic 7 waits for a merge in [#21](https://github.com/themariodiego/nucleate.app/pull/21); until then the board on main shows NA-51 to NA-54 as In Acceptance.
+**Current stories:** NA-56 (8.2 See the weekly leaderboard) is being built on `story/na-56`. Then NA-57 (8.3), NA-58 (8.4) and NA-59 (8.5), in order, and the epic gate.
+**Waiting for acceptance:** NA-55 (8.1), In Acceptance, evidence at https://nucleate-app-evidence.pages.dev/na-55/; it is accepted with the epic. The board change of Epic 7 waits for a merge in [#21](https://github.com/themariodiego/nucleate.app/pull/21); until then the board on main shows NA-51 to NA-54 as In Acceptance.
 **Models:** By the product owner's instruction of 7 December 2026, the orchestrator runs on Claude Fable 5.2 and every stage agent (builder, reviewers, QA) on Claude Opus 5.5 at high effort.
 
 ## Needs a human
@@ -60,6 +60,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 | NA-55 | The correction for the recording took 1 round: AC1's setup runs in a fixture with its own minute, test lines only. Fourth review approved at `4347a6e`. QA filmed all four criteria afresh: 4 of 4 pass. In Acceptance; merged into the epic branch. Evidence: https://nucleate-app-evidence.pages.dev/na-55/ | 3+4+3+1 | 3 |
 | 2026-12-08 | NA-55 | **Product owner's decision (Mario, 8 December 2026):** run one more correction of NA-55 to give the AC1 recording enough time, then film the evidence again; when it reaches In Acceptance, continue with NA-56 to NA-59 and the epic gate. The privacy item before 8.2 and Q110 to Q112 stay open with working defaults. | | |
 | 2026-12-08 | NA-55 | Built in 3 rounds. Review 1 returned it (a refusal leaked a member's XP total; permissions outside the one function; six design faults); corrected in 4 rounds. Review 2 returned it (the form could make a correction twice; the keyboard dropped on "Back to Home"); corrected in 3 rounds. Review 3 approved at `e9f2719`; GitHub's Checks 1,221 passed. QA passed AC2 to AC4 and failed AC1: its recording timed out. Third return: left In Progress, needs a person. `docs/reviews/na-55-review.md`. | 3+4+3 | 3 |
 | 2026-12-07 | Epic 8 | Preflight passed on `47492c5`, accepted main with Epic 7 merged. All 72 stories are linked, all 30 Must Have requirements have coverage, and the backlog has no failures or warnings. App doctor passed. No new answers from the product owner; Q93 to Q109 stay open with what holds meanwhile. | | |
