@@ -355,29 +355,44 @@ async function opensInItsRoom(
   await page.unroute(`**/api/c/${gamma.slug}/rank`);
 }
 
-test('Nothing on Rank moves as it loads, with no season, a running one, an ended one, or off Rank @phone', async ({
-  page,
-}) => {
+/**
+ * Rank opened the one way in each state of a season, at 320 and at 1440: no season yet, a running
+ * one, an ended one, and Greta off Rank. Its last opening is left on the screen, as `then` checks.
+ */
+async function inEveryState(page: Page, onSeason: boolean) {
   const { gamma, ids, today } = await gammaOf(page);
   const measured = async (state: string) => {
     for (const size of [narrowest, desktop])
-      for (const onSeason of [false, true])
-        await opensInItsRoom(page, gamma, size, state, onSeason);
+      await opensInItsRoom(page, gamma, size, state, onSeason);
   };
   await gamma.signInAs('greta');
   await measured('no season yet');
-  await expect(
-    page.getByText('A season’s board appears here once a lead starts one.'),
-  ).toBeVisible();
+  if (onSeason)
+    await expect(
+      page.getByText('A season’s board appears here once a lead starts one.'),
+    ).toBeVisible();
   const spring = await started(gamma, 'Spring push', today);
   await given(gamma, ids.carl ?? '', 30);
   await measured('a running season');
-  await expect(rows(page, 'Top ten this season')).toHaveCount(1);
+  if (onSeason) await expect(rows(page, 'Top ten this season')).toHaveCount(1);
   await gamma.send('POST', `${gamma.at}/rank/seasons/${spring}/end`);
   await measured('an ended season');
-  await expect(rows(page, 'Final top ten')).toHaveCount(1);
+  if (onSeason) await expect(rows(page, 'Final top ten')).toHaveCount(1);
   await gamma.send('PUT', `${gamma.at}/rank/choice`, { takingPart: false });
   await measured('off Rank');
+}
+
+test('Nothing on Rank moves as it opens on this week, with no season, a running one, an ended one, or off Rank @phone', async ({
+  page,
+}) => {
+  await inEveryState(page, false);
+  await reads(yours(page, 'You this week'), '0 XP this week Only you see your XP here.');
+});
+
+test('Nothing on Rank moves as it opens on its season, with no season, a running one, an ended one, or off Rank @phone', async ({
+  page,
+}) => {
+  await inEveryState(page, true);
   await reads(yours(page, 'You in the season'), '0 XP in the season Only you see your XP here.');
 });
 
