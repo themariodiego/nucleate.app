@@ -10297,12 +10297,12 @@
       "story": "8.2",
       "title": "See the weekly leaderboard",
       "parent": "NA-8",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-82-see-the-weekly-leaderboard",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T11:32",
-      "updates": 12,
+      "updated": "2026-12-08T11:52",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-12-08T04:32",
@@ -10375,6 +10375,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Second correction after review, built at dcd1a6b from 4640e8f. Ready for review again.\n\n**Factory loop: 1 round.** Typecheck pass, lint pass, related tests 678 of 678, `e2e/na-56.spec.ts` 19 of 19 (verify and phone), `pnpm test` 1,409 of 1,409, `pnpm e2e` 1,235 passed with the 5 failures known on this machine only (the four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`; Playwright started the app itself), `pnpm check` exit 0. **Shell: 178.9 KB of 180**, unchanged; Rank's chunk 3.2 KB (was 3.0). The recording passed 10 of 10 with no step left on the whole screen; frames of the new test read at 390.\n\n**Must-fix 1, the chosen pill stays where it stands.** New `useStaysInWindow` (`apps/web/src/ui/stays-in-window.ts`, in Rank's chunk, not the shell): the choice's card is measured just before an answer redraws the board (`steady` wraps `ticket.update`), and once it is drawn, in a layout effect, the page scrolls by as much as the card moved, the way `verified-panel.tsx` restores a control. Where the page cannot scroll that far, the card's own margin takes up the rest: room above it where the board went away near the page's top, kept until the next choice; room below it where the board came back on a page shorter than the window. The toast's own room check runs after it in the same commit, so the toast still moves a control clear if it would come up over it. The no-answer path uses the same hold: `useMemberRows` has `refreshThrough(apply)`, and `refresh()` is that with a plain update, so no other caller changes. At 320 and 390 the page scrolls far enough and no room shows; at 1440, \"Leave me off\" from the page's foot leaves about 180 px of page between the two cards. Q114 asks whether that room stands (B, letting the pill move up, is one line). New test \"Her choice on Rank stays where it stands in the window as the board above it comes and goes\": in AC1's full chapter (14 people, list taller than the window), at 320 and 1440, by pointer and by keyboard (arrow keys), she leaves and comes back from the page's foot; each time it measures the pill's top before and after (within 1 px), that it is in the window and 96 px clear of its foot, that it keeps the keyboard, and that the toast does not cover it. Before the fix it failed at 320 by 743 px on \"Show me\".\n\n**Should-fix**\n1. \"Find a task\" passes `state: { pressed: true }`: Board opens with the keyboard on its title. The navigation test presses it by Enter and checks Board's title has the keyboard.\n2. The no-answer toast is \"No answer. Check your choice.\" (28 letters, whole at 320, measured by the existing test). `docs/DESIGN.md` updated.\n3. One catalogue entry where Rank is off: `off(chapter)` reads \"Rank is off in Gamma. Only you see your XP here.\"; the join in `rank-weeks.tsx` is gone.\n\n**Nits taken:** skeleton pills take a transparent border, so they are the tabs' 102 px at 1440 (the loading test at lines 417-446 is unchanged and green); the long comment in `apps/worker/src/chapter/rank.ts` rewrapped; `docs/GAMIFICATION.md` keeps \"Last week's final board stays viewable.\" in the rule and says under \"As built\" that the board is not kept final. **Left:** the own row's dividers and rounded fill and the initials without a disc; \"out.\" alone on a line at 320; \"Leave me off\" shown as chosen in an opt-in chapter for a member who never chose (it is what the server keeps: not listed); `loaded.refresh()` not ordered with a later choice.\n\n**Tests I changed, and why** (none weakened, skipped or deleted): `e2e/na-56.spec.ts`, the no-answer step's toast words and caption follow should-fix 2; the navigation test gains the \"Find a task\" keyboard check; one new test for must-fix 1.\n\n**Files:** `apps/web/src/ui/stays-in-window.ts` (new), `apps/web/src/use-member-rows.ts`, `apps/web/src/rank/{rank-screen.tsx,rank-weeks.tsx}`, `apps/web/src/text/rank.ts`, `apps/worker/src/chapter/rank.ts`, `e2e/na-56.spec.ts`, `docs/{DESIGN,GAMIFICATION}.md`, `docs/handoff/questions.md` (Q114, and the summary now names Q113 and Q114). About 70 product lines changed, 78 in the spec."
+        },
+        {
+          "at": "2026-12-08T11:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review at 46c4398: approve, no must-fix. Checks: typecheck, lint, test (1,409), check exit 0; e2e/na-56.spec.ts 19 of 19. Open should-fix for Q114 (the room kept above the choice card after Leave me off) are in docs/reviews/na-56-review.md, Third review."
         }
       ]
     },
