@@ -372,10 +372,19 @@ test('Nothing on the progress card moves as it loads, at 320 and 1440, in each o
   page,
   two: { gamma, nora },
 }) => {
+  await weeksFarFromNow(gamma);
   await gamma.signInAs('carl');
   await opensInItsRoom(page, gamma, 'nothing yet');
   await recorded(page, gamma, { on: 'Write the post', minutes: 25, done: 'Wrote it' });
   await opensInItsRoom(page, gamma, 'this week counts');
+  // A week later, the longest sentence: the streak runs to last week, and this week keeps it going.
+  await daysPass(page, gamma, 7);
+  await gamma.signInAs('carl');
+  await opensInItsRoom(page, gamma, 'last week counts');
+  await reads(
+    streak(page),
+    '1 Week in a row A task or a 25-minute session this week keeps it going.',
+  );
   await corrected(gamma, nora, -10);
   await gamma.signInAs('nora');
   await opensInItsRoom(page, gamma, 'under nought');
