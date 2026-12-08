@@ -38,6 +38,20 @@ export const xpKinds = [
 ] as const;
 export type XpKind = (typeof xpKinds)[number];
 
+/**
+ * The kinds of XP that Rank counts (story 8.2), by name, so that a kind is private until it is
+ * named here: focus time is the member's alone (`docs/SECURITY_PRIVACY.md`, section 4), and so is
+ * any kind added later until somebody decides otherwise. A correction counts, as it corrects an
+ * award; what that tells others is question Q113.
+ */
+export const rankedXpKinds = [
+  'task-approved',
+  'fast-review',
+  'onboarding',
+  'event-crew',
+  'correction',
+] as const satisfies readonly XpKind[];
+
 const subject = z.object({ id: z.string(), title: z.string() });
 const entry = z.object({ id: z.string(), by: shownMemberSchema, at: z.iso.datetime() });
 

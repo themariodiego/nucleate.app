@@ -88,6 +88,9 @@ const WeekScreen = lazy(async () => ({
   default: (await import('./focus/week-screen')).WeekScreen,
 }));
 // A member's XP history and a lead's correction (story 8.1) come with their words when opened.
+const RankScreen = lazy(async () => ({
+  default: (await import('./rank/rank-screen')).RankScreen,
+}));
 const XpHistoryScreen = lazy(async () => ({
   default: (await import('./xp/history-screen')).XpHistoryScreen,
 }));
@@ -213,6 +216,12 @@ function Place(): ReactNode {
     return (
       <Suspense fallback={<LoadingCard />}>
         <FocusScreen />
+      </Suspense>
+    );
+  if (name === 'rank')
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <RankScreen />
       </Suspense>
     );
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;

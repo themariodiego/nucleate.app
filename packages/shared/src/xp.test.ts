@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { fastReviewHours, fastReviewXp, feedSchema, isFastReview, xpKinds } from './xp';
+import {
+  fastReviewHours,
+  fastReviewXp,
+  feedSchema,
+  isFastReview,
+  rankedXpKinds,
+  xpKinds,
+} from './xp';
 
 const submitted = new Date('2026-12-01T09:00:00Z');
 const hoursLater = (hours: number) => new Date(submitted.getTime() + hours * 60 * 60 * 1000);
@@ -11,6 +18,15 @@ it('counts a review as fast within 48 hours of the submission it answers, and no
   expect(isFastReview(submitted, hoursLater(48))).toBe(true);
   expect(isFastReview(submitted, new Date(hoursLater(48).getTime() + 1))).toBe(false);
   expect(isFastReview(submitted, hoursLater(72))).toBe(false);
+});
+
+it('ranks the kinds of award by name, so that focus time and any kind added later stay off Rank', () => {
+  expect(rankedXpKinds).toEqual([
+    ...['task-approved', 'fast-review', 'onboarding', 'event-crew'],
+    'correction',
+  ]);
+  expect(rankedXpKinds).not.toContain('focus');
+  for (const kind of rankedXpKinds) expect(xpKinds).toContain(kind);
 });
 
 it('knows the kinds of award, and reads the feed by its schema', () => {

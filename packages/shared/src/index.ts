@@ -192,6 +192,7 @@ export {
   timeZoneOrDevice,
   timeZones,
   weekdayOf,
+  weekOf,
   dayWithoutYear,
 } from './dates';
 export { answerBy, askAt, dueSoonDay, nudgeRules, snoozedUntil } from './nudges';
@@ -212,6 +213,7 @@ export {
   feedSchema,
   feedPageSchema,
   isFastReview,
+  rankedXpKinds,
   xpKinds,
   type Award,
   type Feed,

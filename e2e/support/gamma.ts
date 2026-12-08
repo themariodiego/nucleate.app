@@ -1,4 +1,11 @@
-import { outboxSchema, taskSchema, tasksSchema, type NewTask, type Role } from '@nucleate/shared';
+import {
+  meSchema,
+  outboxSchema,
+  taskSchema,
+  tasksSchema,
+  type NewTask,
+  type Role,
+} from '@nucleate/shared';
 import { expect, type Cookie, type Page } from '@playwright/test';
 import { freshMark } from '../../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../../scripts/lib/local-settings.mjs';
@@ -63,24 +70,24 @@ export async function gammaWith(
   });
   expect(started.status()).toBe(201);
   const signedIn = new Map<string, Cookie[]>();
-  const join = async (who: Who) => {
+  const join = async (who: string, name: string) => {
     await page.context().clearCookies();
     const outbox = await page.request.get(`/api/demo/outbox?to=${email(who)}`, {
       headers: bearer(SEED_TOKEN),
     });
     const token = outboxSchema.parse(await outbox.json())[0]?.link.split('#')[1];
     await send('POST', '/api/invitation', { token });
-    await send('PUT', `${at}/me`, { ...noProfile, name: names[who] });
+    await send('PUT', `${at}/me`, { ...noProfile, name });
     signedIn.set(who, await page.context().cookies());
   };
-  const signInAs = async (who: Who) => {
+  const signInAs = async (who: string) => {
     await page.context().clearCookies();
     await page.context().addCookies(signedIn.get(who) ?? []);
   };
-  await join('greta');
+  await join('greta', names.greta);
   const people = Object.entries(others).map(([who, role]) => ({ email: email(who), role }));
   if (people.length > 0) await send('POST', `${at}/invitations`, { people }, 201);
-  for (const who of Object.keys(others) as Who[]) await join(who);
+  for (const who of Object.keys(others) as Who[]) await join(who, names[who]);
   await signInAs('greta');
   await send('PATCH', `${at}/settings`, { timeZone: copenhagen });
   await send('POST', `${at}/teams`, { name: 'Events', purpose: 'Plans the chapter’s meetups.' });
@@ -92,6 +99,25 @@ export async function gammaWith(
     email: (who: Who) => email(who),
     signInAs,
     send,
+    /**
+     * More members, each by the name they say on their first screen, invited by Greta and joined
+     * as Gamma's own people are: `signInAs(name)` puts the page in their shoes. Answers each one's
+     * id in Gamma, by name. The page is left as Greta.
+     */
+    joined: async (...people: string[]) => {
+      const key = (name: string) => name.toLowerCase().replace(/\W+/g, '-');
+      const ids: Record<string, string> = {};
+      if (people.length === 0) return ids;
+      const invited = people.map((name) => ({ email: email(key(name)), role: 'member' }));
+      await send('POST', `${at}/invitations`, { people: invited }, 201);
+      for (const name of people) {
+        await join(key(name), name);
+        ids[name] = meSchema.parse(await (await send('GET', `${at}/me`)).json()).member.id;
+        signedIn.set(name, signedIn.get(key(name)) ?? []);
+      }
+      await signInAs('greta');
+      return ids;
+    },
     /** The chapter's tasks, as whoever is signed in is told them. */
     kept,
     /** Writes a task as whoever is signed in, as their page would, and answers it. */

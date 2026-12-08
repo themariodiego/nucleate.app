@@ -10297,13 +10297,169 @@
       "story": "8.2",
       "title": "See the weekly leaderboard",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-82-see-the-weekly-leaderboard",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-08T12:01",
+      "updates": 19,
+      "comments": [
+        {
+          "at": "2026-12-08T04:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-08T04:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 35c7dfc."
+        },
+        {
+          "at": "2026-12-08T08:14",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T08:14",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Built at bf3d150, from 35c7dfc. Ready for review.\n\n**Factory loop: 3 rounds.**\n1. Typecheck, lint, related tests and the story's spec passed after fixes inside the round. `pnpm test` passed (1,408). `pnpm e2e` had 1,231 passing and 5 failing: the five tests known to fail on this machine only. `pnpm check` passed, but the shell came to 179.3 KB. Cause: a rule made at the top of the Rank words module kept that module in the shell.\n2. Fixed: the rule is now made only when a place is said, and the shell is 178.9 KB. All seven steps green again, with the same 5 machine failures.\n3. The first recording showed every row wider than a close-up. Changed: Rank moved to a form's column and rows went from 60 to 52 pixels. Steps 1 to 7 were green once more (1,408 tests; 1,231 browser tests plus the same 5; check passed, shell 178.9 KB). A second recording passed 8 of 8 with no step left on the whole screen. I checked frames at 390 wide.\n\nThe 5 machine failures are the four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`.\n\n**Shell: 178.9 KB of 180.** Rank's screen loads in its own chunk of 2.9 KB.\n\n**Size.** About 610 product lines across 24 files, counting migration 0044 and its journal and leaving out the generated drizzle snapshot. The guide says about 600.\n\n**What was built**\n- `/<chapter>/rank` (the Rank place) has two cards:\n  - **First card:** the rule in one sentence, then the member's own choice, \"Show me\" or \"Leave me off\", saved as it is chosen.\n  - **Second card:** \"This week\" and \"Last week\". Each shows the week's dates, the member's own XP and place as figures, the top ten, then the member with the person just above and just below.\n- **Data and logic**\n  - Week bounds: `weekOf` in the date helper. `week.ts` now uses it too.\n  - Who is listed: `listedOnRank` in the permissions module.\n  - Board rules: `boardOf` in `packages/shared/src/rank.ts`.\n  - Store: `apps/worker/src/chapter/rank.ts`. Routes: `GET /rank` and `PUT /rank/choice`. Both are in the isolation suite, with a choice of Beta's that must stay unchanged.\n  - Migration 0044 adds `rank_choices`. Removing a member deletes their choice.\n\n**Decisions made without asking** (Q113 has them for the product owner)\n1. The weekly figure counts every kind of XP except focus time. This is the working default of 8 December 2026. A Worker test compares everything a lead and another member can read before and after an hour of a member's focus time, and the answers are identical: `/rank`, `/feed`, `/people`, `/people/:id` and `/sessions/working`.\n   - The member's own figure on Rank uses the same rule, so it can be lower than My week. The page says in one sentence that focus time's XP stays theirs.\n   - A correction counts, because it corrects an award.\n2. A place needs XP above nought. A week at nought, or below nought after a correction, has no place. The member sees \"−10\" through `text.xp` and the line \"Finished work this week takes you a place.\"; nobody else sees them.\n3. Equal XP shares a place, and the next person takes the place after everyone who shares (1st, 1st, 3rd). Within a shared place, rows go by name.\n4. The top ten includes everyone whose place is ten or better, so a tie at tenth shows everyone in it. The member's neighbours follow straight on, with no gap, when they touch the top ten.\n5. The member's choice is on Rank itself, not on the profile. Where the setting is Off, a sentence replaces the choice. A member who is not listed sees only their own XP for each week.\n6. Last week's board is the ledger's last week as it stands now. A member who has left Rank since then is not shown on it either.\n7. Not built: the 14-day \"new\" mark in `docs/GAMIFICATION.md`. No acceptance criterion names it (Q113 (5)).\n8. A form's column (440), like every place except Board. In the reading column, one row was wider than a recording's close-up. The design guide now says so.\n\n**Earlier tests I changed, and why**\n- `e2e/na-25.spec.ts`: Rank has content now, so it leaves the empty places, as Board did in story 3.1. The phone step and the \"first step offers a change\" check now use Growth, and the test fills \"Skills you want to build\" for that check.\n- `apps/worker/src/chapter/chapter-store.test.ts`: 44 migrations become 45, and 38 tables become 39.\n- `e2e/support/gamma.ts`: new `joined(...names)` helper that adds people by name. `join` and `signInAs` take any key.\n- None was weakened, skipped or deleted.\n\n**Things to look at**\n- Rows are 52 high: 8 pixels above and below a 32-pixel photo and two lines (name, then XP). A name longer than the row is cut with an ellipsis. The test filters that one cut name from `misfits`.\n- The skeleton keeps the first card's exact height and the second card's height down to the member's figures. The board's rows come below that, at the page's foot, as on My week.\n- Pressing Rank in the rail leaves the keyboard on the rail link, which stays on screen, as for every place.\n- Context7 was not available (monthly quota). `Intl.PluralRules` with `type: 'ordinal'` is used from the platform's standard without that lookup.\n\n**Files.** `packages/shared/src/{rank.ts,dates.ts,permissions.ts,settings.ts,index.ts}` and their tests; `apps/worker/src/chapter/{rank.ts,week.ts,settings.ts,schema.ts,chapter-store.ts}`, `apps/worker/src/api/{rank.ts,api.ts,rank.test.ts,migration-fixtures.ts}`, `apps/worker/src/isolation.test.ts`, `apps/worker/migrations/chapter/0044_rank_choices.sql`; `apps/web/src/rank/*`, `apps/web/src/text/rank.ts`, `apps/web/src/text.ts`, `apps/web/src/app.tsx`, `apps/web/src/shell/places.tsx`; `e2e/na-56.spec.ts`, `e2e/na-25.spec.ts`, `e2e/support/gamma.ts`; `docs/{ARCHITECTURE,DESIGN,GAMIFICATION,SECURITY_PRIVACY}.md`, `docs/handoff/questions.md` (Q113)."
+        },
+        {
+          "at": "2026-12-08T08:23",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review at d4bc44c: changes needed, returned to the builder. Must-fix: Rank's first card jumps 96 px as it loads in a chapter with Rank off (skeleton draws the choice; docs/DESIGN.md section 4); fix it and measure the off case in a test. Should-fix 1 to 10 and the nits are in docs/reviews/na-56-review.md: take the should-fix in the same correction. Checks: typecheck, lint, test, check exit 0; e2e/na-56.spec.ts 15 of 15."
+        },
+        {
+          "at": "2026-12-08T08:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction after review started from a57943b."
+        },
+        {
+          "at": "2026-12-08T09:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T09:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction after the first review, built at cadc72c from a57943b. Ready for review again.\n\n**Factory loop: 1 round.** Typecheck, lint, related tests (863), `e2e/na-56.spec.ts` 17 of 17 (verify and phone), `pnpm test` 1,409 passed, `pnpm e2e` 1,233 passed with the 5 failures known on this machine only (the four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`), `pnpm check` exit 0 with no failures. **Shell: 178.9 KB of 180**; Rank's screen is its own chunk of 3.0 KB. A first run of the suite was void: the local app I had started was stopped by the session's time limit halfway; the counted run had Playwright start the app itself. The recording passed 9 of 9 with no step left on the whole screen; frames of AC3 read at 390.\n\n**Must-fix 1, nothing moves as Rank loads.** The board now comes first (should-fix 6), so the skeleton is the board's card down to the member's own figures, which are the same shape in every state of the setting: title, rule, the two weeks, the dates and the figures side by side on one line. Everything that differs by the setting or the choice (the board, a sentence, the choice card) comes under them, at the page's foot. New test \"Nothing on Rank moves as it loads, in every state of the chapter's setting and her choice\" measures, at 320 and 1440, four states: everyone with an opt-out and a shared first place (which also covers the tie label at 320), opt-in not chosen, Rank off, and opted out. It checks that one card waits, that Rank's card stands where it waited, and that it reaches the foot of \"XP this week\" where it waited. The layout test uses the same measure at 320, 390 and 1440.\n\n**Should-fix**\n1. Corrections: they still count. Q113 now says plainly that any reader of Rank can subtract the feed's awards from a listed member's weekly figure and get their corrections of the week (not who or why), and names the other way (drop `correction` from the allow-list). `docs/ARCHITECTURE.md` (story 8.1 and 8.2 paragraphs) and `docs/SECURITY_PRIVACY.md` (the leads row and section 4, which also lost its stale \"wants a decision before 8.2\") say it too.\n2. `rankedXpKinds` beside `xpKinds` in `packages/shared/src/xp.ts`; the store sums `inArray(kind, rankedXpKinds)`. A unit test names the list and holds focus out.\n3. `listedOnRank` moved to `packages/shared/src/rank.ts` (it allows nobody anything, so it is Rank's rule, not a permission); `permissions.ts` and its test are as on the epic branch; `docs/ARCHITECTURE.md` corrected.\n4. Rank's row words are in `apps/web/src/text/rank.ts` (`rowXp`, figure through `text.xp`).\n5. \"Top ten this week\" holds places 1 to 10 only. \"Around your place\" is its own list, from the first who is not in the top: 11th gives 11, 12; 10th gives 11 alone; nobody is in both.\n6. Board first, the choice in a second card under it with only its label; with Rank off there is no choice card.\n7. Said once: an empty board is the empty state alone, now with \"Find a task\" (opens Board) for this week, none for last week. The no-place sentence shows only where others have places. Off reads \"Rank is off in Gamma. Only you see your XP here.\" in the board card only; the hints no longer repeat it.\n8. Words: \"Earn XP from finished work to get a place.\", \"You had no place last week.\", \"Nobody has a place this week yet.\", \"Nobody had a place last week.\"; hints in the lead's words: \"Everyone is on Rank unless they opt out.\", \"Only members who opt in are on Rank.\"\n9. Own row on `bg-accent-tint` (it follows the chapter's accent). The rows and their lines reach 12 px into the card's padding (`-mx-12` on the list, `px-12` on every row), so the fill spans exactly the lines and the words keep the card's edge. Note: a member without a photo has their initials' disc in the same tint, so on their own row the letters stand without a visible disc.\n10. The components page shows Rank's row under \"Rows\" (`PlaceRow`), the middle one as the member's own.\n\n**Nits taken:** tie label at 320 (measured, fits on one line); a visible small heading \"Around your place\" labels that list; after no answer Rank is read again (`refresh`) and the keyboard goes to what the server kept (the test lets the choice reach the server and drops only the answer); the midnight race in AC2 (the test waits out UTC midnight if it is under two minutes away); GAMIFICATION no longer calls last week \"final\", and says it is redrawn when the first day or time zone changes; Q113 says the 14-day \"new\" mark is stated as a rule in `docs/GAMIFICATION.md` and not built. **Left:** the display-size \"−10\" below nought, as asked.\n\n**Tests I changed, and why** (none weakened, skipped or deleted)\n- `e2e/na-56.spec.ts`: the wording literals of the empty states and the no-place line follow should-fix 8; AC3's off step now reads \"Rank is off in Gamma.\" inside her figures, which replaces a looser page-wide text check; AC2 checks \"Find a task\"; AC1 checks the visible heading. The layout test's \"first card as high as it waited\" no longer applies, since the first card is now the board and its rows come at the foot; its room check is now the shared measure above. The toast test's no-answer step is stricter (the server keeps the choice, Rank shows it), so its last step chooses \"Show me\" and expects \"You are on Rank.\".\n- `packages/shared/src/rank.test.ts`: the \"no gap\" test is now the rule of should-fix 5; the `listedOnRank` test moved here from `permissions.test.ts`.\n- `packages/shared/src/xp.test.ts`: a test for `rankedXpKinds`.\n\n**Size of this correction:** about 260 added and 145 removed product lines in 13 files, 86 and 43 in the spec, small doc changes. The story as a whole is now over the guide's 600.\n\n**Files:** `packages/shared/src/{xp.ts,xp.test.ts,rank.ts,rank.test.ts,index.ts}`, `apps/worker/src/chapter/rank.ts`, `apps/web/src/rank/{rank-screen.tsx,rank-weeks.tsx}`, `apps/web/src/text/rank.ts`, `apps/web/src/components-page/{components-page.tsx,words.ts}`, `e2e/na-56.spec.ts`, `docs/{ARCHITECTURE,DESIGN,GAMIFICATION,SECURITY_PRIVACY}.md`, `docs/handoff/questions.md` (Q113)."
+        },
+        {
+          "at": "2026-12-08T10:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second review at 58246dd: changes needed, returned to the builder (second and last return). Must-fix: choosing Show me pushes the radio that has the keyboard out of the window, and Leave me off moves the pill from under the pointer (docs/DESIGN.md section 4, Toast, Room); keep the chosen pill where it stands and measure it in a test both ways at 320 and 1440. Should-fix 1 to 3 and the nits are in docs/reviews/na-56-review.md, Second review. Checks: typecheck, lint, test, check exit 0; e2e/na-56.spec.ts passes."
+        },
+        {
+          "at": "2026-12-08T10:12",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second correction after review started from 4640e8f."
+        },
+        {
+          "at": "2026-12-08T11:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T11:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second correction after review, built at dcd1a6b from 4640e8f. Ready for review again.\n\n**Factory loop: 1 round.** Typecheck pass, lint pass, related tests 678 of 678, `e2e/na-56.spec.ts` 19 of 19 (verify and phone), `pnpm test` 1,409 of 1,409, `pnpm e2e` 1,235 passed with the 5 failures known on this machine only (the four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`; Playwright started the app itself), `pnpm check` exit 0. **Shell: 178.9 KB of 180**, unchanged; Rank's chunk 3.2 KB (was 3.0). The recording passed 10 of 10 with no step left on the whole screen; frames of the new test read at 390.\n\n**Must-fix 1, the chosen pill stays where it stands.** New `useStaysInWindow` (`apps/web/src/ui/stays-in-window.ts`, in Rank's chunk, not the shell): the choice's card is measured just before an answer redraws the board (`steady` wraps `ticket.update`), and once it is drawn, in a layout effect, the page scrolls by as much as the card moved, the way `verified-panel.tsx` restores a control. Where the page cannot scroll that far, the card's own margin takes up the rest: room above it where the board went away near the page's top, kept until the next choice; room below it where the board came back on a page shorter than the window. The toast's own room check runs after it in the same commit, so the toast still moves a control clear if it would come up over it. The no-answer path uses the same hold: `useMemberRows` has `refreshThrough(apply)`, and `refresh()` is that with a plain update, so no other caller changes. At 320 and 390 the page scrolls far enough and no room shows; at 1440, \"Leave me off\" from the page's foot leaves about 180 px of page between the two cards. Q114 asks whether that room stands (B, letting the pill move up, is one line). New test \"Her choice on Rank stays where it stands in the window as the board above it comes and goes\": in AC1's full chapter (14 people, list taller than the window), at 320 and 1440, by pointer and by keyboard (arrow keys), she leaves and comes back from the page's foot; each time it measures the pill's top before and after (within 1 px), that it is in the window and 96 px clear of its foot, that it keeps the keyboard, and that the toast does not cover it. Before the fix it failed at 320 by 743 px on \"Show me\".\n\n**Should-fix**\n1. \"Find a task\" passes `state: { pressed: true }`: Board opens with the keyboard on its title. The navigation test presses it by Enter and checks Board's title has the keyboard.\n2. The no-answer toast is \"No answer. Check your choice.\" (28 letters, whole at 320, measured by the existing test). `docs/DESIGN.md` updated.\n3. One catalogue entry where Rank is off: `off(chapter)` reads \"Rank is off in Gamma. Only you see your XP here.\"; the join in `rank-weeks.tsx` is gone.\n\n**Nits taken:** skeleton pills take a transparent border, so they are the tabs' 102 px at 1440 (the loading test at lines 417-446 is unchanged and green); the long comment in `apps/worker/src/chapter/rank.ts` rewrapped; `docs/GAMIFICATION.md` keeps \"Last week's final board stays viewable.\" in the rule and says under \"As built\" that the board is not kept final. **Left:** the own row's dividers and rounded fill and the initials without a disc; \"out.\" alone on a line at 320; \"Leave me off\" shown as chosen in an opt-in chapter for a member who never chose (it is what the server keeps: not listed); `loaded.refresh()` not ordered with a later choice.\n\n**Tests I changed, and why** (none weakened, skipped or deleted): `e2e/na-56.spec.ts`, the no-answer step's toast words and caption follow should-fix 2; the navigation test gains the \"Find a task\" keyboard check; one new test for must-fix 1.\n\n**Files:** `apps/web/src/ui/stays-in-window.ts` (new), `apps/web/src/use-member-rows.ts`, `apps/web/src/rank/{rank-screen.tsx,rank-weeks.tsx}`, `apps/web/src/text/rank.ts`, `apps/worker/src/chapter/rank.ts`, `e2e/na-56.spec.ts`, `docs/{DESIGN,GAMIFICATION}.md`, `docs/handoff/questions.md` (Q114, and the summary now names Q113 and Q114). About 70 product lines changed, 78 in the spec."
+        },
+        {
+          "at": "2026-12-08T11:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review at 46c4398: approve, no must-fix. Checks: typecheck, lint, test (1,409), check exit 0; e2e/na-56.spec.ts 19 of 19. Open should-fix for Q114 (the room kept above the choice card after Leave me off) are in docs/reviews/na-56-review.md, Third review."
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Top ten this week, then my place with the people above and below: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Top ten this week, then my place with the people above and below",
+              "path": "evidence/NA-56/ac1.webm",
+              "bytes": 1611516
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The board starts again on the first day; last week stays viewable: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The board starts again on the first day; last week stays viewable",
+              "path": "evidence/NA-56/ac2.webm",
+              "bytes": 1248394
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — The board follows the setting; who is not taking part sees only their own: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The board follows the setting; who is not taking part sees only their own",
+              "path": "evidence/NA-56/ac3.webm",
+              "bytes": 1599785
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Same XP shares a place: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Same XP shares a place",
+              "path": "evidence/NA-56/ac4.webm",
+              "bytes": 889208
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T12:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence at 2cd6c30, recorded on fresh demo data (`pnpm seed`), one run, 10 of 10 tests passed in the evidence project. All four criteria pass. Frames checked at full size and at 390 wide; no test noted a step left on the whole screen.\n\n- **AC1: pass.** Nora (13th, 15 XP) sees \"15 XP this week\" and \"13th Your place\", the top ten from Ada 1st with 120 down to Ina 10th with 30, then \"Around your place\": Kai 12th, her own row 13th, Liv 14th; Jon (11th) is in neither list. Each close-up reads at 390 for over two seconds.\n- **AC2: pass.** In a chapter whose weeks start on Tuesday, Carl leads with 30 and Nora is 2nd; a day later the week reads \"Tue 8 Dec to Mon 14 Dec\", 0 XP, \"Nobody has a place this week yet.\"; \"Last week\" still shows Carl 1st with 30 and Nora 2nd with 20; set back to Mondays, the same XP is this week's again.\n- **AC3: pass.** Everyone on Rank: Carl sees all three. Nora presses \"Leave me off\" (\"You left Rank.\"), then sees only \"20 XP this week\" and \"Only you see your XP here.\"; Carl's board lists Carl 1st and Ada 2nd without her. Opt-in: Carl sees only his 30 until he opts in, then he is listed alone, 1st. Rank off: \"Rank is off in Gamma. Only you see your XP here.\" and no board.\n- **AC4: pass.** Carl and Nora both at 30 XP are both \"1st\", Nora reads \"1st Your place, shared\", and Ada with 20 is \"3rd\". Close-up held about seven seconds.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-56/ (answers, four MP4s, same sizes as the local recordings). Copies in `evidence/NA-56/`.\n\nTo record again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-56.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T12:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-56/"
     },
     {
       "key": "NA-57",

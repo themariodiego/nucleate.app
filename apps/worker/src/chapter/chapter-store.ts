@@ -117,6 +117,7 @@ import {
   teams,
   templates,
   weeklyGoals,
+  rankChoices,
   xpLedger,
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
@@ -145,6 +146,7 @@ import {
 } from './event-planning';
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
+import { chooseRank, rankFor } from './rank';
 import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
 import { feedFor, publicationFor } from './feed';
@@ -206,6 +208,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    rankChoices,
     weeklyGoals,
     focusSessions,
     onboardingProgress,
@@ -827,8 +830,9 @@ export class ChapterStore extends DurableObject<Env> {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         // Their focus sessions go too, and their goal: a member's focus time is theirs alone
-        // (stories 7.1 and 7.4).
-        for (const table of [photos, teamMembers, joinRequests, focusSessions, weeklyGoals]) {
+        // (stories 7.1 and 7.4); and their choice about Rank (story 8.2).
+        const theirs = [photos, teamMembers, joinRequests, focusSessions, weeklyGoals, rankChoices];
+        for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
         tx.update(teams)
@@ -1526,6 +1530,18 @@ export class ChapterStore extends DurableObject<Env> {
   /** Sets a member's own weekly goal, and answers their week. Nobody else is told, and no tab. */
   setFocusGoal(userId: string, hours: number, expected?: string) {
     return this.#focus(userId, expected, (tx, memberId, now) => setGoal(tx, memberId, hours, now));
+  }
+
+  /** Rank, the week's board, as one member is told it (story 8.2, `rank.ts`). */
+  rankFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, rankFor);
+  }
+
+  /** A member's own choice about Rank, and Rank as they are told it after it. No tab is told. */
+  chooseRank(userId: string, takingPart: boolean, expected?: string) {
+    return this.#focus(userId, expected, (tx, memberId, now) =>
+      chooseRank(tx, memberId, takingPart, now),
+    );
   }
 
   /**

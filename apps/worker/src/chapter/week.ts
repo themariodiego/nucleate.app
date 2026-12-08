@@ -1,4 +1,4 @@
-import { addDays, dateIn, firstInstantOfDate, startOfWeek, weekDays } from '@nucleate/shared';
+import { addDays, dateIn, firstInstantOfDate, weekDays, weekOf } from '@nucleate/shared';
 import { focusGoalHours, type Week, type WeekDay } from '@nucleate/shared/focus';
 import { and, eq, gte, isNotNull, lt } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
@@ -28,9 +28,8 @@ const goalOf = (tx: Transaction, memberId: string): number =>
 export function weekFor(tx: Transaction, memberId: string, now: Date): Week {
   const { timeZone, weekStart } = settingsForWeek(tx);
   const today = dateIn(now, timeZone);
-  const first = startOfWeek(today, weekDays.indexOf(weekStart));
+  const { first, until } = weekOf(now, timeZone, weekDays.indexOf(weekStart));
   const from = firstInstantOfDate(addDays(first, -7), timeZone);
-  const until = firstInstantOfDate(addDays(first, 7), timeZone);
   const sessions = tx
     .select({ at: focusSessions.startedAt, seconds: focusSessions.workedSeconds })
     .from(focusSessions)

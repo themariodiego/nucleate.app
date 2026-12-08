@@ -9,7 +9,8 @@
     "./crew": "./src/crew.ts",
     "./event-planning": "./src/event-planning.ts",
     "./focus": "./src/focus.ts",
-    "./xp-history": "./src/xp-history.ts"
+    "./xp-history": "./src/xp-history.ts",
+    "./rank": "./src/rank.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

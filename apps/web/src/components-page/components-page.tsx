@@ -5,6 +5,7 @@ import { ToldRow } from '../notifications/notifications-card';
 import { inSentence } from '../ui/title-link';
 import { ActivityRow } from '../tasks/activity';
 import { MentionChoices } from '../tasks/comment-field';
+import { PlaceRow } from '../rank/rank-weeks';
 import { NudgeQuestion, Refused } from '../tasks/task-actions';
 import { breakable, HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
@@ -348,6 +349,18 @@ export default function ComponentsPage() {
                     photo={undefined}
                     zone={words.rows.zone}
                   />
+                </ul>
+              </Row>
+              <Row label={words.rows.rank}>
+                <ul className="grid w-full max-w-form grid-cols-1 divide-y divide-line">
+                  {words.rows.ranked.map((row) => (
+                    <PlaceRow
+                      key={row.member.id}
+                      row={row}
+                      mine={row.member.id === 'nora'}
+                      photo={undefined}
+                    />
+                  ))}
                 </ul>
               </Row>
             </Block>
