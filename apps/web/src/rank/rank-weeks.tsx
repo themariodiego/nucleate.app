@@ -70,8 +70,13 @@ function Rows({
   const navigate = useNavigate();
   const aroundId = useId();
   if (board.top.length === 0) {
+    // Board's title takes the keyboard, as it does for every way into a place from the page.
     const toBoard = () =>
-      void navigate({ to: '/$chapter/$place', params: { chapter, place: 'board' } });
+      void navigate({
+        to: '/$chapter/$place',
+        params: { chapter, place: 'board' },
+        state: { pressed: true },
+      });
     return (
       <EmptyState
         action={
@@ -134,7 +139,7 @@ function Yours({
 }) {
   const why =
     rank.leaderboard === 'off'
-      ? `${words.off(chapterName)} ${words.alone}`
+      ? words.off(chapterName)
       : !rank.listed
         ? words.alone
         : board.place === null && board.top.length > 0
@@ -164,7 +169,7 @@ export const waitingWeeks = (
       {weeks.map(({ id, name }) => (
         <div
           key={id}
-          className="inline-flex h-control-dense items-center justify-center rounded-control bg-line px-16 text-body-sm"
+          className="inline-flex h-control-dense items-center justify-center rounded-control border border-transparent bg-line px-16 text-body-sm"
         >
           <span className="invisible">{name}</span>
         </div>

@@ -33,9 +33,9 @@ function xpOfWeek(tx: Transaction, from: Date, until: Date): Map<string, number>
 
 /**
  * Rank as one member is told it: this week's board and last week's, as the ledger and the
- * chapter's settings stand now. Listed are the chapter's members who can open it and have said their name, where the
- * chapter's setting and their own choice say so (`listedOnRank`). Whoever is not listed is told
- * their own XP of each week, and nobody else's.
+ * chapter's settings stand now. Listed are the chapter's members who can open it and have said
+ * their name, where the chapter's setting and their own choice say so (`listedOnRank`). Whoever is
+ * not listed is told their own XP of each week, and nobody else's.
  */
 export function rankFor(tx: Transaction, memberId: string, now: Date): Rank {
   const { timeZone, weekStart, leaderboard } = settingsForWeek(tx);

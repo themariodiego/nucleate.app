@@ -6,6 +6,7 @@ import { rankWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
+import { useStaysInWindow } from '../ui/stays-in-window';
 import { useToast } from '../ui/toast';
 import { useMemberRows } from '../use-member-rows';
 import { rankApi } from './rank-api';
@@ -20,7 +21,8 @@ type Loaded = ReturnType<typeof useMemberRows<Rank>>;
  * choice is saved as it is made: one is sent at a time, in the order made, and the last is what is
  * kept. One the server refused gives way to the choice it keeps, with the keyboard on that; one
  * that got no answer may have been saved all the same, so Rank is read again, and the keyboard
- * goes to what the server keeps.
+ * goes to what the server keeps. As an answer brings the board back above the choice or takes it
+ * away, the choice stands where it stood in the window, under the pointer and the keyboard.
  */
 function YourChoice({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
   const { chapter, member } = useMe();
@@ -30,6 +32,7 @@ function YourChoice({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
   const sending = useRef(Promise.resolve());
   const group = useRef<HTMLDivElement>(null);
   const [reverted, setReverted] = useState(0);
+  const { ref: card, steady } = useStaysInWindow<HTMLDivElement>();
   useLayoutEffect(() => {
     const radios = group.current;
     if (!reverted || !radios?.contains(document.activeElement)) return;
@@ -48,15 +51,18 @@ function YourChoice({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
       try {
         if (!ticket) return;
         const data = await rankApi.choose(chapter.slug, member.id, takingPart);
-        if (ticket.update({ memberId: data.memberId, data }))
-          showToast({ message: takingPart ? words.joined : words.left });
+        steady(() => {
+          const shown = ticket.update({ memberId: data.memberId, data });
+          if (shown) showToast({ message: takingPart ? words.joined : words.left });
+          return shown;
+        });
       } catch (error) {
         if (!ticket?.current()) return;
         if (requiresAccessCheck(error)) guard.deny(error);
         else if (wasAnswered(error)) showToast({ message: words.notSaved });
         else {
           showToast({ message: words.noAnswer });
-          loaded.refresh();
+          loaded.refreshThrough(steady);
         }
         setReverted((times) => times + 1);
       } finally {
@@ -65,7 +71,7 @@ function YourChoice({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
     });
   }
   return (
-    <Card>
+    <Card ref={card}>
       <div ref={group}>
         <PillChoice
           name="rank"

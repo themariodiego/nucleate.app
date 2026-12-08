@@ -25,7 +25,7 @@ export const rankWords = {
   noPlace: (last: boolean) =>
     last ? 'You had no place last week.' : 'Earn XP from finished work to get a place.',
   alone: 'Only you see your XP here.',
-  off: (chapter: string) => `Rank is off in ${chapter}.`,
+  off: (chapter: string) => `Rank is off in ${chapter}. Only you see your XP here.`,
   top: (last: boolean) => (last ? 'Top ten last week' : 'Top ten this week'),
   around: 'Around your place',
   // A row's XP, with "You" before it on the member's own; the figure is said by `text.xp`.
@@ -44,6 +44,6 @@ export const rankWords = {
   joined: 'You are on Rank.',
   left: 'You left Rank.',
   notSaved: 'Not saved. Try again.',
-  noAnswer: 'No answer. Choose again.',
+  noAnswer: 'No answer. Check your choice.',
   failed: 'Rank could not be loaded.',
 };
