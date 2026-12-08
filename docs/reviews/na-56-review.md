@@ -1,5 +1,40 @@
 # NA-56 · Story 8.2 · See the weekly leaderboard
 
+## Third review
+
+**Verdict — approve.** At `46c4398` (base `35c7dfc`; the last correction is `4640e8f..46c4398`), a fresh code reviewer and a fresh design reviewer each approve with no must-fix. The second review's must-fix and its three should-fix are closed; nothing closed before has come open again. All four criteria are proven by their tests, which the correction did not touch. The code reviewer read and ran nothing (its shell is limited to git); the design reviewer drove the local app at 320, 390 and 1440 and measured 108 choices.
+
+**Checks at `46c4398`.** On the build machine: `pnpm typecheck` and `pnpm lint` exit 0, `pnpm test` 1,409 of 1,409 in 104 files, `pnpm check` exit 0 (shell 178.9 KB of 180), `e2e/na-56.spec.ts` 19 of 19 on the pinned browser. GitHub's Checks on [#24](https://github.com/themariodiego/nucleate.app/pull/24) passed at `4640e8f` and were running at this head when this was written.
+
+**The second review's items.**
+
+| Item | State | Evidence |
+| --- | --- | --- |
+| Must-fix 1, the choice leaves the window | closed | `apps/web/src/ui/stays-in-window.ts:12-36`, used at `apps/web/src/rank/rank-screen.tsx:35`, `:54-58`, `:65`, `:74`; `e2e/na-56.spec.ts:514-568` at 320 and 1440, both ways, pointer and keyboard. In the app, "Show me" keeps the pill at 0 px at all three sizes, the keyboard on it, the toast clear. |
+| Should-fix 1, "Find a task" | closed | `apps/web/src/rank/rank-weeks.tsx:78`; `e2e/na-56.spec.ts:585-588`; the keyboard lands on Board's title. |
+| Should-fix 2, no-answer words | closed | "No answer. Check your choice." (`apps/web/src/text/rank.ts:47`), whole at 320. |
+| Should-fix 3, joined sentences | closed | `words.off(chapter)`, `apps/web/src/text/rank.ts:28`. |
+| Nit, skeleton pills | closed | 102 px, as the tabs, at 1440. |
+
+### Must-fix
+
+None.
+
+### Should-fix
+
+Not taken in this story; for the product owner's answer to Q114 and the story that next touches these lines.
+
+1. **"Leave me off" leaves a hole between the two cards** (1440 and 390). The room kept above the choice card is 183 px at 1440 and 90 px at 390 by keyboard or from the page's foot, and up to 313 px and 203 px by pointer near the window's foot; it stays until the next choice or the next reading. Q114 says "about 180 px" and that no room shows at 390: both understate it. `docs/DESIGN.md`, section 3, gaps between cards are 16 or 24. Right is Q114's option B: let the pill rise as far as the page runs out, with the keyboard kept on it; every rule the second review's must-fix rested on still holds.
+2. **"Show me" in a small chapter on a window taller than the page moves the pill down** (11 px at 1440×900, 111 px at 1440×1000, 156 px at 1920×1080): the shell's `min-h-dvh` column (`apps/web/src/shell/chapter-shell.tsx:227`) absorbs the margin the hook adds. The pill stays in the window with the keyboard on it. Option B makes this moot.
+
+### Nits
+
+- A re-read after no answer and a later choice are still not ordered (`apps/web/src/rank/rank-screen.tsx:65`, `apps/web/src/use-member-rows.ts:29-32`).
+- The hook's margin outlives its reason on a change of tab or a resize (`apps/web/src/ui/stays-in-window.ts:26`); it and `apps/web/src/ui/verified-panel.tsx:84-90` do a like thing in two places.
+- "Only you see your XP here." is written twice in the catalogue (`apps/web/src/text/rank.ts:27-28`).
+- "out." alone on a line at 320; the own row's initials without a disc; "Leave me off" shown as chosen in an opt-in chapter for a member who never chose.
+- The new test does not measure 390.
+
 ## Second review
 
 **Verdict — changes needed.** At `58246dd` (base `35c7dfc`; the correction is `a57943b..58246dd`), a fresh code reviewer approves with no must-fix; a fresh design reviewer finds one new must-fix that came with putting the board first. Every item of the first review is closed, save the display-size "−10", left as agreed. All four criteria are proven by their tests; the Rank-off step of AC3 and the no-answer step are stricter than before, and no test was weakened.
