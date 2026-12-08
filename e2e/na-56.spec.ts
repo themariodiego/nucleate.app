@@ -481,11 +481,11 @@ test('Leaving Rank that is not saved says so whole at 320, and keeps the choice 
     });
     await stopClock(page);
     await choice(page, 'Leave me off').click();
-    await toastWhole('No answer. Choose again.');
+    await toastWhole('No answer. Check your choice.');
     await expect(choice(page, 'Leave me off')).toBeChecked();
     await expect(choice(page, 'Leave me off')).toBeFocused();
     await page.unroute('**/rank/choice');
-    await caption(page, 'No answer comes: “No answer. Choose again.”', 'bottom');
+    await caption(page, 'No answer comes: “No answer. Check your choice.”', 'bottom');
   });
   await page.clock.resume();
   await test.step('Saved, the toast is whole too, and the keyboard stays on her choice', async () => {
@@ -496,6 +496,76 @@ test('Leaving Rank that is not saved says so whole at 320, and keeps the choice 
     await caption(page, 'Saved, the toast is whole too', 'bottom');
   });
   await page.clock.resume();
+});
+
+/** Where a thing stands in the window. */
+const boxOf = (thing: Locator) =>
+  thing.evaluate((one) => {
+    const { top, bottom, left, right } = one.getBoundingClientRect();
+    return { top, bottom, left, right };
+  });
+
+/**
+ * Nora makes a choice on Rank, by pointer or by keyboard, from where she stands at the page's
+ * foot, and the board above it comes or goes: the pill she chose stands where it stood in the
+ * window, the toast comes up clear of it, and the keyboard stays on it, 96 pixels clear of the
+ * window's foot.
+ */
+async function choosesInPlace(page: Page, name: 'Show me' | 'Leave me off', way: string) {
+  const pill = choice(page, name);
+  const other = choice(page, name === 'Show me' ? 'Leave me off' : 'Show me');
+  if (way === 'keyboard') await other.focus();
+  const before = await boxOf(pill);
+  await stopClock(page);
+  if (way === 'keyboard') await other.press(name === 'Show me' ? 'ArrowLeft' : 'ArrowRight');
+  else await pill.click();
+  const said = page
+    .getByRole('status')
+    .getByText(name === 'Show me' ? 'You are on Rank.' : 'You left Rank.', { exact: true });
+  await expect(said).toBeVisible();
+  await expect(closeUp(pill)).toBeChecked();
+  await expect(pill).toBeFocused();
+  const after = await boxOf(pill);
+  const toast = await boxOf(said.locator('..'));
+  const view = page.viewportSize() ?? desktop;
+  const at = `${view.width}, ${way}, ${name}`;
+  expect(
+    Math.abs(after.top - before.top),
+    `${at}: where it stood, ${before.top}`,
+  ).toBeLessThanOrEqual(1);
+  expect(after.top, `${at}: in the window`).toBeGreaterThanOrEqual(0);
+  expect(after.bottom, `${at}: 96 clear of its foot`).toBeLessThanOrEqual(view.height - 96);
+  const covered =
+    after.left < toast.right &&
+    toast.left < after.right &&
+    after.top < toast.bottom &&
+    toast.top < after.bottom;
+  expect(covered, `${at}: clear of the toast`).toBe(false);
+  await page.clock.resume();
+}
+
+test('Her choice on Rank stays where it stands in the window as the board above it comes and goes @phone', async ({
+  page,
+  busy: gamma,
+}) => {
+  for (const size of [narrowest, desktop])
+    for (const way of ['pointer', 'keyboard']) {
+      await page.setViewportSize(size);
+      await openRank(page, gamma);
+      await expect(rows(page, 'Top ten this week')).toHaveCount(10);
+      // She has read the board down to its foot, where her choice is.
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      await test.step(`At ${size.width}, by ${way}, she leaves Rank: her choice stays under her`, async () => {
+        await choosesInPlace(page, 'Leave me off', way);
+        await expect(list(page, 'Top ten this week')).toHaveCount(0);
+      });
+      await test.step(`At ${size.width}, by ${way}, she comes back: the board returns above her choice`, async () => {
+        await choosesInPlace(page, 'Show me', way);
+        await expect(rows(page, 'Top ten this week')).toHaveCount(10);
+      });
+    }
 });
 
 test('Rank is marked in the navigation, and the keyboard stays on the way that led there', async ({
@@ -512,4 +582,8 @@ test('Rank is marked in the navigation, and the keyboard stays on the way that l
   await tab(page, 'Last week').click();
   await expect(tab(page, 'Last week')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Nobody had a place last week.')).toBeVisible();
+  // Nobody has a place this week: “Find a task” opens Board, with the keyboard on its title.
+  await tab(page, 'This week').click();
+  await page.getByRole('button', { name: 'Find a task' }).press('Enter');
+  await expect(title(page, 'Board')).toBeFocused();
 });
