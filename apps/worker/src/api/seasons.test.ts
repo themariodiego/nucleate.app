@@ -98,6 +98,9 @@ it('lets a lead start a season with a name and dates, one at a time, and end it,
     { last: '2038-03-27' },
     { name: 'A'.repeat(41) },
     { first: '2037-02-30' },
+    { first: '' },
+    // The day after the last is where it ends: one the calendar has (review 1, once a 500).
+    { first: '9999-12-01', last: '9999-12-31' },
   ])
     expect((await asta.start(season(wrong))).status, JSON.stringify(wrong)).toBe(400);
   // Its first day is today or later, by the chapter's clock.
@@ -163,15 +166,41 @@ it('starts later where its first day is to come, and ends by itself when its las
     season: 'Spring push 2037-03-28 2037-03-29 ended',
     rows: ['1 Agnes Example 20'],
   });
-  // Ended by its days, the next may start; one ended before its first day counted nothing.
+  // Ended by its days, the next may start; one ended before its first day counted nothing, and
+  // reads as begun and ended today, not as a day to come that is final (review 1).
   const next = season({ first: '2037-04-01' });
   expect((await asta.start(next)).status).toBe(200);
   expect((await asta.end(next.id)).status).toBe(200);
   expect((await asta.seasons())[0]).toMatchObject({
-    season: 'Spring push 2037-04-01 2037-04-01 ended',
+    season: 'Spring push 2037-03-30 2037-03-30 ended',
     rows: [],
   });
   expect((await asta.start(season({ first: '2037-03-30' }))).status).toBe(200);
+});
+
+it('reads a season’s days by the chapter’s calendar, where its date is not UTC’s (review 1)', async () => {
+  const asta = await signedIn('alpha.lead');
+  expect((await asta.send('/settings', { timeZone: 'Pacific/Kiritimati' }, 'PATCH')).status).toBe(
+    200,
+  );
+  // Noon in UTC on Thursday is two in the morning of Friday 27 March in Kiritimati.
+  at('2037-03-26T12:00:00Z');
+  const past = await asta.start(season({ first: '2037-03-26', last: '2037-03-28' }));
+  expect([past.status, await past.json()]).toEqual([409, { refused: 'past' }]);
+  const friday = season({ first: '2037-03-27', last: '2037-03-28' });
+  expect((await asta.start(friday)).status).toBe(200);
+  expect((await asta.seasons())[0]?.season).toBe('Spring push 2037-03-27 2037-03-28 running');
+  // It ends where Sunday 29 March begins in Kiritimati: ten in the morning of Saturday in UTC.
+  at('2037-03-28T09:59:00Z');
+  expect((await asta.seasons())[0]?.season).toMatch(/ running$/);
+  at('2037-03-28T10:00:00Z');
+  expect((await asta.seasons())[0]?.season).toMatch(/ ended$/);
+  // Ended by a lead, its last day is that day in Kiritimati: Monday 30 March, Sunday in UTC.
+  const next = season({ name: 'Summer push', first: '2037-03-29', last: '2037-04-30' });
+  expect((await asta.start(next)).status).toBe(200);
+  at('2037-03-29T12:00:00Z');
+  expect((await asta.end(next.id)).status).toBe(200);
+  expect((await asta.seasons())[0]?.season).toBe('Summer push 2037-03-29 2037-03-30 ended');
 });
 
 it('keeps an ended season’s final board, starts the next at nought, and levels carry on', async () => {
