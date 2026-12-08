@@ -10017,12 +10017,12 @@
       "story": "8.1",
       "title": "Earn XP for reviewed work",
       "parent": "NA-8",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-81-earn-xp-for-reviewed-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T01:19",
-      "updates": 13,
+      "updated": "2026-12-08T01:32",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-12-07T19:32",
@@ -10101,8 +10101,85 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Third review: approved at e9f2719, no must-fix. Review: docs/reviews/na-55-review.md, section Third review. GitHub's Checks on that head: success, 1,221 browser tests passed. Open should-fix are listed there for later stories."
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — XP for an approved task by size, onboarding, a crewed event: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "fail",
+              "label": "XP for an approved task by size, onboarding, a crewed event",
+              "path": "evidence/NA-55/ac1.webm",
+              "bytes": 951369
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Focus time earns a little XP, capped at 6 a day: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Focus time earns a little XP, capped at 6 a day",
+              "path": "evidence/NA-55/ac2.webm",
+              "bytes": 1652584
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — XP history shows every entry with its reason: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "XP history shows every entry with its reason",
+              "path": "evidence/NA-55/ac3.webm",
+              "bytes": 2183361
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead corrects XP with a reason; the member sees it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead corrects XP with a reason; the member sees it",
+              "path": "evidence/NA-55/ac4.webm",
+              "bytes": 1873217
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-55 (story 8.1), recorded once at `ff46054` (product code `e9f2719`) on fresh demo data, pinned Chromium. Frames cut every two seconds and the last two seconds finely, read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| 1. XP for an approved task by its size, for onboarding, for a crewed event | **fail** | The test timed out in the recording (48.7 s budget) at the step \"He has finished onboarding: 30 XP\". The video shows 0 XP, then \"10 XP for finishing “Bring the name tags”\" and \"50 XP for finishing “Run the sign-up desk”\" with \"You have 60 XP\", readable close up. It ends on the XP history's loading skeleton under the onboarding caption: the 30 XP for onboarding, the 15 XP for crewing the workshop and the total of 105 are never on screen. |\n| 2. Focus time earns a little XP with a daily cap | pass | Close-ups readable at 390: 25 minutes \"2 XP for focus time\", 50 minutes \"3 XP\" more and \"You have 5 XP\", 90 minutes \"1 XP\" more and \"You have 6 XP\", 50 minutes more and still 6 XP, then a medium task \"25 XP for finishing “Book a room”\", \"You have 31 XP\". |\n| 3. XP history, every entry with its reason | pass | Home's \"XP history\" link, then the history with \"You have 33 XP\", \"Greta Example added 5 XP: “Helped at the stand”\", \"3 XP for focus time\", \"25 XP for finishing “Book a room”\", and their dates, each close up for 4 s or more; the 320 wide view; the entry leads to the task; Greta's own history shows only her \"5 XP for a fast review\". |\n| 4. A lead corrects XP with a reason, the member sees it | pass | Change for Nora shows \"Correct XP\"; the page says what she will see; no reason gives \"Say why, in one line.\"; saving gives the toast \"10 XP taken away.\"; the chapter's history reads \"Greta Example took away 10 XP from Nora Example: “Approved twice”\"; Nora's history reads the same with \"You have 15 XP\"; a coordinator gets \"This page is for leads\". |\n\nNo step was noted \"no close-up\" in this run. Steps `e2e/na-55.spec.ts:145` (the welcome playbook opens) and `:296` (the entry of a task leads to the task) name nothing; each is a screen arriving and is not where a criterion is proved, so neither decides a result.\n\n**AC1, error line:** `Test timeout of 48665ms exceeded.` at `e2e/na-55.spec.ts:150` (step \"He has finished onboarding: 30 XP\": it had been running 1.5 s, waiting for \"30 XP for finishing onboarding\"; the setup through the API had taken about 17 s of the budget). The film's catch-up check then failed in teardown (`The video shows the page as it is now`, `e2e/support/evidence.ts:213`). The app was up and the other 13 tests passed after it; the builder's own recording passed. Whatever the cause, the criterion has no video that proves it, so it is a fail and was not recorded again.\n\nGallery (AC2 to AC4; a failed test is not published): https://nucleate-app-evidence.pages.dev/na-55/ . AC1's video is on this ticket as evidence.\n\nRecord again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T01:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. QA: AC1 fails, AC2 to AC4 pass. AC1 (XP for an approved task by its size, for onboarding, for a crewed event): the recording timed out at e2e/na-55.spec.ts:150, step 'He has finished onboarding: 30 XP' (Test timeout of 48665ms exceeded; about 17 s of the budget went on setup). Its video ends on the XP history's loading skeleton: the 30 XP for onboarding, the 15 XP for crewing and the total of 105 are never on screen. Make the AC1 recording finish within its time, for example by giving it room for the human pace or splitting it, and record again. AC2 to AC4 videos: https://nucleate-app-evidence.pages.dev/na-55/ ; AC1's failed video is on the ticket."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-55/"
     },
     {
       "key": "NA-56",
