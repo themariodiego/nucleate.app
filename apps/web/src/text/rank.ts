@@ -1,10 +1,13 @@
 // Wording for Rank, the week's board (story 8.2), exported through the shared product catalogue.
 // "Rank" is the one word for it, never "board", which is where the tasks are.
 
-const ordinal = new Intl.PluralRules('en', { type: 'ordinal' });
 const endings = { one: 'st', two: 'nd', few: 'rd', other: 'th', zero: 'th', many: 'th' };
-/** A place as it is said: "1st", "2nd", "3rd", "13th". */
-const placeOf = (place: number) => `${place}${endings[ordinal.select(place)]}`;
+/**
+ * A place as it is said: "1st", "2nd", "3rd", "13th". The rules are made when a place is said, so
+ * that nothing here runs as the catalogue loads and these words load with Rank's screen.
+ */
+const placeOf = (place: number) =>
+  `${place}${endings[new Intl.PluralRules('en', { type: 'ordinal' }).select(place)]}`;
 
 export const rankWords = {
   // The day a week starts on is said by the dates over each week's board.

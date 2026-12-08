@@ -76,13 +76,12 @@ function YourChoice({ rank, guard }: { rank: Rank; guard: Guard }) {
       }
     });
   }
-  const leaderboard = rank.leaderboard;
   return (
     <div ref={group}>
       <PillChoice
         name="rank"
         label={words.choice}
-        hint={words.choiceHint[leaderboard]}
+        hint={words.choiceHint[rank.leaderboard]}
         value={(chosen ?? rank.listed) ? 'in' : 'out'}
         options={words.choices}
         onChange={(choice) => {
@@ -110,11 +109,7 @@ export function RankScreen() {
           <h1 {...heading} className={titleType}>
             {text.places.rank.name}
           </h1>
-          {loaded.state === 'loading' ? (
-            <div aria-hidden>{waitingLine(words.rules)}</div>
-          ) : (
-            <p className="text-body-sm text-ink-soft">{words.rules}</p>
-          )}
+          <p className="text-body-sm text-ink-soft">{words.rules}</p>
         </div>
         {loaded.state === 'loading' && (
           <>
