@@ -5,6 +5,7 @@ import { ToldRow } from '../notifications/notifications-card';
 import { inSentence } from '../ui/title-link';
 import { ActivityRow } from '../tasks/activity';
 import { MentionChoices } from '../tasks/comment-field';
+import { LevelBar, MilestoneRow } from '../profile/progress-card';
 import { PlaceRow } from '../rank/rank-weeks';
 import { NudgeQuestion, Refused } from '../tasks/task-actions';
 import { breakable, HolderLine } from '../tasks/task-parts';
@@ -362,6 +363,15 @@ export default function ComponentsPage() {
                     />
                   ))}
                 </ul>
+              </Row>
+              <Row label={words.rows.progress}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-12">
+                  <LevelBar xp={words.rows.levelXp} />
+                  <ul className="grid grid-cols-1 gap-12">
+                    <MilestoneRow milestone="first-task" earned tasks={4} />
+                    <MilestoneRow milestone="ten-tasks" earned={false} tasks={4} />
+                  </ul>
+                </div>
               </Row>
             </Block>
 

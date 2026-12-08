@@ -114,6 +114,9 @@ export const words = {
       { place: 4, member: { id: 'nora', name: 'Nora Example', photo: null }, xp: 90 },
       { place: 5, member: { id: 'bo', name: 'Bo Example', photo: null }, xp: 80 },
     ],
+    progress:
+      'A member’s progress on their profile (story 8.3): the way to the next level, in the chapter’s accent, at 170 of 150 to 300 XP; then milestones, earned with a tick and “Earned”, not yet with a ring and what is left',
+    levelXp: 170,
   },
   taskControls: {
     title: 'Task controls',
