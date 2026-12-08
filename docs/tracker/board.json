@@ -10017,12 +10017,12 @@
       "story": "8.1",
       "title": "Earn XP for reviewed work",
       "parent": "NA-8",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-81-earn-xp-for-reviewed-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T04:15",
-      "updates": 24,
+      "updated": "2026-12-08T04:27",
+      "updates": 30,
       "comments": [
         {
           "at": "2026-12-07T19:32",
@@ -10207,6 +10207,86 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Fourth review: approved at 4347a6e. Only e2e/na-55.spec.ts and one sentence of docs/TEST_STRATEGY.md changed against the approved e9f2719: AC1's setup runs in a fixture with its own minute; every step and assertion of AC1 is unchanged. docs/reviews/na-55-review.md, section Fourth review."
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — XP for an approved task by its size, onboarding and a crewed event: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "XP for an approved task by its size, onboarding and a crewed event",
+              "path": "evidence/NA-55/ac1.webm",
+              "bytes": 1507715,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Focus time earns a little XP, capped at 6 a day: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Focus time earns a little XP, capped at 6 a day",
+              "path": "evidence/NA-55/ac2.webm",
+              "bytes": 1430564,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — My XP history: every entry with its reason: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "My XP history: every entry with its reason",
+              "path": "evidence/NA-55/ac3.webm",
+              "bytes": 2206830,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead corrects XP with a reason; the member sees it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead corrects XP with a reason; the member sees it",
+              "path": "evidence/NA-55/ac4.webm",
+              "bytes": 1926735,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac4.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, second pass, recorded on `story/na-55` at `843326f` (product code as at `e9f2719`, with the AC1 test correction `4347a6e`), on fresh demo data (`pnpm seed`), pinned browser. All four criteria were filmed and judged afresh on this head; none of the earlier videos is reused, and the gallery's four videos were replaced by these.\n\nThe run: 14 of 14 tests passed in the evidence project (8.2 minutes). No `no close-up` notes on any criterion's test. Frames were cut every two seconds and four a second over the last two, and read at full size and at 390 wide.\n\n- **AC1: pass.** 50.6 s. Carl's history starts at 0 XP, then shows 10 XP for \"Bring the name tags\" (small) and 50 XP for \"Run the sign-up desk\" (large), 30 XP for finishing onboarding after the welcome playbook, and 15 XP for crewing \"Chapter workshop\". Each step has a close-up that can be read at 390 wide. The video ends on \"You have 105 XP.\" in close-up for more than two seconds.\n- **AC2: pass.** 56.0 s. Nora's 25-minute session earns 2 XP for focus time. Another 25 minutes adds 3 (5 for 50 minutes), and 90 minutes more adds 1, up to the cap of 6. Then 50 minutes more adds no entry and she stays at 6. One medium task approved is 25 XP, for a total of 31, held to the end.\n- **AC3: pass.** 56.8 s. From Home's \"XP history\" link, Nora's history shows 33 XP and every entry, newest first, each with its reason and when: Greta Example's correction (+5, \"Helped at the stand\"), 3 XP for focus time, and 25 XP for finishing \"Book a room\". It reads the same at 390 and 320 wide, the task entry leads to the task, and Greta's own history shows only her 5 XP fast review.\n- **AC4: pass.** 58.2 s. Greta, a lead, opens Correct XP from Nora's Change sheet, and the page says what Nora will see. Taking away 10 XP without a reason is refused with \"Say why, in one line.\". With a reason, the toast says \"10 XP taken away.\" The chapter's history reads \"Greta Example took away 10 XP from Nora Example: “Approved twice”.\". Nora's history shows \"Greta Example took away 10 XP: “Approved twice”.\" and 15 XP. Carl, a coordinator, opening the same address is told \"This page is for leads\".\n\nGallery: https://nucleate-app-evidence.pages.dev/na-55/. I checked the gallery after publishing: the page answers 200, all four MP4s download and are byte for byte the files judged here, and AC1's copy decodes cleanly to the end and closes on \"You have 105 XP.\".\n\nOnly demo names are on screen.\n\nTo record again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T04:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-55/"
