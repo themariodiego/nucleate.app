@@ -169,6 +169,19 @@ export function momentOf(date: string, hour: number, timeZone: string, minute = 
   return moment;
 }
 
+/**
+ * The chapter's week a moment is in, by its zone's calendar: its first date, and the instants it
+ * starts and ends. `startsAfterMonday` counts the days from Monday to the day a week starts on.
+ */
+export function weekOf(moment: Date, timeZone: string, startsAfterMonday: number) {
+  const first = startOfWeek(dateIn(moment, timeZone), startsAfterMonday);
+  return {
+    first,
+    from: firstInstantOfDate(first, timeZone),
+    until: firstInstantOfDate(addDays(first, 7), timeZone),
+  };
+}
+
 /** The first instant of an existing calendar date, even when midnight is skipped or repeated. */
 export function firstInstantOfDate(date: string, timeZone: string): Date {
   const utc = Date.parse(date + 'T00:00:00Z');

@@ -7,6 +7,7 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
+export { rankWords } from './text/rank';
 export { xpWords } from './text/xp';
 
 /**
@@ -23,7 +24,7 @@ export const text = {
   logo: 'Nucleate',
   // A moment, in the reader's own time zone: "Tue 1 Dec, 09:00". Under a notification and a feed row.
   when: (day: string, time: string) => `${day}, ${time}`,
-  // XP as a figure, wherever it is shown: Home, the XP history, My week.
+  // XP as a figure, wherever it is shown: Home, the XP history, My week, Rank.
   xp: xpFigure,
   signIn: {
     title: 'Sign in to your chapter',
@@ -174,11 +175,8 @@ export const text = {
     board: { name: 'Board' },
     // Focus has content of its own since story 7.1: its words are in `text/focus.ts`.
     focus: { name: 'Focus' },
-    rank: {
-      name: 'Rank',
-      toCome: 'The week’s ranking will be here, with the XP from finished work.',
-      firstStep: ['Add a photo', 'Change your photo'],
-    },
+    // Rank has content of its own since story 8.2: its words are in `text/rank.ts`.
+    rank: { name: 'Rank' },
     events: {
       name: 'Events',
     },

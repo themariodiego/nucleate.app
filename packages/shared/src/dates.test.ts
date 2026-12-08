@@ -146,7 +146,7 @@ it('gives the chapter’s week a moment is in: its first date, and the instants 
   const week = weekOf(late, 'UTC', 0);
   expect(weekOf(week.from, 'UTC', 0).first).toBe(week.first);
   expect(weekOf(new Date(week.from.getTime() - 1), 'UTC', 0).first).toBe('2026-11-30');
-  // A week across the day the clocks go forward is an hour short.
-  const spring = weekOf(new Date('2027-03-29T12:00:00Z'), 'Europe/Copenhagen', 0);
+  // A week across the day the clocks go forward, Sunday 28 March 2027, is an hour short.
+  const spring = weekOf(new Date('2027-03-25T12:00:00Z'), 'Europe/Copenhagen', 0);
   expect(spring.until.getTime() - spring.from.getTime()).toBe((7 * 24 - 1) * 3_600_000);
 });

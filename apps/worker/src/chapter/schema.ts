@@ -723,3 +723,15 @@ export const weeklyGoals = sqliteTable('weekly_goals', {
     .references(() => members.id),
   hours: integer().notNull(),
 });
+
+/**
+ * A member's own choice about Rank, the week's board (story 8.2): on it, or off it. No row is no
+ * choice yet, which the chapter's setting reads as it says (`listedOnRank`). A table of its own,
+ * like the weekly goal, so that nothing that reads a member tells anybody else.
+ */
+export const rankChoices = sqliteTable('rank_choices', {
+  memberId: text()
+    .primaryKey()
+    .references(() => members.id),
+  takingPart: integer({ mode: 'boolean' }).notNull(),
+});

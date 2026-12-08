@@ -1,3 +1,5 @@
+import type { Leaderboard } from './settings';
+
 /** The roles a person can hold in a chapter. */
 export const roles = ['lead', 'coordinator', 'member'] as const;
 export type Role = (typeof roles)[number];
@@ -183,3 +185,12 @@ export function can(
 /** The roles that may do something, in the order of `roles`: what a page that is not for everybody says it is for. */
 export const whoMay = (action: Action): readonly Role[] =>
   roles.filter((role) => (allowed[action].roles as readonly Role[]).includes(role));
+
+/**
+ * Whether a member is listed on Rank, the week's board (story 8.2), and so is told the board: by
+ * the chapter's setting and their own choice, `null` where they have made none. Everyone is
+ * listed until they leave, only who joins is, or nobody. No role changes it, a lead's included:
+ * whoever is not listed is told their own XP alone, and nobody is told theirs.
+ */
+export const listedOnRank = (leaderboard: Leaderboard, choice: boolean | null): boolean =>
+  leaderboard === 'opt-out' ? choice !== false : leaderboard === 'opt-in' && choice === true;

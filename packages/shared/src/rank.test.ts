@@ -48,10 +48,18 @@ it('shows the top ten by XP, then the member’s own place with the one just abo
 
 it('shows no gap where the member’s neighbours follow the top ten, and nothing below the last', () => {
   // Eleventh: the one above is tenth, so the list goes on to the one below her.
-  expect(said(boardOf(fourteen, 'jon').top).slice(9)).toEqual(['10 Ina 30', '11 Jon 25', '12 Kai 20']);
+  expect(said(boardOf(fourteen, 'jon').top).slice(9)).toEqual([
+    '10 Ina 30',
+    '11 Jon 25',
+    '12 Kai 20',
+  ]);
   expect(boardOf(fourteen, 'jon').around).toEqual([]);
   // Twelfth: Jon above her, then her, then Nora, straight on from the ten.
-  expect(said(boardOf(fourteen, 'kai').top).slice(10)).toEqual(['11 Jon 25', '12 Kai 20', '13 Nora 15']);
+  expect(said(boardOf(fourteen, 'kai').top).slice(10)).toEqual([
+    '11 Jon 25',
+    '12 Kai 20',
+    '13 Nora 15',
+  ]);
   // Last: the one above and nobody below.
   expect(said(boardOf(fourteen, 'liv').around)).toEqual(['13 Nora 15', '14 Liv 10']);
   // Tenth, among the ten: the one below her follows.

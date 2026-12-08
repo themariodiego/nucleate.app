@@ -153,7 +153,13 @@ it('follows the chapter’s setting, and whoever is not taking part is not liste
 
   // Everyone, with an opt-out: Alma leaves.
   expect((await one.choose(false)).status).toBe(200);
-  expect(await one.board()).toEqual({ listed: false, xp: 30, place: null, shared: false, rows: [] });
+  expect(await one.board()).toEqual({
+    listed: false,
+    xp: 30,
+    place: null,
+    shared: false,
+    rows: [],
+  });
   expect((await one.rank()).choice).toBe(false);
   expect((await three.board()).rows).toEqual(['1 Anton Example 25']);
 
@@ -163,11 +169,21 @@ it('follows the chapter’s setting, and whoever is not taking part is not liste
   expect((await one.choose(true)).status).toBe(200);
   expect(await one.board()).toMatchObject({ listed: true, place: 1, rows: ['1 Alma Example 30'] });
   expect((await three.choose(true)).status).toBe(200);
-  expect(await three.board()).toMatchObject({ listed: true, place: null, rows: ['1 Alma Example 30'] });
+  expect(await three.board()).toMatchObject({
+    listed: true,
+    place: null,
+    rows: ['1 Alma Example 30'],
+  });
 
   // Off: nobody, whatever they chose, and each is told their own XP.
   expect((await asta.send('/settings', { leaderboard: 'off' }, 'PATCH')).status).toBe(200);
-  expect(await one.board()).toEqual({ listed: false, xp: 30, place: null, shared: false, rows: [] });
+  expect(await one.board()).toEqual({
+    listed: false,
+    xp: 30,
+    place: null,
+    shared: false,
+    rows: [],
+  });
   expect((await one.rank()).leaderboard).toBe('off');
 
   // A choice is the member's own: a body that is no choice is refused.

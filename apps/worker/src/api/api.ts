@@ -25,6 +25,7 @@ import { settings } from './settings';
 import { tasks } from './tasks';
 import { teams } from './teams';
 import { templates } from './templates';
+import { rank } from './rank';
 import { xp } from './xp';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
@@ -118,6 +119,7 @@ const chapter = new Hono<InChapter>()
   .route('/', profiles)
   .route('/', people)
   .route('/', xp)
+  .route('/', rank)
   .route('/connector', consent)
   .route('/events', events)
   .route('/proposal-reviews', reviews)

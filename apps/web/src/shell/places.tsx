@@ -15,8 +15,8 @@ import { EmptyState } from '../ui/empty-state';
 import { useMe, useTitleTakesKeyboard } from './chapter';
 import type { Place } from './navigation';
 
-/** A place that has nothing of its own yet. Board, Focus, Events and Playbooks have content of their own. */
-type EmptyPlace = Exclude<Place, 'board' | 'focus' | 'playbooks' | 'events'>;
+/** A place that has nothing of its own yet. Board, Focus, Rank, Events and Playbooks have content of their own. */
+type EmptyPlace = Exclude<Place, 'board' | 'focus' | 'rank' | 'playbooks' | 'events'>;
 
 /**
  * A place's card while the place has nothing of its own yet: its name, what `children` add, what
@@ -62,7 +62,6 @@ type Member = Me['member'];
 /** The part of the profile each place's first step leads to, and whether the member has filled it. */
 const firstSteps: Record<EmptyPlace, [part: string, done: (member: Member) => boolean]> = {
   home: ['line', ({ line }) => line !== ''],
-  rank: ['photo', ({ photo }) => photo !== null],
   growth: ['wants', ({ wants }) => wants.length > 0],
 };
 

@@ -60,6 +60,7 @@ export {
 } from './comments';
 export {
   can,
+  listedOnRank,
   roles,
   whoMay,
   type Action,
@@ -192,6 +193,7 @@ export {
   timeZoneOrDevice,
   timeZones,
   weekdayOf,
+  weekOf,
   dayWithoutYear,
 } from './dates';
 export { answerBy, askAt, dueSoonDay, nudgeRules, snoozedUntil } from './nudges';

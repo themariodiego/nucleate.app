@@ -72,9 +72,29 @@ const yours = (page: Page, week: 'this' | 'last') =>
 const tab = (page: Page, name: 'This week' | 'Last week') => page.getByRole('tab', { name });
 const choice = (page: Page, name: 'Show me' | 'Leave me off') =>
   page.getByRole('radio', { name, exact: true });
-/** What a row or a group says, as a person reads it, one part after another. */
-const reads = (thing: Locator, words: string | RegExp | (string | RegExp)[]) =>
-  expect(thing).toHaveText(words, { useInnerText: true });
+/**
+ * What a row or a group says, as a person reads it: its words one after another, without what is
+ * hidden from a screen reader (a photo's letters), each of several things as one line.
+ */
+async function reads(thing: Locator, words: string | RegExp | string[]) {
+  const read = () =>
+    thing.evaluateAll((all) =>
+      all.map((one) => {
+        const parts: string[] = [];
+        const walker = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          if (!node.parentElement?.closest('[aria-hidden="true"]'))
+            parts.push(node.textContent ?? '');
+        }
+        return parts.join(' ').replace(/\s+/g, ' ').trim();
+      }),
+    );
+  const one = async () => (await read()).join(' | ');
+  if (Array.isArray(words)) await expect.poll(read).toEqual(words);
+  else if (typeof words === 'string') await expect.poll(one).toBe(words);
+  else await expect.poll(one).toMatch(words);
+}
 
 /**
  * AC1's board: twelve people beside Carl and Nora, each with the XP Greta gives them this week.
@@ -150,7 +170,7 @@ test('AC1: Rank shows this week’s top ten in my chapter by XP, then my own pla
     await around.scrollIntoViewIfNeeded();
     await reads(closeUp(around.getByRole('listitem')), [
       '12th Kai Sample 20 XP',
-      '13th Nora Example You 15 XP',
+      '13th Nora Example You · 15 XP',
       '14th Liv Demo 10 XP',
     ]);
   });
@@ -181,7 +201,7 @@ test('AC2: the board starts again on the chapter’s first day of the week, and 
 
   await test.step(`Gamma’s weeks start today, a ${named(todays)}: Carl leads with 30, Nora is second`, async () => {
     await openRank(page, gamma);
-    await reads(closeUp(board('this')), ['1st Carl Example 30 XP', '2nd Nora Example You 20 XP']);
+    await reads(closeUp(board('this')), ['1st Carl Example 30 XP', '2nd Nora Example You · 20 XP']);
   });
   await test.step('A day passes for the chapter: their XP is from the day before its week began', async () => {
     await daysPass(page, gamma, 1);
@@ -198,7 +218,7 @@ test('AC2: the board starts again on the chapter’s first day of the week, and 
   });
   await test.step('Last week’s board is still there: Carl first with 30, Nora second with 20', async () => {
     await tab(page, 'Last week').click();
-    await reads(closeUp(board('last')), ['1st Carl Example 30 XP', '2nd Nora Example You 20 XP']);
+    await reads(closeUp(board('last')), ['1st Carl Example 30 XP', '2nd Nora Example You · 20 XP']);
     await reads(yours(page, 'last'), '20 XP last week 2nd Your place');
   });
   await test.step(`Greta has the weeks start on ${named(yesterdays)}s: the same XP is this week’s again`, async () => {
@@ -207,7 +227,7 @@ test('AC2: the board starts again on the chapter’s first day of the week, and 
     await gamma.signInAs('nora');
     await page.reload();
     await expect(tab(page, 'This week')).toHaveAttribute('aria-selected', 'true');
-    await reads(closeUp(board('this')), ['1st Carl Example 30 XP', '2nd Nora Example You 20 XP']);
+    await reads(closeUp(board('this')), ['1st Carl Example 30 XP', '2nd Nora Example You · 20 XP']);
     await expectNoAccessibilityViolations(page);
   });
 });
@@ -229,7 +249,7 @@ test('AC3: the board follows the chapter’s setting; someone who is not taking 
     await gamma.signInAs('carl');
     await openRank(page, gamma);
     await reads(closeUp(board()), [
-      '1st Carl Example You 30 XP',
+      '1st Carl Example You · 30 XP',
       '2nd Nora Example 20 XP',
       '3rd Ada Example 10 XP',
     ]);
@@ -253,7 +273,7 @@ test('AC3: the board follows the chapter’s setting; someone who is not taking 
   await test.step('Carl’s board no longer lists her: Ada is second now', async () => {
     await gamma.signInAs('carl');
     await page.reload();
-    await reads(closeUp(board()), ['1st Carl Example You 30 XP', '2nd Ada Example 10 XP']);
+    await reads(closeUp(board()), ['1st Carl Example You · 30 XP', '2nd Ada Example 10 XP']);
   });
   await test.step('Greta sets Rank to members who opt in: Carl has not, and sees only his own', async () => {
     await setting('opt-in');
@@ -265,7 +285,7 @@ test('AC3: the board follows the chapter’s setting; someone who is not taking 
   });
   await test.step('Carl opts in: he is listed, alone, first', async () => {
     await choice(page, 'Show me').click();
-    await reads(closeUp(board()), ['1st Carl Example You 30 XP']);
+    await reads(closeUp(board()), ['1st Carl Example You · 30 XP']);
     await reads(yours(page, 'this'), '30 XP this week 1st Your place');
   });
   await test.step('Greta turns Rank off: nobody is listed, and Carl sees only his own numbers', async () => {
@@ -291,7 +311,7 @@ test('AC4: people with the same XP share a place @phone', async ({ page }) => {
     await openRank(page, gamma);
     await reads(closeUp(rows(page, 'Top ten this week')), [
       '1st Carl Example 30 XP',
-      '1st Nora Example You 30 XP',
+      '1st Nora Example You · 30 XP',
       '3rd Ada Example 20 XP',
     ]);
   });
@@ -337,29 +357,45 @@ test('Rank fits the narrowest phone, cuts a long name on one line, and keeps its
     await held.requested;
     const waiting = page.locator('[aria-busy="true"]');
     await expect(waiting.first()).toBeVisible();
-    const before = await waiting.evaluateAll((cards) =>
-      cards.map((card) => card.getBoundingClientRect().height),
-    );
+    // How high each waiting card is, and how far down its last line ends.
+    const reach = (cards: Element[]) =>
+      cards.map((card) => {
+        const box = card.getBoundingClientRect();
+        const end = card.lastElementChild?.getBoundingClientRect().bottom ?? 0;
+        return { height: box.height, reach: end - box.top };
+      });
+    const [firstCard, secondCard] = await waiting.evaluateAll(reach);
+    const [firstWaits, secondWaitsTo] = [firstCard?.height ?? 0, secondCard?.reach ?? 0];
     held.answer(true);
     await expect(title(page, 'Rank')).toBeVisible();
     const top = rows(page, 'Top ten this week');
     await expect(top).toHaveCount(2);
-    // The first card, and the second down to where its list begins, are as high as they waited.
-    const card = (at: number) =>
-      page.locator('main [class*="rounded-card"]').nth(at).evaluate((one) => one.getBoundingClientRect());
-    const [first, second] = [await card(0), await card(1)];
-    const listTop = (await list(page, 'Top ten this week').boundingBox())?.y ?? 0;
-    expect(Math.abs((before[0] ?? 0) - first.height), `${size.width}: the first card`).toBeLessThanOrEqual(1);
+    // The first card is as high as it waited, and the second's head ends where it waited, with
+    // her own figures: what comes below them is the board, at the foot of the page.
+    const cards = page.locator('main [class*="rounded-card"]');
+    const first = await cards.nth(0).evaluate((one) => one.getBoundingClientRect().height);
+    const secondTop = await cards.nth(1).evaluate((one) => one.getBoundingClientRect().top);
+    const yoursEnd = await yours(page, 'this').evaluate(
+      (one) => one.getBoundingClientRect().bottom,
+    );
+    expect(Math.abs(firstWaits - first), `${size.width}: the first card`).toBeLessThanOrEqual(1);
     expect(
-      Math.abs((before[1] ?? 0) - (listTop - second.top)),
-      `${size.width}: the second card above its list`,
+      Math.abs(secondWaitsTo - (yoursEnd - secondTop)),
+      `${size.width}: the second card down to her figures`,
     ).toBeLessThanOrEqual(1);
     // Each row is one line high, the long name cut inside it.
     const heights = await top.evaluateAll((items) =>
       items.map((item) => item.getBoundingClientRect().height),
     );
-    expect(new Set(heights).size, `${size.width}: rows of one height`).toBe(1);
-    expect(await misfits(page), `${size.width} wide`).toEqual([]);
+    // Each row is the height of its photo and its room, the hairline under all but the last.
+    expect(
+      Math.max(...heights) - Math.min(...heights),
+      `${size.width}: rows of one height, ${heights.join(', ')}`,
+    ).toBeLessThanOrEqual(1);
+    // Nothing sticks out, and only the long name is cut, on its one line.
+    expect(await misfits(page), `${size.width} wide`).toEqual(
+      size === desktop ? [] : [`<span> ${long.slice(0, 40)} is cut`],
+    );
     await page.unroute(`**/api/c/${gamma.slug}/rank`);
   }
   await expectNoAccessibilityViolations(page);
@@ -414,7 +450,7 @@ test('Leaving Rank that is not saved says so whole at 320, and keeps the choice 
   await page.clock.resume();
 });
 
-test('Rank is marked in the navigation, and pressed by the keyboard, its title takes the keyboard', async ({
+test('Rank is marked in the navigation, and the keyboard stays on the way that led there', async ({
   page,
 }) => {
   const { gamma } = await gammaOf(page);
@@ -422,8 +458,9 @@ test('Rank is marked in the navigation, and pressed by the keyboard, its title t
   await page.goto(`/${gamma.slug}/home`);
   const rank = page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: 'Rank' });
   await rank.press('Enter');
-  await expect(closeUp(title(page, 'Rank'))).toBeFocused();
-  await expect(rank).toHaveAttribute('aria-current', 'page');
+  await expect(title(page, 'Rank')).toBeVisible();
+  await expect(closeUp(rank)).toHaveAttribute('aria-current', 'page');
+  await expect(rank).toBeFocused();
   await tab(page, 'Last week').click();
   await expect(tab(page, 'Last week')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Nobody took a place last week.')).toBeVisible();

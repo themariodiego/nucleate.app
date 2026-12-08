@@ -1,0 +1,78 @@
+import { listedOnRank, weekDays, weekOf } from '@nucleate/shared';
+import { boardOf, type Board, type Rank } from '@nucleate/shared/rank';
+import { and, eq, gte, lt, ne, sum } from 'drizzle-orm';
+import type { Transaction } from './chapter-store';
+import { isActive, shownMembers } from './members';
+import { members, rankChoices, xpLedger } from './schema';
+import { settingsForWeek } from './settings';
+
+// Rank, the week's board (story 8.2; docs/GAMIFICATION.md). A week is the chapter's, as "My week"
+// counts it: from the day its weeks start on, by its own clock. A member's XP of a week is what
+// their ledger holds of it but focus time's: a week's public figure minus the awards anybody can
+// add up would otherwise tell a member's focus time, which is theirs alone
+// (docs/SECURITY_PRIVACY.md, section 4; question Q113). Every member is told the same figure for
+// everybody, themselves included.
+
+/** Each member's XP of the week from `from` until `until`, focus time's left out, by their id. */
+function xpOfWeek(tx: Transaction, from: Date, until: Date): Map<string, number> {
+  const rows = tx
+    .select({ memberId: xpLedger.memberId, xp: sum(xpLedger.amount) })
+    .from(xpLedger)
+    .where(
+      and(gte(xpLedger.createdAt, from), lt(xpLedger.createdAt, until), ne(xpLedger.kind, 'focus')),
+    )
+    .groupBy(xpLedger.memberId)
+    .all();
+  return new Map(rows.map(({ memberId, xp }) => [memberId, Number(xp ?? 0)]));
+}
+
+/**
+ * Rank as one member is told it: this week's board and last week's, which no award changes any
+ * more. Listed are the chapter's members who can open it and have said their name, where the
+ * chapter's setting and their own choice say so (`listedOnRank`). Whoever is not listed is told
+ * their own XP of each week, and nobody else's.
+ */
+export function rankFor(tx: Transaction, memberId: string, now: Date): Rank {
+  const { timeZone, weekStart, leaderboard } = settingsForWeek(tx);
+  const people = tx
+    .select({ id: members.id, takingPart: rankChoices.takingPart })
+    .from(members)
+    .leftJoin(rankChoices, eq(rankChoices.memberId, members.id))
+    .where(and(isActive, ne(members.name, '')))
+    .all();
+  const listed = people
+    .filter(({ takingPart }) => listedOnRank(leaderboard, takingPart))
+    .map(({ id }) => id);
+  const choice = people.find(({ id }) => id === memberId)?.takingPart ?? null;
+  const shown = shownMembers(tx, listed);
+  const startsAfterMonday = weekDays.indexOf(weekStart);
+  const thisWeek = weekOf(now, timeZone, startsAfterMonday);
+  const lastWeek = weekOf(new Date(thisWeek.from.getTime() - 1), timeZone, startsAfterMonday);
+  const isListed = listed.includes(memberId);
+
+  const boardOfWeek = ({ first, from, until }: typeof thisWeek): Board => {
+    const xp = xpOfWeek(tx, from, until);
+    const own = { first, xp: xp.get(memberId) ?? 0 };
+    if (!isListed) return { ...own, place: null, shared: false, top: [], around: [] };
+    const scores = [...shown.values()].map((member) => ({ member, xp: xp.get(member.id) ?? 0 }));
+    return { ...own, ...boardOf(scores, memberId) };
+  };
+  return {
+    memberId,
+    leaderboard,
+    weekStart,
+    choice,
+    listed: isListed,
+    thisWeek: boardOfWeek(thisWeek),
+    lastWeek: boardOfWeek(lastWeek),
+  };
+}
+
+/** A member's own choice: on Rank, or off it. Answers Rank as they are told it after it. */
+export function chooseRank(tx: Transaction, memberId: string, takingPart: boolean, now: Date) {
+  tx.insert(rankChoices)
+    .values({ memberId, takingPart })
+    .onConflictDoUpdate({ target: rankChoices.memberId, set: { takingPart } })
+    .run();
+  return rankFor(tx, memberId, now);
+}
