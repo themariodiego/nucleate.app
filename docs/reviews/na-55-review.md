@@ -1,5 +1,42 @@
 # NA-55 · Story 8.1 · Earn XP for reviewed work
 
+## Third review
+
+**Verdict — approve.** At `e9f2719` (base `e7ea091`; the last correction is `32f157f..e9f2719`), a fresh code reviewer and a fresh design reviewer each approve with no must-fix. Both must-fix of the second review are closed, and so are its should-fix 1 and the `safeParse` nit. Nothing closed before has come open again. All four criteria are proven by their tests; the last correction changed none of them. The code reviewer read and ran nothing (its shell is limited to git); the design reviewer drove the local app at 320, 390 and 1440.
+
+**Checks at `e9f2719`.** On the build machine: `pnpm typecheck` and `pnpm lint` exit 0, `pnpm test` 1,396 of 1,396 in 102 files, `pnpm check` exit 0 (shell 178.8 KB of 180), `e2e/na-55.spec.ts` 28 of 28 on the pinned browser. GitHub's Checks on [#23](https://github.com/themariodiego/nucleate.app/pull/23) at this head: success, 1,221 browser tests passed, none failed (run 47953191959).
+
+**The second review's items.**
+
+| Item | State | Evidence |
+| --- | --- | --- |
+| Must-fix 1, the same correction twice | closed | `apps/web/src/xp/correction-screen.tsx:118` keeps one id across edits; `:168` `wasAnswered(error) ? notSaved : noAnswer`; `:163-167` on 409 `changed` say "Already saved, as first sent.", drop the edit and return to People. `e2e/na-55.spec.ts:724-776` lets the first save reach the server, drops its answer, changes the amount and saves again: one id sent, exactly one correction in the member's history. In the app, the chapter's history holds one correction per member with the amount first sent. |
+| Must-fix 2, "Back to Home" | closed | `apps/web/src/xp/history-screen.tsx:33`; Enter, a pointer press and the browser's back all put the keyboard on Home's title (`e2e/na-55.spec.ts:631-636`). |
+| Should-fix 1, one formatter | closed | `text.xp` (`apps/web/src/text.ts:16`, `:27`), used by Home, the history and My week; "−35" with U+2212 at 320, 390 and 1440 (`e2e/na-55.spec.ts:778-796`). |
+| Nit, `safeParse` | closed | `apps/web/src/xp/xp-api.ts:29-33`. |
+
+**Tests that changed with the rule**, each a consequence and not a weakening: "One press makes one correction…" expects "No answer. Save again." for an aborted request; "The correction's toasts are said whole on a phone 320 wide" proves "Not saved. Try again." with a real 500 and has a new step for the no-answer words.
+
+### Must-fix
+
+None.
+
+### Should-fix
+
+Not taken in this story; for the story that next touches these lines.
+
+1. **Cancel lets go of the only id that makes a repeat safe** (`apps/web/src/xp/correction-screen.tsx:236-242` with `:168`). After "No answer. Save again.", or while a save is in flight, Cancel drops the draft and its id; a lead who then corrects the same member again can write a second correction. It needs the lead to let go first, and the chapter's history lists the first one. Right: keep the id of a send whose outcome is unknown beyond Cancel, or point the lead to the chapter's history.
+2. **The correction form's skeleton is 18 pixels short at 390 for most names** (572 → 590 for three of four demo members): the skeleton writes "Home" where the name comes. `docs/DESIGN.md`, section 4. The shift is at the card's foot before anything there can be pressed. Right: a stand-in of a full name's length.
+3. **"Already saved, as first sent." does not say how much stands**, and the draft is cleared. Right: the amount in the toast, e.g. "35 XP taken away, as first sent."
+4. Still open from the second review: Save correction's width at 320 and 390; Home lists every XP entry above the feed (Q112); the history's total in body type; no test of the day's cap when the time zone changes (`apps/worker/src/chapter/xp.ts:157-160`); `e2e/na-54.spec.ts:154` computes its expected value with `focusXpOf`; two criteria steps without a close-up (`e2e/na-55.spec.ts:145`, `:296`); size.
+
+### Nits
+
+- `correction-screen.tsx:159`, `:167`: an answer that arrives after the lead left the page still navigates to People.
+- `e2e/na-55.spec.ts:739-741`: an `expect` inside a route handler cannot fail the step directly; the later assertions catch it.
+- While the correction's skeleton stands, the keyboard is on the body; the title takes it on arrival.
+- Carried: an explicit `id: undefined` (`apps/worker/src/chapter/xp.ts:42`); quotes and full stop in `award-line.tsx:33`; the history's skeleton has the empty state's shape; corrections share the chapter history's hundred entries; a week's public XP minus public awards gives focus XP, a decision before story 8.2.
+
 ## Second review
 
 **Verdict — send back.** At `10a4f84` (base `e7ea091`), a fresh code reviewer and a fresh design reviewer each checked the first review's items one by one and then looked at the whole change again. All eight must-fix and should-fix 1 to 3 of the first review are closed. Each reviewer found one new must-fix, both in lines the correction wrote: the form can make the same correction twice, and the history's way back drops the keyboard. All four criteria are still proven by their tests, and no test of an earlier story was weakened, skipped or deleted. The code reviewer read and ran nothing (its shell is limited to git); the design reviewer drove the local app at 320, 390, 768 and 1440.
