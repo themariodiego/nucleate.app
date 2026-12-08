@@ -21,22 +21,25 @@ export const rankWords = {
   xpOf: (last: boolean) => (last ? 'XP last week' : 'XP this week'),
   place: placeOf,
   yourPlace: (shared: boolean) => (shared ? 'Your place, shared' : 'Your place'),
+  // Said where others have a place and the member has none; an empty board says it for everybody.
   noPlace: (last: boolean) =>
-    last ? 'You took no place last week.' : 'Finished work this week takes you a place.',
+    last ? 'You had no place last week.' : 'Earn XP from finished work to get a place.',
   alone: 'Only you see your XP here.',
+  off: (chapter: string) => `Rank is off in ${chapter}.`,
   top: (last: boolean) => (last ? 'Top ten last week' : 'Top ten this week'),
   around: 'Around your place',
-  you: 'You',
+  // A row's XP, with "You" before it on the member's own; the figure is said by `text.xp`.
+  rowXp: (xp: string, mine: boolean) => (mine ? `You · ${xp} XP` : `${xp} XP`),
   nobody: (last: boolean) =>
-    last ? 'Nobody took a place last week.' : 'Nobody has XP from finished work this week yet.',
-  // The member's own choice, under the chapter's setting.
+    last ? 'Nobody had a place last week.' : 'Nobody has a place this week yet.',
+  findTask: 'Find a task',
+  // The member's own choice, under the chapter's setting, in the lead's words for it.
   choice: 'Your place on Rank',
   choices: { in: { name: 'Show me' }, out: { name: 'Leave me off' } },
   choiceHint: {
-    'opt-out': 'Everyone is on Rank unless they leave it. Off it, you see only your own XP.',
-    'opt-in': 'Only members who choose it are on Rank. Off it, you see only your own XP.',
+    'opt-out': 'Everyone is on Rank unless they opt out.',
+    'opt-in': 'Only members who opt in are on Rank.',
   },
-  off: (chapter: string) => `Rank is off in ${chapter}. Only you see your own XP.`,
   // Toasts, about thirty letters at most (docs/DESIGN.md, Toast).
   joined: 'You are on Rank.',
   left: 'You left Rank.',

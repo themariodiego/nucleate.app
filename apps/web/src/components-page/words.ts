@@ -108,6 +108,12 @@ export const words = {
     mentions: [{ id: 'carl', name: 'Carl Example' }],
     editedAt: '2026-12-01T09:20:00.000Z',
     sentBackWith: 'Add the photos from the evening, and say how many came.',
+    rank: 'A row of Rank (story 8.2): the place, on the chapter’s accent for the top three, the photo, and the name over the XP, each on one line; the member’s own row on the accent’s tint, with “You”',
+    ranked: [
+      { place: 3, member: { id: 'ada', name: 'Ada Example', photo: null }, xp: 100 },
+      { place: 4, member: { id: 'nora', name: 'Nora Example', photo: null }, xp: 90 },
+      { place: 5, member: { id: 'bo', name: 'Bo Example', photo: null }, xp: 80 },
+    ],
   },
   taskControls: {
     title: 'Task controls',

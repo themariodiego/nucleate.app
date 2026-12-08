@@ -168,6 +168,7 @@ test('AC1: Rank shows this week’s top ten in my chapter by XP, then my own pla
   await test.step('Then Nora’s own place, with Kai just above her and Liv just below', async () => {
     const around = list(page, 'Around your place');
     await around.scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { name: 'Around your place' })).toBeVisible();
     await reads(closeUp(around.getByRole('listitem')), [
       '12th Kai Sample 20 XP',
       '13th Nora Example You · 15 XP',
@@ -185,6 +186,10 @@ test('AC2: the board starts again on the chapter’s first day of the week, and 
 }) => {
   const { gamma, ids } = await gammaOf(page);
   // Today and yesterday by UTC's calendar, which Gamma is on: the days its weeks start on below.
+  // Within two minutes of UTC's midnight, the test waits for it to pass, so that the XP given
+  // below is given on the day its week starts, and not on the next.
+  const toMidnight = 86_400_000 - (Date.now() % 86_400_000);
+  if (toMidnight < 120_000) await page.waitForTimeout(toMidnight + 1_000);
   const today = dateIn(new Date(), 'UTC');
   const dayOf = (date: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' })
@@ -210,9 +215,8 @@ test('AC2: the board starts again on the chapter’s first day of the week, and 
     await reads(closeUp(yours(page, 'this')), /^0 XP this week/);
   });
   await test.step('The board has started again: nobody has a place this week', async () => {
-    await expect(
-      closeUp(page.getByText('Nobody has XP from finished work this week yet.')),
-    ).toBeVisible();
+    await expect(closeUp(page.getByText('Nobody has a place this week yet.'))).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Find a task' })).toBeVisible();
     await expect(board('this')).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
   });
@@ -257,6 +261,7 @@ test('AC3: the board follows the chapter’s setting; someone who is not taking 
   await test.step('Nora leaves Rank on her page', async () => {
     await gamma.signInAs('nora');
     await openRank(page, gamma);
+    await choice(page, 'Show me').scrollIntoViewIfNeeded();
     await expect(choice(page, 'Show me')).toBeChecked();
     await stopClock(page);
     await choice(page, 'Leave me off').click();
@@ -292,8 +297,10 @@ test('AC3: the board follows the chapter’s setting; someone who is not taking 
     await setting('off');
     await gamma.signInAs('carl');
     await page.reload();
-    await reads(closeUp(yours(page, 'this')), '30 XP this week Only you see your XP here.');
-    await expect(page.getByText('Rank is off in Gamma.', { exact: false })).toBeVisible();
+    await reads(
+      closeUp(yours(page, 'this')),
+      '30 XP this week Rank is off in Gamma. Only you see your XP here.',
+    );
     await expect(page.getByRole('radiogroup')).toHaveCount(0);
     await expect(board()).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
@@ -336,13 +343,42 @@ test('A week a correction took under nought takes no place, and reads with a min
   await openRank(page, gamma);
   await reads(
     closeUp(yours(page, 'this')),
-    '−10 XP this week Finished work this week takes you a place.',
+    '−10 XP this week Earn XP from finished work to get a place.',
   );
   await reads(rows(page, 'Top ten this week'), ['1st Carl Example 30 XP']);
   await gamma.signInAs('carl');
   await page.reload();
   await expect(page.getByText('Nora Example')).toHaveCount(0);
 });
+
+/**
+ * Opens Rank with its answer held, and measures that nothing moves when it comes: the one card
+ * that waits stands where Rank's card stands, and reaches down to the foot of the member's own
+ * figures. What comes under them, the board, a sentence or her choice, comes at the page's foot.
+ */
+async function opensInItsRoom(page: Page, gamma: Gamma, size: typeof desktop, state: string) {
+  await page.setViewportSize(size);
+  const held = await holdAnswers(page, `**/api/c/${gamma.slug}/rank`);
+  await page.goto(`/${gamma.slug}/rank`);
+  await held.requested;
+  const waiting = page.locator('main [aria-busy="true"]');
+  await expect(waiting).toHaveCount(1);
+  const waited = await waiting.evaluate((card) => {
+    const box = card.getBoundingClientRect();
+    const end = card.lastElementChild?.getBoundingClientRect().bottom ?? 0;
+    return { top: box.top, reach: end - box.top };
+  });
+  held.answer(true);
+  const figures = yours(page, 'this').getByText('XP this week', { exact: true });
+  await expect(figures).toBeVisible();
+  const card = page.locator('main [class*="rounded-card"]').first();
+  const top = await card.evaluate((one) => one.getBoundingClientRect().top);
+  const end = await figures.evaluate((one) => one.getBoundingClientRect().bottom);
+  const at = `${size.width}, ${state}`;
+  expect(Math.abs(waited.top - top), `${at}: Rank’s card`).toBeLessThanOrEqual(1);
+  expect(Math.abs(waited.reach - (end - top)), `${at}: down to her figures`).toBeLessThanOrEqual(1);
+  await page.unroute(`**/api/c/${gamma.slug}/rank`);
+}
 
 test('Rank fits the narrowest phone, cuts a long name on one line, and keeps its room while it loads @phone', async ({
   page,
@@ -353,38 +389,9 @@ test('Rank fits the narrowest phone, cuts a long name on one line, and keeps its
   await given(gamma, ids.nora ?? '', 20);
   await gamma.signInAs('nora');
   for (const size of [narrowest, onPhone, desktop]) {
-    await page.setViewportSize(size);
-    const held = await holdAnswers(page, `**/api/c/${gamma.slug}/rank`);
-    await page.goto(`/${gamma.slug}/rank`);
-    await held.requested;
-    const waiting = page.locator('[aria-busy="true"]');
-    await expect(waiting.first()).toBeVisible();
-    // How high each waiting card is, and how far down its last line ends.
-    const reach = (cards: Element[]) =>
-      cards.map((card) => {
-        const box = card.getBoundingClientRect();
-        const end = card.lastElementChild?.getBoundingClientRect().bottom ?? 0;
-        return { height: box.height, reach: end - box.top };
-      });
-    const [firstCard, secondCard] = await waiting.evaluateAll(reach);
-    const [firstWaits, secondWaitsTo] = [firstCard?.height ?? 0, secondCard?.reach ?? 0];
-    held.answer(true);
-    await expect(title(page, 'Rank')).toBeVisible();
+    await opensInItsRoom(page, gamma, size, 'on Rank, second');
     const top = rows(page, 'Top ten this week');
     await expect(top).toHaveCount(2);
-    // The first card is as high as it waited, and the second's head ends where it waited, with
-    // her own figures: what comes below them is the board, at the foot of the page.
-    const cards = page.locator('main [class*="rounded-card"]');
-    const first = await cards.nth(0).evaluate((one) => one.getBoundingClientRect().height);
-    const secondTop = await cards.nth(1).evaluate((one) => one.getBoundingClientRect().top);
-    const yoursEnd = await yours(page, 'this').evaluate(
-      (one) => one.getBoundingClientRect().bottom,
-    );
-    expect(Math.abs(firstWaits - first), `${size.width}: the first card`).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(secondWaitsTo - (yoursEnd - secondTop)),
-      `${size.width}: the second card down to her figures`,
-    ).toBeLessThanOrEqual(1);
     // Each row is one line high, the long name cut inside it.
     const heights = await top.evaluateAll((items) =>
       items.map((item) => item.getBoundingClientRect().height),
@@ -398,7 +405,6 @@ test('Rank fits the narrowest phone, cuts a long name on one line, and keeps its
     expect(await misfits(page), `${size.width} wide`).toEqual(
       size === desktop ? [] : [`<span> ${long.slice(0, 40)} is cut`],
     );
-    await page.unroute(`**/api/c/${gamma.slug}/rank`);
   }
   await expectNoAccessibilityViolations(page);
   // Rank stands in a form's column, 440 pixels, as every place but Board: its rows are short.
@@ -406,6 +412,37 @@ test('Rank fits the narrowest phone, cuts a long name on one line, and keeps its
     .locator('xpath=ancestor::div[contains(@class, "rounded-card")][1]')
     .boundingBox();
   expect(column?.width).toBe(440);
+});
+
+test('Nothing on Rank moves as it loads, in every state of the chapter’s setting and her choice @phone', async ({
+  page,
+}) => {
+  const { gamma, ids } = await gammaOf(page);
+  await given(gamma, ids.carl ?? '', 30);
+  await given(gamma, ids.nora ?? '', 30);
+  const setting = async (leaderboard: string) => {
+    await gamma.signInAs('greta');
+    await gamma.send('PATCH', `${gamma.at}/settings`, { leaderboard });
+    await gamma.signInAs('nora');
+  };
+  const sizes = [narrowest, desktop];
+  // Everyone, with an opt-out: Nora is on Rank, and shares first place with Carl.
+  await gamma.signInAs('nora');
+  for (const size of sizes) await opensInItsRoom(page, gamma, size, 'a shared place');
+  await reads(yours(page, 'this'), '30 XP this week 1st Your place, shared');
+  // Only members who opt in: Nora has chosen nothing.
+  await setting('opt-in');
+  for (const size of sizes) await opensInItsRoom(page, gamma, size, 'not opted in');
+  await expect(choice(page, 'Leave me off')).toBeChecked();
+  // Rank off.
+  await setting('off');
+  for (const size of sizes) await opensInItsRoom(page, gamma, size, 'Rank off');
+  await expect(page.getByRole('radiogroup')).toHaveCount(0);
+  // Everyone, with an opt-out, and Nora has left.
+  await setting('opt-out');
+  await gamma.send('PUT', `${gamma.at}/rank/choice`, { takingPart: false });
+  for (const size of sizes) await opensInItsRoom(page, gamma, size, 'left Rank');
+  await expect(choice(page, 'Leave me off')).toBeChecked();
 });
 
 test('Leaving Rank that is not saved says so whole at 320, and keeps the choice that is kept @phone', async ({
@@ -436,20 +473,26 @@ test('Leaving Rank that is not saved says so whole at 320, and keeps the choice 
     await caption(page, 'The server refuses: “Not saved. Try again.”', 'bottom');
   });
   await page.clock.resume();
-  await test.step('No answer comes: “No answer. Choose again.”', async () => {
-    await page.route('**/rank/choice', (route) => route.abort());
+  await test.step('No answer comes, though the server saved it: Rank is read again, and she is off it', async () => {
+    // The choice reaches the server, and its answer is lost on the way back.
+    await page.route('**/rank/choice', async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
     await stopClock(page);
     await choice(page, 'Leave me off').click();
     await toastWhole('No answer. Choose again.');
+    await expect(choice(page, 'Leave me off')).toBeChecked();
+    await expect(choice(page, 'Leave me off')).toBeFocused();
     await page.unroute('**/rank/choice');
     await caption(page, 'No answer comes: “No answer. Choose again.”', 'bottom');
   });
   await page.clock.resume();
   await test.step('Saved, the toast is whole too, and the keyboard stays on her choice', async () => {
     await stopClock(page);
-    await choice(page, 'Leave me off').click();
-    await toastWhole('You left Rank.');
-    await expect(choice(page, 'Leave me off')).toBeFocused();
+    await choice(page, 'Show me').click();
+    await toastWhole('You are on Rank.');
+    await expect(choice(page, 'Show me')).toBeFocused();
     await caption(page, 'Saved, the toast is whole too', 'bottom');
   });
   await page.clock.resume();
@@ -468,5 +511,5 @@ test('Rank is marked in the navigation, and the keyboard stays on the way that l
   await expect(rank).toBeFocused();
   await tab(page, 'Last week').click();
   await expect(tab(page, 'Last week')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('Nobody took a place last week.')).toBeVisible();
+  await expect(page.getByText('Nobody had a place last week.')).toBeVisible();
 });

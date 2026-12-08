@@ -6,40 +6,23 @@ import { rankWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
-import { waitingLine } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { useMemberRows } from '../use-member-rows';
 import { rankApi } from './rank-api';
 import { RankWeeks, waitingWeeks } from './rank-weeks';
 
 const titleType = 'text-title sm:text-title-lg';
-type Guard = ReturnType<typeof useMemberRows<Rank>>['guard'];
-
-/** The member's choice while Rank is asked for: the choice's own layout, in grey. */
-const waitingChoice = (
-  <div aria-hidden className="grid grid-cols-1 gap-8">
-    {waitingLine(words.choice)}
-    <div className="flex flex-wrap gap-8">
-      {Object.values(words.choices).map(({ name }) => (
-        <div
-          key={name}
-          className="inline-flex h-control-dense items-center rounded-control bg-line px-16 text-body-sm"
-        >
-          <span className="invisible">{name}</span>
-        </div>
-      ))}
-    </div>
-    {waitingLine(words.choiceHint['opt-out'])}
-  </div>
-);
+type Loaded = ReturnType<typeof useMemberRows<Rank>>;
 
 /**
- * The member's own choice, on Rank or off it, under the chapter's setting; where Rank is off, that
- * it is. A choice is saved as it is made: one is sent at a time, in the order made, and the last
- * is what is kept. One the server did not save gives way to the choice it keeps, with the keyboard
- * on that, and says whether it was refused or got no answer.
+ * The member's own choice, on Rank or off it, under the chapter's setting, in a card of its own
+ * under the board; where Rank is off there is nothing to choose, and the board's card says so. A
+ * choice is saved as it is made: one is sent at a time, in the order made, and the last is what is
+ * kept. One the server refused gives way to the choice it keeps, with the keyboard on that; one
+ * that got no answer may have been saved all the same, so Rank is read again, and the keyboard
+ * goes to what the server keeps.
  */
-function YourChoice({ rank, guard }: { rank: Rank; guard: Guard }) {
+function YourChoice({ rank, loaded }: { rank: Rank; loaded: Loaded }) {
   const { chapter, member } = useMe();
   const showToast = useToast();
   const [chosen, setChosen] = useState<boolean>();
@@ -51,8 +34,9 @@ function YourChoice({ rank, guard }: { rank: Rank; guard: Guard }) {
     const radios = group.current;
     if (!reverted || !radios?.contains(document.activeElement)) return;
     radios.querySelector<HTMLInputElement>('input:checked')?.focus();
-  }, [reverted]);
-  if (rank.leaderboard === 'off') return <p className="text-body-sm">{words.off(chapter.name)}</p>;
+  }, [reverted, rank.listed]);
+  if (rank.leaderboard === 'off') return null;
+  const { guard } = loaded;
 
   function choose(takingPart: boolean) {
     const order = ++latest.current;
@@ -69,7 +53,11 @@ function YourChoice({ rank, guard }: { rank: Rank; guard: Guard }) {
       } catch (error) {
         if (!ticket?.current()) return;
         if (requiresAccessCheck(error)) guard.deny(error);
-        else showToast({ message: wasAnswered(error) ? words.notSaved : words.noAnswer });
+        else if (wasAnswered(error)) showToast({ message: words.notSaved });
+        else {
+          showToast({ message: words.noAnswer });
+          loaded.refresh();
+        }
         setReverted((times) => times + 1);
       } finally {
         if (order === latest.current) setChosen(undefined);
@@ -77,25 +65,29 @@ function YourChoice({ rank, guard }: { rank: Rank; guard: Guard }) {
     });
   }
   return (
-    <div ref={group}>
-      <PillChoice
-        name="rank"
-        label={words.choice}
-        hint={words.choiceHint[rank.leaderboard]}
-        value={(chosen ?? rank.listed) ? 'in' : 'out'}
-        options={words.choices}
-        onChange={(choice) => {
-          choose(choice === 'in');
-        }}
-      />
-    </div>
+    <Card>
+      <div ref={group}>
+        <PillChoice
+          name="rank"
+          label={words.choice}
+          hint={words.choiceHint[rank.leaderboard]}
+          value={(chosen ?? rank.listed) ? 'in' : 'out'}
+          options={words.choices}
+          onChange={(choice) => {
+            choose(choice === 'in');
+          }}
+        />
+      </div>
+    </Card>
   );
 }
 
 /**
- * `/<chapter>/rank`: Rank, the week's board (story 8.2). Its rule in one sentence, the member's
- * own choice, and this week's board and last week's. Who is listed and what each is told is the
- * server's: a member who is not listed is told their own XP alone.
+ * `/<chapter>/rank`: Rank, the week's board (story 8.2). The board first: its rule in one
+ * sentence, this week's board and last week's; then, in a quieter card under it, the member's own
+ * choice. Who is listed and what each is told is the server's: a member who is not listed is told
+ * their own XP alone. While Rank is asked for, the board's card is drawn down to the member's own
+ * figures, the same in every state of the setting: all that differs comes under them.
  */
 export function RankScreen() {
   const { chapter, member } = useMe();
@@ -113,15 +105,14 @@ export function RankScreen() {
         </div>
         {loaded.state === 'loading' && (
           <>
-            {waitingChoice}
             <span className="sr-only">{text.load.waiting}</span>
+            {waitingWeeks}
           </>
         )}
-        {rank && <YourChoice rank={rank} guard={loaded.guard} />}
+        {rank && <RankWeeks rank={rank} chapter={chapter.slug} chapterName={chapter.name} />}
         {loaded.state === 'refused' && <NotLoaded says={words.failed} retry={loaded.retry} />}
       </Card>
-      {loaded.state === 'loading' && waitingWeeks}
-      {rank && <RankWeeks rank={rank} chapter={chapter.slug} />}
+      {rank && <YourChoice rank={rank} loaded={loaded} />}
     </>
   );
 }
