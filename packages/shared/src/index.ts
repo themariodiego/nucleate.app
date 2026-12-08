@@ -60,7 +60,6 @@ export {
 } from './comments';
 export {
   can,
-  listedOnRank,
   roles,
   whoMay,
   type Action,
@@ -214,6 +213,7 @@ export {
   feedSchema,
   feedPageSchema,
   isFastReview,
+  rankedXpKinds,
   xpKinds,
   type Award,
   type Feed,

@@ -1,4 +1,4 @@
-import { leaderboards, weekDays } from './settings';
+import { leaderboards, weekDays, type Leaderboard } from './settings';
 import { shownMemberSchema, type ShownMember } from './tasks';
 import { z } from './zod';
 
@@ -31,7 +31,7 @@ export type Board = z.infer<typeof boardSchema>;
 /**
  * What Rank tells a member: the chapter's setting and the day its weeks start on, their own
  * choice (`null` where they have made none) and whether they are listed, with this week's board
- * and last week's, which is final.
+ * and last week's, each as the ledger and the chapter's settings stand when it is asked for.
  */
 export const rankSchema = z.object({
   memberId: z.string().min(1),
@@ -47,6 +47,16 @@ export type Rank = z.infer<typeof rankSchema>;
 /** A member's own choice: on Rank, or off it. */
 export const rankChoiceSchema = z.object({ takingPart: z.boolean() });
 
+/**
+ * Whether a member is listed on Rank, and so is told the board: by the chapter's setting and their
+ * own choice, `null` where they have made none. Everyone is listed until they leave, only who
+ * joins is, or nobody. No role changes it, a lead's included: whoever is not listed is told their
+ * own XP alone, and nobody is told theirs. It is no permission, as it allows nobody anything, so
+ * it is Rank's rule and not `can`'s.
+ */
+export const listedOnRank = (leaderboard: Leaderboard, choice: boolean | null): boolean =>
+  leaderboard === 'opt-out' ? choice !== false : leaderboard === 'opt-in' && choice === true;
+
 /** A listed member and their XP of a week. */
 export interface Score {
   member: ShownMember;
@@ -57,8 +67,9 @@ export interface Score {
  * A week's board from the scores of the members listed on it, as `me` is shown it. A place is
  * taken by XP above nought, so a week at nought or under it, as a lead's correction can make one,
  * has none and is last nowhere. Equal XP shares a place, and the next XP takes the place after all
- * who share it; within a place, by name. The top is every place up to the tenth, and the asker's
- * neighbours follow straight on where they touch it, so that a list is never cut by a gap of none.
+ * who share it; within a place, by name. The top is every place up to the tenth, and nobody else.
+ * Where the one just below the asker is not among it, `around` holds the asker with the one just
+ * above and the one just below, from the first who is not among the top: nobody is in both.
  */
 export function boardOf(scores: Score[], me: string): Omit<Board, 'first' | 'xp'> {
   const ordered = scores
@@ -78,7 +89,6 @@ export function boardOf(scores: Score[], me: string): Omit<Board, 'first' | 'xp'
   const top = rows.filter(({ place }) => place <= topPlaces).length;
   const place = placed?.place ?? null;
   const shared = rows.some(({ place, member }) => place === placed?.place && member.id !== me);
-  if (!placed || mine - 1 <= top)
-    return { place, shared, top: rows.slice(0, Math.max(top, mine + 2)), around: [] };
-  return { place, shared, top: rows.slice(0, top), around: rows.slice(mine - 1, mine + 2) };
+  const around = placed && mine + 1 >= top ? rows.slice(Math.max(top, mine - 1), mine + 2) : [];
+  return { place, shared, top: rows.slice(0, top), around };
 }

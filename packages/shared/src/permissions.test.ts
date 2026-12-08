@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { actions, can, listedOnRank, roles, whoMay } from './permissions';
+import { actions, can, roles, whoMay } from './permissions';
 
 // An action asked of a role alone, or, for those that take a subject, of a team nobody
 // coordinates, of somebody else's task that names no reviewer, of somebody else's comment, event
@@ -144,17 +144,4 @@ it('reserves the event roster for the owner, in every role', () => {
     expect(can({ id: 'm1', role }, 'see-event-attendees', { owner: 'm1' })).toBe(true);
     expect(can({ id: 'm2', role }, 'see-event-attendees', { owner: 'm1' })).toBe(false);
   }
-});
-
-it('lists a member on Rank by the chapter’s setting and their own choice, and never where Rank is off', () => {
-  // Everyone, with an opt-out: listed until they leave.
-  expect(listedOnRank('opt-out', null)).toBe(true);
-  expect(listedOnRank('opt-out', true)).toBe(true);
-  expect(listedOnRank('opt-out', false)).toBe(false);
-  // Only members who opt in: listed once they join.
-  expect(listedOnRank('opt-in', null)).toBe(false);
-  expect(listedOnRank('opt-in', true)).toBe(true);
-  expect(listedOnRank('opt-in', false)).toBe(false);
-  // Off: nobody, whatever they chose.
-  for (const choice of [null, true, false]) expect(listedOnRank('off', choice)).toBe(false);
 });

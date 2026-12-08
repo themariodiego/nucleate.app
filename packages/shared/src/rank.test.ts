@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { boardOf, type Score } from './rank';
+import { boardOf, listedOnRank, type Score } from './rank';
 
 /** A member with some XP this week, by name: their id is their name in lower case. */
 const scored = (name: string, xp: number): Score => ({
@@ -46,27 +46,22 @@ it('shows the top ten by XP, then the member’s own place with the one just abo
   expect(board).toMatchObject({ place: 13, shared: false });
 });
 
-it('shows no gap where the member’s neighbours follow the top ten, and nothing below the last', () => {
-  // Eleventh: the one above is tenth, so the list goes on to the one below her.
-  expect(said(boardOf(fourteen, 'jon').top).slice(9)).toEqual([
-    '10 Ina 30',
-    '11 Jon 25',
-    '12 Kai 20',
-  ]);
-  expect(boardOf(fourteen, 'jon').around).toEqual([]);
-  // Twelfth: Jon above her, then her, then Nora, straight on from the ten.
-  expect(said(boardOf(fourteen, 'kai').top).slice(10)).toEqual([
-    '11 Jon 25',
-    '12 Kai 20',
-    '13 Nora 15',
-  ]);
+it('keeps the top ten to the first ten places, and the member’s neighbours to a list of their own', () => {
+  // Eleventh: the one above is tenth, among the ten, so her list starts with her.
+  expect(boardOf(fourteen, 'jon').top).toHaveLength(10);
+  expect(said(boardOf(fourteen, 'jon').around)).toEqual(['11 Jon 25', '12 Kai 20']);
+  // Twelfth: Jon above her, then her, then Nora.
+  expect(boardOf(fourteen, 'kai').top).toHaveLength(10);
+  expect(said(boardOf(fourteen, 'kai').around)).toEqual(['11 Jon 25', '12 Kai 20', '13 Nora 15']);
   // Last: the one above and nobody below.
   expect(said(boardOf(fourteen, 'liv').around)).toEqual(['13 Nora 15', '14 Liv 10']);
-  // Tenth, among the ten: the one below her follows.
-  expect(said(boardOf(fourteen, 'ina').top).slice(9)).toEqual(['10 Ina 30', '11 Jon 25']);
+  // Tenth, the last of the ten: the one below her follows, in a list of its own.
+  expect(boardOf(fourteen, 'ina').top).toHaveLength(10);
+  expect(said(boardOf(fourteen, 'ina').around)).toEqual(['11 Jon 25']);
   // First, or among the first nine: the ten and nothing more.
   expect(boardOf(fourteen, 'ada').top).toHaveLength(10);
   expect(boardOf(fourteen, 'ada').around).toEqual([]);
+  expect(boardOf(fourteen, 'hal').around).toEqual([]);
 });
 
 it('gives equal XP one shared place, and the next XP the place after all who share it', () => {
@@ -89,4 +84,17 @@ it('gives no place for a week at nought or under it, and lists nobody without XP
   expect(said(board.top)).toEqual(['1 Carl 30']);
   expect(board).toMatchObject({ place: null, shared: false, around: [] });
   expect(boardOf([], 'nora')).toEqual({ place: null, shared: false, top: [], around: [] });
+});
+
+it('lists a member on Rank by the chapter’s setting and their own choice, and never where Rank is off', () => {
+  // Everyone, with an opt-out: listed until they leave.
+  expect(listedOnRank('opt-out', null)).toBe(true);
+  expect(listedOnRank('opt-out', true)).toBe(true);
+  expect(listedOnRank('opt-out', false)).toBe(false);
+  // Only members who opt in: listed once they join.
+  expect(listedOnRank('opt-in', null)).toBe(false);
+  expect(listedOnRank('opt-in', true)).toBe(true);
+  expect(listedOnRank('opt-in', false)).toBe(false);
+  // Off: nobody, whatever they chose.
+  for (const choice of [null, true, false]) expect(listedOnRank('off', choice)).toBe(false);
 });
