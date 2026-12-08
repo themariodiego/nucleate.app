@@ -1,5 +1,17 @@
 # NA-55 · Story 8.1 · Earn XP for reviewed work
 
+## Fourth review
+
+**Verdict — approve.** After QA could not film AC1 (its recording ran out of the test's 30 seconds while the local Worker answered slowly), the product owner decided on 8 December 2026 to run one more correction for the recording's time. At `4347a6e` the change against the approved `e9f2719` is `e2e/na-55.spec.ts` and one sentence of `docs/TEST_STRATEGY.md`; nothing under `apps/` or `packages/` changed, so no screen changed and only a fresh code reviewer looked. It approves with no must-fix and no should-fix.
+
+- AC1's setup through the API moved, character for character, into `carlsWork(page)` (`e2e/na-55.spec.ts:109-127`), run by a fixture with its own minute (`:130-131`), the documented form and the one `e2e/support/evidence.ts:409` and `e2e/event-promotion-recovery.spec.ts` already use. Only AC1 asks for it.
+- AC1 (`:134`) keeps every step, caption, close-up and assertion: 0, 10, 50, 30, 15, the total of 105 and the exact list of four (`:138-186`). No test was weakened, skipped or deleted.
+- `docs/TEST_STRATEGY.md:48` says the pattern truly.
+
+**Checks at `4347a6e`.** On the build machine: `pnpm typecheck` and `pnpm lint` exit 0, `e2e/na-55.spec.ts` 28 of 28 on the pinned browser; the builder's `pnpm test` 1,396 of 1,396, `pnpm check` exit 0 (shell 178.8 KB of 180) and two recordings in a row, 14 of 14 each. GitHub's Checks on [#23](https://github.com/themariodiego/nucleate.app/pull/23) were running when this was written; they passed at `e9f2719` with the same product code.
+
+**Nits.** The fixture is named `carl` but gives the chapter, an owner and two tasks; "makes its chapter that way" in `docs/TEST_STRATEGY.md:48` undersells what the fixture makes.
+
 ## Third review
 
 **Verdict — approve.** At `e9f2719` (base `e7ea091`; the last correction is `32f157f..e9f2719`), a fresh code reviewer and a fresh design reviewer each approve with no must-fix. Both must-fix of the second review are closed, and so are its should-fix 1 and the `safeParse` nit. Nothing closed before has come open again. All four criteria are proven by their tests; the last correction changed none of them. The code reviewer read and ran nothing (its shell is limited to git); the design reviewer drove the local app at 320, 390 and 1440.
