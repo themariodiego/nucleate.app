@@ -120,3 +120,23 @@ it('takes a season of one line’s name, with its days in order and a year at mo
   expect(at({ first: '2027-02-30' })?.[0]).toMatch(/^first /);
   expect(reads({ more: 'words' }).success).toBe(false);
 });
+
+it('says an empty or unreadable day under its own field, without asking the days’ order of it (review 1)', () => {
+  const spring = {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Spring push',
+    first: '2027-03-01',
+    last: '2027-03-31',
+  };
+  const at = (more: object) =>
+    newSeasonSchema
+      .safeParse({ ...spring, ...more })
+      .error?.issues.map(({ path }) => path.join('.'));
+  expect(at({ first: '' })).toEqual(['first']);
+  expect(at({ first: 'soon' })).toEqual(['first']);
+  expect(at({ last: '' })).toEqual(['last']);
+  expect(at({ first: '', last: '' })).toEqual(['first', 'last']);
+  // The day after a season's last is where it ends, so that day must be one the calendar has.
+  expect(at({ first: '9999-12-01', last: '9999-12-30' })).toBeUndefined();
+  expect(at({ first: '9999-12-01', last: '9999-12-31' })).toEqual(['last']);
+});

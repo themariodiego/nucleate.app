@@ -70,23 +70,30 @@ export const rankChoiceSchema = z.object({ takingPart: z.boolean() });
 /** A season's name is one line of this many letters at most, and a season this many days at most. */
 export const seasonLimits = { name: 40, days: 366 } as const;
 
+/** A season's two days, each a date the calendar has. */
+const seasonDays = z.object({ first: z.iso.date(), last: z.iso.date() });
+const readable = ({ value }: { value: unknown }) => seasonDays.safeParse(value).success;
+
 /**
  * What a lead sends to start a season (story 8.4): the id their page made, so that one sent twice
  * is one season; its name; and its first and last days on the chapter's calendar, in order and a
- * year at most. Whether the first day has passed is the chapter's clock's, which the server asks.
+ * year at most. A season ends where the day after its last begins, so that day must be one the
+ * calendar has too. The days' order is asked only of two readable days: an empty one is said
+ * under its own field alone. Whether the first day has passed is the chapter's clock's, which the
+ * server asks.
  */
 export const newSeasonSchema = z
   .strictObject({
     id: z.uuid(),
     name: oneLine(seasonLimits.name),
-    first: z.iso.date(),
-    last: z.iso.date(),
+    ...seasonDays.shape,
   })
-  .refine(({ first, last }) => first <= last, { path: ['last'], message: 'order' })
-  .refine(({ first, last }) => last < addDays(first, seasonLimits.days), {
-    path: ['last'],
-    message: 'long',
-  });
+  .refine(({ first, last }) => first <= last, { path: ['last'], message: 'order', when: readable })
+  .refine(
+    // Counted back from the last day, which no calendar runs out of, as forward from 9999 would.
+    ({ first, last }) => first >= addDays(last, 1 - seasonLimits.days) && last < '9999-12-31',
+    { path: ['last'], message: 'long', when: readable },
+  );
 export type NewSeason = z.infer<typeof newSeasonSchema>;
 
 /**
@@ -96,11 +103,14 @@ export type NewSeason = z.infer<typeof newSeasonSchema>;
 export const seasonRefusedSchema = z.object({ refused: z.enum(['running', 'past', 'changed']) });
 export type SeasonRefusal = z.infer<typeof seasonRefusedSchema>['refused'];
 
-/** A season as a lead's page keeps it while it is written, through a reload, with the id it is sent under. */
+/**
+ * A season as a lead's page keeps it while it is written, through a reload, with the id it is sent
+ * under. A first day not chosen yet is the chapter's today, whenever the page is read.
+ */
 export const seasonDraftSchema = z.object({
   submissionId: z.uuid(),
   name: z.string(),
-  first: z.string(),
+  first: z.string().optional(),
   last: z.string(),
 });
 export type SeasonDraft = z.infer<typeof seasonDraftSchema>;
