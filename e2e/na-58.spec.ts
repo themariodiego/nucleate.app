@@ -383,8 +383,10 @@ test('A start that got no answer, changed and sent again later, starts the seaso
   });
   await page.clock.resume();
   await test.step('Rank’s Season tab shows Summer push, and Spring push under it', async () => {
-    await expect(closeUp(shownSeason(page))).toHaveText('Summer push');
+    await expect(shownSeason(page)).toHaveText('Summer push');
     await reads(seasonMenu(page).locator('option'), ['Summer push', 'Spring push']);
+    // The menu says it: its choices are in it, which the window does not draw apart.
+    await expect(closeUp(seasonMenu(page))).toBeVisible();
   });
 });
 
@@ -451,8 +453,8 @@ test('The End season sheet keeps the keyboard inside it, and leaving the window 
     await seasonMenu(page).focus();
     await seasonMenu(page).selectOption({ label: 'Autumn push' });
     await awayAndBack();
-    await expect(closeUp(shownSeason(page))).toHaveText('Autumn push');
-    await expect(seasonMenu(page)).toBeFocused();
+    await expect(shownSeason(page)).toHaveText('Autumn push');
+    await expect(closeUp(seasonMenu(page))).toBeFocused();
   });
   const sheet = page.getByRole('dialog');
   const [end, cancel] = [
@@ -480,8 +482,8 @@ test('The End season sheet keeps the keyboard inside it, and leaving the window 
   await test.step('Cancel: Winter push runs on, as she left it', async () => {
     await cancel.click();
     await expect(sheet).toHaveCount(0);
-    await expect(closeUp(shownSeason(page))).toHaveText('Winter push');
-    await expect(button(page, 'End season')).toBeFocused();
+    await expect(shownSeason(page)).toHaveText('Winter push');
+    await expect(closeUp(button(page, 'End season'))).toBeFocused();
   });
 });
 
