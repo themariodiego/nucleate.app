@@ -119,7 +119,7 @@ export function RankScreen({ onSeason }: { onSeason: boolean }) {
           <p className="text-body-sm text-ink-soft">{words.rules}</p>
         </div>
         {/* The cover is the card's last child, as the board is, so that it reaches as far. */}
-        <VerifiedPanel key={member.id} {...panel} fallback={null}>
+        <VerifiedPanel key={member.id} {...panel} keepsSheets fallback={null}>
           {(rank) => (
             <RankWeeks
               rank={rank}
