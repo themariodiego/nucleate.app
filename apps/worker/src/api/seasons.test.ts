@@ -163,7 +163,14 @@ it('starts later where its first day is to come, and ends by itself when its las
     season: 'Spring push 2037-03-28 2037-03-29 ended',
     rows: ['1 Agnes Example 20'],
   });
-  // Ended by its days, the next may start.
+  // Ended by its days, the next may start; one ended before its first day counted nothing.
+  const next = season({ first: '2037-04-01' });
+  expect((await asta.start(next)).status).toBe(200);
+  expect((await asta.end(next.id)).status).toBe(200);
+  expect((await asta.seasons())[0]).toMatchObject({
+    season: 'Spring push 2037-04-01 2037-04-01 ended',
+    rows: [],
+  });
   expect((await asta.start(season({ first: '2037-03-30' }))).status).toBe(200);
 });
 

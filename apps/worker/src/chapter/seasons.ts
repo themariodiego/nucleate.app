@@ -58,8 +58,9 @@ export function startSeason(
 
 /**
  * Ends a season now, before its last day: from now it counts nothing more, and its last day is
- * today, or its first where it had not begun, so that it counted nothing. A season that has ended
- * already is left as it is, so ending one twice is ending it once. Whether there was one.
+ * today. One that had not begun ends now too, having counted nothing: its two moments are now, and
+ * its last day is its first. A season that has ended already is left as it is, so ending one twice
+ * is ending it once. Whether there was one.
  */
 export function endSeason(tx: Transaction, id: string, now: Date): boolean {
   const season = tx.select().from(seasons).where(eq(seasons.id, id)).get();
@@ -68,7 +69,8 @@ export function endSeason(tx: Transaction, id: string, now: Date): boolean {
   const today = dateIn(now, settingsForWeek(tx).timeZone);
   tx.update(seasons)
     .set({
-      endsAt: later(now, season.startsAt),
+      startsAt: season.startsAt > now ? now : season.startsAt,
+      endsAt: now,
       lastDay: today > season.firstDay ? today : season.firstDay,
     })
     .where(eq(seasons.id, id))
