@@ -4,6 +4,7 @@ import { and, eq, gte, inArray, lt, ne, sum } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { isActive, shownMembers } from './members';
 import { members, rankChoices, xpLedger } from './schema';
+import { seasonsOf, stateOf } from './seasons';
 import { settingsForWeek } from './settings';
 
 // Rank, the week's board (story 8.2; docs/GAMIFICATION.md). A week is the chapter's, as "My week"
@@ -12,10 +13,11 @@ import { settingsForWeek } from './settings';
 // week's public figure minus the awards anybody can add up would otherwise tell a member's focus
 // time, which is theirs alone (docs/SECURITY_PRIVACY.md, section 4; question Q113). The same sum
 // tells a reader a member's corrections of the week, which Q113 puts to the product owner. Every
-// member is told the same figure for everybody, themselves included.
+// member is told the same figure for everybody, themselves included. A season's board (story 8.4)
+// is read the same way between its two moments, by the same rules of who is listed.
 
-/** Each member's XP of the week from `from` until `until`, of the kinds Rank counts, by their id. */
-function xpOfWeek(tx: Transaction, from: Date, until: Date): Map<string, number> {
+/** Each member's XP from `from` until `until`, of the kinds Rank counts, by their id. */
+function xpBetween(tx: Transaction, from: Date, until: Date): Map<string, number> {
   const rows = tx
     .select({ memberId: xpLedger.memberId, xp: sum(xpLedger.amount) })
     .from(xpLedger)
@@ -33,9 +35,10 @@ function xpOfWeek(tx: Transaction, from: Date, until: Date): Map<string, number>
 
 /**
  * Rank as one member is told it: this week's board and last week's, as the ledger and the
- * chapter's settings stand now. Listed are the chapter's members who can open it and have said
- * their name, where the chapter's setting and their own choice say so (`listedOnRank`). Whoever is
- * not listed is told their own XP of each week, and nobody else's.
+ * chapter's settings stand now, and each season's between its own moments. Listed are the
+ * chapter's members who can open it and have said their name, where the chapter's setting and
+ * their own choice say so (`listedOnRank`). Whoever is not listed is told their own XP of each
+ * week, and nobody else's.
  */
 export function rankFor(tx: Transaction, memberId: string, now: Date): Rank {
   const { timeZone, weekStart, leaderboard } = settingsForWeek(tx);
@@ -55,21 +58,28 @@ export function rankFor(tx: Transaction, memberId: string, now: Date): Rank {
   const lastWeek = weekOf(new Date(thisWeek.from.getTime() - 1), timeZone, startsAfterMonday);
   const isListed = listed.includes(memberId);
 
-  const boardOfWeek = ({ first, from, until }: typeof thisWeek): Board => {
-    const xp = xpOfWeek(tx, from, until);
+  const boardBetween = (first: string, from: Date, until: Date): Board => {
+    const xp = xpBetween(tx, from, until);
     const own = { first, xp: xp.get(memberId) ?? 0 };
     if (!isListed) return { ...own, place: null, shared: false, top: [], around: [] };
     const scores = [...shown.values()].map((member) => ({ member, xp: xp.get(member.id) ?? 0 }));
     return { ...own, ...boardOf(scores, memberId) };
   };
+  const seasons = seasonsOf(tx).map((season) => ({
+    ...boardBetween(season.firstDay, season.startsAt, season.endsAt),
+    ...{ id: season.id, name: season.name, last: season.lastDay },
+    state: stateOf(season, now),
+  }));
   return {
     memberId,
     leaderboard,
     weekStart,
+    timeZone,
     choice,
     listed: isListed,
-    thisWeek: boardOfWeek(thisWeek),
-    lastWeek: boardOfWeek(lastWeek),
+    thisWeek: boardBetween(thisWeek.first, thisWeek.from, thisWeek.until),
+    lastWeek: boardBetween(lastWeek.first, lastWeek.from, lastWeek.until),
+    seasons,
   };
 }
 

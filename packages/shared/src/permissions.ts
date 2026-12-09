@@ -51,7 +51,8 @@ export interface XpSubject {
  * their role, which is asked before anything else. `edit-comments` is changing a comment on a
  * task (story 3.6): for its author alone (`author`), whatever their role, and for no role as such,
  * a lead's included. `delete-comments` is deleting one: for its author, and for a lead (answer
- * A40), whose deletion of another's is listed in the chapter's history.
+ * A40), whose deletion of another's is listed in the chapter's history. `run-seasons` is starting
+ * a season of Rank with a name and dates, and ending one before its last day (story 8.4).
  */
 const allowed = {
   invite: { roles: ['lead'] },
@@ -72,6 +73,7 @@ const allowed = {
   'edit-event-drafts': { roles: ['lead'], eventOwner: true },
   'see-event-attendees': { roles: [], eventOwner: true },
   'delete-comments': { roles: ['lead'], author: true },
+  'run-seasons': { roles: ['lead'] },
 } as const satisfies Record<
   string,
   {

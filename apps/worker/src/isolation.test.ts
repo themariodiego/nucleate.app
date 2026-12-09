@@ -6,6 +6,7 @@
 // changes a record and takes none that says nothing (`taken`): the suite fails, and says which,
 // until it has them. `pnpm check:isolation` runs it.
 import { createMcpHandler } from '@modelcontextprotocol/server';
+import { addDays, dateIn } from '@nucleate/shared';
 import {
   createExecutionContext,
   runDurableObjectAlarm,
@@ -93,6 +94,12 @@ const ofBeta: Record<string, string> = {
   members: 'member-demo-beta.member1',
   requests: 'member-demo-beta.member1',
   teams: beta.teams[1]?.id ?? '',
+};
+
+/** A season's name and days, from a month after today to the month after, wherever a chapter is. */
+const seasonDays = () => {
+  const first = addDays(dateIn(new Date(), 'UTC'), 30);
+  return { name: 'Spring push', first, last: addDays(first, 30) };
 };
 
 /**
@@ -191,6 +198,8 @@ const taken: Record<string, () => unknown> = {
   'PUT /api/c/:chapter/sessions/goal': () => ({ hours: 9 }),
   // A member's choice about Rank (story 8.2): the other one than Beta's member made.
   'PUT /api/c/:chapter/rank/choice': () => ({ takingPart: true }),
+  // A season of Rank (story 8.4), under an id of its own, a month from now in any time zone.
+  'POST /api/c/:chapter/rank/seasons': () => ({ ...seasonDays(), id: crypto.randomUUID() }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -335,6 +344,12 @@ beforeAll(async () => {
   const goal = await asked(birk, 'PUT', '/api/c/beta/sessions/goal', { hours: 7 });
   // Birk leaves Beta's Rank (story 8.2): a choice of his that must stand.
   const choice = await asked(birk, 'PUT', '/api/c/beta/rank/choice', { takingPart: false });
+  // Beta's lead starts a season of Rank (story 8.4): a season of Beta's that must stand.
+  ofBeta.seasons = crypto.randomUUID();
+  const started = await asked(betasLead, 'POST', '/api/c/beta/rank/seasons', {
+    ...seasonDays(),
+    id: ofBeta.seasons,
+  });
   // Beta's lead corrects Birk's XP (story 8.1): an entry of his ledger that must stand.
   ofBeta['xp-corrections'] = crypto.randomUUID();
   const correction = await asked(
@@ -344,10 +359,20 @@ beforeAll(async () => {
     { xp: 4, reason: 'Ran Beta’s stand at the fair.' },
   );
   expect(
-    [photo, request, invited, draft, comment, template, session, goal, correction, choice].map(
-      ({ status }) => status,
-    ),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200]);
+    [
+      photo,
+      request,
+      invited,
+      draft,
+      comment,
+      template,
+      session,
+      goal,
+      correction,
+      choice,
+      started,
+    ].map(({ status }) => status),
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -557,6 +582,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'PUT /api/c/:chapter/people/:id/xp-corrections/:correction',
       'GET /api/c/:chapter/rank',
       'PUT /api/c/:chapter/rank/choice',
+      'POST /api/c/:chapter/rank/seasons',
+      'POST /api/c/:chapter/rank/seasons/:id/end',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

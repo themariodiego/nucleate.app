@@ -32,7 +32,8 @@ export function focusPanelRecovery(cover: HTMLElement | null) {
 }
 
 /** Keep the verified member's fields and native selection off-document while their tab is checked.
- * Mount a separate panel for each owning member. Only a fresh owner's read can reattach it. */
+ * Mount a separate panel for each owning member. Only a fresh owner's read can reattach it, with
+ * the keyboard where it was, or in a sheet that was open too where the panel keeps its sheets. */
 export function VerifiedPanel<T>({
   data,
   fallback,
@@ -41,6 +42,7 @@ export function VerifiedPanel<T>({
   onAttach,
   resolveFocus,
   focusVersion,
+  keepsSheets,
   children,
 }: {
   data: T | undefined;
@@ -52,6 +54,10 @@ export function VerifiedPanel<T>({
   resolveFocus?: (host: HTMLElement, previous?: HTMLElement) => HTMLElement | null | undefined;
   /** A later keyboard gesture can retire a control saved before the panel was covered. */
   focusVersion?: RefObject<number>;
+  /** A sheet open as the panel is covered is open again when it comes back, with the keyboard on its
+   * start, unless the keyboard was put elsewhere meanwhile, which closes it; elsewhere the screen
+   * closes it. */
+  keepsSheets?: boolean;
   children: (data: T) => ReactNode;
 }) {
   const [host] = useState(() => {
@@ -79,6 +85,19 @@ export function VerifiedPanel<T>({
       slot.append(host);
       const saved = focus.current?.version === focusVersion?.current ? focus.current : undefined;
       const restore = keyboardIsOnPage();
+      // A sheet left open as the panel was covered comes back without its modality. Where the
+      // panel keeps its sheets it is a sheet again, unless the keyboard went elsewhere meanwhile:
+      // then it stays closed, and the keyboard where it was put, as People's does.
+      const reopened: HTMLDialogElement[] = [];
+      if (keepsSheets)
+        for (const sheet of host.querySelectorAll('dialog'))
+          if (sheet.open && !sheet.matches(':modal')) {
+            sheet.close();
+            if (restore) {
+              sheet.showModal();
+              reopened.push(sheet);
+            }
+          }
       const place = resolveFocus ? resolveFocus(host, saved?.control) : saved?.control;
       if (saved && place?.isConnected && restore) {
         place.focus({ preventScroll: true });
@@ -90,6 +109,10 @@ export function VerifiedPanel<T>({
         else place.scrollIntoView({ block: 'nearest' });
       } else if (readingAt.current !== undefined && keyboardIsOnPage())
         window.scrollTo(0, readingAt.current);
+      // A sheet opened again starts where it starts on opening, on its answer that changes
+      // nothing (`data-sheet-start`), never on the one that does the thing.
+      for (const sheet of reopened)
+        sheet.querySelector<HTMLElement>('[data-sheet-start]')?.focus({ preventScroll: true });
       onAttach?.(host);
       return () => {
         const active = document.activeElement;
@@ -111,7 +134,7 @@ export function VerifiedPanel<T>({
         host.remove();
       };
     },
-    [host, onAttach, resolveFocus, focusVersion],
+    [host, onAttach, resolveFocus, focusVersion, keepsSheets],
   );
   return (
     <>

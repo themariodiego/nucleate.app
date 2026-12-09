@@ -735,3 +735,21 @@ export const rankChoices = sqliteTable('rank_choices', {
     .references(() => members.id),
   takingPart: integer({ mode: 'boolean' }).notNull(),
 });
+
+/**
+ * A season of Rank (story 8.4): its name, its first and last days on the chapter's calendar, and
+ * the two moments it counts XP between, kept as it starts, so that a later change of the time zone
+ * moves neither. It counts from its first day, or from the moment it was started where that is
+ * later, until its last day ends or a lead ends it, which moves `endsAt` and `lastDay` to then.
+ * Nothing of a member is kept here: a season's board is read from the ledger between its moments,
+ * which an ended season fixes for good, as the ledger is only ever added to and dated as written.
+ */
+export const seasons = sqliteTable('seasons', {
+  id,
+  name: text().notNull(),
+  firstDay: text().notNull(),
+  lastDay: text().notNull(),
+  startsAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  endsAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  createdAt,
+});

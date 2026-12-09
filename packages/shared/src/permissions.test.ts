@@ -44,6 +44,7 @@ it('decides every action for every role, as the table says', () => {
     'edit-event-drafts': [true, false, false],
     'see-event-attendees': [false, false, false],
     'delete-comments': [true, false, false],
+    'run-seasons': [true, false, false],
   });
 });
 

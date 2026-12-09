@@ -118,6 +118,7 @@ import {
   templates,
   weeklyGoals,
   rankChoices,
+  seasons,
   xpLedger,
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
@@ -135,6 +136,7 @@ import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
+import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
 import {
   planningList,
   reviewFor,
@@ -148,6 +150,7 @@ import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
 import { progressFor } from './progress';
 import { chooseRank, rankFor } from './rank';
+import { endSeason, startSeason } from './seasons';
 import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
 import { feedFor, publicationFor } from './feed';
@@ -209,6 +212,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    seasons,
     rankChoices,
     weeklyGoals,
     focusSessions,
@@ -1548,6 +1552,37 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#focus(userId, expected, (tx, memberId, now) =>
       chooseRank(tx, memberId, takingPart, now),
     );
+  }
+
+  /**
+   * A lead's start of a season of Rank, or end of one (story 8.4, `seasons.ts`), by the one
+   * permissions function and the server's clock, answered with Rank as the lead is told it after
+   * it, or why it was refused. No tab is told: Rank is read when it is opened.
+   */
+  #season(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, now: Date) => boolean | { refused: SeasonRefusal },
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      if (!can(actor, 'run-seasons')) return 'not-allowed' as const;
+      const now = clock.now();
+      const answer = act(tx, now);
+      if (answer === false) return undefined;
+      return answer === true ? rankFor(tx, actor.id, now) : answer;
+    });
+  }
+
+  startSeason(userId: string, asked: NewSeason, expected?: string) {
+    return this.#season(userId, expected, (tx, now) => startSeason(tx, asked, now) ?? true);
+  }
+
+  /** Nothing where the chapter has no season of that id. */
+  endSeason(userId: string, id: string, expected?: string) {
+    return this.#season(userId, expected, (tx, now) => endSeason(tx, id, now));
   }
 
   /**

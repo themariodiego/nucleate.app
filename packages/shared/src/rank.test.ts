@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { boardOf, listedOnRank, type Score } from './rank';
+import { boardOf, listedOnRank, newSeasonSchema, type Score } from './rank';
 
 /** A member with some XP this week, by name: their id is their name in lower case. */
 const scored = (name: string, xp: number): Score => ({
@@ -97,4 +97,46 @@ it('lists a member on Rank by the chapter’s setting and their own choice, and 
   expect(listedOnRank('opt-in', false)).toBe(false);
   // Off: nobody, whatever they chose.
   for (const choice of [null, true, false]) expect(listedOnRank('off', choice)).toBe(false);
+});
+
+it('takes a season of one line’s name, with its days in order and a year at most (story 8.4)', () => {
+  const spring = {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: '  Spring   push ',
+    first: '2027-03-01',
+    last: '2027-03-01',
+  };
+  const reads = (more: object) => newSeasonSchema.safeParse({ ...spring, ...more });
+  // One day is a season; its name is read as one line, without its outer spaces.
+  expect(reads({}).data?.name).toBe('Spring push');
+  expect(reads({ last: '2028-02-29' }).success).toBe(true);
+  // Where each refusal is said: the name's field, or the last day's.
+  const at = (more: object) =>
+    reads(more).error?.issues.map(({ path, message }) => `${path.join('.')} ${message}`);
+  expect(at({ last: '2028-03-01' })).toEqual(['last long']);
+  expect(at({ last: '2027-02-28' })).toEqual(['last order']);
+  expect(at({ name: ' ' })?.[0]).toMatch(/^name /);
+  expect(at({ name: 'A'.repeat(41) })?.[0]).toMatch(/^name /);
+  expect(at({ first: '2027-02-30' })?.[0]).toMatch(/^first /);
+  expect(reads({ more: 'words' }).success).toBe(false);
+});
+
+it('says an empty or unreadable day under its own field, without asking the days’ order of it (review 1)', () => {
+  const spring = {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Spring push',
+    first: '2027-03-01',
+    last: '2027-03-31',
+  };
+  const at = (more: object) =>
+    newSeasonSchema
+      .safeParse({ ...spring, ...more })
+      .error?.issues.map(({ path }) => path.join('.'));
+  expect(at({ first: '' })).toEqual(['first']);
+  expect(at({ first: 'soon' })).toEqual(['first']);
+  expect(at({ last: '' })).toEqual(['last']);
+  expect(at({ first: '', last: '' })).toEqual(['first', 'last']);
+  // The day after a season's last is where it ends, so that day must be one the calendar has.
+  expect(at({ first: '9999-12-01', last: '9999-12-30' })).toBeUndefined();
+  expect(at({ first: '9999-12-01', last: '9999-12-31' })).toEqual(['last']);
 });

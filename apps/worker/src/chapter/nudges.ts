@@ -32,6 +32,7 @@ import {
   tasks,
   teamMembers,
   teams,
+  seasons,
   xpLedger,
 } from './schema';
 import { settingsForTasks } from './settings';
@@ -193,6 +194,11 @@ const aged: { table: SQLiteTable; moments: SQLiteColumn[]; days?: SQLiteColumn[]
   { table: feedFeedback, moments: [feedFeedback.createdAt] },
   { table: publications, moments: [publications.publishedAt] },
   { table: xpLedger, moments: [xpLedger.createdAt] },
+  {
+    table: seasons,
+    moments: [seasons.startsAt, seasons.endsAt, seasons.createdAt],
+    days: [seasons.firstDay, seasons.lastDay],
+  },
   {
     table: focusSessions,
     moments: [focusSessions.startedAt, focusSessions.pausedAt, focusSessions.endedAt],
