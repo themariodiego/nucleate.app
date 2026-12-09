@@ -19,7 +19,7 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 ### Q124 · NA-59, where perks stand, and what a lead can change · 2026-12-09
 **Question:** Story 8.5 says a lead "can list a perk" and a member can "see which perks I qualify for". Where do perks stand, and can a perk be changed or taken away?
 **Why it matters:** The shell is at 179.5 KB of its 180 KB, so a new place in the navigation costs room nobody has; Rank already counts the XP a perk asks for. A perk listed with a mistake stays as written until something can change it.
-**Options:** (1) a page of its own, `/<chapter>/perks`, which a link under Rank's rule leads to ("See the chapter’s perks"), Rank marked in the navigation, and a lead's page that lists one, `/<chapter>/perks/new` / a fourth tab of Rank / a place of its own under More; (2) a perk cannot be changed or taken away yet / a lead can change its words, or archive it; (3) every member reads every perk / only those they qualify for.
+**Options:** (1) a page of its own, `/<chapter>/perks`, which a quiet card at Rank's foot leads to ("See the chapter’s perks"), Rank marked in the navigation, and a lead's page that lists one, `/<chapter>/perks/new` / a fourth tab of Rank / a place of its own under More; (2) a perk cannot be changed or taken away yet / a lead can change its words, or archive it; (3) every member reads every perk / only those they qualify for.
 **Meanwhile:** The first of each. (2) would be a small story of its own ("Change or retire a perk"): a perk's row has room for it, and a request names its perk by id. Perks are newest first; two listed at the same moment read by name.
 
 ### Q123 · NA-59, how a perk is asked for and confirmed, and who is told · 2026-12-09
