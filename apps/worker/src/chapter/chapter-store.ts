@@ -118,6 +118,8 @@ import {
   templates,
   weeklyGoals,
   rankChoices,
+  perkRequests,
+  perks,
   seasons,
   xpLedger,
 } from './schema';
@@ -136,6 +138,7 @@ import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
+import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
 import {
   planningList,
@@ -149,6 +152,7 @@ import {
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
 import { progressFor } from './progress';
+import { askForPerk, confirmPerk, listPerk, perksFor } from './perks';
 import { chooseRank, rankFor } from './rank';
 import { endSeason, startSeason } from './seasons';
 import { setGoal, weekFor } from './week';
@@ -212,6 +216,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    perkRequests,
+    perks,
     seasons,
     rankChoices,
     weeklyGoals,
@@ -1583,6 +1589,55 @@ export class ChapterStore extends DurableObject<Env> {
   /** Nothing where the chapter has no season of that id. */
   endSeason(userId: string, id: string, expected?: string) {
     return this.#season(userId, expected, (tx, now) => endSeason(tx, id, now));
+  }
+
+  /**
+   * The Perks page, or a change to it (story 8.5, `perks.ts`), for an active member of the tab
+   * that asks, by the server's clock, answered with the page as they are told it after it, or why
+   * it was refused. Who may list or confirm a perk is `can`'s, which `perks.ts` and this ask. No
+   * tab is told: the page is read when it is opened.
+   */
+  #perks(
+    userId: string,
+    expected: string | undefined,
+    act?: (
+      tx: Transaction,
+      actor: typeof members.$inferSelect,
+      now: Date,
+    ) => boolean | PerkRefusal | 'not-allowed',
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const now = clock.now();
+      const answer = act?.(tx, actor, now) ?? true;
+      if (answer === false) return undefined;
+      if (answer === 'not-allowed') return answer;
+      return answer === true ? perksFor(tx, actor, now) : { refused: answer };
+    });
+  }
+
+  perksFor(userId: string, expected?: string) {
+    return this.#perks(userId, expected);
+  }
+
+  listPerk(userId: string, asked: NewPerk, expected?: string) {
+    return this.#perks(userId, expected, (tx, actor, now) =>
+      can(actor, 'offer-perks') ? (listPerk(tx, actor, asked, now) ?? true) : 'not-allowed',
+    );
+  }
+
+  /** Nothing where the chapter has no perk of that id. */
+  askForPerk(userId: string, perkId: string, expected?: string) {
+    return this.#perks(userId, expected, (tx, actor, now) => askForPerk(tx, actor, perkId, now));
+  }
+
+  /** Nothing where the chapter has no request of that id from an active member. */
+  confirmPerk(userId: string, requestId: string, expected?: string) {
+    return this.#perks(userId, expected, (tx, actor, now) =>
+      confirmPerk(tx, actor, requestId, now),
+    );
   }
 
   /**

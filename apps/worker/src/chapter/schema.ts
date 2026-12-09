@@ -753,3 +753,40 @@ export const seasons = sqliteTable('seasons', {
   endsAt: integer({ mode: 'timestamp_ms' }).notNull(),
   createdAt,
 });
+
+/**
+ * A perk a lead listed (story 8.5): its name, what it is, and how to qualify, by a role (`role`)
+ * or by XP in the season that runs (`xp`), one of the two and never both.
+ */
+export const perks = sqliteTable('perks', {
+  id,
+  name: text().notNull(),
+  what: text().notNull(),
+  role: text({ enum: roles }),
+  xp: integer(),
+  byId: text()
+    .notNull()
+    .references(() => members.id),
+  createdAt,
+});
+
+/**
+ * A member's request for a perk, once for each perk and member: when they asked, and the lead who
+ * confirmed it and when, until then nobody. The app records it, and hands out nothing.
+ */
+export const perkRequests = sqliteTable(
+  'perk_requests',
+  {
+    id,
+    perkId: text()
+      .notNull()
+      .references(() => perks.id),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    createdAt,
+    confirmedAt: integer({ mode: 'timestamp_ms' }),
+    confirmedById: text().references(() => members.id),
+  },
+  (row) => [uniqueIndex('perk_requests_once').on(row.perkId, row.memberId)],
+);

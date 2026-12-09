@@ -7,6 +7,7 @@
 // until it has them. `pnpm check:isolation` runs it.
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { addDays, dateIn } from '@nucleate/shared';
+import { perksSchema } from '@nucleate/shared/perks';
 import {
   createExecutionContext,
   runDurableObjectAlarm,
@@ -200,6 +201,13 @@ const taken: Record<string, () => unknown> = {
   'PUT /api/c/:chapter/rank/choice': () => ({ takingPart: true }),
   // A season of Rank (story 8.4), under an id of its own, a month from now in any time zone.
   'POST /api/c/:chapter/rank/seasons': () => ({ ...seasonDays(), id: crypto.randomUUID() }),
+  // A perk (story 8.5), under an id of its own.
+  'POST /api/c/:chapter/perks': () => ({
+    id: crypto.randomUUID(),
+    name: 'Lab tour',
+    what: 'A guided tour of a partner’s lab.',
+    rule: { by: 'role', role: 'member' },
+  }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -350,6 +358,17 @@ beforeAll(async () => {
     ...seasonDays(),
     id: ofBeta.seasons,
   });
+  // Beta's lead lists a perk for members, and Birk asks for it (story 8.5): both must stand.
+  ofBeta.perks = crypto.randomUUID();
+  const perk = await asked(betasLead, 'POST', '/api/c/beta/perks', {
+    id: ofBeta.perks,
+    name: 'Beta’s lab tour',
+    what: 'A guided tour of Beta’s partner lab.',
+    rule: { by: 'role', role: 'member' },
+  });
+  const perkAsked = await asked(birk, 'PUT', `/api/c/beta/perks/${ofBeta.perks}/request`);
+  const betasPerks = await (await asked(betasLead, 'GET', '/api/c/beta/perks')).json();
+  ofBeta['perk-requests'] = perksSchema.parse(betasPerks).requests[0]?.id ?? '';
   // Beta's lead corrects Birk's XP (story 8.1): an entry of his ledger that must stand.
   ofBeta['xp-corrections'] = crypto.randomUUID();
   const correction = await asked(
@@ -371,8 +390,10 @@ beforeAll(async () => {
       correction,
       choice,
       started,
+      perk,
+      perkAsked,
     ].map(({ status }) => status),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200]);
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -584,6 +605,10 @@ it('asks the routes of every story so far, and a tool', () => {
       'PUT /api/c/:chapter/rank/choice',
       'POST /api/c/:chapter/rank/seasons',
       'POST /api/c/:chapter/rank/seasons/:id/end',
+      'GET /api/c/:chapter/perks',
+      'POST /api/c/:chapter/perks',
+      'PUT /api/c/:chapter/perks/:id/request',
+      'POST /api/c/:chapter/perk-requests/:id/confirm',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

@@ -410,6 +410,8 @@ export const text = {
       'review-tasks': 'approve work or ask for changes',
       'review-proposals': 'review event proposals',
       'run-seasons': 'start and end seasons',
+      'offer-perks': 'list perks',
+      'confirm-perks': 'confirm perks',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and

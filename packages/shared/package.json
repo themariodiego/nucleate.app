@@ -11,7 +11,8 @@
     "./focus": "./src/focus.ts",
     "./xp-history": "./src/xp-history.ts",
     "./rank": "./src/rank.ts",
-    "./progress": "./src/progress.ts"
+    "./progress": "./src/progress.ts",
+    "./perks": "./src/perks.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

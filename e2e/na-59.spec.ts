@@ -124,7 +124,6 @@ test('AC1: as a lead, I can list a perk with what it is and how to qualify, by r
   page,
   chapter: { gamma },
 }) => {
-
   await test.step('Rank leads to the chapter’s perks', async () => {
     await page.goto(`/${gamma.slug}/rank`);
     await page.getByRole('link', { name: 'See the chapter’s perks' }).click();
@@ -172,9 +171,9 @@ test('AC1: as a lead, I can list a perk with what it is and how to qualify, by r
   await test.step('Nora, a member, sees both perks, and nothing to list one with', async () => {
     await gamma.signInAs('nora');
     await openPerks(page, gamma);
-    await expect(closeUp(page.getByRole('list', { name: 'Perks' }).getByRole('heading'))).toHaveText(
-      ['Lab tour', 'Summit ticket'],
-    );
+    await expect(
+      closeUp(page.getByRole('list', { name: 'Perks' }).getByRole('heading')),
+    ).toHaveText(['Lab tour', 'Summit ticket']);
     await expect(button(page, 'List a perk')).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
   });
