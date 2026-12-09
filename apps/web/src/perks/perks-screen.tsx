@@ -128,22 +128,25 @@ function ListAPerk() {
 /**
  * A perk while the page is asked for, in grey: a perk's own shape, its name, what it is, its tag
  * and where the member stands, each one line, as most are. Its words are the page's own, so each
- * bar takes the room of a line of that type.
+ * bar takes the room of a line of that type. The shape is hidden from a screen reader, which is
+ * told beside it that the page is loading.
  */
 const waiting: ReactNode = (
-  <div aria-hidden className={perkType.item}>
-    <div className={perkType.about}>
-      {waitingLine(words.listPerk, nameType)}
-      {waitingLine(words.noSeason, whatType)}
-      <div>
-        <span className="inline-block max-w-full truncate rounded-control bg-line px-8 py-4 text-body-sm">
-          <span className="invisible">{words.rule.xp(perkLimits.xp)}</span>
-        </span>
+  <>
+    <div aria-hidden className={perkType.item}>
+      <div className={perkType.about}>
+        {waitingLine(words.listPerk, nameType)}
+        {waitingLine(words.noSeason, whatType)}
+        <div>
+          <span className="inline-block max-w-full truncate rounded-control bg-line px-8 py-4 text-body-sm">
+            <span className="invisible">{words.rule.xp(perkLimits.xp)}</span>
+          </span>
+        </div>
       </div>
+      {waitingLine(words.qualify)}
     </div>
-    {waitingLine(words.qualify)}
     <span className="sr-only">{text.load.waiting}</span>
-  </div>
+  </>
 );
 
 /**

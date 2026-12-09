@@ -10715,8 +10715,8 @@
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-85-offer-perks",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-09T15:09",
-      "updates": 13,
+      "updated": "2026-12-09T15:11",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-09T07:57",
@@ -10815,6 +10815,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. Returned by QA: AC2 fails on its video.\n\n- AC2 (I can see which perks I qualify for and ask for one, and a lead confirms): the test passed, but its last step, \"Carl, a coordinator, qualifies for Summit ticket\", never shows its proof on screen. After Carl's Perks opens, the Summit ticket card runs past the foot of the window. The close-up on the card (closeUp(summit) in e2e/na-59.spec.ts, AC2's last step) shows the card's top and cuts it off at the frame's foot: \"You qualify.\" is below the edge, and \"Ask for it\" is cut in half, from 0:54 to the end of the video. A person who watches sees the caption claim that Carl qualifies by role and cannot read it, so qualifying by role is never shown. The rest of AC2 is readable at 390 wide, including Nora's \"You qualify.\" on Lab tour, her request, Greta's confirmation and Nora reading it. Evidence: evidence/NA-59/ac2.webm (the MP4 of the run), frames in evidence/NA-59/frames/ac2-carl-*.png.\n- AC1 passed; nothing to do there.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`."
+        },
+        {
+          "at": "2026-12-09T15:11",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Started from 74e291f (second return: QA's AC2 close-up on Carl's Summit ticket, every other AC1 and AC2 close-up checked for a proof outside the window, and the review's open should-fix, the screen-reader Loading inside the aria-hidden skeleton)."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-59/"

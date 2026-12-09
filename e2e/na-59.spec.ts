@@ -199,6 +199,8 @@ test('AC2: I can see which perks I qualify for and ask for one, and a lead confi
   await test.step('Nor for Summit ticket, which is for coordinators', async () => {
     const summit = perk(page, 'Summit ticket');
     await expect(closeUp(summit)).toContainText('For coordinators');
+    // The card ends below the window's foot, so it is brought into view, its last line and all.
+    await summit.scrollIntoViewIfNeeded();
     await expect(summit).toContainText('You are a member.');
     await expect(button(summit, 'Ask for it')).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
@@ -247,7 +249,9 @@ test('AC2: I can see which perks I qualify for and ask for one, and a lead confi
     await openPerks(page, gamma);
     const summit = perk(page, 'Summit ticket');
     await expect(closeUp(summit)).toContainText('You qualify.');
-    await expect(button(summit, 'Ask for it')).toBeVisible();
+    // The card ends below the window's foot, so it is brought into view, Ask for it and all.
+    await summit.scrollIntoViewIfNeeded();
+    await expect(closeUp(button(summit, 'Ask for it'))).toBeVisible();
   });
 });
 
@@ -556,7 +560,9 @@ test('While Perks waits, a perk’s shape stands where the first perk comes, at 
     await page.goto('about:blank');
     await page.goto(`/${gamma.slug}/perks`);
     await held.requested;
-    const waiting = page.locator('[aria-busy] [aria-hidden]').filter({ hasText: 'Loading' });
+    // The perk's shape is the hidden part that stands beside what a screen reader is told.
+    const told = page.locator('[aria-busy]').getByText('Loading', { exact: true });
+    const waiting = told.locator('xpath=preceding-sibling::*[@aria-hidden="true"][1]');
     const shape = await waiting.evaluate((one) => one.getBoundingClientRect());
     held.answer(true);
     const first = page.getByRole('list', { name: 'Perks' }).getByRole('listitem').first();
@@ -569,6 +575,20 @@ test('While Perks waits, a perk’s shape stands where the first perk comes, at 
     expect(Math.abs(shape.height - come.height), `${size.width} wide`).toBeLessThanOrEqual(1);
     await page.unroute(`**/api/c/${gamma.slug}/perks`);
   }
+});
+
+test('While Perks waits, a screen reader is told it is loading', async ({
+  page,
+  perks: { gamma },
+}) => {
+  const held = await holdAnswers(page, `**/api/c/${gamma.slug}/perks`);
+  await page.goto(`/${gamma.slug}/perks`);
+  await held.requested;
+  // What a screen reader is given leaves out whatever is aria-hidden, as the perk's grey shape is.
+  const busy = page.locator('[aria-busy="true"]');
+  expect(await busy.ariaSnapshot()).toContain('text: Loading');
+  held.answer(true);
+  await expect(busy).toHaveCount(0);
 });
 
 test('The form offers the roles in the app’s order, and takes XP in digits only', async ({
