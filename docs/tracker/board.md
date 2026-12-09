@@ -91,7 +91,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-56 | 8.2 See the weekly leaderboard | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-56/) |
 | NA-57 | 8.3 See my level, streak and milestones | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-57/) |
 | NA-58 | 8.4 Run a season | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-58/) |
-| NA-59 | 8.5 Offer perks | In Progress | 1/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-59/) |
+| NA-59 | 8.5 Offer perks | In Review | 1/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-59/) |
 
 ## Epic 9: Growth (0/4 done)
 
