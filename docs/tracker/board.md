@@ -83,7 +83,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 8: XP, ranks and perks (0/5 done)
 
-**Waiting for you: NA-55 ([watch](https://nucleate-app-evidence.pages.dev/na-55/)), NA-56 ([watch](https://nucleate-app-evidence.pages.dev/na-56/)), NA-57 ([watch](https://nucleate-app-evidence.pages.dev/na-57/)) and NA-58 ([watch](https://nucleate-app-evidence.pages.dev/na-58/)).** Merge this epic’s pull request to accept them, or comment `send back NA-55: your reason` on it to return one.
+**Waiting for you: NA-55 ([watch](https://nucleate-app-evidence.pages.dev/na-55/)), NA-56 ([watch](https://nucleate-app-evidence.pages.dev/na-56/)), NA-57 ([watch](https://nucleate-app-evidence.pages.dev/na-57/)), NA-58 ([watch](https://nucleate-app-evidence.pages.dev/na-58/)) and NA-59 ([watch](https://nucleate-app-evidence.pages.dev/na-59/)).** Merge this epic’s pull request to accept them, or comment `send back NA-55: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-56 | 8.2 See the weekly leaderboard | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-56/) |
 | NA-57 | 8.3 See my level, streak and milestones | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-57/) |
 | NA-58 | 8.4 Run a season | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-58/) |
-| NA-59 | 8.5 Offer perks | In QA | 1/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-59/) |
+| NA-59 | 8.5 Offer perks | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-59/) |
 
 ## Epic 9: Growth (0/4 done)
 

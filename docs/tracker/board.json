@@ -10711,12 +10711,12 @@
       "story": "8.5",
       "title": "Offer perks",
       "parent": "NA-8",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-85-offer-perks",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-09T18:00",
-      "updates": 17,
+      "updated": "2026-12-09T18:09",
+      "updates": 21,
       "comments": [
         {
           "at": "2026-12-09T07:57",
@@ -10839,6 +10839,50 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Third review approved at e7e3ca5 after QA's return: both AC2 Summit ticket steps bring their card into view before the close-up, no assertion changed; the screen-reader Loading stands beside the hidden shape, with a test. Code and design reviewers: no must-fix, no should-fix. Checks: typecheck, lint, test 1,451, check (shell 179.5 of 180 KB), e2e/na-59 32 of 32, GitHub checks green. See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T18:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead lists a perk by role or by season XP: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead lists a perk by role or by season XP",
+              "path": "evidence/NA-59/ac1.webm",
+              "bytes": 3054650
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T18:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — See which perks I qualify for, ask, a lead confirms: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "See which perks I qualify for, ask, a lead confirms",
+              "path": "evidence/NA-59/ac2.webm",
+              "bytes": 3602999
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T18:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-59 at code head e7e3ca5: one evidence run on fresh demo data (`pnpm seed`), 19 of 19 tests passed in Playwright, no \"no close-up\" note. Frames were cut into evidence/NA-59/frames/ (one every two seconds, the last two seconds at four a second, and both Summit ticket steps of AC2 at four a second) and read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| AC1: a lead lists a perk by role or by season XP | pass | Greta opens Perks from Rank, lists \"Summit ticket\" by role (Coordinators) and \"Lab tour\" by 50 season XP; the form, \"Perk listed.\", the card with \"For coordinators\" and the card with \"50 XP this season\" and \"It opens when a season runs.\" are each readable close up at 390 wide for 2 s or more, and Nora, a member, sees both perk names with no List a perk. |\n| AC2: see which perks I qualify for, ask, a lead confirms | pass | Nora's \"You qualify.\" with \"Ask for it\" on Lab tour (about 3 s), \"You have 60 of 200 XP this season.\" on Mentor lunch, and her Summit ticket card whole with \"For coordinators\" and \"You are a member.\" (about 3 s, no longer cut); her request, Greta's confirm sheet, \"Perk confirmed.\", \"You confirmed it on Wed 9 Dec.\" and Nora's \"Greta Example confirmed it on Wed 9 Dec.\" are all readable; the last step shows Carl's whole Summit ticket card, \"For coordinators\", \"You qualify.\" and \"Ask for it\", from 0:57 to the end of the video (about 3.3 s, frames ac2-carl-21 to ac2-carl-33 and ac2-end-*). |\n\nThe cut-off that returned the story last time is gone: in both Summit ticket steps the card is brought into view before its close-up, and its last line is inside the frame at 390 wide.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-59/\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-12-09T18:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Both criteria pass on video at 390 wide. Gallery: https://nucleate-app-evidence.pages.dev/na-59/"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-59/"
