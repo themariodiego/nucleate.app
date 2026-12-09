@@ -1,5 +1,42 @@
 # NA-58 · Story 8.4 · Run a season
 
+## Third review
+
+**Verdict: approve.** This review is at `5d29c1a` (base `4d3e74f`; the second review was at `58492d5`). A fresh code reviewer and a fresh design reviewer both approve, with no must-fix items.
+
+**Checks at `5d29c1a`.**
+- On the review machine, `pnpm typecheck` and `pnpm lint` exit 0.
+- `pnpm test` passes 1,436 of 1,436, and `pnpm check` exits 0.
+- `e2e/na-58.spec.ts` passes 28 of 28 on the pinned browser.
+- GitHub's checks on `5d29c1a` pass.
+- The shell is 179.4 KB of its 180 KB budget.
+
+**The second review's items, all resolved and each with a test.**
+- **Must-fix: the keyboard after a return.** After a verification return, a sheet reopens only if the keyboard stayed on the page. It reopens with the keyboard on Cancel, never on End season (`verified-panel.tsx:92-115`, `ask-sheet.tsx:53`; `e2e/na-58.spec.ts:537-593`). If the keyboard moved, the sheet closes and the keyboard stays where the person put it, as on People.
+- **Must-fix: the ellipsis.** The test proves at 320 wide that the long name overflows the menu and that `text-overflow` is `ellipsis`. The design reviewer saw "Konstantinopoulou Autu…" drawn in the menu.
+- **Should-fix: the running season with nobody placed.** The lead sees End season alone at the left edge, and members see Find a task.
+- **Should-fix: `lastDay`.** `endSeason` never sets the last day before the first day (`seasons.ts:71-78`, `seasons.test.ts:206`).
+- **Should-fix: the first day.** The season form keeps no empty first day in its draft.
+- **Nits.** The `ARCHITECTURE.md` contradiction is fixed. The sheet trap's limits are noted beside the code.
+
+**Decisions made in this round, recorded under Q119.**
+- A reopened sheet always starts on Cancel.
+- The lead's Find a task is dropped on an empty running season.
+- The reopened sheet's start control is marked with `data-sheet-start`.
+
+**Should-fix, left open for a later change (not blocking).**
+- `apps/worker/src/chapter/seasons.ts:78`. If the chapter's time zone moves east before a lead ends a season near its last day, the stored last day can fall after the season's set last day. Example: set in UTC−12, ended after a move to Pacific/Kiritimati, it reads "to Mon 30 Mar" for a season set to end on 28 March. The fix is to clamp the stored last day to `season.lastDay` as well, with a Worker test.
+- Rank → Season at 320 wide. The status wraps inside itself: "· Starts" / "soon" and "· Final" / "board". Keep " · Starts soon" and " · Final board" on one line (`apps/web/src/text/rank.ts:82-83`, `apps/web/src/rank/rank-season.tsx:152-154`). Screenshots are in the review machine's scratchpad and are not kept.
+
+**Nits.**
+- A season across New Year reads "Sat 12 Dec to Fri 8 Jan 2027", with the year on one date only (`rank.ts:82`).
+- On an empty season, End season sits at the left edge under the centred sentence. DESIGN.md asks for this; the product owner may want to look.
+- The comment at `seasons.ts:61` is too long, and the comment at `sheet.tsx:50-52` reads like a to-do list.
+- The ellipsis assertion proves the declared overflow; QA's close-up shows that it is drawn.
+- Outside this story: at 1440 wide, with any sheet open, a strip about 15 px wide at the right edge is not dimmed (`Sheet`'s scrollbar gutter).
+
+**Earlier tests that changed:** none were weakened, skipped or deleted.
+
 ## Second review
 
 **Verdict — changes needed (second return, the last).** At `58492d5` (base `4d3e74f`, first review at `204a955`), a fresh code reviewer and a fresh design reviewer both find the first review's must-fix items fixed, and both find one new must-fix that the fix brought in.
