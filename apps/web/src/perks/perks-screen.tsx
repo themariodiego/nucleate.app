@@ -1,5 +1,5 @@
-import { can, dayOf } from '@nucleate/shared';
-import type { Perk, Perks } from '@nucleate/shared/perks';
+import { can, dayOf, whoMay } from '@nucleate/shared';
+import { perkLimits, type Perk, type Perks } from '@nucleate/shared/perks';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -21,14 +21,15 @@ import { perksApi } from './perks-api';
 
 const titleType = 'text-title sm:text-title-lg';
 
-/** How to qualify for a perk, in one line that never breaks inside itself. */
-const ruleOf = ({ rule }: Perk) =>
+/** How to qualify for a perk, as its tag says it: one line that never breaks inside itself. */
+const ruleTag = ({ rule }: Perk) =>
   rule.by === 'role' ? words.rule.role(rule.role) : words.rule.xp(rule.xp);
 
 /**
- * Where the member stands with a perk: their request and who confirmed it, Ask for it where they
- * qualify now, or what they lack, in their own figures. Asked, the button gives way to the sentence
- * that says so, which takes the keyboard.
+ * Where the member stands with a perk, in the soft ink: their request and who confirmed it, Ask
+ * for it where they qualify now, or what they lack: their own role, which the perk's tag does not
+ * name, or their own figures. Asked, the button gives way to the sentence that says so, which
+ * takes the keyboard. A lead's own request is confirmed by another lead, as `can` says.
  */
 function Standing({ perk, perks, loaded }: { perk: Perk; perks: Perks; loaded: Loaded }) {
   const { chapter, member } = useMe();
@@ -36,40 +37,48 @@ function Standing({ perk, perks, loaded }: { perk: Perk; perks: Perks; loaded: L
   const [asking, setAsking] = useState(false);
   const day = (at: string) => dayOf(new Date(at), perks.timeZone);
   const { mine, rule } = perk;
+  // Their role confirms others' requests, never their own (`can`): another lead confirms this one.
+  const confirmsOthers = whoMay('confirm-perks').includes(member.role);
   if (mine)
     return said(
       mine.confirmed
         ? words.confirmedBy(mine.confirmed.by.name, day(mine.confirmed.at))
-        : words.asked(day(mine.at)),
+        : (confirmsOthers ? words.askedAsLead : words.asked)(day(mine.at)),
     );
   if (perk.qualifies) {
     const ask = async () => {
       setAsking(true);
-      await change(() => perksApi.ask(chapter.slug, member.id, perk.id), words.askedToast);
+      const done = confirmsOthers ? words.askedAsLeadToast : words.askedToast;
+      await change(() => perksApi.ask(chapter.slug, member.id, perk.id), done);
       setAsking(false);
     };
     return (
       <div className="flex flex-wrap items-center gap-x-16 gap-y-8">
-        <p className="text-body-sm">{words.qualify}</p>
+        <p className="text-body-sm text-ink-soft">{words.qualify}</p>
         <Button variant="secondary" dense loading={asking} {...oncePerGesture(() => void ask())}>
           {words.ask}
         </Button>
       </div>
     );
   }
-  if (rule.by === 'role') return said(words.forRole(rule.role));
+  if (rule.by === 'role') return said(text.forRole.youAre(text.role[member.role]));
   return said(perks.season ? words.short(perks.season.xp, rule.xp) : words.noSeason);
 }
+
+// A perk's layout, which its shape while the page waits shares.
+const perkType = { item: 'grid grid-cols-1 gap-12', about: 'grid grid-cols-1 gap-8' };
+const nameType = 'text-title-sm wrap-anywhere';
+const whatType = 'text-body-sm leading-reading wrap-anywhere';
 
 /** One perk: its name, what it is, how to qualify, and where the member stands with it. */
 function PerkItem({ perk, perks, loaded }: { perk: Perk; perks: Perks; loaded: Loaded }) {
   return (
-    <li className="grid grid-cols-1 gap-12 py-16 first:pt-0 last:pb-0">
-      <div className="grid grid-cols-1 gap-8">
-        <h2 className="text-title-sm wrap-anywhere">{perk.name}</h2>
-        <p className="text-body-sm leading-reading wrap-anywhere">{perk.what}</p>
+    <li className={`${perkType.item} py-16 first:pt-0 last:pb-0`}>
+      <div className={perkType.about}>
+        <h2 className={nameType}>{perk.name}</h2>
+        <p className={whatType}>{perk.what}</p>
         <div>
-          <Tag>{ruleOf(perk)}</Tag>
+          <Tag>{ruleTag(perk)}</Tag>
         </div>
       </div>
       <KeyboardPlace>
@@ -116,11 +125,23 @@ function ListAPerk() {
   );
 }
 
-/** A perk while the page is asked for: its own shape, in grey. */
+/**
+ * A perk while the page is asked for, in grey: a perk's own shape, its name, what it is, its tag
+ * and where the member stands, each one line, as most are. Its words are the page's own, so each
+ * bar takes the room of a line of that type.
+ */
 const waiting: ReactNode = (
-  <div aria-hidden className="grid grid-cols-1 gap-8">
-    {waitingLine(words.none, 'text-title-sm')}
-    {waitingLine(words.rules)}
+  <div aria-hidden className={perkType.item}>
+    <div className={perkType.about}>
+      {waitingLine(words.listPerk, nameType)}
+      {waitingLine(words.noSeason, whatType)}
+      <div>
+        <span className="inline-block max-w-full truncate rounded-control bg-line px-8 py-4 text-body-sm">
+          <span className="invisible">{words.rule.xp(perkLimits.xp)}</span>
+        </span>
+      </div>
+    </div>
+    {waitingLine(words.qualify)}
     <span className="sr-only">{text.load.waiting}</span>
   </div>
 );
@@ -168,9 +189,10 @@ export function PerksScreen() {
           {loaded.state === 'refused' && <NotLoaded says={words.failed} retry={loaded.retry} />}
         </div>
       </Card>
+      {/* Nothing can be asked for before a perk is listed: no second card until then. */}
       {leads && (
         <VerifiedPanel key={member.id} {...panel} keepsSheets fallback={null}>
-          {(perks) => <Requests perks={perks} loaded={loaded} />}
+          {(perks) => perks.perks.length > 0 && <Requests perks={perks} loaded={loaded} />}
         </VerifiedPanel>
       )}
     </>

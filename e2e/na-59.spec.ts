@@ -6,7 +6,7 @@ import { test as base, closeUp } from './support/evidence';
 import { stopClock, title } from './support/focus';
 import { gammaWith, names } from './support/gamma';
 import { holdAnswers } from './support/keyboard';
-import { linesOf, misfits } from './support/measure';
+import { linesOf, linesOutside, misfits } from './support/measure';
 
 // Story 8.5, "Offer perks": a lead lists a perk with what it is and how to qualify, by role or by
 // XP in the season that runs; a member sees which they qualify for and asks for one, and a lead
@@ -95,6 +95,9 @@ async function openPerks(page: Page, gamma: Gamma) {
   await expect(title(page, 'Perks')).toBeVisible();
 }
 
+/** What Perks says while it has no perk: what will be listed there. */
+const noPerks = 'No perks yet. Perks a lead lists are shown here.';
+
 const button = (page: Page | Locator, name: string) =>
   page.getByRole('button', { name, exact: true });
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true });
@@ -130,7 +133,8 @@ test('AC1: as a lead, I can list a perk with what it is and how to qualify, by r
     await expect(closeUp(title(page, 'Perks'))).toBeFocused();
   });
   await test.step('No perks yet: Greta, a lead, can list one', async () => {
-    await expect(closeUp(page.getByText('No perks yet.', { exact: true }))).toBeVisible();
+    await expect(page.getByText(noPerks, { exact: true })).toBeVisible();
+    await expect(closeUp(button(page, 'List a perk'))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('She names a perk and says what it is', async () => {
@@ -143,10 +147,7 @@ test('AC1: as a lead, I can list a perk with what it is and how to qualify, by r
   await test.step('It is for coordinators: by role', async () => {
     await page.getByRole('radio', { name: 'By role' }).check();
     await page.getByRole('radio', { name: 'Coordinators' }).check();
-    await expect(closeUp(page.getByRole('radiogroup', { name: 'Role' }))).toContainText(
-      'Coordinators',
-    );
-    await expect(page.getByRole('radio', { name: 'Coordinators' })).toBeChecked();
+    await expect(closeUp(page.getByRole('radio', { name: 'Coordinators' }))).toBeChecked();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('She lists it: “Perk listed.”', async () => {
@@ -198,7 +199,8 @@ test('AC2: I can see which perks I qualify for and ask for one, and a lead confi
   await test.step('Nor for Summit ticket, which is for coordinators', async () => {
     const summit = perk(page, 'Summit ticket');
     await expect(closeUp(summit)).toContainText('For coordinators');
-    await expect(summit).toContainText('Coordinators can ask for it.');
+    await expect(summit).toContainText('You are a member.');
+    await expect(button(summit, 'Ask for it')).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('She asks for Lab tour: a lead will confirm', async () => {
@@ -212,14 +214,14 @@ test('AC2: I can see which perks I qualify for and ask for one, and a lead confi
     await openPerks(page, gamma);
     const nora = request(page, names.nora);
     await nora.scrollIntoViewIfNeeded();
-    await expect(closeUp(nora)).toContainText(`${names.nora} asked for Lab tour`);
+    await expect(closeUp(nora)).toContainText(`${names.nora} asked for “Lab tour”`);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('She confirms: it is asked first, as it cannot be undone', async () => {
     await button(request(page, names.nora), 'Confirm').click();
     const sheet = page.getByRole('dialog');
     await expect(
-      closeUp(sheet.getByRole('heading', { name: `Confirm Lab tour for ${names.nora}?` })),
+      closeUp(sheet.getByRole('heading', { name: `Confirm “Lab tour” for ${names.nora}?` })),
     ).toBeVisible();
     await expect(button(sheet, 'Cancel')).toBeFocused();
   });
@@ -405,4 +407,187 @@ test('The confirm sheet keeps Tab inside it, and Cancel gives the keyboard back 
   }
   await button(sheet, 'Cancel').click();
   await expect(confirm).toBeFocused();
+});
+
+// The first review's return (docs/reviews/na-59-review.md): a test for each fix.
+
+test('The confirm sheet’s question wraps inside the sheet at 320, with the longest name in one word @phone', async ({
+  page,
+  perks: { gamma },
+}) => {
+  // Sixty letters, as many as the form takes, and no space to break at.
+  const long = 'Konstantinopoulou'.padEnd(60, 'leadership');
+  await listed(gamma, long, { by: 'xp', xp: 50 });
+  await gamma.signInAs('nora');
+  await page.setViewportSize(narrowest);
+  await openPerks(page, gamma);
+  await button(perk(page, long), 'Ask for it').click();
+  await expect(perk(page, long).getByText(/^You asked on/)).toBeFocused();
+  await gamma.signInAs('greta');
+  await openPerks(page, gamma);
+  await button(request(page, long), 'Confirm').click();
+  const question = page
+    .getByRole('dialog')
+    .getByRole('heading', { name: `Confirm “${long}” for ${names.nora}?` });
+  await expect(question).toBeVisible();
+  expect(await linesOutside(question)).toEqual([]);
+  expect(await misfits(page)).toEqual([]);
+});
+
+test('A perk sent again after no answer, with other words, is the one perk, and the lead is told so', async ({
+  page,
+  chapter: { gamma },
+}) => {
+  await page.goto(`/${gamma.slug}/perks/new`);
+  await field(page, 'Name').fill('Lab tour');
+  await field(page, 'What it is').fill('A guided tour of a partner’s lab.');
+  await field(page, 'Season XP').fill('50');
+  // The first send reaches the server, and its answer is lost on the way back.
+  let lost = false;
+  await page.route(`**/api/c/${gamma.slug}/perks`, async (route) => {
+    if (lost || route.request().method() !== 'POST') return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort();
+  });
+  await button(page, 'List perk').click();
+  await expect(page.getByText('No answer. List it again.', { exact: true })).toBeVisible();
+  await field(page, 'Name').fill('Lab tours');
+  await stopClock(page);
+  await button(page, 'List perk').click();
+  await expect(page.getByText('Listed before your change.', { exact: true })).toBeVisible();
+  await page.clock.resume();
+  await expect(title(page, 'Perks')).toBeFocused();
+  await expect(page.getByRole('list', { name: 'Perks' }).getByRole('heading')).toHaveText([
+    'Lab tour',
+  ]);
+});
+
+test('A lead who asks for a perk is told another lead will confirm it @phone', async ({
+  page,
+  chapter: { gamma, said },
+}) => {
+  await listed(gamma, 'Board dinner', { by: 'role', role: 'lead' });
+  await openPerks(page, gamma);
+  const dinner = perk(page, 'Board dinner');
+  await stopClock(page);
+  await button(dinner, 'Ask for it').click();
+  await expect(page.getByText('Asked. Another lead will confirm.', { exact: true })).toBeVisible();
+  await page.clock.resume();
+  await expect(
+    dinner.getByText(`You asked on ${said()}. Another lead will confirm it.`),
+  ).toBeFocused();
+});
+
+test('The Name field shows a long name whole at 320 wide, and Enter in it lists the perk @phone', async ({
+  page,
+  chapter: { gamma },
+}) => {
+  const long = 'Konstantinopoulou Leadership Retreat Weekend With Partners';
+  await page.setViewportSize(narrowest);
+  await page.goto(`/${gamma.slug}/perks/new`);
+  const name = field(page, 'Name');
+  await name.fill(long);
+  const cut = await name.evaluate(
+    (one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 1,
+  );
+  expect(cut, 'the name is cut at the field’s edge').toBe(false);
+  await field(page, 'What it is').fill('A weekend away with the chapter’s partners.');
+  await field(page, 'Season XP').fill('500');
+  await name.press('Enter');
+  await expect(perk(page, long)).toContainText('500 XP this season');
+});
+
+test('A lead with no perks sees one card, which says what will be listed there', async ({
+  page,
+  chapter: { gamma },
+}) => {
+  await openPerks(page, gamma);
+  await expect(page.getByText(noPerks, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Asked for' })).toHaveCount(0);
+  await listed(gamma, 'Lab tour', { by: 'xp', xp: 50 });
+  await openPerks(page, gamma);
+  await expect(perk(page, 'Lab tour')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Asked for' })).toBeVisible();
+});
+
+test('A role perk one does not hold says one’s own role, and where one stands is in the soft ink @phone', async ({
+  page,
+  perks: { gamma },
+}) => {
+  await openPerks(page, gamma);
+  const summit = perk(page, 'Summit ticket');
+  await expect(summit).toContainText('You are a member.');
+  await expect(summit).not.toContainText('Coordinators can ask for it.');
+  const inkOf = (one: Locator) => one.evaluate((element) => getComputedStyle(element).color);
+  const soft = await inkOf(page.getByText('You have 60 of 200 XP this season.'));
+  expect(await inkOf(perk(page, 'Lab tour').getByText('You qualify.', { exact: true }))).toBe(soft);
+});
+
+test('A day is never broken across two lines, in a member’s sentence or a lead’s list @phone', async ({
+  page,
+  perks: { gamma, said },
+}) => {
+  await page.setViewportSize(narrowest);
+  await openPerks(page, gamma);
+  const tour = perk(page, 'Lab tour');
+  await button(tour, 'Ask for it').click();
+  const asked = tour.getByText(/^You asked on/);
+  await expect(asked).toBeFocused();
+  // The day's words are held together by spaces that never break.
+  const whole = said().replaceAll(' ', ' ');
+  expect(await asked.textContent()).toContain(whole);
+  await gamma.signInAs('greta');
+  await openPerks(page, gamma);
+  const nora = request(page, names.nora);
+  expect(await nora.getByText(/^Asked on/).textContent()).toContain(whole);
+  await button(nora, 'Confirm').click();
+  await button(page.getByRole('dialog'), 'Confirm').click();
+  expect(await nora.getByText(/^You confirmed it on/).textContent()).toContain(whole);
+});
+
+test('While Perks waits, a perk’s shape stands where the first perk comes, at 320 and 1440 @phone', async ({
+  page,
+  perks: { gamma },
+}) => {
+  for (const size of [narrowest, desktop]) {
+    await page.setViewportSize(size);
+    const held = await holdAnswers(page, `**/api/c/${gamma.slug}/perks`);
+    await page.goto('about:blank');
+    await page.goto(`/${gamma.slug}/perks`);
+    await held.requested;
+    const waiting = page.locator('[aria-busy] [aria-hidden]').filter({ hasText: 'Loading' });
+    const shape = await waiting.evaluate((one) => one.getBoundingClientRect());
+    held.answer(true);
+    const first = page.getByRole('list', { name: 'Perks' }).getByRole('listitem').first();
+    await expect(first).toContainText('Mentor lunch');
+    const come = await first.evaluate((one) => {
+      const box = one.getBoundingClientRect();
+      return { top: box.top, height: box.height - parseFloat(getComputedStyle(one).paddingBottom) };
+    });
+    expect(Math.round(shape.top), `${size.width} wide`).toBe(Math.round(come.top));
+    expect(Math.abs(shape.height - come.height), `${size.width} wide`).toBeLessThanOrEqual(1);
+    await page.unroute(`**/api/c/${gamma.slug}/perks`);
+  }
+});
+
+test('The form offers the roles in the app’s order, and takes XP in digits only', async ({
+  page,
+  chapter: { gamma },
+}) => {
+  await page.goto(`/${gamma.slug}/perks/new`);
+  await page.getByRole('radio', { name: 'By role' }).check();
+  const roles = page.getByRole('radiogroup', { name: 'Role' }).getByRole('radio');
+  expect(
+    await roles.evaluateAll((radios) =>
+      radios.map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent),
+    ),
+  ).toEqual(['Members', 'Coordinators', 'Leads']);
+  await page.getByRole('radio', { name: 'By season XP' }).check();
+  await field(page, 'Name').fill('Lab tour');
+  await field(page, 'What it is').fill('A guided tour of a partner’s lab.');
+  await field(page, 'Season XP').fill('1e3');
+  await button(page, 'List perk').click();
+  await expect(page.getByText('Enter a whole number of XP from 1 to 10000.')).toBeVisible();
+  await expect(field(page, 'Season XP')).toBeFocused();
 });

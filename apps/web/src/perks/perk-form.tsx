@@ -33,14 +33,18 @@ const blank: PerkDraft = {
   xp: '',
 };
 
-/** The rule the form says, as the shared schema takes it: XP as typed, which it refuses unless whole. */
-const ruleOf = ({ by, role, xp }: Omit<PerkDraft, 'submissionId'>) =>
-  by === 'role' ? { by, role } : { by, xp: xp.trim() === '' ? undefined : Number(xp) };
+/**
+ * The rule the form says, as the shared schema takes it: XP as typed, in digits alone, which the
+ * schema refuses unless whole and in its range. Anything else, "1e3" among it, is no number.
+ */
+const ruleTyped = ({ by, role, xp }: Omit<PerkDraft, 'submissionId'>) =>
+  by === 'role' ? { by, role } : { by, xp: /^\d+$/.test(xp.trim()) ? Number(xp) : undefined };
 
 /**
  * The form of one perk. What is typed is kept in this browser for this lead until it is listed
  * or let go of with Cancel, with the id the perk is sent under, so that one sent again after an
- * answer that never came is one perk. The words are asked of the shared schema first, each wrong
+ * answer that never came is one perk, whatever was changed meanwhile: the lead is told it was
+ * listed as it was first sent. The words are asked of the shared schema first, each wrong
  * one said under its field with the keyboard on the first, an emptied XP field included. Listed
  * or cancelled, the lead is back on Perks, whose title takes the keyboard.
  */
@@ -58,7 +62,7 @@ function PerkForm() {
   const [refused, setRefused] = useState(false);
   const sending = useRef(false);
   const fields = {
-    name: useRef<HTMLInputElement>(null),
+    name: useRef<HTMLTextAreaElement>(null),
     what: useRef<HTMLTextAreaElement>(null),
     xp: useRef<HTMLInputElement>(null),
   };
@@ -74,23 +78,25 @@ function PerkForm() {
       state: { pressed: true },
     });
 
+  /** Listed: the draft is let go of, and the lead is back on Perks, which shows the perk. */
+  async function listed(perk: NewPerk, message: string) {
+    clearSent(perk.id);
+    showToast({ message });
+    await toPerks();
+  }
+
   /**
    * Sends the perk, and says what became of it. An id that was a perk's already, with other words,
-   * was one this page listed before and never heard back about: what is here now is another
-   * perk, sent once more under an id of its own.
+   * was one this page sent before and never heard back about: it was listed as it was then, and a
+   * perk cannot be changed yet (Q124), so the lead is told so rather than listing a second one.
    */
   async function send(perk: NewPerk): Promise<void> {
     try {
       await perksApi.list(chapter.slug, member.id, perk);
-      clearSent(perk.id);
-      showToast({ message: words.listed });
-      await toPerks();
+      await listed(perk, words.listed);
     } catch (error) {
-      if ((await perksApi.refused(error)) === 'changed') {
-        const again = { ...perk, id: crypto.randomUUID() };
-        keep({ ...said, submissionId: again.id });
-        await send(again);
-      } else if (responseStatus(error) === 403) setRefused(true);
+      if ((await perksApi.refused(error)) === 'changed') await listed(perk, words.listedBefore);
+      else if (responseStatus(error) === 403) setRefused(true);
       else showToast({ message: wasAnswered(error) ? perkWords.notSaved : words.noAnswer });
     }
   }
@@ -104,7 +110,7 @@ function PerkForm() {
       id,
       name: said.name,
       what: said.what,
-      rule: ruleOf(said),
+      rule: ruleTyped(said),
     });
     if (!asked.success) {
       const at = new Set(asked.error.issues.map(({ path }) => path[0]));
@@ -157,9 +163,11 @@ function PerkForm() {
           </h1>
           <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
         </div>
-        <Field
+        <TextArea
           {...noted('name')}
           ref={fields.name}
+          lines={1}
+          onKeyDown={sendOnEnter}
           hint={words.nameHint(perkLimits.name)}
           maxLength={perkLimits.name}
         />

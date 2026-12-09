@@ -1,8 +1,8 @@
 import type { Rank } from '@nucleate/shared/rank';
+import { Link } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { requiresAccessCheck, wasAnswered } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { Link } from '@tanstack/react-router';
 import { perkWords, rankWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
@@ -115,10 +115,11 @@ function ToPerks() {
 /**
  * `/<chapter>/rank`: Rank, the week's board (story 8.2). The board first: its rule in one
  * sentence, this week's board, last week's and the season's (story 8.4); then, in a quieter card
- * under it, the member's own choice, and the way to the chapter's perks. Who is listed and what each is told is the server's: a member
- * who is not listed is told their own XP alone. While Rank is asked for, the board's card is drawn
- * down to the member's own figures, the same in every state of the setting: all that differs comes
- * under them. Rank opens on its season where a lead's page for one led back to it.
+ * under it, the member's own choice, and the way to the chapter's perks. Who is listed and what
+ * each is told is the server's: a member who is not listed is told their own XP alone. While Rank
+ * is asked for, the board's card is drawn down to the member's own figures, the same in every
+ * state of the setting: all that differs comes under them. Rank opens on its season where a lead's
+ * page for one led back to it.
  *
  * Leaving the window covers Rank until the member is known again, as every member's screen is
  * covered (`useTabMember`); what Rank shows is kept off the page meanwhile (`VerifiedPanel`), so

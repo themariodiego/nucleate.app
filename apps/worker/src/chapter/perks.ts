@@ -26,7 +26,7 @@ interface Actor {
 type PerkRow = typeof perks.$inferSelect;
 
 /** A perk's rule as its row keeps it: a role, or else XP. */
-const ruleOf = ({ role, xp }: Pick<PerkRow, 'role' | 'xp'>): PerkRule =>
+const ruleOfRow = ({ role, xp }: Pick<PerkRow, 'role' | 'xp'>): PerkRule =>
   role ? { by: 'role', role } : { by: 'xp', xp: xp ?? 0 };
 
 /**
@@ -82,7 +82,7 @@ export function perksFor(tx: Transaction, actor: Actor, now: Date): Perks {
     .all()
     .map((row): Perk => {
       const own = mine.get(row.id);
-      const rule = ruleOf(row);
+      const rule = ruleOfRow(row);
       return {
         ...{ id: row.id, name: row.name, what: row.what, rule },
         qualifies: qualifiesFor(rule, actor.role, season?.xp ?? null),
@@ -150,7 +150,7 @@ export function askForPerk(
   const asked = and(eq(perkRequests.perkId, perkId), eq(perkRequests.memberId, actor.id));
   if (tx.select().from(perkRequests).where(asked).get()) return true;
   const xp = seasonOf(tx, actor.id, now)?.xp ?? null;
-  if (!qualifiesFor(ruleOf(perk), actor.role, xp)) return 'not-qualified';
+  if (!qualifiesFor(ruleOfRow(perk), actor.role, xp)) return 'not-qualified';
   tx.insert(perkRequests)
     .values({ id: crypto.randomUUID(), perkId, memberId: actor.id, createdAt: now })
     .run();

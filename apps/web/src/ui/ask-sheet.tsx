@@ -38,7 +38,8 @@ export function AskSheet({
     <Sheet label={asked.title} open={open} onClose={onCancel}>
       <div className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
-          <h2 className="text-title-sm">{asked.title}</h2>
+          {/* A name in the question may be one word longer than the sheet: it breaks inside. */}
+          <h2 className="text-title-sm wrap-anywhere">{asked.title}</h2>
           <p className="text-body-sm text-ink-soft">{asked.means}</p>
         </div>
         <div className="grid grid-cols-1 gap-12">
