@@ -1,5 +1,44 @@
 # NA-59 · Story 8.5 · Offer perks
 
+## Second review
+
+**Verdict: approve.** The review is at `a974a36`; the base is `d4ce222` and the first review was at `c13db7b`. A fresh code reviewer and a fresh design reviewer both approve, and neither found a must-fix.
+
+**Checks at `a974a36`.** On the review machine:
+- `pnpm typecheck` and `pnpm lint` exit 0.
+- `pnpm test` passes 1,451 of 1,451.
+- `pnpm check` exits 0. The shell is at 179.5 KB of 180 KB, which clears the code reviewer's open question.
+- `e2e/na-59.spec.ts` passes 31 of 31 on the pinned browser.
+- GitHub's checks on `a974a36` pass (pull request #27).
+
+**First review's items: all resolved, each with a test that failed first.**
+- **Sheet title.** The confirm sheet's title wraps inside the sheet at 320 (`wrap-anywhere` on the shared title, `ask-sheet.tsx:42`, proven with the new `linesOutside`). End season still lays out correctly. People's sheets do not use AskSheet.
+- **Resend.** A resend after an unanswered send lists no second perk and tells the lead "Listed before your change."
+- **Lead's own request.** It reads "Another lead will confirm it."
+- **Name field.** Name is a one-line TextArea that shows a 60-letter name whole.
+- **Quoted names.** Perk names are quoted in sentences. AC2's two expected strings gained the quotes and are no looser.
+- **AC1 close-ups.** They name the List a perk button and the checked Coordinators radio.
+- **Nits.** The nits were taken.
+
+**Decisions made in this round, without asking.**
+- A resend tells the lead what happened rather than freezing the fields.
+- A lone lead is also told "Another lead will confirm it." (see Q123).
+- The loading placeholder's tag lives in `perks-screen.tsx` to keep the shell's budget.
+
+**Should-fix, left open for a later change (not blocking).**
+- `apps/web/src/perks/perks-screen.tsx:145`. The screen-reader "Loading" sits inside the `aria-hidden` skeleton, so a screen reader is not told the page is loading. Move it beside the hidden part, as `events-waiting.tsx:25` does. The waiting test at `e2e/na-59.spec.ts:559` finds the skeleton through that span and needs another hook.
+
+**Nits.**
+- The grey tag copies Tag's classes by hand (`perks-screen.tsx:139`).
+- The toast "Asked. Another lead will confirm." is 33 letters, against about 30.
+- Import order at `rank-screen.tsx:10-11`.
+- `whole` keeps a day on one line in Perks only; it belongs with the date helper if it is to hold everywhere.
+- The Name hint "such as Lab tour." is unquoted.
+- A short quoted name can split at 320 ("“Lab / tour”").
+- Outside this story: People's remove question puts the keyboard on Remove, where DESIGN section 4 asks for Cancel (`people/change-sheet.tsx:106-123`, unchanged since before NA-59).
+
+**Earlier tests that changed:** AC2's two strings gained quotes, and AC1's close-ups name what each step proves. Nothing was weakened, skipped or deleted.
+
 ## First review
 
 **Verdict: changes needed (first return).** This review is of `c13db7b` against base `d4ce222`. A fresh code reviewer approves with no must-fix. A fresh design reviewer finds one must-fix.
