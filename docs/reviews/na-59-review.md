@@ -1,5 +1,26 @@
 # NA-59 · Story 8.5 · Offer perks
 
+## Third review
+
+**Verdict: approve.** The review is at `e7e3ca5`, after QA returned the story. The base is `d4ce222`, and the second review was at `a974a36`. A fresh code reviewer and a fresh design reviewer both approve. Neither has a must-fix or a should-fix.
+
+**Checks at `e7e3ca5`:**
+- `pnpm typecheck` and `pnpm lint` exit 0.
+- `pnpm test` passes 1,451 of 1,451.
+- `pnpm check` exits 0, with the shell at 179.5 KB of 180.
+- `e2e/na-59.spec.ts` passes 32 of 32 on the pinned browser.
+- GitHub's checks on `e7e3ca5` pass.
+
+**QA's return is resolved.** In AC2, Nora's and Carl's Summit ticket steps now bring the card into view before their close-up. Carl's close-up also names Ask for it, so the frames show "You are a member.", "You qualify." and "Ask for it" whole. No assertion was changed or loosened.
+
+**The second review's should-fix is resolved.** The screen-reader "Loading" now stands beside the aria-hidden shape. A new test reads the busy card's accessible tree, and it would have failed on the old markup. The waiting shape measures the same as before: it starts where the first perk starts and is 122 px high at every width. A layout-shift observer recorded no shift when the list replaces it.
+
+**Nits (not blocking).**
+- `e2e/na-59.spec.ts:588`: scope the `[aria-busy="true"]` locator to the card.
+- `perks-screen.tsx:141`: the grey tag copies Tag's classes by hand.
+- At 320 a short quoted name can split ("“Lab / tour”").
+- "This page is for leads" (the shared not-for-your-role page) offers no way back.
+
 ## Second review
 
 **Verdict: approve.** The review is at `a974a36`; the base is `d4ce222` and the first review was at `c13db7b`. A fresh code reviewer and a fresh design reviewer both approve, and neither found a must-fix.
