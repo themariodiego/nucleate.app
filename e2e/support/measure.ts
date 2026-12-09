@@ -314,6 +314,23 @@ export function linesOf(element: Locator): Promise<string[]> {
   });
 }
 
+/**
+ * The lines of an element's words that are drawn past its own sides, each as how far, in pixels.
+ * Empty when every line stands inside. A word too long for its line runs past the side of its
+ * box, which no box of the layout shows: a heading in a sheet does so without moving the page.
+ */
+export function linesOutside(element: Locator): Promise<number[]> {
+  return element.evaluate((target) => {
+    const box = target.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(target);
+    return Array.from(words.getClientRects())
+      .filter((line) => line.width > 0)
+      .map((line) => Math.round(Math.max(box.left - line.left, line.right - box.right)))
+      .filter((past) => past > 0);
+  });
+}
+
 /** What sticks out of the window sideways, or is cut off by its own box. Empty when the screen fits. */
 export function misfits(page: Page): Promise<string[]> {
   return page.evaluate(() => {

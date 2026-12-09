@@ -16,7 +16,7 @@ const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[numb
         ? can({ id: 'm1', role }, action, { holder: 'm2', reviewer: null })
         : action === 'edit-comments' || action === 'delete-comments'
           ? can({ id: 'm1', role }, action, { author: 'm2' })
-          : action === 'correct-xp'
+          : action === 'correct-xp' || action === 'confirm-perks'
             ? can({ id: 'm1', role }, action, { member: 'm2' })
             : can({ role }, action);
 
@@ -45,6 +45,8 @@ it('decides every action for every role, as the table says', () => {
     'see-event-attendees': [false, false, false],
     'delete-comments': [true, false, false],
     'run-seasons': [true, false, false],
+    'offer-perks': [true, false, false],
+    'confirm-perks': [true, false, false],
   });
 });
 
@@ -58,6 +60,17 @@ it('lets a lead correct another member’s XP, never their own, and nobody else 
     expect(can({ id: 'nora', role }, 'correct-xp', norasXp), role).toBe(false);
   }
   expect(whoMay('correct-xp')).toEqual(['lead']);
+});
+
+it('lets a lead confirm another member’s request for a perk, never their own, and nobody else any (story 8.5)', () => {
+  const norasRequest = { member: 'nora' };
+  expect(can({ id: 'greta', role: 'lead' }, 'confirm-perks', norasRequest)).toBe(true);
+  expect(can({ id: 'nora', role: 'lead' }, 'confirm-perks', norasRequest)).toBe(false);
+  for (const role of ['coordinator', 'member'] as const) {
+    expect(can({ id: 'greta', role }, 'confirm-perks', norasRequest), role).toBe(false);
+    expect(can({ role }, 'offer-perks'), role).toBe(false);
+  }
+  expect(whoMay('offer-perks')).toEqual(['lead']);
 });
 
 it('lets a comment’s author alone edit it, whatever their role, and no lead another’s (story 3.6)', () => {

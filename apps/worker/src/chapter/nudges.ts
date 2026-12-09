@@ -33,6 +33,8 @@ import {
   teamMembers,
   teams,
   seasons,
+  perks,
+  perkRequests,
   xpLedger,
 } from './schema';
 import { settingsForTasks } from './settings';
@@ -199,6 +201,8 @@ const aged: { table: SQLiteTable; moments: SQLiteColumn[]; days?: SQLiteColumn[]
     moments: [seasons.startsAt, seasons.endsAt, seasons.createdAt],
     days: [seasons.firstDay, seasons.lastDay],
   },
+  { table: perks, moments: [perks.createdAt] },
+  { table: perkRequests, moments: [perkRequests.createdAt, perkRequests.confirmedAt] },
   {
     table: focusSessions,
     moments: [focusSessions.startedAt, focusSessions.pausedAt, focusSessions.endedAt],

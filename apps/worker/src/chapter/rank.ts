@@ -17,7 +17,7 @@ import { settingsForWeek } from './settings';
 // is read the same way between its two moments, by the same rules of who is listed.
 
 /** Each member's XP from `from` until `until`, of the kinds Rank counts, by their id. */
-function xpBetween(tx: Transaction, from: Date, until: Date): Map<string, number> {
+export function xpBetween(tx: Transaction, from: Date, until: Date): Map<string, number> {
   const rows = tx
     .select({ memberId: xpLedger.memberId, xp: sum(xpLedger.amount) })
     .from(xpLedger)

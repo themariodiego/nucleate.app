@@ -102,6 +102,8 @@ As built in story 8.3 (a card "Your progress" on the member's own profile, `/<ch
 
 A lead lists perks with what each is and how to qualify: by role, or by XP in the current season. A member who qualifies asks for the perk and a lead confirms. The app records it. It does not hand out anything by itself.
 
+As built in story 8.5 (`/<chapter>/perks`, which a link on Rank leads to; the rules in `packages/shared/src/perks.ts`, the store's in `apps/worker/src/chapter/perks.ts`): a perk has a name of one line of 60 letters, what it is in one line of 200, and one rule. By role, it is for whoever holds the very role it names: a lead does not qualify for a perk for coordinators. By season XP, a whole number from 1 to 10000, it is for whoever has that much XP in the season that runs, counted as Rank counts a season (`rankedXpKinds`, never focus time's, a lead's corrections included); while no season runs, one to come included, nobody qualifies. Every member reads every perk, newest first, and where they stand with each: "You qualify." with "Ask for it", their own figure against one they do not reach yet ("You have 60 of 200 XP this season."), or their request and who confirmed it. A request is checked against the rule when it is made, once for each member and perk; a lead confirms another member's, never their own, asked first, and once. The leads read the requests on Perks, newest first; a member reads their own alone. Nobody is told by a notification, and nobody declines or withdraws. A perk cannot be changed or taken away yet. Questions Q122 to Q124 ask whether these stand.
+
 ## Guardrails
 
 - No ranking of individuals on the leads' health page.

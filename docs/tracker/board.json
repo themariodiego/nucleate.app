@@ -10711,13 +10711,181 @@
       "story": "8.5",
       "title": "Offer perks",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-85-offer-perks",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-09T18:09",
+      "updates": 21,
+      "comments": [
+        {
+          "at": "2026-12-09T07:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-09T07:57",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Started from d4ce222."
+        },
+        {
+          "at": "2026-12-09T09:56",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-09T09:56",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Hand-over for review. Base d4ce222, head c13db7b on story/na-59.\n\n**Checks (round 3, all on this machine with the pinned browser)**\n- pnpm typecheck: pass. pnpm lint: pass.\n- pnpm test: 1,451 passed (109 files), including the new apps/worker/src/api/perks.test.ts (5 tests), packages/shared/src/perks.test.ts (3) and two new permission tests.\n- pnpm e2e e2e/na-59.spec.ts: 16 passed (9 tests, 7 of them @phone also run at phone size).\n- pnpm e2e (whole suite): 1,287 passed, 8 failed. Five are the machine-only ones (four desktop tests of publication-reading, notification-controls:151). na-18.spec.ts:770 [phone] passed when run alone (load). The two of na-58 (Rank on its season does not move; the third tab) were mine: the first place of Rank's perks link, under Rank's rule, pushed the Season tab under a 320 by 568 window, and focusing it scrolled. The link moved to a quiet card at Rank's foot; na-56, na-58, na-59 and na-18:770 then ran alone: 65 passed.\n- pnpm check: backlog PASS, db:check pass, isolation 248 passed (the four new routes with a perk and a request of Beta's), budgets pass: shell 179.5 KB of 180 (+0.1, the four new route definitions and two role-page words); Perks loads in its own chunks (perks-screen 2.2 KB, perk-form 1.6 KB).\n- pnpm e2e:evidence e2e/na-59.spec.ts: 9 passed, no \"no close-up\" note, nothing stopped. Frames of AC2 read at 390 wide.\n- Looked at /alpha/perks (member and lead), /alpha/perks/new and /alpha/rank at 390 and 1440.\n\n**Factory-loop rounds: 3.** 1: the story spec, 4 red (Cancel left the keyboard nowhere; a test text matched twice). 2: the spec green. 3: the regression run found the two na-58 tests; fixed and green.\n\n**Files**\n- Shared: packages/shared/src/perks.ts (schemas, qualifiesFor), permissions.ts (offer-perks; confirm-perks with the member subject, so never one's own), package.json export.\n- Worker: chapter/perks.ts, api/perks.ts, schema.ts (perks, perk_requests), migration 0046_perks, chapter-store.ts (#perks and four methods; reset order), rank.ts (xpBetween exported), nudges.ts (days that pass), api.ts, migration-fixtures.ts, isolation.test.ts, chapter-store.test.ts (counts).\n- Web: perks/perks-screen.tsx, perk-requests.tsx, perk-change.tsx, perk-form.tsx, perks-api.ts; text/perks.ts; app.tsx (two lazy routes); rank/rank-screen.tsx (the card at Rank's foot); shell/navigation.tsx (Rank marked on perks pages); text.ts.\n- e2e/na-59.spec.ts. Docs: GAMIFICATION, ARCHITECTURE, DESIGN, SECURITY_PRIVACY, handoff/questions.md (Q122 to Q124).\n\n**Decisions made without asking (Q122 to Q124)**\n- Perks are a page of their own, /<chapter>/perks, reached from a quiet card at Rank's foot; a lead lists one on /<chapter>/perks/new. Rank is marked in the navigation. No new place: the shell has 0.5 KB left.\n- One rule per perk. By role: the very role named (a lead does not qualify for a coordinators' perk). By season XP: 1 to 10000, the member's XP in the season that runs, counted as Rank counts a season (no focus XP; corrections count); nobody qualifies while no season runs, a season to come included.\n- A request is checked against the rule when made, once per member and perk for good; a lead confirms another's, never their own, asked first in a sheet, once. No decline, no withdrawal, no notification, nothing in the chapter's history. A removed or paused member's requests leave the list.\n- Leads alone read the requests, newest first (so a confirmation moves no row); a member reads only their own. A perk cannot be changed or removed yet (suggested as a small story in Q124).\n- Privacy: a request for an XP perk tells the leads the member had at least that much season XP, also when off Rank; it is the member's choice to ask. Written in SECURITY_PRIVACY and Q123.\n- Days in the chapter's time zone through dayOf. The form keeps its draft through a reload; an emptied XP field says \"Enter a whole number of XP from 1 to 10000.\" under it.\n\n**For the product owner / reviewer**\n- Size: about 1,220 changed product lines (without tests, docs and the generated migration snapshot), over the 600 guide. The story has two halves that do not stand apart (a perk nobody can ask for, or requests with no perks), so it was not split; the screen is in three modules.\n- The tests beyond the criteria: the form's errors (emptied XP included), the draft through a reload, no season, 320/390/1440 wrapping with one-line rules, nothing moving as Perks loads at 320 and 1440, the error state, and Tab staying in the confirm sheet with Cancel returning to Confirm."
+        },
+        {
+          "at": "2026-12-09T13:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First review at c13db7b: changes needed (first return). Must-fix: the confirm sheet's title runs off the sheet at 320 with a long perk name. Should-fix: a resend after an unanswered send can list a second perk; a lead's own request says 'A lead will confirm'; the Name field cuts a long name; quote perk names in sentences; two close-ups do not name what they prove. Nits listed. Code review approved. Checks green. See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T13:06",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Started from 1fb928a (first return: the must-fix, the five should-fix items and the cheap nits of docs/reviews/na-59-review.md)."
+        },
+        {
+          "at": "2026-12-09T14:50",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-09T14:50",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Hand-over for review, first return. Base 1fb928a, head a974a36 (and the board commit after it) on story/na-59. Every item of the first review (docs/reviews/na-59-review.md) is done, each with a test that failed first.\n\n**Checks (round 2, on this machine with the pinned browser)**\n- pnpm typecheck: pass. pnpm lint: pass.\n- pnpm test: 1,451 passed (109 files).\n- pnpm e2e e2e/na-59.spec.ts: 31 passed (18 tests, 13 of them @phone also run at phone size). Before the fixes, the 11 new or changed tests failed for the reasons they test: the sheet's title ran 295 px past its box at 320, two perks were listed after a resend, the Name field was cut, a day held ordinary spaces, the waiting shape was 57 px short of a perk, and so on.\n- na-56, na-58, na-59 with na-33 and na-35 (the two other confirm sheets, comment and template delete; na-58 has End season): 85 passed.\n- pnpm e2e (whole suite): 1,305 passed, 5 failed, the five known machine-only ones (four desktop tests of publication-reading, notification-controls:151). A first full run was void: the local app hit its background time limit part-way, so the suite ran again with Playwright starting the app itself.\n- pnpm check: backlog PASS, db:check pass, isolation 248 passed, budgets pass. The shell is still 179.5 KB of 180. The new code is in lazy chunks: perks-screen 2.4 KB, perk-form 1.6 KB, ask-sheet 0.5 KB.\n- pnpm e2e:evidence e2e/na-59.spec.ts: 18 passed, no \"no close-up\" note. Frames of AC1 and AC2 cut at 390 wide: the List a perk close-up, the checked Coordinators pill and the quoted request and question all read.\n- Looked at /alpha/perks and /alpha/perks/new as the lead at 390 and 1440, and at the 320 phone pictures of the new tests (the sheet with a 60-letter word, the lead's own request).\n\n**Factory-loop rounds: 2.** 1: typecheck refused `can(member, 'confirm-perks')` without a subject, and the waiting shape was 6 px short at 320 (an inline-block with overflow visible sits on another baseline than the tag). 2: all green.\n\n**What changed, by review item**\n- Must-fix, the sheet's title: `wrap-anywhere` on the shared title in apps/web/src/ui/ask-sheet.tsx, as the Perks page's names have. It changes nothing for a question whose words fit their lines, and fixes End season's question too (same overflow with a long season name). Test: \"The confirm sheet’s question wraps inside the sheet at 320, with the longest name in one word\", with a new helper `linesOutside` in e2e/support/measure.ts, which measures each line of words against its box (`misfits` cannot see text that runs out of a box with visible overflow).\n- Should-fix 1, the resend: a send again after no answer, with other words, now lists nothing new. The server's `changed` means the first send was listed as it was, so the form lets go of the draft and returns to Perks with \"Listed before your change.\" Test: \"A perk sent again after no answer, with other words, is the one perk, and the lead is told so\" (the first answer is lost after the server took it).\n- Should-fix 2: a lead's own request says \"You asked on Wed 9 Dec. Another lead will confirm it.\" and its toast \"Asked. Another lead will confirm.\" (33 letters, one line at 320). A member's stay as they were. Test: \"A lead who asks for a perk is told another lead will confirm it\".\n- Should-fix 3: Name is a one-line TextArea with Enter sending, as What it is. Test: \"The Name field shows a long name whole at 320 wide, and Enter in it lists the perk\".\n- Should-fix 4: names quoted: \"Nora Example asked for “Lab tour”\", \"Confirm “Lab tour” for Nora Example?\". AC2's two expected strings now carry the quotes.\n- Should-fix 5: AC1's close-ups name the List a perk button and the checked Coordinators radio. The old radiogroup check went; the step now asserts the radio is checked, which is what it said in a second line before.\n- Nits: a role perk one does not hold says one's own role (\"You are a member.\", the words a page for another role already uses) instead of repeating the tag; \"You qualify.\" in the soft ink; a day's words held by non-breaking spaces; the waiting shape is a perk's (name, what, tag, standing) and as tall as the first perk to the pixel at 320 and 1440; no \"Asked for\" card before a perk exists; the empty state says \"No perks yet. Perks a lead lists are shown here.\"; the role pills in the invitation form's order (Members, Coordinators, Leads); XP in digits only, so \"1e3\" is refused; Q123 says what a lone lead's \"For leads\" perk means; rank-screen's import order and long comment line; one `ruleOf` left (now `ruleTag` on the page, `ruleTyped` in the form, `ruleOfRow` in the Worker). Tests: \"A lead with no perks sees one card…\", \"A role perk one does not hold says one’s own role…\", \"A day is never broken across two lines…\", \"While Perks waits, a perk’s shape stands where the first perk comes…\", \"The form offers the roles in the app’s order, and takes XP in digits only\".\n\n**Files**\napps/web/src/ui/ask-sheet.tsx; apps/web/src/perks/perks-screen.tsx, perk-form.tsx; apps/web/src/text/perks.ts; apps/web/src/rank/rank-screen.tsx (tidy only); apps/worker/src/chapter/perks.ts (rename only); e2e/na-59.spec.ts; e2e/support/measure.ts; docs/DESIGN.md (Perks); docs/handoff/questions.md (Q123).\n\n**Decisions made without asking**\n- The resend: I told the lead instead of fixing the words after an unanswered send. Both end with the one perk, and a perk cannot be changed yet (Q124). Telling needs no lock that has to last through a reload, and the lead lands on the perk as it was listed.\n- A lone lead is told \"Another lead will confirm it.\" too, as the task page tells a lone lead \"Another lead will review it.\" Who is \"a lead's own\" comes from `whoMay('confirm-perks')`, the way the correction page asks it, not from a role written in the screen.\n- The tag's shape while waiting is drawn in perks-screen.tsx and not added to the shared skeleton module, which is in the shell, with 0.5 KB left.\n\n**For the reviewer**\n- About 95 changed product lines in this round; the rest is tests and docs.\n- AC2's recording shows the app's shared \"Loading\" reading card for a moment after Greta signs in (apps/web/src/ui/reading-card.tsx). It is the shell's, not this change."
+        },
+        {
+          "at": "2026-12-09T14:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Second review approved at a974a36: code and design reviewers find every first-review item resolved, no must-fix. Checks: typecheck, lint, test 1,451, check (shell 179.5 of 180 KB), e2e/na-59 31 of 31, GitHub checks green. One should-fix left for later (screen-reader Loading inside the aria-hidden skeleton). See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T15:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead lists a perk by role or by season XP: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead lists a perk by role or by season XP",
+              "path": "evidence/NA-59/ac1.webm",
+              "bytes": 2256445
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T15:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — See which perks I qualify for, ask, a lead confirms: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "See which perks I qualify for, ask, a lead confirms",
+              "path": "evidence/NA-59/ac2.webm",
+              "bytes": 2591382
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T15:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-59 at code head a974a36: one evidence run on fresh demo data, 18 of 18 tests passed in Playwright, no \"no close-up\" note. Frames were cut into evidence/NA-59/frames/ and read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| AC1: a lead lists a perk by role or by season XP | pass | Greta lists \"Summit ticket\" by role (Coordinators) and \"Lab tour\" by 50 season XP. Each close-up is readable at 390 wide for 2 s or more: the form, \"Perk listed.\", the card with \"For coordinators\" and with \"50 XP this season\" and \"It opens when a season runs.\", and Nora, a member, seeing both with no List a perk. |\n| AC2: see which perks I qualify for, ask, a lead confirms | fail | Nora's \"You qualify.\" with \"Ask for it\" on Lab tour (about 2.5 s), \"You have 60 of 200 XP this season.\", \"You asked on Wed 9 Dec. A lead will confirm.\", Greta's confirm sheet, \"Perk confirmed.\", \"You confirmed it on Wed 9 Dec.\" and Nora's \"Greta Example confirmed it on Wed 9 Dec.\" are all readable. But the closing step, \"Carl, a coordinator, qualifies for Summit ticket\" (the last 10 s or so of the video), never shows its proof. The Summit ticket card ends below the frame's foot on the whole screen and in the close-up. Its \"You qualify.\" line is cut off and \"Ask for it\" is cut in half, at every frame from 0:54 to the end (frames ac2-carl-*.png, ac2-26 to ac2-30, ac2-end-*). So qualifying by role is never seen. |\n\nGallery: https://nucleate-app-evidence.pages.dev/na-59/\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-12-09T15:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. Returned by QA: AC2 fails on its video.\n\n- AC2 (I can see which perks I qualify for and ask for one, and a lead confirms): the test passed, but its last step, \"Carl, a coordinator, qualifies for Summit ticket\", never shows its proof on screen. After Carl's Perks opens, the Summit ticket card runs past the foot of the window. The close-up on the card (closeUp(summit) in e2e/na-59.spec.ts, AC2's last step) shows the card's top and cuts it off at the frame's foot: \"You qualify.\" is below the edge, and \"Ask for it\" is cut in half, from 0:54 to the end of the video. A person who watches sees the caption claim that Carl qualifies by role and cannot read it, so qualifying by role is never shown. The rest of AC2 is readable at 390 wide, including Nora's \"You qualify.\" on Lab tour, her request, Greta's confirmation and Nora reading it. Evidence: evidence/NA-59/ac2.webm (the MP4 of the run), frames in evidence/NA-59/frames/ac2-carl-*.png.\n- AC1 passed; nothing to do there.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`."
+        },
+        {
+          "at": "2026-12-09T15:11",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Started from 74e291f (second return: QA's AC2 close-up on Carl's Summit ticket, every other AC1 and AC2 close-up checked for a proof outside the window, and the review's open should-fix, the screen-reader Loading inside the aria-hidden skeleton)."
+        },
+        {
+          "at": "2026-12-09T17:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-09T17:52",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Hand-over for review, second return. Base 74e291f, head e7e3ca5 (and the board commit after it) on story/na-59. QA's return and the review's open should-fix are done.\n\n**Checks (round 1, on this machine with the pinned browser)**\n- pnpm typecheck: pass. pnpm lint: pass.\n- pnpm test: 1,451 passed (109 files).\n- pnpm e2e e2e/na-59.spec.ts: 32 passed (19 tests, 13 of them also at phone size).\n- pnpm check: backlog PASS, db:check pass, isolation 248 passed, budgets pass (shell 179.5 KB of 180, perks-screen 2.4 KB).\n- Whole browser suite: not run. No shared code changed; the one product change is in the story's own lazy screen.\n- pnpm e2e:evidence e2e/na-59.spec.ts: 19 passed, no \"no close-up\" note. AC2's frames at 390 wide: Carl's last step shows the whole Summit ticket card with \"For coordinators\", \"You qualify.\" and \"Ask for it\" from its close-up to the end. Nora's Summit step shows \"For coordinators\" and \"You are a member.\" whole. AC1's contact sheet: every close-up holds its proof.\n\n**Factory-loop rounds: 1.** All green the first time. Before the fix, the new screen-reader test failed for the right reason: the busy card's accessibility tree had no \"Loading\".\n\n**What changed**\n- QA, AC2's last step: the step brings the Summit ticket card into view (scrollIntoViewIfNeeded) before its close-up, and also names Ask for it, so the close-up holds the card's name, tag, \"You qualify.\" and the button.\n- Every other close-up in AC1 and AC2 was checked. For one recording I added a temporary log in the film's lookFor, removed before committing, that printed any named part cut by the window's edge. It found one more: \"Nor for Summit ticket, which is for coordinators\", where Nora's card ran 25 px past the foot and \"You are a member.\" was cut. That step brings the card into view now too. After the fix the log printed nothing for AC1 or AC2.\n- No assertion changed or was weakened. The only test change is closeUp() put around the existing Ask for it assertion.\n- Review should-fix: the screen-reader \"Loading\" stands beside the aria-hidden perk shape, not inside it (apps/web/src/perks/perks-screen.tsx). The new test, \"While Perks waits, a screen reader is told it is loading\", reads the busy card's aria snapshot. The waiting-shape test now finds the shape as the hidden element beside that Loading, because the old locator found it through the hidden \"Loading\". Its measurements are unchanged.\n\n**Files**\napps/web/src/perks/perks-screen.tsx; e2e/na-59.spec.ts.\n\n**Decisions made without asking**\n- closeUp in e2e/support was left as it is and does not scroll its target into view. A scroll that only a recording makes would leave the page in a different place from the fast run for every later step, and several stories assert scroll and focus places (\"no scroll after an action\"). That breaks S25's rule that a recording puts nothing into the page. TEST_STRATEGY section 2 already makes scrolling the spec's job, \"as a person would\". A better shared guard would be a run note when a named thing is cut by the window's edge, like the \"no close-up\" note. That is a change to the film support with its own na-15 tests, so it is left for a separate task.\n\n**For the reviewer**\nAbout 10 product lines changed and about 20 test lines."
+        },
+        {
+          "at": "2026-12-09T18:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review approved at e7e3ca5 after QA's return: both AC2 Summit ticket steps bring their card into view before the close-up, no assertion changed; the screen-reader Loading stands beside the hidden shape, with a test. Code and design reviewers: no must-fix, no should-fix. Checks: typecheck, lint, test 1,451, check (shell 179.5 of 180 KB), e2e/na-59 32 of 32, GitHub checks green. See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T18:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead lists a perk by role or by season XP: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead lists a perk by role or by season XP",
+              "path": "evidence/NA-59/ac1.webm",
+              "bytes": 3054650
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T18:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — See which perks I qualify for, ask, a lead confirms: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "See which perks I qualify for, ask, a lead confirms",
+              "path": "evidence/NA-59/ac2.webm",
+              "bytes": 3602999
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T18:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-59 at code head e7e3ca5: one evidence run on fresh demo data (`pnpm seed`), 19 of 19 tests passed in Playwright, no \"no close-up\" note. Frames were cut into evidence/NA-59/frames/ (one every two seconds, the last two seconds at four a second, and both Summit ticket steps of AC2 at four a second) and read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| AC1: a lead lists a perk by role or by season XP | pass | Greta opens Perks from Rank, lists \"Summit ticket\" by role (Coordinators) and \"Lab tour\" by 50 season XP; the form, \"Perk listed.\", the card with \"For coordinators\" and the card with \"50 XP this season\" and \"It opens when a season runs.\" are each readable close up at 390 wide for 2 s or more, and Nora, a member, sees both perk names with no List a perk. |\n| AC2: see which perks I qualify for, ask, a lead confirms | pass | Nora's \"You qualify.\" with \"Ask for it\" on Lab tour (about 3 s), \"You have 60 of 200 XP this season.\" on Mentor lunch, and her Summit ticket card whole with \"For coordinators\" and \"You are a member.\" (about 3 s, no longer cut); her request, Greta's confirm sheet, \"Perk confirmed.\", \"You confirmed it on Wed 9 Dec.\" and Nora's \"Greta Example confirmed it on Wed 9 Dec.\" are all readable; the last step shows Carl's whole Summit ticket card, \"For coordinators\", \"You qualify.\" and \"Ask for it\", from 0:57 to the end of the video (about 3.3 s, frames ac2-carl-21 to ac2-carl-33 and ac2-end-*). |\n\nThe cut-off that returned the story last time is gone: in both Summit ticket steps the card is brought into view before its close-up, and its last line is inside the frame at 390 wide.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-59/\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-12-09T18:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Both criteria pass on video at 390 wide. Gallery: https://nucleate-app-evidence.pages.dev/na-59/"
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-59/"
     },
     {
       "key": "NA-9",

@@ -53,6 +53,9 @@ export interface XpSubject {
  * a lead's included. `delete-comments` is deleting one: for its author, and for a lead (answer
  * A40), whose deletion of another's is listed in the chapter's history. `run-seasons` is starting
  * a season of Rank with a name and dates, and ending one before its last day (story 8.4).
+ * `offer-perks` is listing a perk with what it is and how to qualify (story 8.5), and
+ * `confirm-perks` confirming a member's request for one: asked with whose request it is
+ * (`member`), since nobody confirms their own, whatever their role.
  */
 const allowed = {
   invite: { roles: ['lead'] },
@@ -74,6 +77,8 @@ const allowed = {
   'see-event-attendees': { roles: [], eventOwner: true },
   'delete-comments': { roles: ['lead'], author: true },
   'run-seasons': { roles: ['lead'] },
+  'offer-perks': { roles: ['lead'] },
+  'confirm-perks': { roles: ['lead'], member: true },
 } as const satisfies Record<
   string,
   {
