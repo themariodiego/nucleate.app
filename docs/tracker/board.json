@@ -10711,12 +10711,12 @@
       "story": "8.5",
       "title": "Offer perks",
       "parent": "NA-8",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-85-offer-perks",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-09T14:59",
-      "updates": 9,
+      "updated": "2026-12-09T15:09",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-12-09T07:57",
@@ -10771,8 +10771,53 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Second review approved at a974a36: code and design reviewers find every first-review item resolved, no must-fix. Checks: typecheck, lint, test 1,451, check (shell 179.5 of 180 KB), e2e/na-59 31 of 31, GitHub checks green. One should-fix left for later (screen-reader Loading inside the aria-hidden skeleton). See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T15:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead lists a perk by role or by season XP: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead lists a perk by role or by season XP",
+              "path": "evidence/NA-59/ac1.webm",
+              "bytes": 2256445
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T15:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — See which perks I qualify for, ask, a lead confirms: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "See which perks I qualify for, ask, a lead confirms",
+              "path": "evidence/NA-59/ac2.webm",
+              "bytes": 2591382
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T15:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-59 at code head a974a36: one evidence run on fresh demo data, 18 of 18 tests passed in Playwright, no \"no close-up\" note. Frames were cut into evidence/NA-59/frames/ and read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| AC1: a lead lists a perk by role or by season XP | pass | Greta lists \"Summit ticket\" by role (Coordinators) and \"Lab tour\" by 50 season XP. Each close-up is readable at 390 wide for 2 s or more: the form, \"Perk listed.\", the card with \"For coordinators\" and with \"50 XP this season\" and \"It opens when a season runs.\", and Nora, a member, seeing both with no List a perk. |\n| AC2: see which perks I qualify for, ask, a lead confirms | fail | Nora's \"You qualify.\" with \"Ask for it\" on Lab tour (about 2.5 s), \"You have 60 of 200 XP this season.\", \"You asked on Wed 9 Dec. A lead will confirm.\", Greta's confirm sheet, \"Perk confirmed.\", \"You confirmed it on Wed 9 Dec.\" and Nora's \"Greta Example confirmed it on Wed 9 Dec.\" are all readable. But the closing step, \"Carl, a coordinator, qualifies for Summit ticket\" (the last 10 s or so of the video), never shows its proof. The Summit ticket card ends below the frame's foot on the whole screen and in the close-up. Its \"You qualify.\" line is cut off and \"Ask for it\" is cut in half, at every frame from 0:54 to the end (frames ac2-carl-*.png, ac2-26 to ac2-30, ac2-end-*). So qualifying by role is never seen. |\n\nGallery: https://nucleate-app-evidence.pages.dev/na-59/\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-12-09T15:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. Returned by QA: AC2 fails on its video.\n\n- AC2 (I can see which perks I qualify for and ask for one, and a lead confirms): the test passed, but its last step, \"Carl, a coordinator, qualifies for Summit ticket\", never shows its proof on screen. After Carl's Perks opens, the Summit ticket card runs past the foot of the window. The close-up on the card (closeUp(summit) in e2e/na-59.spec.ts, AC2's last step) shows the card's top and cuts it off at the frame's foot: \"You qualify.\" is below the edge, and \"Ask for it\" is cut in half, from 0:54 to the end of the video. A person who watches sees the caption claim that Carl qualifies by role and cannot read it, so qualifying by role is never shown. The rest of AC2 is readable at 390 wide, including Nora's \"You qualify.\" on Lab tour, her request, Greta's confirmation and Nora reading it. Evidence: evidence/NA-59/ac2.webm (the MP4 of the run), frames in evidence/NA-59/frames/ac2-carl-*.png.\n- AC1 passed; nothing to do there.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-59/"
     },
     {
       "key": "NA-9",
