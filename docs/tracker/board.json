@@ -10711,12 +10711,12 @@
       "story": "8.5",
       "title": "Offer perks",
       "parent": "NA-8",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-85-offer-perks",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-09T17:52",
-      "updates": 16,
+      "updated": "2026-12-09T18:00",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-12-09T07:57",
@@ -10833,6 +10833,12 @@
           "author": "Claude",
           "role": "Developer",
           "body": "Hand-over for review, second return. Base 74e291f, head e7e3ca5 (and the board commit after it) on story/na-59. QA's return and the review's open should-fix are done.\n\n**Checks (round 1, on this machine with the pinned browser)**\n- pnpm typecheck: pass. pnpm lint: pass.\n- pnpm test: 1,451 passed (109 files).\n- pnpm e2e e2e/na-59.spec.ts: 32 passed (19 tests, 13 of them also at phone size).\n- pnpm check: backlog PASS, db:check pass, isolation 248 passed, budgets pass (shell 179.5 KB of 180, perks-screen 2.4 KB).\n- Whole browser suite: not run. No shared code changed; the one product change is in the story's own lazy screen.\n- pnpm e2e:evidence e2e/na-59.spec.ts: 19 passed, no \"no close-up\" note. AC2's frames at 390 wide: Carl's last step shows the whole Summit ticket card with \"For coordinators\", \"You qualify.\" and \"Ask for it\" from its close-up to the end. Nora's Summit step shows \"For coordinators\" and \"You are a member.\" whole. AC1's contact sheet: every close-up holds its proof.\n\n**Factory-loop rounds: 1.** All green the first time. Before the fix, the new screen-reader test failed for the right reason: the busy card's accessibility tree had no \"Loading\".\n\n**What changed**\n- QA, AC2's last step: the step brings the Summit ticket card into view (scrollIntoViewIfNeeded) before its close-up, and also names Ask for it, so the close-up holds the card's name, tag, \"You qualify.\" and the button.\n- Every other close-up in AC1 and AC2 was checked. For one recording I added a temporary log in the film's lookFor, removed before committing, that printed any named part cut by the window's edge. It found one more: \"Nor for Summit ticket, which is for coordinators\", where Nora's card ran 25 px past the foot and \"You are a member.\" was cut. That step brings the card into view now too. After the fix the log printed nothing for AC1 or AC2.\n- No assertion changed or was weakened. The only test change is closeUp() put around the existing Ask for it assertion.\n- Review should-fix: the screen-reader \"Loading\" stands beside the aria-hidden perk shape, not inside it (apps/web/src/perks/perks-screen.tsx). The new test, \"While Perks waits, a screen reader is told it is loading\", reads the busy card's aria snapshot. The waiting-shape test now finds the shape as the hidden element beside that Loading, because the old locator found it through the hidden \"Loading\". Its measurements are unchanged.\n\n**Files**\napps/web/src/perks/perks-screen.tsx; e2e/na-59.spec.ts.\n\n**Decisions made without asking**\n- closeUp in e2e/support was left as it is and does not scroll its target into view. A scroll that only a recording makes would leave the page in a different place from the fast run for every later step, and several stories assert scroll and focus places (\"no scroll after an action\"). That breaks S25's rule that a recording puts nothing into the page. TEST_STRATEGY section 2 already makes scrolling the spec's job, \"as a person would\". A better shared guard would be a run note when a named thing is cut by the window's edge, like the \"no close-up\" note. That is a change to the film support with its own na-15 tests, so it is left for a separate task.\n\n**For the reviewer**\nAbout 10 product lines changed and about 20 test lines."
+        },
+        {
+          "at": "2026-12-09T18:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review approved at e7e3ca5 after QA's return: both AC2 Summit ticket steps bring their card into view before the close-up, no assertion changed; the screen-reader Loading stands beside the hidden shape, with a test. Code and design reviewers: no must-fix, no should-fix. Checks: typecheck, lint, test 1,451, check (shell 179.5 of 180 KB), e2e/na-59 32 of 32, GitHub checks green. See docs/reviews/na-59-review.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-59/"
