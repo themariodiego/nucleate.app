@@ -10715,8 +10715,8 @@
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-85-offer-perks",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-09T13:03",
-      "updates": 5,
+      "updated": "2026-12-09T13:06",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-12-09T07:57",
@@ -10747,6 +10747,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. First review at c13db7b: changes needed (first return). Must-fix: the confirm sheet's title runs off the sheet at 320 with a long perk name. Should-fix: a resend after an unanswered send can list a second perk; a lead's own request says 'A lead will confirm'; the Name field cuts a long name; quote perk names in sentences; two close-ups do not name what they prove. Nits listed. Code review approved. Checks green. See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T13:06",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Started from 1fb928a (first return: the must-fix, the five should-fix items and the cheap nits of docs/reviews/na-59-review.md)."
         }
       ]
     },
