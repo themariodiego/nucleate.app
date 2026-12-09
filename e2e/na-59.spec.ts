@@ -142,8 +142,11 @@ test('AC1: as a lead, I can list a perk with what it is and how to qualify, by r
   });
   await test.step('It is for coordinators: by role', async () => {
     await page.getByRole('radio', { name: 'By role' }).check();
-    await field(page, 'Role').selectOption({ label: 'Coordinators' });
-    await expect(closeUp(field(page, 'Role'))).toHaveValue('coordinator');
+    await page.getByRole('radio', { name: 'Coordinators' }).check();
+    await expect(closeUp(page.getByRole('radiogroup', { name: 'Role' }))).toContainText(
+      'Coordinators',
+    );
+    await expect(page.getByRole('radio', { name: 'Coordinators' })).toBeChecked();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('She lists it: “Perk listed.”', async () => {
@@ -292,10 +295,10 @@ test('What a lead writes is kept through a reload, and Cancel lets it go @phone'
   await page.goto(`/${gamma.slug}/perks/new`);
   await field(page, 'Name').fill('Lab tour');
   await page.getByRole('radio', { name: 'By role' }).check();
-  await field(page, 'Role').selectOption({ label: 'Leads' });
+  await page.getByRole('radio', { name: 'Leads' }).check();
   await page.reload();
   await expect(field(page, 'Name')).toHaveValue('Lab tour');
-  await expect(field(page, 'Role')).toHaveValue('lead');
+  await expect(page.getByRole('radio', { name: 'Leads' })).toBeChecked();
   await button(page, 'Cancel').click();
   await expect(title(page, 'Perks')).toBeFocused();
   await page.goto(`/${gamma.slug}/perks/new`);
@@ -335,12 +338,13 @@ test('Long names wrap inside their card at 320 wide, and no rule or status break
     const name = await linesOf(card.getByRole('heading'));
     expect(name.join(' '), `${size.width} wide`).toBe(long);
     // The rule is one line, whatever the width.
-    expect(await linesOf(card.getByText('9999 XP this season')), `${size.width} wide`).toHaveLength(
-      1,
-    );
-    expect(await linesOf(perk(page, 'Summit ticket').getByText('For coordinators'))).toHaveLength(
-      1,
-    );
+    expect(
+      await linesOf(card.getByText('9999 XP this season', { exact: true })),
+      `${size.width} wide`,
+    ).toHaveLength(1);
+    expect(
+      await linesOf(perk(page, 'Summit ticket').getByText('For coordinators', { exact: true })),
+    ).toHaveLength(1);
   }
 });
 

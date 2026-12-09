@@ -1,4 +1,4 @@
-import { can, type Role } from '@nucleate/shared';
+import { can, type Role, type ShownMember } from '@nucleate/shared';
 import {
   qualifiesFor,
   type NewPerk,
@@ -40,23 +40,22 @@ function seasonOf(tx: Transaction, memberId: string, now: Date) {
     .where(and(lte(seasons.startsAt, now), gt(seasons.endsAt, now)))
     .get();
   if (!season) return null;
-  const xp = xpBetween(tx, season.startsAt, season.endsAt).get(memberId) ?? 0;
-  return { name: season.name, xp };
+  return { xp: xpBetween(tx, season.startsAt, season.endsAt).get(memberId) ?? 0 };
 }
 
-/** Who confirmed a request, by name, and when; nobody yet is `null`. */
+/** Who confirmed a request, and when; nobody yet is `null`. */
 function confirmation(
-  named: Map<string, { name: string }>,
+  named: Map<string, ShownMember>,
   row: { confirmedAt: Date | null; confirmedById: string | null },
 ) {
-  if (!row.confirmedAt || !row.confirmedById) return null;
-  return { at: row.confirmedAt.toISOString(), by: named.get(row.confirmedById)?.name ?? '' };
+  const by = row.confirmedById && named.get(row.confirmedById);
+  return row.confirmedAt && by ? { at: row.confirmedAt.toISOString(), by } : null;
 }
 
 /**
  * The Perks page as one member is told it: every perk, newest first, whether they qualify for it
  * now, and their own request; and the requests of active members they may confirm, by `can`, so
- * never their own: waiting ones first, the oldest first, then confirmed ones, the latest first.
+ * never their own, newest first: a confirmation moves none of them on the page.
  */
 export function perksFor(tx: Transaction, actor: Actor, now: Date): Perks {
   const season = seasonOf(tx, actor.id, now);
@@ -65,7 +64,7 @@ export function perksFor(tx: Transaction, actor: Actor, now: Date): Perks {
     .from(perkRequests)
     .innerJoin(perks, eq(perks.id, perkRequests.perkId))
     .innerJoin(members, and(eq(members.id, perkRequests.memberId), isActive))
-    .orderBy(asc(perkRequests.createdAt))
+    .orderBy(desc(perkRequests.createdAt), asc(perkRequests.id))
     .all();
   const named = shownMembers(
     tx,
@@ -90,21 +89,15 @@ export function perksFor(tx: Transaction, actor: Actor, now: Date): Perks {
         mine: own ? { at: own.createdAt.toISOString(), confirmed: confirmation(named, own) } : null,
       };
     });
-  const waiting = requests.filter(({ request }) =>
+  const mayConfirm = requests.filter(({ request }) =>
     can(actor, 'confirm-perks', { member: request.memberId }),
   );
-  const [open, done] = [
-    waiting.filter(({ request }) => !request.confirmedAt),
-    waiting
-      .filter(({ request }) => request.confirmedAt)
-      .sort((one, other) => Number(other.request.confirmedAt) - Number(one.request.confirmedAt)),
-  ];
   return {
     memberId: actor.id,
     timeZone: settingsForWeek(tx).timeZone,
     season,
     perks: told,
-    requests: [...open, ...done].map(({ request, perk }) => ({
+    requests: mayConfirm.map(({ request, perk }) => ({
       id: request.id,
       perk,
       member: named.get(request.memberId) ?? { id: request.memberId, name: '', photo: null },

@@ -94,6 +94,12 @@ const RankScreen = lazy(async () => ({
 const SeasonScreen = lazy(async () => ({
   default: (await import('./rank/season-form')).SeasonScreen,
 }));
+const PerksScreen = lazy(async () => ({
+  default: (await import('./perks/perks-screen')).PerksScreen,
+}));
+const PerkScreen = lazy(async () => ({
+  default: (await import('./perks/perk-form')).PerkScreen,
+}));
 const XpHistoryScreen = lazy(async () => ({
   default: (await import('./xp/history-screen')).XpHistoryScreen,
 }));
@@ -446,6 +452,25 @@ const newSeason = createRoute({
     </Suspense>
   ),
 });
+// The chapter's perks (story 8.5), which Rank leads to, and a lead's page that lists one.
+const perks = createRoute({
+  getParentRoute: () => chapter,
+  path: 'perks',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <PerksScreen />
+    </Suspense>
+  ),
+});
+const newPerk = createRoute({
+  getParentRoute: () => chapter,
+  path: 'perks/new',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <PerkScreen />
+    </Suspense>
+  ),
+});
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
   getParentRoute: () => chapter,
@@ -624,6 +649,8 @@ const routes = root.addChildren([
     xpHistory,
     xpCorrection,
     newSeason,
+    perks,
+    newPerk,
     teams,
     team,
     newTask,

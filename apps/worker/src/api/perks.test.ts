@@ -50,7 +50,7 @@ async function signedIn(person: string) {
     async read() {
       return (await perks()).perks.map(
         ({ name, qualifies, mine }) =>
-          `${name} ${qualifies ? 'qualifies' : 'not'} ${mine ? (mine.confirmed ? `confirmed by ${mine.confirmed.by}` : 'asked') : '-'}`,
+          `${name} ${qualifies ? 'qualifies' : 'not'} ${mine ? (mine.confirmed ? `confirmed by ${mine.confirmed.by.name}` : 'asked') : '-'}`,
       );
     },
     give: (member: string, xp: number) =>
@@ -111,7 +111,7 @@ it('qualifies a member by the very role a perk names, and by XP in the season th
   expect((await one.perks()).season).toBeNull();
   at('2037-03-27T10:00:00Z');
   await asta.give(alma, 49);
-  expect((await one.perks()).season).toEqual({ name: 'Spring push', xp: 49 });
+  expect((await one.perks()).season).toEqual({ xp: 49 });
   expect(await one.read()).toEqual(['Lab tour not -', 'Summit ticket not -']);
   await asta.give(alma, 1);
   expect(await one.read()).toEqual(['Lab tour qualifies -', 'Summit ticket not -']);
@@ -141,7 +141,7 @@ it('takes a request once, shows it to the leads who may confirm it, and keeps th
   expect((await asta.confirm(id)).status).toBe(200);
   expect((await asta.perks()).requests[0]?.confirmed).toEqual({
     at: '2037-03-26T10:00:00.000Z',
-    by: 'Asta Example',
+    by: { id: idOf('lead'), name: 'Asta Example', photo: null },
   });
   expect(await aksels.read()).toEqual(['Summit ticket qualifies confirmed by Asta Example']);
 });

@@ -2,10 +2,12 @@ import type { Rank } from '@nucleate/shared/rank';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { requiresAccessCheck, wasAnswered } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { rankWords as words, text } from '../text';
+import { Link } from '@tanstack/react-router';
+import { perkWords, rankWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
+import { inSentence } from '../ui/title-link';
 import { useStaysInWindow } from '../ui/stays-in-window';
 import { useToast } from '../ui/toast';
 import { VerifiedPanel } from '../ui/verified-panel';
@@ -117,6 +119,14 @@ export function RankScreen({ onSeason }: { onSeason: boolean }) {
             {text.places.rank.name}
           </h1>
           <p className="text-body-sm text-ink-soft">{words.rules}</p>
+          <Link
+            to="/$chapter/perks"
+            params={{ chapter: chapter.slug }}
+            state={{ pressed: true }}
+            className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+          >
+            {perkWords.fromRank}
+          </Link>
         </div>
         {/* The cover is the card's last child, as the board is, so that it reaches as far. */}
         <VerifiedPanel key={member.id} {...panel} keepsSheets fallback={null}>

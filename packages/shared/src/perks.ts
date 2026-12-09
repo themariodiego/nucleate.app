@@ -25,8 +25,8 @@ export const newPerkSchema = z.strictObject({
 });
 export type NewPerk = z.infer<typeof newPerkSchema>;
 
-/** Who confirmed a request, by name, and when. */
-const confirmedSchema = z.object({ at: z.iso.datetime(), by: z.string() }).nullable();
+/** Who confirmed a request, and when. */
+const confirmedSchema = z.object({ at: z.iso.datetime(), by: shownMemberSchema }).nullable();
 
 /** A perk as one member is told it: whether they qualify now, and their own request, if any. */
 const perkSchema = z.object({
@@ -50,14 +50,14 @@ const perkRequestSchema = z.object({
 export type PerkRequest = z.infer<typeof perkRequestSchema>;
 
 /**
- * What the Perks page tells a member: the chapter's time zone, which its days are said in; the
- * season that runs and their own XP in it, or none; every perk, newest first; and the requests
- * they may confirm, waiting ones first.
+ * What the Perks page tells a member: the chapter's time zone, which its days are said in; their
+ * own XP in the season that runs, or none; every perk, newest first; and the requests they may
+ * confirm, newest first, so that a confirmation moves none.
  */
 export const perksSchema = z.object({
   memberId: z.string().min(1),
   timeZone: z.string().min(1),
-  season: z.object({ name: z.string(), xp: z.int() }).nullable(),
+  season: z.object({ xp: z.int() }).nullable(),
   perks: z.array(perkSchema),
   requests: z.array(perkRequestSchema),
 });
