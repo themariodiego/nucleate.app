@@ -10573,12 +10573,12 @@
       "story": "8.4",
       "title": "Run a season",
       "parent": "NA-8",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-84-run-a-season",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-09T05:34",
-      "updates": 13,
+      "updated": "2026-12-09T05:46",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-12-08T14:00",
@@ -10657,8 +10657,53 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Third review approved at 5d29c1a: code and design reviewers find the second review's must-fixes resolved, no must-fix. Checks: typecheck, lint, test 1,436, check, e2e/na-58 28 of 28, GitHub checks green. Two should-fixes left for later (endSeason last day after a zone move; the status wrapping at 320). See docs/reviews/na-58-review.md."
+        },
+        {
+          "at": "2026-12-09T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead starts and ends a season; Rank has a Season tab: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead starts and ends a season; Rank has a Season tab",
+              "path": "evidence/NA-58/ac1.webm",
+              "bytes": 2485049
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Final board kept, next season at zero, levels carry on: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Final board kept, next season at zero, levels carry on",
+              "path": "evidence/NA-58/ac2.webm",
+              "bytes": 1631852
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 8.4 \"Run a season\", code head 5d29c1a. Recorded on fresh demo data (`pnpm seed`), one run: 14 of 14 tests passed in the evidence project, no step noted as staying on the whole screen. Frames cut every two seconds, the last two seconds at four a second, and read at full size and at 390 wide.\n\n| Criterion | Result | What the frames show |\n| --- | --- | --- |\n| AC1: a lead starts and ends a season with a name and dates; Rank has a Season tab | pass | Rank's three tabs in close-up, the empty Season tab with Start a season, the page filled with \"Spring push\", 9 Dec and 8 Jan, \"Season started.\" and the tab reading \"Wed 9 Dec to Fri 8 Jan 2027\", Nora (member) with the tab and no End season, the sheet \"End Spring push? ... This cannot be undone\", \"Season ended.\" and \"Wed 9 Dec to Wed 9 Dec · Final board\" with Start a season; each close-up readable at 390 wide for 2.5 to 3 seconds or more. |\n| AC2: final board kept, next season at zero, levels carry on | pass | Carl on Winter push with \"10 XP this season, 1st\" and a board of himself alone at 10 XP; Autumn push's \"Final board\" with Carl 60 XP and Nora 40 XP and his own \"60 XP in the season, 1st\"; after days pass and Nora earns 100 XP the same 60 and 40; his profile reads \"2 Level, 80 XP to level 3.\"; each readable at 390 wide for 4 seconds or more. |\n\nAlso checked, as asked: in \"A third tab fits the narrowest phone ...\", the season menu's close-up at 320 reads \"Konstantinopoulou Autu…\", the ellipsis plainly drawn, for about four seconds. (That close-up is in that test, not in AC1's video, which has no 320 step.)\n\nVideos: https://nucleate-app-evidence.pages.dev/na-58/\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-58.spec.ts`"
+        },
+        {
+          "at": "2026-12-09T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-58/"
     },
     {
       "key": "NA-59",
