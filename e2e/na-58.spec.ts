@@ -586,6 +586,8 @@ test('Leaving with the End season sheet open, a keyboard moved meanwhile closes 
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/board`));
     await page.goBack();
     await tab(page, 'Season').click();
+    // At 320 it stands under the fold, behind the navigation.
+    await button(page, 'End season').scrollIntoViewIfNeeded();
     await expect(closeUp(button(page, 'End season'))).toBeVisible();
   });
 });
