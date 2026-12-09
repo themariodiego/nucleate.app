@@ -10573,12 +10573,12 @@
       "story": "8.4",
       "title": "Run a season",
       "parent": "NA-8",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-84-run-a-season",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T23:19",
-      "updates": 9,
+      "updated": "2026-12-09T05:23",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-12-08T14:00",
@@ -10633,6 +10633,24 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. Second review: changes needed, returned to the builder (2 of 2, the last). Must-fix: (1) after leaving and returning with the End season sheet open, if the keyboard moved while Rank was covered, keepsSheets reopens the sheet with showModal() and the keyboard lands on End season (apps/web/src/ui/verified-panel.tsx:85-95). Close the sheet when the keyboard moved, as People does; when reopened, the keyboard goes to Cancel. (2) No test proves the ellipsis of a long season name (select.tsx:4, e2e/na-58.spec.ts:589). Should-fix and nits in docs/reviews/na-58-review.md, Second review."
+        },
+        {
+          "at": "2026-12-08T23:21",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 03f4950: the second review's must-fix 1 and 2, should-fix 1 to 3 and the nits."
+        },
+        {
+          "at": "2026-12-09T05:23",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-09T05:23",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after the second review (return 2 of 2). Base 03f4950; code head 5d29c1a.\n\n**Must-fix.**\n1. *After a return the keyboard could land on End season.* `VerifiedPanel` (`apps/web/src/ui/verified-panel.tsx`) with `keepsSheets` now opens a kept sheet again only where the keyboard stayed on the page while Rank was covered. Where it was put elsewhere meanwhile (a navigation link), the sheet is closed and the keyboard stays where she put it, as People's does; End season's own effect gives the keyboard back only from nothing, so it does not take it. A sheet that is opened again starts where it starts on opening, on its answer that changes nothing: AskSheet's Cancel carries `data-sheet-start`, and the panel puts the keyboard there after `showModal()`, also where she had left it on End season. People's path (`directoryFocus`, no `keepsSheets`) is untouched; `e2e/directory-actions.spec.ts` and `e2e/directory-feedback.spec.ts` pass unchanged. Tests that failed first: the new \"Leaving with the End season sheet open, a keyboard moved meanwhile closes it and stays where she put it\" (the sheet was still open), and a new step in the existing sheet test, \"She leaves with the keyboard on End season: back, it is on Cancel\" (the keyboard was on End season); the step also holds that the sheet is modal again.\n2. *Nothing proved the ellipsis.* At 320, \"A third tab fits the narrowest phone…\" now measures the long name in the menu's own type against the room inside its edges (a native menu reports no width of its words) and reads the computed `text-overflow`: `{ overflows: true, ends: 'ellipsis' }`, with a close-up of the menu. With `truncate` taken out of `apps/web/src/ui/select.tsx` it failed (`ends: 'clip'`); put back, it passes.\n\n**Should-fix, all three taken.**\n1. A lead's running season with nobody placed shows End season alone at the card's left, with no Find a task (`Rows` takes `offersTask`, false where the card has a move of its own); a member keeps Find a task. Same layout as before a season's first day. Test: \"A running season with nobody placed gives a lead End season alone…\" (failed first: Find a task was there).\n2. `endSeason` (`apps/worker/src/chapter/seasons.ts`) keeps a begun season's `lastDay` at or after its `firstDay` where a changed time zone puts today before it. Worker test in `apps/worker/src/api/seasons.test.ts`: started in Pacific/Kiritimati on its Friday, zone changed to Europe/London (still Thursday), ended: `2037-03-27 2037-03-27` (failed first with `…-26`).\n3. The season's page keeps no empty first day in its draft when Start is pressed before the chapter's today is known (`season-form.tsx`); when today comes it fills the field and \"Choose the first day.\" goes. Test on a device whose date is not Gamma's, with Rank's answer held (failed first: the field stayed empty).\n\n**Nits.** `docs/ARCHITECTURE.md` no longer says both things of a lead's end; it now says the last day is that day, or the first day where a changed zone puts that day before it. The sheet's Tab ring keeps its stop list, with its limit said beside it (`tabindex=\"0\"`, `summary`, a radio group's one stop). Not taken: \"Tue 8 Dec to Tue 8 Dec · Final board\" for a season ended before it began.\n\n**Factory loop, 2 rounds** (the session's machine was replaced twice between them; each round ran whole on one machine).\n- Round 1: typecheck pass, lint pass, test:related pass (691), na-58 + na-56 + na-57 + directory-actions + directory-feedback pass (128 of 128), pnpm test pass (1,436 in 107 files), pnpm check exit 0, pnpm e2e 1,273 passed and 6 failed: the five known on this machine (four of publication-reading, notification-controls:151) and `wrap-notification-budget.spec.ts:36` \"refused while away\" in the phone project, at its first step (the bell's link did not open the event in 5 s); it passed in the verify project of the same run and 12 of 12 alone, and touches neither Rank nor `keepsSheets`. The first recording then stopped one step short: the new test's last close-up was under the fold at 320 (fixed in the test: it scrolls to End season).\n- Round 2, on a fresh machine: typecheck pass, lint pass, test:related pass (691), na-58 + na-56 + na-57 pass (58 of 58), pnpm test pass (1,436), pnpm e2e in four shards 1,272 passed and 7 failed: the five known, and `chapter-access-loss.spec.ts:9` (the first test on a cold local app, 30 s timeout) and `inbox-verification.spec.ts:12`, which both pass alone (their two files 40 of 40); pnpm check exit 0.\n- `pnpm e2e:evidence e2e/na-58.spec.ts` 14 of 14, no step left on the whole screen and no caption over the logotype; frames at 390 read (the ellipsis, the closed sheet with Board, End season alone).\n\n**Shell** 179.4 KB of 180 (was 179.3: the reopen guard and the `data-sheet-start` focus). rank-screen 3.3 KB, season-form 1.7 KB, ask-sheet 0.4 KB.\n\n**Files.** Web `ui/verified-panel.tsx`, `ui/ask-sheet.tsx`, `ui/sheet.tsx` (comment only), `rank/rank-season.tsx`, `rank/rank-weeks.tsx`, `rank/season-form.tsx`; Worker `chapter/seasons.ts`, `api/seasons.test.ts`; `e2e/na-58.spec.ts`; docs DESIGN, ARCHITECTURE, questions (Q119).\n\n**Decisions without asking** (under Q119): a sheet opened again after a cover always starts on Cancel, also where the keyboard was on End season when she left (the brief's \"its saved control, or Cancel; never the destructive button\": for a two-answer sheet that is Cancel); a lead's empty running season drops Find a task rather than centring End season, so the card is laid out as before the first day; the reopen start is marked on the control (`data-sheet-start`) rather than guessed as \"the last button\"; the form clears only the first day's \"Choose the first day.\" when today arrives, and only where no first day was chosen.\n\n**Earlier tests changed, none weakened.** `e2e/na-58.spec.ts`: one step added to the sheet test, assertions and a step added to the third-tab test. No other spec changed."
         }
       ]
     },
