@@ -7,6 +7,15 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
+export { perkWords } from './text/perks';
+export { rankWords } from './text/rank';
+export { xpWords } from './text/xp';
+
+/**
+ * A figure of XP. Under nought, where a lead's correction can take a total (story 8.1), it has a
+ * minus sign, never a hyphen.
+ */
+const xpFigure = (xp: number) => (xp < 0 ? `\u2212${-xp}` : String(xp));
 
 /**
  * The public catalogue for product wording, including sections that load with their screen.
@@ -16,6 +25,8 @@ export const text = {
   logo: 'Nucleate',
   // A moment, in the reader's own time zone: "Tue 1 Dec, 09:00". Under a notification and a feed row.
   when: (day: string, time: string) => `${day}, ${time}`,
+  // XP as a figure, wherever it is shown: Home, the XP history, My week, Rank.
+  xp: xpFigure,
   signIn: {
     title: 'Sign in to your chapter',
     howItWorks: 'We email you a link that signs you in.',
@@ -165,11 +176,8 @@ export const text = {
     board: { name: 'Board' },
     // Focus has content of its own since story 7.1: its words are in `text/focus.ts`.
     focus: { name: 'Focus' },
-    rank: {
-      name: 'Rank',
-      toCome: 'The week’s ranking will be here, with the XP from finished work.',
-      firstStep: ['Add a photo', 'Change your photo'],
-    },
+    // Rank has content of its own since story 8.2: its words are in `text/rank.ts`.
+    rank: { name: 'Rank' },
     events: {
       name: 'Events',
     },
@@ -393,6 +401,7 @@ export const text = {
     to: {
       invite: 'invite people',
       'manage-members': 'change roles, pause memberships and remove people',
+      'correct-xp': 'correct a member’s XP',
       'manage-teams': 'create teams and choose who is on them',
       'manage-onboarding': 'manage onboarding',
       'change-settings': 'change the chapter’s settings',
@@ -401,6 +410,9 @@ export const text = {
       'assign-tasks': 'assign tasks',
       'review-tasks': 'approve work or ask for changes',
       'review-proposals': 'review event proposals',
+      'run-seasons': 'start and end seasons',
+      'offer-perks': 'list perks',
+      'confirm-perks': 'confirm perks',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
@@ -751,7 +763,7 @@ export const text = {
   // Chapter news and the reader's own awards on Home.
   feed: {
     title: 'Feed',
-    yourXp: (xp: number) => `You have ${xp} XP.`,
+    yourXp: (xp: number) => `You have ${xpFigure(xp)} XP.`,
     // The member's own awards, each with what earned it: the task's title follows, in quotes, as
     // a link, and a full stop ends it.
     yourAwards: 'Your XP',
@@ -760,7 +772,13 @@ export const text = {
       'task-approved': (xp: number) => `${xp} XP for finishing`,
       onboarding: (xp: number) => `${xp} XP for finishing onboarding.`,
       'fast-review': (xp: number) => `${xp} XP for a fast review of`,
-    } satisfies Record<XpKind, (xp: number) => string>,
+      focus: (xp: number) => `${xp} XP for focus time.`,
+    } satisfies Record<Exclude<XpKind, 'correction'>, (xp: number) => string>,
+    // A lead's correction (story 8.1): their reason follows, in quotes, and a full stop ends it.
+    corrected: (by: string, xp: number) =>
+      xp > 0 ? `${by} added ${xp} XP:` : `${by} took away ${-xp} XP:`,
+    // The way from Home to every entry, and that page's title (story 8.1).
+    history: 'XP history',
     // One line: what will be listed here.
     none: 'Your chapter’s finished work and news will appear here.',
     cheer: (count: number) => `Cheer · ${count}`,
@@ -952,6 +970,8 @@ export const text = {
     pause: 'Pause membership',
     resume: 'Resume membership',
     remove: (chapter: string) => `Remove from ${chapter}`,
+    // Leads to a page of its own (story 8.1).
+    correctXp: 'Correct XP',
     cancel: 'Cancel',
     ask: {
       role: (name: string, role: string) => `Make ${name} ${role}?`,

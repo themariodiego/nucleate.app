@@ -143,7 +143,8 @@ it('tells a member this week and last week day by day: focus time, tasks done an
 
   // Fifty minutes on Thursday. A session counts in whole minutes, as a shared one is told, so
   // two of five and a half minutes are ten; one under five minutes is not recorded; and one
-  // that is still running counts nothing yet.
+  // that is still running counts nothing yet. Since story 8.1 the day's hour of focus time is
+  // 6 XP on the day its sessions ended, which is the same Thursday.
   await anton.worked(50 * 60);
   await anton.worked(330);
   await anton.worked(330);
@@ -151,7 +152,11 @@ it('tells a member this week and last week day by day: focus time, tasks done an
   const running = { id: crypto.randomUUID(), label: 'Still at it', taskId: null, minutes: 25 };
   expect((await anton.send('/sessions', running)).status).toBe(201);
   at(clock.now().getTime() + 20 * minute);
-  expect((await anton.week()).thisWeek[3]).toEqual({ ...nothing('2037-03-26'), focusMinutes: 60 });
+  expect((await anton.week()).thisWeek[3]).toEqual({
+    ...nothing('2037-03-26'),
+    focusMinutes: 60,
+    xp: 6,
+  });
 
   // Alma finishes a task on Friday and the lead approves it within two days: the task and its
   // 25 XP are hers on the day of the approval, and the lead's 5 XP for a fast review are no task.
@@ -179,7 +184,7 @@ it('tells a member this week and last week day by day: focus time, tasks done an
     [0, 1, 25],
     [0, 0, 0],
     [0, 0, 0],
-    [60, 0, 0],
+    [60, 0, 6],
     [0, 0, 0],
     [0, 0, 0],
     [0, 0, 0],
@@ -194,19 +199,27 @@ it('counts a week by the chapter’s own clock and from the day its weeks start 
   const settings = { timeZone: 'Europe/Copenhagen', weekStart: 'sunday' };
   expect((await lead.send('/settings', settings, 'PATCH')).status).toBe(200);
   // A quarter to midnight on Saturday in Copenhagen, where it is 22:45 by UTC: fifty minutes
-  // that end on Sunday are Saturday's, the day the session started.
+  // that end on Sunday are Saturday's, the day the session started. Their 5 XP (story 8.1) are
+  // Sunday's, the day of the award, as every entry of the ledger counts on its own day.
   at('2037-03-28T22:45:00Z');
   await alma.worked(50 * 60);
   // Sunday there is the day the clocks go forward, and the first day of a week from Sunday.
   const sunday = await alma.week();
   expect(sunday.today).toBe('2037-03-29');
-  expect(sunday.thisWeek[0]?.date).toBe('2037-03-29');
-  expect(sunday.thisWeek).toEqual(sunday.thisWeek.map(({ date }) => nothing(date)));
+  expect(sunday.thisWeek[0]).toEqual({ ...nothing('2037-03-29'), xp: 5 });
+  expect(sunday.thisWeek.slice(1)).toEqual(
+    sunday.thisWeek.slice(1).map(({ date }) => nothing(date)),
+  );
   expect(sunday.lastWeek[6]).toEqual({ ...nothing('2037-03-28'), focusMinutes: 50 });
-  // Sunday evening at 23:30 there is 21:30 by UTC, in summer time: still Sunday's.
+  // Sunday evening at 23:30 there is 21:30 by UTC, in summer time: still Sunday's. Its ten
+  // minutes make an hour of sessions that ended on Sunday: 1 XP more, 6 for the day.
   at('2037-03-29T21:30:00Z');
   await alma.worked(10 * 60);
-  expect((await alma.week()).thisWeek[0]).toEqual({ ...nothing('2037-03-29'), focusMinutes: 10 });
+  expect((await alma.week()).thisWeek[0]).toEqual({
+    ...nothing('2037-03-29'),
+    focusMinutes: 10,
+    xp: 6,
+  });
   // With weeks from Monday again, both days are in the week that began on 23 March.
   expect((await lead.send('/settings', { weekStart: 'monday' }, 'PATCH')).status).toBe(200);
   const fromMonday = await alma.week();
@@ -224,7 +237,11 @@ it('tells nobody else a member’s focus time, goal or week: no member, no lead,
   expect((await alma.goal(7)).status).toBe(200);
   await alma.worked(37 * 60, 'Zebra crossing notes');
   const shared = await alma.worked(12 * 60, 'Okapi enclosure plan', true);
-  expect((await alma.week()).thisWeek[3]).toEqual({ ...nothing('2037-03-26'), focusMinutes: 49 });
+  expect((await alma.week()).thisWeek[3]).toEqual({
+    ...nothing('2037-03-26'),
+    focusMinutes: 49,
+    xp: 4,
+  });
 
   // Every address of the chapter that is read without naming one thing, and the two that name
   // her: her page among the people, and the session she shared.

@@ -87,6 +87,25 @@ const SessionScreen = lazy(async () => ({
 const WeekScreen = lazy(async () => ({
   default: (await import('./focus/week-screen')).WeekScreen,
 }));
+// A member's XP history and a lead's correction (story 8.1) come with their words when opened.
+const RankScreen = lazy(async () => ({
+  default: (await import('./rank/rank-screen')).RankScreen,
+}));
+const SeasonScreen = lazy(async () => ({
+  default: (await import('./rank/season-form')).SeasonScreen,
+}));
+const PerksScreen = lazy(async () => ({
+  default: (await import('./perks/perks-screen')).PerksScreen,
+}));
+const PerkScreen = lazy(async () => ({
+  default: (await import('./perks/perk-form')).PerkScreen,
+}));
+const XpHistoryScreen = lazy(async () => ({
+  default: (await import('./xp/history-screen')).XpHistoryScreen,
+}));
+const XpCorrectionScreen = lazy(async () => ({
+  default: (await import('./xp/correction-screen')).XpCorrectionScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -193,6 +212,8 @@ function Chapter(): ReactNode {
 }
 function Place(): ReactNode {
   const { place: name } = getRouteApi('/$chapter/$place').useParams();
+  // Read here, where the shell reads its address already, so that Rank's own code reads none.
+  const onSeason = useLocation({ select: ({ state }) => state.season ?? false });
   if (!isPlace(name)) return <NoPageHere />;
   if (name === 'events') return <EventsScreen />;
   if (name === 'playbooks') return <PlaybookScreen />;
@@ -206,6 +227,12 @@ function Place(): ReactNode {
     return (
       <Suspense fallback={<LoadingCard />}>
         <FocusScreen />
+      </Suspense>
+    );
+  if (name === 'rank')
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <RankScreen onSeason={onSeason} />
       </Suspense>
     );
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
@@ -256,6 +283,15 @@ function Team(): ReactNode {
   return (
     <Suspense fallback={<TeamsWaiting detail />}>
       <TeamScreen key={id} id={id} />
+    </Suspense>
+  );
+}
+function XpCorrection(): ReactNode {
+  const { id } = getRouteApi('/$chapter/people/$id/xp').useParams();
+  const { member } = useMe();
+  return (
+    <Suspense fallback={<LoadingCard />}>
+      <XpCorrectionScreen key={member.id + ':' + id} id={id} />
     </Suspense>
   );
 }
@@ -395,6 +431,51 @@ const week = createRoute({
       <WeekScreen />
     </Suspense>
   ),
+});
+// A member's own XP history (story 8.1), which Home leads to.
+const xpHistory = createRoute({
+  getParentRoute: () => chapter,
+  path: 'xp',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <XpHistoryScreen />
+    </Suspense>
+  ),
+});
+// A lead's page that starts a season of Rank (story 8.4), which Rank's Season tab leads to.
+const newSeason = createRoute({
+  getParentRoute: () => chapter,
+  path: 'seasons/new',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <SeasonScreen />
+    </Suspense>
+  ),
+});
+// The chapter's perks (story 8.5), which Rank leads to, and a lead's page that lists one.
+const perks = createRoute({
+  getParentRoute: () => chapter,
+  path: 'perks',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <PerksScreen />
+    </Suspense>
+  ),
+});
+const newPerk = createRoute({
+  getParentRoute: () => chapter,
+  path: 'perks/new',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <PerkScreen />
+    </Suspense>
+  ),
+});
+// A lead's correction of one member's XP, which the People page's Change leads to.
+const xpCorrection = createRoute({
+  getParentRoute: () => chapter,
+  path: 'people/$id/xp',
+  component: XpCorrection,
 });
 const teams = createRoute({
   getParentRoute: () => chapter,
@@ -565,6 +646,11 @@ const routes = root.addChildren([
     onboarding,
     session,
     week,
+    xpHistory,
+    xpCorrection,
+    newSeason,
+    perks,
+    newPerk,
     teams,
     team,
     newTask,
@@ -603,6 +689,10 @@ declare module '@tanstack/react-router' {
     /** The destination returned by the first successful inbox acknowledgement. */
     notificationTarget?: NotificationTarget;
     more?: string | true;
+    /** The member whose Change on People takes the keyboard: a correction of their XP led back (story 8.1). */
+    changeOf?: string;
+    /** Rank opens on its season, with the keyboard on its tab: a lead's page for one led back (story 8.4). */
+    season?: true;
   }
 }
 

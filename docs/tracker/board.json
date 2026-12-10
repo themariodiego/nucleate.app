@@ -10041,13 +10041,279 @@
       "story": "8.1",
       "title": "Earn XP for reviewed work",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-81-earn-xp-for-reviewed-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-08T04:27",
+      "updates": 30,
+      "comments": [
+        {
+          "at": "2026-12-07T19:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-07T19:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from e7ea091."
+        },
+        {
+          "at": "2026-12-07T20:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T20:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Built on `story/na-55` from `e7ea091`. Story 8.1, four criteria, each with a browser test named for it in `e2e/na-55.spec.ts`, and two more tests there.\n\n**What is built**\n- AC1 (task by its size, onboarding, event crew) was built by stories 3.5, 5.4 and 6.x; this story adds its browser test and the page that shows each entry. Nothing of those awards was changed.\n- AC2: a recorded session earns XP for focus time at its end, in the end's own transaction and by the server's clock (`creditFocus` in `apps/worker/src/chapter/xp.ts`, called by `endFocus`). A day's XP is one for each whole ten minutes of the sessions that ended on that day of the chapter's calendar, six at most; the end of a session writes what the day has earned since the entry before. An end that arrives twice, from two tabs or after the store slept, writes nothing twice.\n- AC3: `/<chapter>/xp`, \"XP history\", a member's own page, reached from a link beside \"You have … XP.\" on Home: the total, one sentence of the rule for focus time, every entry newest first with what earned it and when, fifty at a time. Its address names nobody: a lead is answered their own.\n- AC4: People, Change for a member, \"Correct XP\", a page of its own (`/<chapter>/people/<id>/xp`): Add or Take away, 1 to 500, a reason of one line, which is needed. The member reads who and why on Home and in their history. Each correction is also listed in the chapter's history on the settings page, for its leads, as `docs/SECURITY_PRIVACY.md` says an XP correction is.\n\n**Checks, by round** (pinned browser; the whole browser suite was not run here, as instructed: GitHub's Checks on the draft pull request are that run)\n- Round 1: typecheck pass · lint pass · unit and Worker tests FAIL (1 of 1,394: an upgrade test's reading of the ledger did not know the new column) · story spec pass · specs of what was touched pass (165) · check pass.\n- Round 2: typecheck pass · lint pass · unit and Worker tests pass (1,394) · story spec FAIL (1: an assertion I added expected the keyboard on the first new entry after a mouse's double click, which a second click takes away; the test was wrong, and now holds the double click and the keyboard apart) · other specs pass.\n- Round 3: typecheck pass · lint pass · unit and Worker tests pass (1,394 in 102 files) · story spec pass (6 tests, at desktop and phone size) · with the specs of what was touched 217 pass (na-55, na-54, na-51, na-52, na-53, na-32, na-43, na-22, na-23, na-26, na-27, na-33, home-crew-awards, directory-actions, directory-feedback, person-reading, smoke) · `pnpm check` pass (backlog, database, isolation 236, budgets; the shell is 178.7 KB of 180).\n- Looked at 390 and 1440 wide: XP history with entries and empty, Home, Correct XP as a lead and as a coordinator. The evidence run was recorded and its frames read at 390 wide; the first recording left five steps without a close-up, which now name less or are two steps, and the second left none.\n\n**Size, and how it is split.** About 990 added lines of product code (some 50 of them moved from the feed card), over the limit. Three product commits that each read alone and typecheck: `2935320` the ledger, the rule and both routes with their tests (445 lines), `60aebf0` the XP history page (261), `bca0c1b` the correction page (288). Then `34e7c1a` the spec and `3cf9ba2` the documents.\n\n**Files to open first**\n- `packages/shared/src/xp-history.ts`: the rule (`focusXpOf`) and the shapes.\n- `apps/worker/src/chapter/xp.ts`: `creditFocus`, `historyFor`, `correctXp`; `apps/worker/src/api/xp.ts`: the two routes.\n- `apps/worker/src/api/xp.test.ts`: the day's edges, the end that arrives twice, the store that slept, who is told what.\n- `apps/web/src/xp/history-screen.tsx`, `correction-screen.tsx`, `award-line.tsx`.\n- `e2e/na-55.spec.ts`. Migration `0043_xp_corrections` (who made a correction; an index of the ledger by member and moment).\n\n**Earlier tests that were altered, each as a consequence and none loosened**\n- `e2e/na-54.spec.ts` (story 7.4), AC2 and AC3: its sessions now earn XP, so each test adds what they earned to what it holds every row of both weeks against. The amounts are read from the member's own history with the day each was awarded on, and each is held to the rule for that day (`focusXp` in the spec). Two step captions no longer name a number of XP that was the task's alone (\"with its 10 XP in the day's XP\", \"with its XP\").\n- `apps/worker/src/api/week.test.ts`: three tests expect the XP of their sessions (an hour: 6; fifty minutes that end after Copenhagen's midnight: 5 on the next day, and 6 after ten minutes more; 49 minutes: 4).\n- `packages/shared/src/xp.test.ts` (the list of kinds has two more), `packages/shared/src/permissions.test.ts` (the table has `correct-xp`), `apps/worker/src/chapter/chapter-store.test.ts` (44 migrations, not 43), `apps/worker/src/api/notification-integration.test.ts` (an upgraded ledger's rows have nobody who corrected them), `apps/worker/src/api/migration-fixtures.ts` (rolls the new column and index back, as it does each migration's), `apps/worker/src/isolation.test.ts` (a correction of Beta's that must stand, a body for the new route, and the two routes in its list).\n\n**Decided without asking** (Q110 to Q112 in `docs/handoff/questions.md`)\n- Focus XP is counted for the day, not session by session, so one hour is 6 XP however it is split; 25 and 25 minutes are 2 and then 3. The day is the one the session ended on. Sessions recorded before this story earn nothing afterwards (Q110).\n- A lead does not correct their own XP; at most 500 either way at once; nobody's XP goes under nought; a removed member is corrected no more, a paused one can be; a correction is never edited, a wrong one is corrected by another; no notification and no email (Q111).\n- The history is a page of its own and Home is as it was, with the link; Home's list says the two new kinds as the history does (Q112).\n- \"Correct XP\" stands after \"Remove from <chapter>\" in the Change sheet, so that the keyboard order story 2.5's tests hold is as it was.\n- The correction's draft is kept in this browser's local storage, as a comment's is.\n- No tab is told anything of XP: nothing is broadcast, so a member sees a correction at their next load.\n\n**For the product owner, and for whoever reviews**\n- Not built, and named by no criterion: a \"How XP works\" page (`docs/GAMIFICATION.md`, Guardrails); a word of the XP earned where a session ends; a notification of a correction.\n- Home's list of awards grows by up to a line a day for a member who focuses (Q112).\n- For stories 8.2 and 8.3: a correction can make a week's XP less than nought, and a level \"never goes down\" while a total now can.\n- `docs/STATE.md` holds the open point from story 3.5 that a wrong approval has no correction: taking its XP back is now possible; the task stays approved.\n- On this machine I regenerated migration 0043 once before any commit (to add the index) and cleared the local chapter stores, which had the first form applied. Nothing pushed ever held the first form.\n- No hook refused a command."
+        },
+        {
+          "at": "2026-12-07T21:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1: send back. The eight must-fix and the should-fix to take are in docs/reviews/na-55-review.md, 'Must-fix of the first review': (1) no answer to a lead may depend on a member's XP total (the 'has less XP than that' refusal leaks it); (2) who may correct XP is asked of the one permissions function; (3) the correction's toasts fit a phone; (4) the keyboard is never left on nothing on Correct XP; (5) the navigation marks a place on both new pages, and the history has a way back; (6) Home's link to the history is 44 high; (7) the history's width and the guide agree; (8) the correction form's skeleton has the form's room."
+        },
+        {
+          "at": "2026-12-07T21:09",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of review 1 started from d094148 (the story's base stays e7ea091)."
+        },
+        {
+          "at": "2026-12-07T22:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-07T22:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of review 1, on `story/na-55` from `d094148` (the story's base stays `e7ea091`). Four rounds of the factory loop. Failing tests first in `0b8a141`, then the corrections.\n\n**Must-fix, each closed**\n1. *No answer to a lead depends on a member's XP.* Rule chosen: a correction takes what it asks whatever the member holds, so a total may go under nought; the \"more than they have\" refusal is gone (`apps/worker/src/chapter/xp.ts`). New Worker test `answers a lead the same whatever the member holds, and nothing else a lead reads tells it`: four corrections (−1, −6, −7, −500) and every GET a lead reads, plus `/people` and the member's page, compared with and without an hour of her focus time; it failed before (409 against 200). The member reads her total with a minus sign, never red (\"You have −35 XP.\"). Q111 option (3), `docs/SECURITY_PRIVACY.md` (section 2's row and section 4), `docs/GAMIFICATION.md` (the correction; a level for story 8.3) and `docs/ARCHITECTURE.md` say this and its consequences: a week can be under nought, and story 8.3 needs a rule for a level once a total goes down.\n2. *Who may correct is the permissions function's.* `can(actor, 'correct-xp', { member })`: no to one's own XP before the role is asked (`packages/shared/src/permissions.ts`, a `MemberAction`), with its row and a test in `permissions.test.ts`. The store, the page and the Change sheet's button ask it. A lead's own XP is now 403, not 409.\n3. *Toasts fit a phone.* \"10 XP taken away.\", \"10 XP added.\", \"Not saved. Try again.\" Browser test: said whole at 320.\n4. *Keyboard never on nothing.* The title on arrival from the sheet (the sheet's navigation says it was pressed); the member's Change after Save and after Cancel (`changeOf` in the history state); the card's title after a server refusal (`NotForYourRole` takes `takesKeyboard`). Browser test for all four.\n5. *Navigation marked, and a way back.* More on `/people/$id/xp`, Home on `/xp`; \"Back to Home\" at the top of the history, 44 high. Browser test.\n6. *Home's link is 44 high*, and its skeleton line as high. Browser test.\n7. *Reading column.* The history stands in `max-w-reading` (720), as section 5 of `docs/DESIGN.md` says. Browser test.\n8. *Skeleton has the form's room*: pills, hints with their two-line room, both buttons. Browser test at 320, 390 and 1440 (within 2 px).\n\n**Should-fix taken:** 1, a correction sent again under its id with other words is 409 `{ refused: 'changed' }`, and the page sends a draft changed after a send under a new id (Worker test); 2, 401/404/412 go to the guard and a changed member gets `MemberChanged`; 3, Cancel lets go of the draft (in the keyboard test). Also, in lines I touched: a total under nought is written with a minus sign, not a hyphen (only where the total is shown, not on My week); the hint \"One line.\" is now \"A few words on why, which they will read.\" Not taken: 4 to 8 and the other nits.\n\n**Tests of the first build that this alters, and why**\n- `apps/worker/src/api/xp.test.ts`, the correction test: it pinned the refusal at \"more than held\" (409) and a lead's own XP as 409 `own`. Both rules changed by must-fix 1 and 2, so it now expects 200 with totals of −1, and 403. Its replay with other words now expects 409 `changed` (should-fix 1). The chapter's history it reads has the extra rows those make.\n- `e2e/na-55.spec.ts`, \"One press makes one correction…\": it pinned the refusal on the page; it now takes 40 from 5 and reads −35. AC4 and that test name the new toast words. AC3 and AC4 use shorter demo reasons, and close up on an entry's sentence and not its whole row, so that the film's close-ups fit the wider column; what each test checks is the same.\n- No other test was weakened, skipped or deleted.\n\n**Checks, by round** (pinned browser; the whole browser suite runs on GitHub's Checks on draft pull request #23)\n- Round 1: typecheck pass · lint FAIL (an async arrow without await in the new Worker test; prettier on permissions.ts) · related unit and Worker tests pass (851) · story spec FAIL (4: two tests named the old toast words).\n- Round 2: typecheck pass · lint pass · story spec pass (24) · `pnpm test` pass (1,396 in 102 files) · specs of what was touched 265 pass (na-55, na-54, na-51, na-52, na-53, na-32, na-43, na-22, na-23, na-25, na-26, na-27, na-28, na-33, home-crew-awards, directory-actions, directory-feedback, person-reading, smoke) · `pnpm check` pass (backlog, database, isolation, budgets; shell 178.8 KB of 180, +0.1 KB).\n- Round 3: the first recording left 18 steps on the whole screen (the 720-wide column made entries too wide for a close-up). Entry sentence and total as wide as their words, close-ups on the sentence; typecheck, lint pass; na-55, na-54, home-crew-awards, smoke 40 pass; the recording then failed one step (its caption over the logotype at 320), and two steps stayed whole.\n- Round 4: caption along the bottom; shorter demo reasons; story spec 24 pass; recording 12 of 12 pass with no step on the whole screen. Frames read at 390 wide: every proving word reads.\n- Looked at 390 and 1440: XP history, Home, Correct XP.\n\n**Decided without asking**\n- Under nought rather than held at nought where shown: the entries still add up to the total the member reads, and what they earn next shows at once (Q111).\n- \"Back to Home\" stands at the top of the history card, above the title.\n- In the Change sheet, \"Correct XP\" is shown where the permissions function says so, after Remove, as before.\n\n**For whoever reviews:** start at `apps/worker/src/chapter/xp.ts` (`correctXp`), `packages/shared/src/permissions.ts`, the new Worker test at the end of `apps/worker/src/api/xp.test.ts`, then `apps/web/src/xp/correction-screen.tsx` and the six new tests at the end of `e2e/na-55.spec.ts`. About 330 product lines changed in this correction. The lint fix of the new Worker test came in its own last commit (`158be2d`), so commit `fa25bb5` alone does not pass lint. No hook refused a command."
+        },
+        {
+          "at": "2026-12-07T22:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second review: returned (second of two allowed). Review: docs/reviews/na-55-review.md, section Second review. All of the first review's must-fix are closed. Must-fix now: (1) the correction form can make the same correction twice: after no answer it says Not saved and a later edit goes under a new id; on 409 changed it also says Not saved. Use wasAnswered ? notSaved : noAnswer, keep the id until the outcome is known, and on changed say one was already saved. (2) Back to Home on the XP history drops the keyboard to the body: pass state pressed, with a test. Take should-fix 1 with them (one formatter for XP under nought; My week writes a hyphen)."
+        },
+        {
+          "at": "2026-12-07T22:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of review 2 started from aba00ff (the story's base stays e7ea091). Failing tests first in 34d6295."
+        },
+        {
+          "at": "2026-12-08T00:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T00:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of review 2, on `story/na-55` from `32f157f` (the board's move back; the story's base stays `e7ea091`). Three factory-loop rounds. Failing tests first in `34d6295`, then the corrections. Head: see the push that follows this comment (`1bc592b` plus this board commit).\n\n**Must-fix, each closed**\n1. *The form can no longer make the same correction twice* (`apps/web/src/xp/correction-screen.tsx`). The draft keeps its id until what became of it is known, also when the lead changes it after a send with no answer; the `sent` flag is gone (`packages/shared/src/xp-history.ts`, `xpCorrectionDraftSchema`; an old stored draft with `sent` still reads, zod drops the key). With no answer the toast is \"No answer. Save again.\" (`wasAnswered(error) ? notSaved : noAnswer`, as the profile form and the task form). On 409 `changed` the toast is \"Already saved, as first sent.\", the draft is let go of, nothing more is written, and the lead is back on People with the keyboard on the member's Change, as after a save. Browser test `A correction whose answer was lost is made once, also when it is changed and saved again`: the first press reaches the server and its answer is aborted (`route.fetch()` then `route.abort()`), the amount is changed from 2 to 3 and saved again; both presses go under one id, and Nora's history holds one correction, 2 XP, total 8. Both toasts are measured whole at 320.\n2. *Back to Home leaves the keyboard on Home's title* (`apps/web/src/xp/history-screen.tsx`, `state: { pressed: true }`). New step in `Both new pages mark their place…`: Enter on the link, Home's title has the keyboard.\n\n**Should-fix taken:** 1, one formatter: `text.xp` in `apps/web/src/text.ts` writes a minus sign under nought; `text.feed.yourXp` (Home, the history) and My week (`apps/web/src/focus/week-days.tsx`, each day and Total) use it. Browser test `My week writes XP under nought with a minus sign…`. Also the nit: `xpApi.refused` reads the 409's words with `safeParse` and answers nothing for other words (`apps/web/src/xp/xp-api.ts`).\n**Not taken:** should-fix 2 (the buttons at 320 and 390): not in lines this correction touches, and it moves the skeleton test's measure too; should-fix 3 to 8 and the other nits, as asked.\n\n**Tests this changes, and why** (the rule changed, review 2 must-fix 1; nothing weakened, skipped or deleted)\n- `e2e/na-55.spec.ts`, `One press makes one correction…`: the aborted request now expects \"No answer. Save again.\" instead of \"Not saved. Try again.\"; the resend under the same id and the count of corrections are as before.\n- `e2e/na-55.spec.ts`, `The correction's toasts are said whole on a phone 320 wide`: \"Not saved. Try again.\" is now proved with an answered refusal (500), and a new step proves \"No answer. Save again.\" whole for an aborted request.\n\n**Checks, by round** (pinned browser)\n- Round 1: typecheck pass · lint FAIL (an `any` from the 409's JSON in `xp-api.ts`).\n- Round 2: typecheck pass · lint pass · related unit and Worker tests 679 pass · story spec 28 pass · `pnpm test` 1,396 of 1,396 in 102 files · `pnpm e2e` whole suite 1,216 pass, 5 fail: the four desktop tests of `e2e/publication-reading.spec.ts` known to fail on this machine, and `notification-controls.spec.ts:151` \"A chapter named unsubscribe still has its own home\", which fails alone too: its `PUT /api/c/unsubscribe/me` answers 404 because that chapter exists in this machine's local directory from earlier sessions while its local store does not (the first build cleared the local chapter stores); nothing of this story touches that route. GitHub's Checks on #23 run it on a clean machine. · `pnpm check` pass (backlog, database, isolation, budgets; **shell 178.8 KB of 180**, unchanged).\n- Round 3: the recording failed one step (the last caption of the new lost-answer test cut the logotype at 320) and My week's figure was too small to read (no step, the total below the fold). Caption along the bottom; a captioned step that scrolls to the total. Typecheck, lint pass; story spec 28 pass; recording 14 of 14 pass, no step left on the whole screen. Frames read at 390 wide: \"No answer. Save again.\", \"Already saved, as first sent.\", \"You have 8 XP.\", \"−30\".\n- Looked at 390 and 1440: XP history and My week (`pnpm look`).\n- A first whole-suite run stopped at test 356 when this session's dev server reached its time limit; the run above is a second, whole run.\n\n**Decided without asking**\n- On `changed`, the lead goes back to People with the toast, as after a save, and the edited words are let go of: the correction first sent is the one that stands, and a second press must not make another. A lead who still wants the difference makes a new correction.\n- The toast words: \"No answer. Save again.\" (the profile form's) and \"Already saved, as first sent.\" (29 letters).\n- The formatter lives in the catalogue as `text.xp`, since it is how XP is written.\n\n**Files:** `apps/web/src/xp/correction-screen.tsx`, `apps/web/src/xp/xp-api.ts`, `apps/web/src/xp/history-screen.tsx`, `apps/web/src/text.ts`, `apps/web/src/text/xp.ts`, `apps/web/src/focus/week-days.tsx`, `packages/shared/src/xp-history.ts`, `e2e/na-55.spec.ts`, `docs/DESIGN.md` (My week, XP history, Correct XP), `docs/ARCHITECTURE.md` (the page's id rule). About 40 product lines. No hook refused a command."
+        },
+        {
+          "at": "2026-12-08T01:19",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review: approved at e9f2719, no must-fix. Review: docs/reviews/na-55-review.md, section Third review. GitHub's Checks on that head: success, 1,221 browser tests passed. Open should-fix are listed there for later stories."
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — XP for an approved task by size, onboarding, a crewed event: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "fail",
+              "label": "XP for an approved task by size, onboarding, a crewed event",
+              "path": "evidence/NA-55/ac1.webm",
+              "bytes": 951369
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Focus time earns a little XP, capped at 6 a day: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Focus time earns a little XP, capped at 6 a day",
+              "path": "evidence/NA-55/ac2.webm",
+              "bytes": 1652584
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — XP history shows every entry with its reason: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "XP history shows every entry with its reason",
+              "path": "evidence/NA-55/ac3.webm",
+              "bytes": 2183361
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead corrects XP with a reason; the member sees it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead corrects XP with a reason; the member sees it",
+              "path": "evidence/NA-55/ac4.webm",
+              "bytes": 1873217
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T01:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-55 (story 8.1), recorded once at `ff46054` (product code `e9f2719`) on fresh demo data, pinned Chromium. Frames cut every two seconds and the last two seconds finely, read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| 1. XP for an approved task by its size, for onboarding, for a crewed event | **fail** | The test timed out in the recording (48.7 s budget) at the step \"He has finished onboarding: 30 XP\". The video shows 0 XP, then \"10 XP for finishing “Bring the name tags”\" and \"50 XP for finishing “Run the sign-up desk”\" with \"You have 60 XP\", readable close up. It ends on the XP history's loading skeleton under the onboarding caption: the 30 XP for onboarding, the 15 XP for crewing the workshop and the total of 105 are never on screen. |\n| 2. Focus time earns a little XP with a daily cap | pass | Close-ups readable at 390: 25 minutes \"2 XP for focus time\", 50 minutes \"3 XP\" more and \"You have 5 XP\", 90 minutes \"1 XP\" more and \"You have 6 XP\", 50 minutes more and still 6 XP, then a medium task \"25 XP for finishing “Book a room”\", \"You have 31 XP\". |\n| 3. XP history, every entry with its reason | pass | Home's \"XP history\" link, then the history with \"You have 33 XP\", \"Greta Example added 5 XP: “Helped at the stand”\", \"3 XP for focus time\", \"25 XP for finishing “Book a room”\", and their dates, each close up for 4 s or more; the 320 wide view; the entry leads to the task; Greta's own history shows only her \"5 XP for a fast review\". |\n| 4. A lead corrects XP with a reason, the member sees it | pass | Change for Nora shows \"Correct XP\"; the page says what she will see; no reason gives \"Say why, in one line.\"; saving gives the toast \"10 XP taken away.\"; the chapter's history reads \"Greta Example took away 10 XP from Nora Example: “Approved twice”\"; Nora's history reads the same with \"You have 15 XP\"; a coordinator gets \"This page is for leads\". |\n\nNo step was noted \"no close-up\" in this run. Steps `e2e/na-55.spec.ts:145` (the welcome playbook opens) and `:296` (the entry of a task leads to the task) name nothing; each is a screen arriving and is not where a criterion is proved, so neither decides a result.\n\n**AC1, error line:** `Test timeout of 48665ms exceeded.` at `e2e/na-55.spec.ts:150` (step \"He has finished onboarding: 30 XP\": it had been running 1.5 s, waiting for \"30 XP for finishing onboarding\"; the setup through the API had taken about 17 s of the budget). The film's catch-up check then failed in teardown (`The video shows the page as it is now`, `e2e/support/evidence.ts:213`). The app was up and the other 13 tests passed after it; the builder's own recording passed. Whatever the cause, the criterion has no video that proves it, so it is a fail and was not recorded again.\n\nGallery (AC2 to AC4; a failed test is not published): https://nucleate-app-evidence.pages.dev/na-55/ . AC1's video is on this ticket as evidence.\n\nRecord again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T01:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. QA: AC1 fails, AC2 to AC4 pass. AC1 (XP for an approved task by its size, for onboarding, for a crewed event): the recording timed out at e2e/na-55.spec.ts:150, step 'He has finished onboarding: 30 XP' (Test timeout of 48665ms exceeded; about 17 s of the budget went on setup). Its video ends on the XP history's loading skeleton: the 30 XP for onboarding, the 15 XP for crewing and the total of 105 are never on screen. Make the AC1 recording finish within its time, for example by giving it room for the human pace or splitting it, and record again. AC2 to AC4 videos: https://nucleate-app-evidence.pages.dev/na-55/ ; AC1's failed video is on the ticket."
+        },
+        {
+          "at": "2026-12-08T01:32",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Needs a person. QA returned the story a third time, past the two returns a run allows: AC2 to AC4 pass with videos in the gallery; AC1's recording timed out at e2e/na-55.spec.ts:150 (48.7 s budget, about 17 s spent in setup) before the 30 XP for onboarding, the 15 XP for crewing and the total of 105 appeared. The same test passes in the checks on GitHub (1,221 passed at e9f2719) and passed in the builder's recording, so this looks like the AC1 test's time budget at human pace, not the product. The orchestrator has stopped: stories 8.2 to 8.5 build on this one."
+        },
+        {
+          "at": "2026-12-08T03:27",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of QA's AC1 return started from 46d1d8e (product code e9f2719; the story's base stays e7ea091)."
+        },
+        {
+          "at": "2026-12-08T04:11",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T04:11",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction of QA's AC1 return (the product owner's decision of 8 December 2026: give the AC1 recording enough time, then film again), on `story/na-55` from `46d1d8e`. Product code unchanged at `e9f2719`; the story's base stays `e7ea091`. One factory-loop round. Spec commit `6e45319`; head: the push that follows this comment.\n\n**Where the time went.** AC1 has 30 s of its own; each rest of a recording is added to it (`restInTest`, `e2e/support/evidence.ts`), so what counts is the time outside the rests. QA's trace (`run1`): the setup through the API, 39 requests before the first step, took 14.7 s, with a median of 359 ms a request; the steps then used about 15.6 s outside their rests up to the fifth step, and the 30 s ran out at `:150`, the history still loading. Here, on the same pinned browser, the same 39 requests answer in a median of 29 to 44 ms and the setup takes 3 s: after a fresh seed, with a cold dev server, under a 4-core load and in the whole spec, AC1 passed every time (47 to 49 s with rests). So I could not reproduce the slow Worker itself; the cause is that local Worker answering about twelve times slower during QA's run, and a test whose setup is a third of its budget on a good day. The product is not at fault: the skeleton was a history request still in flight when the time ran out, and the fast run of the same test was already 17 to 28 s of 30 here before this change.\n\n**What changed, and only this**\n- `e2e/na-55.spec.ts`, lines 95 to 136: AC1's setup (the ended workshop, onboarding without Connect Claude, Carl in the team, his two tasks handed in) moved word for word into `carlsWork(page)`, which a fixture of the spec, `carl`, runs with a minute of its own (`{ timeout: 60_000 }`, Playwright's fixture timeout, checked in Playwright's documentation). The spec's `test` is the support's `test` extended with that fixture (`base.extend`, as `e2e/event-promotion-recovery.spec.ts` does); only AC1 asks for it. The two comments inside the setup became the function's doc comment. Line 6: `test as base` in the import.\n- Not changed: any step, caption, close-up or assertion of AC1 (10, 50, 60, 30, 90, 15, 105 and the exact list of four), any other test, any product code, the evidence support. No test skipped, weakened or deleted.\n- `docs/TEST_STRATEGY.md`, section 2, \"Human pace\": one sentence saying that setup which is not the criterion can be a fixture with a time of its own, with this test as the example.\n\n**AC1 against its budget now** (a temporary probe, not committed): recorded, the setup takes 1.0 to 1.6 s of the fixture's 60 s and the steps 9.8 to 10.0 s of the test's own 30 s (the rests, 32 s, are added as before); fast, 11.1 to 11.3 s of 30. A probe that made the setup 25 s slower still passed in the verify project, so the setup no longer counts against the test.\n\n**Checks** (pinned Chromium)\n- Round 1: typecheck pass · lint pass · related tests: none, no source changed · `e2e/na-55.spec.ts` verify and phone 28 of 28 pass · `pnpm test` 1,396 of 1,396 in 102 files · `pnpm check` pass (backlog, database, isolation, budgets; **shell 178.8 KB of 180**, unchanged) · `pnpm e2e` whole suite 1,215 pass, 6 fail: the four desktop tests of `publication-reading.spec.ts` and `notification-controls.spec.ts:151`, known to fail on this machine (see the hand-over of review 2), and `notification-destination.spec.ts:429` \"a refreshed inline comment edit respects the editor\" (a focus check under the suite's load; it passed 3 of 3 alone just after; nothing of this change touches it).\n- Recordings: `pnpm seed && pnpm e2e:evidence e2e/na-55.spec.ts` twice in a row, 14 of 14 pass both times, AC1 in 42.9 s and 42.5 s, no step noted `no close-up`. AC1's videos end on \"His XP is what his entries add up to: 105\" over \"You have 105 XP.\" and \"15 XP for crewing “Chapter workshop”.\"; frames cut at 390 wide read \"30 XP for finishing onboarding.\" with \"You have 90 XP.\", then the 15 XP, then 105.\n\n**Decided without asking**\n- A fixture with its own time rather than a longer budget for the whole test: the strategy says not to give a test more time because it is recorded, and the steps fit their 30 s with room; only the setup, which is not the criterion, gets time of its own.\n- The should-fix of the reviews are untouched, as asked.\n\n**For QA:** record again with `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts`. The setup still runs before the first step on a blank page, as before."
+        },
+        {
+          "at": "2026-12-08T04:15",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fourth review: approved at 4347a6e. Only e2e/na-55.spec.ts and one sentence of docs/TEST_STRATEGY.md changed against the approved e9f2719: AC1's setup runs in a fixture with its own minute; every step and assertion of AC1 is unchanged. docs/reviews/na-55-review.md, section Fourth review."
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — XP for an approved task by its size, onboarding and a crewed event: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "XP for an approved task by its size, onboarding and a crewed event",
+              "path": "evidence/NA-55/ac1.webm",
+              "bytes": 1507715,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Focus time earns a little XP, capped at 6 a day: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Focus time earns a little XP, capped at 6 a day",
+              "path": "evidence/NA-55/ac2.webm",
+              "bytes": 1430564,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — My XP history: every entry with its reason: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "My XP history: every entry with its reason",
+              "path": "evidence/NA-55/ac3.webm",
+              "bytes": 2206830,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead corrects XP with a reason; the member sees it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead corrects XP with a reason; the member sees it",
+              "path": "evidence/NA-55/ac4.webm",
+              "bytes": 1926735,
+              "url": "https://nucleate-app-evidence.pages.dev/na-55/ac4.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T04:26",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, second pass, recorded on `story/na-55` at `843326f` (product code as at `e9f2719`, with the AC1 test correction `4347a6e`), on fresh demo data (`pnpm seed`), pinned browser. All four criteria were filmed and judged afresh on this head; none of the earlier videos is reused, and the gallery's four videos were replaced by these.\n\nThe run: 14 of 14 tests passed in the evidence project (8.2 minutes). No `no close-up` notes on any criterion's test. Frames were cut every two seconds and four a second over the last two, and read at full size and at 390 wide.\n\n- **AC1: pass.** 50.6 s. Carl's history starts at 0 XP, then shows 10 XP for \"Bring the name tags\" (small) and 50 XP for \"Run the sign-up desk\" (large), 30 XP for finishing onboarding after the welcome playbook, and 15 XP for crewing \"Chapter workshop\". Each step has a close-up that can be read at 390 wide. The video ends on \"You have 105 XP.\" in close-up for more than two seconds.\n- **AC2: pass.** 56.0 s. Nora's 25-minute session earns 2 XP for focus time. Another 25 minutes adds 3 (5 for 50 minutes), and 90 minutes more adds 1, up to the cap of 6. Then 50 minutes more adds no entry and she stays at 6. One medium task approved is 25 XP, for a total of 31, held to the end.\n- **AC3: pass.** 56.8 s. From Home's \"XP history\" link, Nora's history shows 33 XP and every entry, newest first, each with its reason and when: Greta Example's correction (+5, \"Helped at the stand\"), 3 XP for focus time, and 25 XP for finishing \"Book a room\". It reads the same at 390 and 320 wide, the task entry leads to the task, and Greta's own history shows only her 5 XP fast review.\n- **AC4: pass.** 58.2 s. Greta, a lead, opens Correct XP from Nora's Change sheet, and the page says what Nora will see. Taking away 10 XP without a reason is refused with \"Say why, in one line.\". With a reason, the toast says \"10 XP taken away.\" The chapter's history reads \"Greta Example took away 10 XP from Nora Example: “Approved twice”.\". Nora's history shows \"Greta Example took away 10 XP: “Approved twice”.\" and 15 XP. Carl, a coordinator, opening the same address is told \"This page is for leads\".\n\nGallery: https://nucleate-app-evidence.pages.dev/na-55/. I checked the gallery after publishing: the page answers 200, all four MP4s download and are byte for byte the files judged here, and AC1's copy decodes cleanly to the end and closes on \"You have 105 XP.\".\n\nOnly demo names are on screen.\n\nTo record again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-55.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T04:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-55/"
     },
     {
       "key": "NA-56",
@@ -10055,13 +10321,169 @@
       "story": "8.2",
       "title": "See the weekly leaderboard",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-82-see-the-weekly-leaderboard",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-08T12:01",
+      "updates": 19,
+      "comments": [
+        {
+          "at": "2026-12-08T04:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-08T04:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 35c7dfc."
+        },
+        {
+          "at": "2026-12-08T08:14",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T08:14",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Built at bf3d150, from 35c7dfc. Ready for review.\n\n**Factory loop: 3 rounds.**\n1. Typecheck, lint, related tests and the story's spec passed after fixes inside the round. `pnpm test` passed (1,408). `pnpm e2e` had 1,231 passing and 5 failing: the five tests known to fail on this machine only. `pnpm check` passed, but the shell came to 179.3 KB. Cause: a rule made at the top of the Rank words module kept that module in the shell.\n2. Fixed: the rule is now made only when a place is said, and the shell is 178.9 KB. All seven steps green again, with the same 5 machine failures.\n3. The first recording showed every row wider than a close-up. Changed: Rank moved to a form's column and rows went from 60 to 52 pixels. Steps 1 to 7 were green once more (1,408 tests; 1,231 browser tests plus the same 5; check passed, shell 178.9 KB). A second recording passed 8 of 8 with no step left on the whole screen. I checked frames at 390 wide.\n\nThe 5 machine failures are the four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`.\n\n**Shell: 178.9 KB of 180.** Rank's screen loads in its own chunk of 2.9 KB.\n\n**Size.** About 610 product lines across 24 files, counting migration 0044 and its journal and leaving out the generated drizzle snapshot. The guide says about 600.\n\n**What was built**\n- `/<chapter>/rank` (the Rank place) has two cards:\n  - **First card:** the rule in one sentence, then the member's own choice, \"Show me\" or \"Leave me off\", saved as it is chosen.\n  - **Second card:** \"This week\" and \"Last week\". Each shows the week's dates, the member's own XP and place as figures, the top ten, then the member with the person just above and just below.\n- **Data and logic**\n  - Week bounds: `weekOf` in the date helper. `week.ts` now uses it too.\n  - Who is listed: `listedOnRank` in the permissions module.\n  - Board rules: `boardOf` in `packages/shared/src/rank.ts`.\n  - Store: `apps/worker/src/chapter/rank.ts`. Routes: `GET /rank` and `PUT /rank/choice`. Both are in the isolation suite, with a choice of Beta's that must stay unchanged.\n  - Migration 0044 adds `rank_choices`. Removing a member deletes their choice.\n\n**Decisions made without asking** (Q113 has them for the product owner)\n1. The weekly figure counts every kind of XP except focus time. This is the working default of 8 December 2026. A Worker test compares everything a lead and another member can read before and after an hour of a member's focus time, and the answers are identical: `/rank`, `/feed`, `/people`, `/people/:id` and `/sessions/working`.\n   - The member's own figure on Rank uses the same rule, so it can be lower than My week. The page says in one sentence that focus time's XP stays theirs.\n   - A correction counts, because it corrects an award.\n2. A place needs XP above nought. A week at nought, or below nought after a correction, has no place. The member sees \"−10\" through `text.xp` and the line \"Finished work this week takes you a place.\"; nobody else sees them.\n3. Equal XP shares a place, and the next person takes the place after everyone who shares (1st, 1st, 3rd). Within a shared place, rows go by name.\n4. The top ten includes everyone whose place is ten or better, so a tie at tenth shows everyone in it. The member's neighbours follow straight on, with no gap, when they touch the top ten.\n5. The member's choice is on Rank itself, not on the profile. Where the setting is Off, a sentence replaces the choice. A member who is not listed sees only their own XP for each week.\n6. Last week's board is the ledger's last week as it stands now. A member who has left Rank since then is not shown on it either.\n7. Not built: the 14-day \"new\" mark in `docs/GAMIFICATION.md`. No acceptance criterion names it (Q113 (5)).\n8. A form's column (440), like every place except Board. In the reading column, one row was wider than a recording's close-up. The design guide now says so.\n\n**Earlier tests I changed, and why**\n- `e2e/na-25.spec.ts`: Rank has content now, so it leaves the empty places, as Board did in story 3.1. The phone step and the \"first step offers a change\" check now use Growth, and the test fills \"Skills you want to build\" for that check.\n- `apps/worker/src/chapter/chapter-store.test.ts`: 44 migrations become 45, and 38 tables become 39.\n- `e2e/support/gamma.ts`: new `joined(...names)` helper that adds people by name. `join` and `signInAs` take any key.\n- None was weakened, skipped or deleted.\n\n**Things to look at**\n- Rows are 52 high: 8 pixels above and below a 32-pixel photo and two lines (name, then XP). A name longer than the row is cut with an ellipsis. The test filters that one cut name from `misfits`.\n- The skeleton keeps the first card's exact height and the second card's height down to the member's figures. The board's rows come below that, at the page's foot, as on My week.\n- Pressing Rank in the rail leaves the keyboard on the rail link, which stays on screen, as for every place.\n- Context7 was not available (monthly quota). `Intl.PluralRules` with `type: 'ordinal'` is used from the platform's standard without that lookup.\n\n**Files.** `packages/shared/src/{rank.ts,dates.ts,permissions.ts,settings.ts,index.ts}` and their tests; `apps/worker/src/chapter/{rank.ts,week.ts,settings.ts,schema.ts,chapter-store.ts}`, `apps/worker/src/api/{rank.ts,api.ts,rank.test.ts,migration-fixtures.ts}`, `apps/worker/src/isolation.test.ts`, `apps/worker/migrations/chapter/0044_rank_choices.sql`; `apps/web/src/rank/*`, `apps/web/src/text/rank.ts`, `apps/web/src/text.ts`, `apps/web/src/app.tsx`, `apps/web/src/shell/places.tsx`; `e2e/na-56.spec.ts`, `e2e/na-25.spec.ts`, `e2e/support/gamma.ts`; `docs/{ARCHITECTURE,DESIGN,GAMIFICATION,SECURITY_PRIVACY}.md`, `docs/handoff/questions.md` (Q113)."
+        },
+        {
+          "at": "2026-12-08T08:23",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review at d4bc44c: changes needed, returned to the builder. Must-fix: Rank's first card jumps 96 px as it loads in a chapter with Rank off (skeleton draws the choice; docs/DESIGN.md section 4); fix it and measure the off case in a test. Should-fix 1 to 10 and the nits are in docs/reviews/na-56-review.md: take the should-fix in the same correction. Checks: typecheck, lint, test, check exit 0; e2e/na-56.spec.ts 15 of 15."
+        },
+        {
+          "at": "2026-12-08T08:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction after review started from a57943b."
+        },
+        {
+          "at": "2026-12-08T09:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T09:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Correction after the first review, built at cadc72c from a57943b. Ready for review again.\n\n**Factory loop: 1 round.** Typecheck, lint, related tests (863), `e2e/na-56.spec.ts` 17 of 17 (verify and phone), `pnpm test` 1,409 passed, `pnpm e2e` 1,233 passed with the 5 failures known on this machine only (the four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`), `pnpm check` exit 0 with no failures. **Shell: 178.9 KB of 180**; Rank's screen is its own chunk of 3.0 KB. A first run of the suite was void: the local app I had started was stopped by the session's time limit halfway; the counted run had Playwright start the app itself. The recording passed 9 of 9 with no step left on the whole screen; frames of AC3 read at 390.\n\n**Must-fix 1, nothing moves as Rank loads.** The board now comes first (should-fix 6), so the skeleton is the board's card down to the member's own figures, which are the same shape in every state of the setting: title, rule, the two weeks, the dates and the figures side by side on one line. Everything that differs by the setting or the choice (the board, a sentence, the choice card) comes under them, at the page's foot. New test \"Nothing on Rank moves as it loads, in every state of the chapter's setting and her choice\" measures, at 320 and 1440, four states: everyone with an opt-out and a shared first place (which also covers the tie label at 320), opt-in not chosen, Rank off, and opted out. It checks that one card waits, that Rank's card stands where it waited, and that it reaches the foot of \"XP this week\" where it waited. The layout test uses the same measure at 320, 390 and 1440.\n\n**Should-fix**\n1. Corrections: they still count. Q113 now says plainly that any reader of Rank can subtract the feed's awards from a listed member's weekly figure and get their corrections of the week (not who or why), and names the other way (drop `correction` from the allow-list). `docs/ARCHITECTURE.md` (story 8.1 and 8.2 paragraphs) and `docs/SECURITY_PRIVACY.md` (the leads row and section 4, which also lost its stale \"wants a decision before 8.2\") say it too.\n2. `rankedXpKinds` beside `xpKinds` in `packages/shared/src/xp.ts`; the store sums `inArray(kind, rankedXpKinds)`. A unit test names the list and holds focus out.\n3. `listedOnRank` moved to `packages/shared/src/rank.ts` (it allows nobody anything, so it is Rank's rule, not a permission); `permissions.ts` and its test are as on the epic branch; `docs/ARCHITECTURE.md` corrected.\n4. Rank's row words are in `apps/web/src/text/rank.ts` (`rowXp`, figure through `text.xp`).\n5. \"Top ten this week\" holds places 1 to 10 only. \"Around your place\" is its own list, from the first who is not in the top: 11th gives 11, 12; 10th gives 11 alone; nobody is in both.\n6. Board first, the choice in a second card under it with only its label; with Rank off there is no choice card.\n7. Said once: an empty board is the empty state alone, now with \"Find a task\" (opens Board) for this week, none for last week. The no-place sentence shows only where others have places. Off reads \"Rank is off in Gamma. Only you see your XP here.\" in the board card only; the hints no longer repeat it.\n8. Words: \"Earn XP from finished work to get a place.\", \"You had no place last week.\", \"Nobody has a place this week yet.\", \"Nobody had a place last week.\"; hints in the lead's words: \"Everyone is on Rank unless they opt out.\", \"Only members who opt in are on Rank.\"\n9. Own row on `bg-accent-tint` (it follows the chapter's accent). The rows and their lines reach 12 px into the card's padding (`-mx-12` on the list, `px-12` on every row), so the fill spans exactly the lines and the words keep the card's edge. Note: a member without a photo has their initials' disc in the same tint, so on their own row the letters stand without a visible disc.\n10. The components page shows Rank's row under \"Rows\" (`PlaceRow`), the middle one as the member's own.\n\n**Nits taken:** tie label at 320 (measured, fits on one line); a visible small heading \"Around your place\" labels that list; after no answer Rank is read again (`refresh`) and the keyboard goes to what the server kept (the test lets the choice reach the server and drops only the answer); the midnight race in AC2 (the test waits out UTC midnight if it is under two minutes away); GAMIFICATION no longer calls last week \"final\", and says it is redrawn when the first day or time zone changes; Q113 says the 14-day \"new\" mark is stated as a rule in `docs/GAMIFICATION.md` and not built. **Left:** the display-size \"−10\" below nought, as asked.\n\n**Tests I changed, and why** (none weakened, skipped or deleted)\n- `e2e/na-56.spec.ts`: the wording literals of the empty states and the no-place line follow should-fix 8; AC3's off step now reads \"Rank is off in Gamma.\" inside her figures, which replaces a looser page-wide text check; AC2 checks \"Find a task\"; AC1 checks the visible heading. The layout test's \"first card as high as it waited\" no longer applies, since the first card is now the board and its rows come at the foot; its room check is now the shared measure above. The toast test's no-answer step is stricter (the server keeps the choice, Rank shows it), so its last step chooses \"Show me\" and expects \"You are on Rank.\".\n- `packages/shared/src/rank.test.ts`: the \"no gap\" test is now the rule of should-fix 5; the `listedOnRank` test moved here from `permissions.test.ts`.\n- `packages/shared/src/xp.test.ts`: a test for `rankedXpKinds`.\n\n**Size of this correction:** about 260 added and 145 removed product lines in 13 files, 86 and 43 in the spec, small doc changes. The story as a whole is now over the guide's 600.\n\n**Files:** `packages/shared/src/{xp.ts,xp.test.ts,rank.ts,rank.test.ts,index.ts}`, `apps/worker/src/chapter/rank.ts`, `apps/web/src/rank/{rank-screen.tsx,rank-weeks.tsx}`, `apps/web/src/text/rank.ts`, `apps/web/src/components-page/{components-page.tsx,words.ts}`, `e2e/na-56.spec.ts`, `docs/{ARCHITECTURE,DESIGN,GAMIFICATION,SECURITY_PRIVACY}.md`, `docs/handoff/questions.md` (Q113)."
+        },
+        {
+          "at": "2026-12-08T10:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second review at 58246dd: changes needed, returned to the builder (second and last return). Must-fix: choosing Show me pushes the radio that has the keyboard out of the window, and Leave me off moves the pill from under the pointer (docs/DESIGN.md section 4, Toast, Room); keep the chosen pill where it stands and measure it in a test both ways at 320 and 1440. Should-fix 1 to 3 and the nits are in docs/reviews/na-56-review.md, Second review. Checks: typecheck, lint, test, check exit 0; e2e/na-56.spec.ts passes."
+        },
+        {
+          "at": "2026-12-08T10:12",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second correction after review started from 4640e8f."
+        },
+        {
+          "at": "2026-12-08T11:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T11:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second correction after review, built at dcd1a6b from 4640e8f. Ready for review again.\n\n**Factory loop: 1 round.** Typecheck pass, lint pass, related tests 678 of 678, `e2e/na-56.spec.ts` 19 of 19 (verify and phone), `pnpm test` 1,409 of 1,409, `pnpm e2e` 1,235 passed with the 5 failures known on this machine only (the four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`; Playwright started the app itself), `pnpm check` exit 0. **Shell: 178.9 KB of 180**, unchanged; Rank's chunk 3.2 KB (was 3.0). The recording passed 10 of 10 with no step left on the whole screen; frames of the new test read at 390.\n\n**Must-fix 1, the chosen pill stays where it stands.** New `useStaysInWindow` (`apps/web/src/ui/stays-in-window.ts`, in Rank's chunk, not the shell): the choice's card is measured just before an answer redraws the board (`steady` wraps `ticket.update`), and once it is drawn, in a layout effect, the page scrolls by as much as the card moved, the way `verified-panel.tsx` restores a control. Where the page cannot scroll that far, the card's own margin takes up the rest: room above it where the board went away near the page's top, kept until the next choice; room below it where the board came back on a page shorter than the window. The toast's own room check runs after it in the same commit, so the toast still moves a control clear if it would come up over it. The no-answer path uses the same hold: `useMemberRows` has `refreshThrough(apply)`, and `refresh()` is that with a plain update, so no other caller changes. At 320 and 390 the page scrolls far enough and no room shows; at 1440, \"Leave me off\" from the page's foot leaves about 180 px of page between the two cards. Q114 asks whether that room stands (B, letting the pill move up, is one line). New test \"Her choice on Rank stays where it stands in the window as the board above it comes and goes\": in AC1's full chapter (14 people, list taller than the window), at 320 and 1440, by pointer and by keyboard (arrow keys), she leaves and comes back from the page's foot; each time it measures the pill's top before and after (within 1 px), that it is in the window and 96 px clear of its foot, that it keeps the keyboard, and that the toast does not cover it. Before the fix it failed at 320 by 743 px on \"Show me\".\n\n**Should-fix**\n1. \"Find a task\" passes `state: { pressed: true }`: Board opens with the keyboard on its title. The navigation test presses it by Enter and checks Board's title has the keyboard.\n2. The no-answer toast is \"No answer. Check your choice.\" (28 letters, whole at 320, measured by the existing test). `docs/DESIGN.md` updated.\n3. One catalogue entry where Rank is off: `off(chapter)` reads \"Rank is off in Gamma. Only you see your XP here.\"; the join in `rank-weeks.tsx` is gone.\n\n**Nits taken:** skeleton pills take a transparent border, so they are the tabs' 102 px at 1440 (the loading test at lines 417-446 is unchanged and green); the long comment in `apps/worker/src/chapter/rank.ts` rewrapped; `docs/GAMIFICATION.md` keeps \"Last week's final board stays viewable.\" in the rule and says under \"As built\" that the board is not kept final. **Left:** the own row's dividers and rounded fill and the initials without a disc; \"out.\" alone on a line at 320; \"Leave me off\" shown as chosen in an opt-in chapter for a member who never chose (it is what the server keeps: not listed); `loaded.refresh()` not ordered with a later choice.\n\n**Tests I changed, and why** (none weakened, skipped or deleted): `e2e/na-56.spec.ts`, the no-answer step's toast words and caption follow should-fix 2; the navigation test gains the \"Find a task\" keyboard check; one new test for must-fix 1.\n\n**Files:** `apps/web/src/ui/stays-in-window.ts` (new), `apps/web/src/use-member-rows.ts`, `apps/web/src/rank/{rank-screen.tsx,rank-weeks.tsx}`, `apps/web/src/text/rank.ts`, `apps/worker/src/chapter/rank.ts`, `e2e/na-56.spec.ts`, `docs/{DESIGN,GAMIFICATION}.md`, `docs/handoff/questions.md` (Q114, and the summary now names Q113 and Q114). About 70 product lines changed, 78 in the spec."
+        },
+        {
+          "at": "2026-12-08T11:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review at 46c4398: approve, no must-fix. Checks: typecheck, lint, test (1,409), check exit 0; e2e/na-56.spec.ts 19 of 19. Open should-fix for Q114 (the room kept above the choice card after Leave me off) are in docs/reviews/na-56-review.md, Third review."
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Top ten this week, then my place with the people above and below: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Top ten this week, then my place with the people above and below",
+              "path": "evidence/NA-56/ac1.webm",
+              "bytes": 1611516
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The board starts again on the first day; last week stays viewable: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The board starts again on the first day; last week stays viewable",
+              "path": "evidence/NA-56/ac2.webm",
+              "bytes": 1248394
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — The board follows the setting; who is not taking part sees only their own: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The board follows the setting; who is not taking part sees only their own",
+              "path": "evidence/NA-56/ac3.webm",
+              "bytes": 1599785
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Same XP shares a place: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Same XP shares a place",
+              "path": "evidence/NA-56/ac4.webm",
+              "bytes": 889208
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T12:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence at 2cd6c30, recorded on fresh demo data (`pnpm seed`), one run, 10 of 10 tests passed in the evidence project. All four criteria pass. Frames checked at full size and at 390 wide; no test noted a step left on the whole screen.\n\n- **AC1: pass.** Nora (13th, 15 XP) sees \"15 XP this week\" and \"13th Your place\", the top ten from Ada 1st with 120 down to Ina 10th with 30, then \"Around your place\": Kai 12th, her own row 13th, Liv 14th; Jon (11th) is in neither list. Each close-up reads at 390 for over two seconds.\n- **AC2: pass.** In a chapter whose weeks start on Tuesday, Carl leads with 30 and Nora is 2nd; a day later the week reads \"Tue 8 Dec to Mon 14 Dec\", 0 XP, \"Nobody has a place this week yet.\"; \"Last week\" still shows Carl 1st with 30 and Nora 2nd with 20; set back to Mondays, the same XP is this week's again.\n- **AC3: pass.** Everyone on Rank: Carl sees all three. Nora presses \"Leave me off\" (\"You left Rank.\"), then sees only \"20 XP this week\" and \"Only you see your XP here.\"; Carl's board lists Carl 1st and Ada 2nd without her. Opt-in: Carl sees only his 30 until he opts in, then he is listed alone, 1st. Rank off: \"Rank is off in Gamma. Only you see your XP here.\" and no board.\n- **AC4: pass.** Carl and Nora both at 30 XP are both \"1st\", Nora reads \"1st Your place, shared\", and Ada with 20 is \"3rd\". Close-up held about seven seconds.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-56/ (answers, four MP4s, same sizes as the local recordings). Copies in `evidence/NA-56/`.\n\nTo record again: `pnpm seed && PLAYWRIGHT_BROWSERS_PATH=<pinned browsers> pnpm e2e:evidence e2e/na-56.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T12:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-56/"
     },
     {
       "key": "NA-57",
@@ -10069,13 +10491,105 @@
       "story": "8.3",
       "title": "See my level, streak and milestones",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-83-see-my-level-streak-and-milestones",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-08T13:54",
+      "updates": 10,
+      "comments": [
+        {
+          "at": "2026-12-08T12:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-08T12:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 6e3037f."
+        },
+        {
+          "at": "2026-12-08T13:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T13:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Built on `story/na-57` from `6e3037f`, in two rounds of the factory loop. Story 8.3, three criteria, each with a browser test named for it in `e2e/na-57.spec.ts`, and three more tests there.\n\n**What is built**\n- A card \"Your progress\" on the member's own profile (`/<chapter>/profile`), under the form: their level from all the XP they hold, a bar towards the next level and \"150 XP to level 4.\"; their streak of weeks with one sentence (\"This week counts.\", \"A task or a 25-minute session this week keeps it going.\", at nought \"… starts one.\"); and the five milestones, each Earned or Not yet (\"4 of 10\" for ten tasks).\n- `GET /api/c/:chapter/progress` (beside `GET /xp` in `apps/worker/src/api/xp.ts`), under the chapter's membership check, bound to the tab's member (412 otherwise), naming nobody: a lead is answered their own. Listed in the isolation suite.\n- No table and no migration: it reads what earlier stories record. Approved tasks, crew awards and onboarding from the ledger; sessions from `focus_sessions`; a first playbook from version 1's `publication.by` (story 5.2). The rules (`levelOf`, `streakOf`, thresholds, milestones) are `packages/shared/src/progress.ts`; the reading is `apps/worker/src/chapter/progress.ts`. Weeks come from `weekOf` with the chapter's first day and clock.\n\n**Privacy.** Only the member sees any of it. The person's page others read is unchanged, and the card says \"Only you see your level, streak and milestones.\" `apps/worker/src/api/progress.test.ts` compares everything a lead and another member read (`/progress`, `/people`, `/people/:id`, `/rank`, `/feed`, `/sessions/working`) before and after an hour of a member's focus time: identical. The member's own progress gains the 6 XP and a week of streak.\n\n**Checks, by round** (pinned browser)\n- Round 1: typecheck pass · lint pass · related unit and Worker tests 693 pass · story spec 11 pass (verify and phone).\n- Regression after round 1:\n  - `pnpm test`: 1,424 of 1,424 in 106 files.\n  - `pnpm e2e`: 1,246 passed, 5 failed. The five are the ones known to fail on this machine and pass on GitHub: four desktop tests of `e2e/publication-reading.spec.ts` and `e2e/notification-controls.spec.ts:151`.\n  - `pnpm check`: pass (backlog, database, isolation, budgets).\n- Round 2, tests only: the measure test also draws the streak's longest sentence (\"… keeps it going.\"). Typecheck, lint, story spec 11 pass, `pnpm check` pass.\n- Looked at 390 and 1440 (`pnpm look /alpha/profile --as alpha.member2`).\n- Recorded with `pnpm e2e:evidence e2e/na-57.spec.ts`: 6 of 6 pass, and no step stayed on the whole screen. Frames read at 390 wide: \"44 XP to level 2.\", \"0 Weeks in a row\", each milestone \"Earned\".\n\n**Size.** 427 added product lines (14 changed), and 663 lines of tests. The shell is 179.0 KB of 180 (178.9 before). The words load with the profile: the card imports its section `apps/web/src/text/progress.ts` itself. Re-exported through `text.ts`, as `rankWords` is, the section went into the shell's shared chunk (+0.5 KB).\n\n**Decided without asking** (`docs/handoff/questions.md`)\n- Q115: progress is the member's alone, on their own profile, and others see none of it. Others seeing a level or a streak would tell them when the member focused.\n- Q116: the level is read from the total as it stands, corrections included. A total at or under nought is level 1 with the whole way said (\"60 XP to level 2.\" at −10); level 10 says \"You reached the top level.\" The other way, \"never goes down\" by the highest total reached, is a running sum in `progressFor`.\n- Q117: a session counts from 25 minutes worked (`docs/GAMIFICATION.md`; the story says \"one session\"). It counts in the week it started, a task in the week of its approval. This week is not missed until it ends. A missed week shows nought, with nothing said of it.\n- Q118: the story's five milestones; \"first review\" (GAMIFICATION) is not built. A first event crewed is the crew award a wrap-up gives. A first playbook is one whose first version the member published; being its owner does not count. No date is shown, and no notification is sent.\n- The card stands under the form, and appears only once the form is drawn, so nothing above it moves. Its skeleton keeps each part's room in every state (measured at 320 and 1440: nothing yet, this week counts, under nought, the top level). Try again leaves the keyboard on the card's title.\n\n**For the product owner**\n- Noticed, not this story's: the XP table's 20 XP for a playbook's first version is still given to nobody (Q118).\n- AC3's last step approves seven more tasks inside the test, because a member holds three at a time. The test has 90 seconds, with the reason written beside it.\n\n**Files**\n- `packages/shared/src/progress.ts` and its test, `packages/shared/package.json` (the `./progress` export).\n- `apps/worker/src/chapter/progress.ts`, `apps/worker/src/chapter/chapter-store.ts` (`progressFor`), `apps/worker/src/api/xp.ts`, `apps/worker/src/api/progress.test.ts`, `apps/worker/src/isolation.test.ts` (the route in its list).\n- `apps/web/src/profile/progress-card.tsx`, `apps/web/src/profile/profile-screens.tsx`, `apps/web/src/text/progress.ts`, `apps/web/src/components-page/` (the bar and two milestone rows).\n- `e2e/na-57.spec.ts`.\n- `docs/GAMIFICATION.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/SECURITY_PRIVACY.md`, `docs/handoff/questions.md`.\n\n**Earlier tests changed:** none, apart from the isolation suite's list of routes, which gains the new one."
+        },
+        {
+          "at": "2026-12-08T13:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review at d954868: approve, no must-fix. Checks: typecheck, lint, test (1,424), check exit 0 (shell 179.0 KB of 180); e2e/na-57.spec.ts 11 of 11. Should-fix 1 to 4 and the nits are in docs/reviews/na-57-review.md, not taken in this story."
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — My level from all my XP, and how far to the next: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "My level from all my XP, and how far to the next",
+              "path": "evidence/NA-57/ac1.webm",
+              "bytes": 765178
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A streak of weeks, reset quietly by a missed week: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A streak of weeks, reset quietly by a missed week",
+              "path": "evidence/NA-57/ac2.webm",
+              "bytes": 591644
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Five milestones earned: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Five milestones earned",
+              "path": "evidence/NA-57/ac3.webm",
+              "bytes": 1272579
+            }
+          ]
+        },
+        {
+          "at": "2026-12-08T13:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-57 at 43d37de: 3 of 3 criteria pass. One recording, `pnpm e2e:evidence e2e/na-57.spec.ts` on fresh `pnpm seed` data: 6 of 6 tests passed on the first run, none run again. No step noted \"no close-up\". Frames read at full size and at 390 wide.\n\n- **AC1 pass** (my level from all my XP, and how far to the next): Carl's card reads \"1 Level, 50 XP to level 2.\", then \"44 XP to level 2.\" after an hour of focus, then \"3 Level, 150 XP to level 4.\" after 144 XP from Greta, and still level 3 after three empty weeks. Each close-up is readable at 390 for 4 s or more.\n- **AC2 pass** (a streak of weeks, reset quietly by a missed week): \"2 Weeks in a row\" from an approved task and a session in earlier weeks, then \"3 … This week counts.\" after a 25-minute session, then \"0 Weeks in a row\" after two empty weeks with only the usual \"A task or a 25-minute session this week starts one.\" and no word of the missed weeks. Each close-up 4 s or more at 390.\n- **AC3 pass** (five milestones earned): the first step (\"no milestone yet\") stays on the whole screen and is too small to read at 390. The later close-ups prove the criterion anyway: each milestone is readable as \"Not yet\" (or \"1 of 10\") before its step and as \"Earned\" after it. First task about 3.5 s, Onboarding about 4.5 s, First event crewed about 3.5 s, First playbook written about 3.5 s, Ten tasks finished about 4 s, ending on all five Earned.\n\nNoted, not failing: in AC3's last step, while the test approves the seven more tasks as the lead, the screen shows \"Your sign-in changed. Reload page\" for about 1.5 s (41 to 42.5 s) before the profile comes back. It belongs to the test switching users, not to the criterion.\n\nVideos: https://nucleate-app-evidence.pages.dev/na-57/ (ac1.mp4, ac2.mp4, ac3.mp4), and in `evidence/NA-57/`.\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-57.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-12-08T13:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-57/"
     },
     {
       "key": "NA-58",
@@ -10083,13 +10597,137 @@
       "story": "8.4",
       "title": "Run a season",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-84-run-a-season",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-09T05:46",
+      "updates": 17,
+      "comments": [
+        {
+          "at": "2026-12-08T14:00",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-08T14:00",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 4d3e74f."
+        },
+        {
+          "at": "2026-12-08T17:04",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T17:04",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over, story 8.4 \"Run a season\". Base 4d3e74f; head 204a955.\n\n**What is built.** Rank has a third tab, Season: the newest season's board, a menu for earlier ones, its days (\"Tue 8 Dec to Thu 7 Jan\", \"· Final board\" once ended, \"· Starts soon\" before its first day), the member's own figures and the board in the season's words (\"Top ten this season\", \"Final top ten\"). A lead starts a season on a page of its own (`/<chapter>/seasons/new`: name, first day, last day), which the Season tab leads to, and ends one from the tab after a sheet that says it cannot be undone. Rank opens on its season after that page, with the keyboard on the Season tab. An ended season's board is final; the next starts at zero; a level is read from all XP and carries on.\n\n**Checks (factory loop, 3 rounds).**\n- Round 1: typecheck pass, lint pass, test:related pass (878), e2e/na-58 fail (the season page sent its draft's own field to a strict schema; the room test met a reloaded page's state). Fixed.\n- Round 2: typecheck pass, lint pass, e2e/na-58 + na-56 + na-57 pass (40 of 40); pnpm test pass (1,433); pnpm e2e 1,254 passed, 7 failed: the five known on this machine (four of publication-reading, notification-controls:151) and my room test in both projects, which made sixteen openings in one test and ran out of its 30 seconds under the full run. Split in two. Also found by reading: ending a season before its first day left it \"coming\" and in the next one's way; fixed with a Worker test.\n- Round 3: typecheck pass, lint pass, test:related pass (689), e2e/na-58 pass (12 of 12), pnpm test pass (1,433 in 107 files), pnpm e2e 1,258 passed and 5 failed, the five known on this machine and nothing else; pnpm check exit 0 (backlog, migrations, isolation, budgets). After it, the recording split three steps that had no close-up (test only); e2e/na-58 12 of 12 again, and `pnpm e2e:evidence e2e/na-58.spec.ts` 6 of 6 with no step left on the whole screen; frames at 390 wide read.\n- Shell: 179.1 KB of 180 (179.0 at the base by the brief; my own build of the base measured 183,028 bytes, this head 183,170: +142 bytes, the route, the navigation mark and one line of the catalogue). Reading Rank's opening state with `useLocation` inside Rank's own code split the router's chunk in two and cost about 500 bytes more; it is read in the shell's `Place`, which reads the address already, and passed in. Rank's words stay out of the shell: the built shell holds none of them (searched for \"Final board\" and \"Week or season\"). New lazy chunks: season-form 1.5 KB, rank-screen 3.1 KB.\n\n**Criteria.**\n| Criterion | Browser test | Lower-level |\n| --- | --- | --- |\n| AC1, a lead starts and ends a season with a name and dates; Rank has a Season tab | `e2e/na-58.spec.ts`, \"AC1: …\": the three tabs, the empty tab with Start a season, the page, started, a member's view with nothing to end, the sheet, ended today with \"· Final board\" and the keyboard on Start a season | `apps/worker/src/api/seasons.test.ts` (who may, words refused, past, running, changed, twice is once, coming, ending by its days, ended before it began); `packages/shared/src/rank.test.ts`; `packages/shared/src/permissions.test.ts` (`run-seasons`) |\n| AC2, final board kept, next at zero, levels carry on | \"AC2: …\" with a fixture of its own (Autumn push ended, Winter push started): 10 XP this season, Winter's board Carl alone, Autumn's final board 60 and 40, his own figures, days pass and 100 XP more leave it, his level 2 with 80 XP to level 3 from 70 | `seasons.test.ts`: next at nought, final after XP, a new time zone and days that pass, level from the whole total |\n\nBeside them: the page's errors under their fields (and the server's \"That day has passed\"), a member at the page's address told it is for leads; nothing moves as Rank loads, at 320 and 1440, opening on this week and on its season, with no season yet, a running one, an ended one and Greta off Rank (two tests); three tabs at 320 and 1440, each 44 high, the two weeks not moved by choosing Season, a 40-letter name cut in its menu, no misfits.\n\n**Privacy.** A season's board uses `rankedXpKinds` and `listedOnRank` as the weekly board does, through the same `boardOf`; whoever is not listed is told their own season XP alone. `seasons.test.ts` holds that a member's hour of focus changes nothing the lead or another member reads of the season, live and after it ended, and nothing of the member's own figure. The kept board is not a copy: `seasons` holds a name, two days and two moments, nothing of a member; the board is read from the ledger between the moments, which an ended season fixes for good (the ledger is only added to, each row dated as written). So leaving Rank takes a member off every season's board with no gap (back on, they are on it again), removing a member takes them off (tested), and emptying a chapter empties `seasons` (the abandon test's table count). Q120 asks whether that stands.\n\n**Isolation.** Both routes under the membership check, reaching only that chapter's store: `POST /api/c/:chapter/rank/seasons` (in `taken`, with a body) and `POST /api/c/:chapter/rank/seasons/:id/end` (a season of Beta's in `ofBeta.seasons`). `pnpm check:isolation` passes.\n\n**Files.** Shared: `packages/shared/src/permissions.ts` (`run-seasons`), `packages/shared/src/rank.ts` (season, `newSeasonSchema`, refusals, draft) and their tests. Worker: `apps/worker/src/chapter/seasons.ts` (new), `chapter/rank.ts`, `chapter/schema.ts`, `chapter/chapter-store.ts`, `chapter/nudges.ts` (days pass), `api/rank.ts`, migration `0045_seasons` with its meta, `api/migration-fixtures.ts`; tests `api/seasons.test.ts` (new), `isolation.test.ts`, `chapter/chapter-store.test.ts`. Web: `apps/web/src/rank/rank-season.tsx` and `season-form.tsx` (new), `rank-weeks.tsx`, `rank-screen.tsx`, `rank-api.ts`, `text/rank.ts`, `text.ts`, `app.tsx`, `shell/navigation.tsx`, the components page. Docs: ARCHITECTURE, GAMIFICATION, DESIGN, SECURITY_PRIVACY, questions.\n\n**Decisions made without asking** (Q119 to Q121 in `docs/handoff/questions.md`):\n- Q119: a name of one line, 40 letters; a first day today or later by the chapter's calendar, a last day on or after it and a year at most after; one season at a time (none starts until the last has ended, so none overlap); it counts from its first day, or from the moment it was started where later, so one started the day another ended starts at nought; it ends by its last day or sooner by a lead, its last day then being that day; ended before it began, it counted nothing.\n- Q120: the kept board is read, not copied (above).\n- Q121: Start a season on the Season tab for a lead, on its own page; End season on the tab, asked first; a menu for earlier seasons; no notification and no history entry.\n- Writes: an id per start, made by the page and kept in the browser with the draft, so a repeat is one season (other words under it: \"Already started, as first sent.\"); ending twice is ending once. Toasts: \"Season started.\", \"Season ended.\", \"Not saved. Try again.\", \"No answer. Start it again.\", \"No answer. Check the season.\" (Rank is read again), \"A season is on already.\", all whole at 320.\n- Rank opens on its season only after the season's page (history state), and a reload there keeps it; the waiting card is then the tabs alone, since a season's shape is unknown until Rank answers, and the season comes under them.\n\n**Earlier tests changed, none weakened.** `chapter-store.test.ts` counts one more table and migration (46, and 40 tables emptied); `isolation.test.ts` gains Beta's season, a body for the start, and the two routes in its list; `permissions.test.ts` gains the row for `run-seasons`. No earlier browser test changed: `e2e/na-56.spec.ts` and `e2e/na-57.spec.ts` pass as they are (the week skeleton now draws three pills, as the loaded tabs do).\n\n**For the product owner and the reviewer.**\n- Size: about 880 product lines added and 100 removed (about 140 of them doc comments, 40 the components page and the migration), over the 600 the guide asks. Split, it would be (a) the Worker's seasons and the Season tab that reads them, about 450, and (b) the lead's page and End season, about 430.\n- Context7 was not consulted: the change uses no library API the code did not use already (drizzle's select/insert/update, TanStack's navigate and location state, zod's `iso.date`, which I checked by running it: it refuses 30 February).\n- Open from NA-56's third review, untouched: the room kept above the choice (Q114), the nits."
+        },
+        {
+          "at": "2026-12-08T20:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First review: changes needed, returned to the builder (1 of 2). Must-fix: (1) clearing First day on the Start a season page throws 'Invalid time value' and the error never shows (newSeasonSchema refines, packages/shared/src/rank.ts:85-89); (2) Tab from Cancel leaves the End season sheet and the leave guard (apps/web/src/use-tab-member.ts) remounts Rank, losing the tab, the chosen season and the sheet. Should-fix 1-6 and nits in docs/reviews/na-58-review.md; take the should-fix items too where they fit."
+        },
+        {
+          "at": "2026-12-08T20:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 45a0fb4: the first review's must-fix 1 and 2, should-fix 1 to 6 and nits."
+        },
+        {
+          "at": "2026-12-08T23:07",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-08T23:07",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after the first review (return 1 of 2). Base 45a0fb4; code head 58492d5.\n\n**Must-fix.**\n1. *Clearing First day threw \"Invalid time value\".* `newSeasonSchema` asked the days' order of an empty day; its two refinements now run only when both days are readable (zod's `when`), so \"Choose the first day.\" shows under the field with the keyboard on it. The same 500 came from the Worker (an empty first day): now 400. Tests that failed first: `packages/shared/src/rank.test.ts` (RangeError), `seasons.test.ts` (500 for `{first: ''}`), and `e2e/na-58.spec.ts` \"An emptied first day is said under its field…\" (failed on the old schema after a restart of the local app: Vite does not see a change in `packages/shared` without one).\n2. *The End season sheet let the keyboard out, and leaving reset Rank.* Two causes, two fixes. `Sheet` now takes Tab round its own controls (Tab from the last goes to the first, Shift+Tab from the first to the last), so the keyboard never leaves for the browser's bar; every sheet has it. The remount: `useTabMember` covers by design when the window is left (it publishes `checking`; `tab-member.test.ts` holds that only a fresh read uncovers), and Rank drew its board only while `ready`, so the cover unmounted it and with it the chosen tab, season and sheet. I did not change `use-tab-member.ts`: changing what it publishes would weaken what it protects. Rank now keeps its verified tree off the page while covered with `VerifiedPanel`, the app's one way to do that (People, Teams, Task, Publication…), so Last week keeps its place too; the chosen tab lives on the screen, so the cover is drawn as that tab waits. A modal sheet removed from the page comes back non-modal, so `VerifiedPanel` takes a new opt-in, `keepsSheets`, which opens such a sheet again as a sheet with the keyboard where it was; only Rank sets it (People closes its confirmation when covered, and `directory-feedback.spec.ts:108` holds that: round 1 caught my first, generic version). After Cancel the keyboard returns to End season. Test that failed first: \"The End season sheet keeps the keyboard inside it, and leaving the window keeps Rank's tab, season and sheet\" (failed at Last week after a return), at 320, with the house's `returnToMemberTab`.\n\n**Should-fix.**\n1. The first day defaults to the chapter's today: the page reads Rank once for the chapter's time zone (empty until it answers, the device's today if it never does; the server still refuses a past day). A draft's first day is unset until chosen. Test on a device whose date is not Gamma's.\n2. Worker test in Pacific/Kiritimati: a past first day refused where UTC would take it, the end at that zone's midnight, and a lead's end setting the last day by that zone.\n3. A start refused as `changed` is sent once more under a fresh id: it starts, or is refused as `running`. \"Already started, as first sent.\" is gone. Test: an answer lost, the season ended meanwhile, the name changed and sent again: Summer push starts.\n4. A season before its first day says \"The board fills from Fri 11 Dec, its first day.\" with no Find a task; End season stays at the card's left (test measures it against the menu).\n5. Every menu (`Select`) cuts a long choice with an ellipsis; seen at 320 and 390 on the components page and in Rank.\n6. Name's hint: \"One line of 40 letters at most, such as Spring 2027.\"\n\n**Nits taken.** The menu is named \"Which season\"; a last day of 9999-12-31 is refused (400, was a 500; the length is counted back from the last day); a season ended before its first day is begun and ended that day (`seasons.test.ts` changed from `2037-04-01 2037-04-01` to `2037-03-30 2037-03-30`, the new behaviour, not a weaker check); the doc comment in `chapter/rank.ts` rewrapped; 12 px between the menu and the dates. Not taken: the toast over End season at 390 (the keyboard is on the Season tab, which it does not cover), the form's two buttons wrapping at 320 (as other forms do), a limit on how many seasons `GET /rank` builds.\n\n**Factory loop, 2 rounds.**\n- Round 1: typecheck pass, lint pass, test:related pass (705), na-56/57/58 pass (one `socket hang up` of the API context in na-56 AC3, passed again alone), pnpm test pass (1,435), pnpm e2e 1,265 passed and 6 failed: the five known on this machine and `directory-feedback.spec.ts:108`, mine (above). Fixed.\n- Round 2: typecheck pass, lint pass, test:related pass (705), na-56 + na-57 + na-58 52 of 52, pnpm test pass (1,435 in 107 files), pnpm e2e 1,268 passed, 5 failed: the five known (four of publication-reading, notification-controls:151) and nothing else; pnpm check exit 0.\n- After it, three steps named an option the window does not draw apart: they now name the menu or End season (test only). `pnpm e2e:evidence e2e/na-58.spec.ts` 11 of 11, no step on the whole screen; frames at 390 read.\n- Shell 179.3 KB of 180 (183,648 bytes; this branch's head before 183,445 on this machine: +203 bytes, Sheet's Tab and `keepsSheets`). rank-screen 3.3 KB, season-form 1.6 KB.\n\n**Files.** Shared `rank.ts` and its test; Worker `chapter/seasons.ts`, `chapter/rank.ts`, `api/seasons.test.ts`; web `ui/sheet.tsx`, `ui/verified-panel.tsx`, `ui/select.tsx`, `rank/rank-screen.tsx`, `rank-weeks.tsx`, `rank-season.tsx`, `season-form.tsx`, `text/rank.ts`; `e2e/na-58.spec.ts`; docs DESIGN, ARCHITECTURE, questions (Q119).\n\n**Decisions without asking.** Sheet's Tab ring for every sheet, not the End season sheet alone; the remount fixed in Rank with `VerifiedPanel` rather than in `use-tab-member.ts` (above); the chapter's zone from a Rank read on the season's page; on `changed` a fresh id; a season ended before it began dated today. Recorded under Q119.\n\n**For the reviewer.** The 8.2 leave-guard tests are untouched and pass (`tab-member.test.ts`, the return specs in the full run). Changed earlier tests: the season menu's name in `e2e/na-58.spec.ts`, and the one expectation in `seasons.test.ts` above."
+        },
+        {
+          "at": "2026-12-08T23:19",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second review: changes needed, returned to the builder (2 of 2, the last). Must-fix: (1) after leaving and returning with the End season sheet open, if the keyboard moved while Rank was covered, keepsSheets reopens the sheet with showModal() and the keyboard lands on End season (apps/web/src/ui/verified-panel.tsx:85-95). Close the sheet when the keyboard moved, as People does; when reopened, the keyboard goes to Cancel. (2) No test proves the ellipsis of a long season name (select.tsx:4, e2e/na-58.spec.ts:589). Should-fix and nits in docs/reviews/na-58-review.md, Second review."
+        },
+        {
+          "at": "2026-12-08T23:21",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 03f4950: the second review's must-fix 1 and 2, should-fix 1 to 3 and the nits."
+        },
+        {
+          "at": "2026-12-09T05:23",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-09T05:23",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after the second review (return 2 of 2). Base 03f4950; code head 5d29c1a.\n\n**Must-fix.**\n1. *After a return the keyboard could land on End season.* `VerifiedPanel` (`apps/web/src/ui/verified-panel.tsx`) with `keepsSheets` now opens a kept sheet again only where the keyboard stayed on the page while Rank was covered. Where it was put elsewhere meanwhile (a navigation link), the sheet is closed and the keyboard stays where she put it, as People's does; End season's own effect gives the keyboard back only from nothing, so it does not take it. A sheet that is opened again starts where it starts on opening, on its answer that changes nothing: AskSheet's Cancel carries `data-sheet-start`, and the panel puts the keyboard there after `showModal()`, also where she had left it on End season. People's path (`directoryFocus`, no `keepsSheets`) is untouched; `e2e/directory-actions.spec.ts` and `e2e/directory-feedback.spec.ts` pass unchanged. Tests that failed first: the new \"Leaving with the End season sheet open, a keyboard moved meanwhile closes it and stays where she put it\" (the sheet was still open), and a new step in the existing sheet test, \"She leaves with the keyboard on End season: back, it is on Cancel\" (the keyboard was on End season); the step also holds that the sheet is modal again.\n2. *Nothing proved the ellipsis.* At 320, \"A third tab fits the narrowest phone…\" now measures the long name in the menu's own type against the room inside its edges (a native menu reports no width of its words) and reads the computed `text-overflow`: `{ overflows: true, ends: 'ellipsis' }`, with a close-up of the menu. With `truncate` taken out of `apps/web/src/ui/select.tsx` it failed (`ends: 'clip'`); put back, it passes.\n\n**Should-fix, all three taken.**\n1. A lead's running season with nobody placed shows End season alone at the card's left, with no Find a task (`Rows` takes `offersTask`, false where the card has a move of its own); a member keeps Find a task. Same layout as before a season's first day. Test: \"A running season with nobody placed gives a lead End season alone…\" (failed first: Find a task was there).\n2. `endSeason` (`apps/worker/src/chapter/seasons.ts`) keeps a begun season's `lastDay` at or after its `firstDay` where a changed time zone puts today before it. Worker test in `apps/worker/src/api/seasons.test.ts`: started in Pacific/Kiritimati on its Friday, zone changed to Europe/London (still Thursday), ended: `2037-03-27 2037-03-27` (failed first with `…-26`).\n3. The season's page keeps no empty first day in its draft when Start is pressed before the chapter's today is known (`season-form.tsx`); when today comes it fills the field and \"Choose the first day.\" goes. Test on a device whose date is not Gamma's, with Rank's answer held (failed first: the field stayed empty).\n\n**Nits.** `docs/ARCHITECTURE.md` no longer says both things of a lead's end; it now says the last day is that day, or the first day where a changed zone puts that day before it. The sheet's Tab ring keeps its stop list, with its limit said beside it (`tabindex=\"0\"`, `summary`, a radio group's one stop). Not taken: \"Tue 8 Dec to Tue 8 Dec · Final board\" for a season ended before it began.\n\n**Factory loop, 2 rounds** (the session's machine was replaced twice between them; each round ran whole on one machine).\n- Round 1: typecheck pass, lint pass, test:related pass (691), na-58 + na-56 + na-57 + directory-actions + directory-feedback pass (128 of 128), pnpm test pass (1,436 in 107 files), pnpm check exit 0, pnpm e2e 1,273 passed and 6 failed: the five known on this machine (four of publication-reading, notification-controls:151) and `wrap-notification-budget.spec.ts:36` \"refused while away\" in the phone project, at its first step (the bell's link did not open the event in 5 s); it passed in the verify project of the same run and 12 of 12 alone, and touches neither Rank nor `keepsSheets`. The first recording then stopped one step short: the new test's last close-up was under the fold at 320 (fixed in the test: it scrolls to End season).\n- Round 2, on a fresh machine: typecheck pass, lint pass, test:related pass (691), na-58 + na-56 + na-57 pass (58 of 58), pnpm test pass (1,436), pnpm e2e in four shards 1,272 passed and 7 failed: the five known, and `chapter-access-loss.spec.ts:9` (the first test on a cold local app, 30 s timeout) and `inbox-verification.spec.ts:12`, which both pass alone (their two files 40 of 40); pnpm check exit 0.\n- `pnpm e2e:evidence e2e/na-58.spec.ts` 14 of 14, no step left on the whole screen and no caption over the logotype; frames at 390 read (the ellipsis, the closed sheet with Board, End season alone).\n\n**Shell** 179.4 KB of 180 (was 179.3: the reopen guard and the `data-sheet-start` focus). rank-screen 3.3 KB, season-form 1.7 KB, ask-sheet 0.4 KB.\n\n**Files.** Web `ui/verified-panel.tsx`, `ui/ask-sheet.tsx`, `ui/sheet.tsx` (comment only), `rank/rank-season.tsx`, `rank/rank-weeks.tsx`, `rank/season-form.tsx`; Worker `chapter/seasons.ts`, `api/seasons.test.ts`; `e2e/na-58.spec.ts`; docs DESIGN, ARCHITECTURE, questions (Q119).\n\n**Decisions without asking** (under Q119): a sheet opened again after a cover always starts on Cancel, also where the keyboard was on End season when she left (the brief's \"its saved control, or Cancel; never the destructive button\": for a two-answer sheet that is Cancel); a lead's empty running season drops Find a task rather than centring End season, so the card is laid out as before the first day; the reopen start is marked on the control (`data-sheet-start`) rather than guessed as \"the last button\"; the form clears only the first day's \"Choose the first day.\" when today arrives, and only where no first day was chosen.\n\n**Earlier tests changed, none weakened.** `e2e/na-58.spec.ts`: one step added to the sheet test, assertions and a step added to the third-tab test. No other spec changed."
+        },
+        {
+          "at": "2026-12-09T05:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review approved at 5d29c1a: code and design reviewers find the second review's must-fixes resolved, no must-fix. Checks: typecheck, lint, test 1,436, check, e2e/na-58 28 of 28, GitHub checks green. Two should-fixes left for later (endSeason last day after a zone move; the status wrapping at 320). See docs/reviews/na-58-review.md."
+        },
+        {
+          "at": "2026-12-09T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead starts and ends a season; Rank has a Season tab: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead starts and ends a season; Rank has a Season tab",
+              "path": "evidence/NA-58/ac1.webm",
+              "bytes": 2485049
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Final board kept, next season at zero, levels carry on: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Final board kept, next season at zero, levels carry on",
+              "path": "evidence/NA-58/ac2.webm",
+              "bytes": 1631852
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 8.4 \"Run a season\", code head 5d29c1a. Recorded on fresh demo data (`pnpm seed`), one run: 14 of 14 tests passed in the evidence project, no step noted as staying on the whole screen. Frames cut every two seconds, the last two seconds at four a second, and read at full size and at 390 wide.\n\n| Criterion | Result | What the frames show |\n| --- | --- | --- |\n| AC1: a lead starts and ends a season with a name and dates; Rank has a Season tab | pass | Rank's three tabs in close-up, the empty Season tab with Start a season, the page filled with \"Spring push\", 9 Dec and 8 Jan, \"Season started.\" and the tab reading \"Wed 9 Dec to Fri 8 Jan 2027\", Nora (member) with the tab and no End season, the sheet \"End Spring push? ... This cannot be undone\", \"Season ended.\" and \"Wed 9 Dec to Wed 9 Dec · Final board\" with Start a season; each close-up readable at 390 wide for 2.5 to 3 seconds or more. |\n| AC2: final board kept, next season at zero, levels carry on | pass | Carl on Winter push with \"10 XP this season, 1st\" and a board of himself alone at 10 XP; Autumn push's \"Final board\" with Carl 60 XP and Nora 40 XP and his own \"60 XP in the season, 1st\"; after days pass and Nora earns 100 XP the same 60 and 40; his profile reads \"2 Level, 80 XP to level 3.\"; each readable at 390 wide for 4 seconds or more. |\n\nAlso checked, as asked: in \"A third tab fits the narrowest phone ...\", the season menu's close-up at 320 reads \"Konstantinopoulou Autu…\", the ellipsis plainly drawn, for about four seconds. (That close-up is in that test, not in AC1's video, which has no 320 step.)\n\nVideos: https://nucleate-app-evidence.pages.dev/na-58/\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-58.spec.ts`"
+        },
+        {
+          "at": "2026-12-09T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-58/"
     },
     {
       "key": "NA-59",
@@ -10097,13 +10735,181 @@
       "story": "8.5",
       "title": "Offer perks",
       "parent": "NA-8",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-85-offer-perks",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-09T18:09",
+      "updates": 21,
+      "comments": [
+        {
+          "at": "2026-12-09T07:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-09T07:57",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Started from d4ce222."
+        },
+        {
+          "at": "2026-12-09T09:56",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-09T09:56",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Hand-over for review. Base d4ce222, head c13db7b on story/na-59.\n\n**Checks (round 3, all on this machine with the pinned browser)**\n- pnpm typecheck: pass. pnpm lint: pass.\n- pnpm test: 1,451 passed (109 files), including the new apps/worker/src/api/perks.test.ts (5 tests), packages/shared/src/perks.test.ts (3) and two new permission tests.\n- pnpm e2e e2e/na-59.spec.ts: 16 passed (9 tests, 7 of them @phone also run at phone size).\n- pnpm e2e (whole suite): 1,287 passed, 8 failed. Five are the machine-only ones (four desktop tests of publication-reading, notification-controls:151). na-18.spec.ts:770 [phone] passed when run alone (load). The two of na-58 (Rank on its season does not move; the third tab) were mine: the first place of Rank's perks link, under Rank's rule, pushed the Season tab under a 320 by 568 window, and focusing it scrolled. The link moved to a quiet card at Rank's foot; na-56, na-58, na-59 and na-18:770 then ran alone: 65 passed.\n- pnpm check: backlog PASS, db:check pass, isolation 248 passed (the four new routes with a perk and a request of Beta's), budgets pass: shell 179.5 KB of 180 (+0.1, the four new route definitions and two role-page words); Perks loads in its own chunks (perks-screen 2.2 KB, perk-form 1.6 KB).\n- pnpm e2e:evidence e2e/na-59.spec.ts: 9 passed, no \"no close-up\" note, nothing stopped. Frames of AC2 read at 390 wide.\n- Looked at /alpha/perks (member and lead), /alpha/perks/new and /alpha/rank at 390 and 1440.\n\n**Factory-loop rounds: 3.** 1: the story spec, 4 red (Cancel left the keyboard nowhere; a test text matched twice). 2: the spec green. 3: the regression run found the two na-58 tests; fixed and green.\n\n**Files**\n- Shared: packages/shared/src/perks.ts (schemas, qualifiesFor), permissions.ts (offer-perks; confirm-perks with the member subject, so never one's own), package.json export.\n- Worker: chapter/perks.ts, api/perks.ts, schema.ts (perks, perk_requests), migration 0046_perks, chapter-store.ts (#perks and four methods; reset order), rank.ts (xpBetween exported), nudges.ts (days that pass), api.ts, migration-fixtures.ts, isolation.test.ts, chapter-store.test.ts (counts).\n- Web: perks/perks-screen.tsx, perk-requests.tsx, perk-change.tsx, perk-form.tsx, perks-api.ts; text/perks.ts; app.tsx (two lazy routes); rank/rank-screen.tsx (the card at Rank's foot); shell/navigation.tsx (Rank marked on perks pages); text.ts.\n- e2e/na-59.spec.ts. Docs: GAMIFICATION, ARCHITECTURE, DESIGN, SECURITY_PRIVACY, handoff/questions.md (Q122 to Q124).\n\n**Decisions made without asking (Q122 to Q124)**\n- Perks are a page of their own, /<chapter>/perks, reached from a quiet card at Rank's foot; a lead lists one on /<chapter>/perks/new. Rank is marked in the navigation. No new place: the shell has 0.5 KB left.\n- One rule per perk. By role: the very role named (a lead does not qualify for a coordinators' perk). By season XP: 1 to 10000, the member's XP in the season that runs, counted as Rank counts a season (no focus XP; corrections count); nobody qualifies while no season runs, a season to come included.\n- A request is checked against the rule when made, once per member and perk for good; a lead confirms another's, never their own, asked first in a sheet, once. No decline, no withdrawal, no notification, nothing in the chapter's history. A removed or paused member's requests leave the list.\n- Leads alone read the requests, newest first (so a confirmation moves no row); a member reads only their own. A perk cannot be changed or removed yet (suggested as a small story in Q124).\n- Privacy: a request for an XP perk tells the leads the member had at least that much season XP, also when off Rank; it is the member's choice to ask. Written in SECURITY_PRIVACY and Q123.\n- Days in the chapter's time zone through dayOf. The form keeps its draft through a reload; an emptied XP field says \"Enter a whole number of XP from 1 to 10000.\" under it.\n\n**For the product owner / reviewer**\n- Size: about 1,220 changed product lines (without tests, docs and the generated migration snapshot), over the 600 guide. The story has two halves that do not stand apart (a perk nobody can ask for, or requests with no perks), so it was not split; the screen is in three modules.\n- The tests beyond the criteria: the form's errors (emptied XP included), the draft through a reload, no season, 320/390/1440 wrapping with one-line rules, nothing moving as Perks loads at 320 and 1440, the error state, and Tab staying in the confirm sheet with Cancel returning to Confirm."
+        },
+        {
+          "at": "2026-12-09T13:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First review at c13db7b: changes needed (first return). Must-fix: the confirm sheet's title runs off the sheet at 320 with a long perk name. Should-fix: a resend after an unanswered send can list a second perk; a lead's own request says 'A lead will confirm'; the Name field cuts a long name; quote perk names in sentences; two close-ups do not name what they prove. Nits listed. Code review approved. Checks green. See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T13:06",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Started from 1fb928a (first return: the must-fix, the five should-fix items and the cheap nits of docs/reviews/na-59-review.md)."
+        },
+        {
+          "at": "2026-12-09T14:50",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-09T14:50",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Hand-over for review, first return. Base 1fb928a, head a974a36 (and the board commit after it) on story/na-59. Every item of the first review (docs/reviews/na-59-review.md) is done, each with a test that failed first.\n\n**Checks (round 2, on this machine with the pinned browser)**\n- pnpm typecheck: pass. pnpm lint: pass.\n- pnpm test: 1,451 passed (109 files).\n- pnpm e2e e2e/na-59.spec.ts: 31 passed (18 tests, 13 of them @phone also run at phone size). Before the fixes, the 11 new or changed tests failed for the reasons they test: the sheet's title ran 295 px past its box at 320, two perks were listed after a resend, the Name field was cut, a day held ordinary spaces, the waiting shape was 57 px short of a perk, and so on.\n- na-56, na-58, na-59 with na-33 and na-35 (the two other confirm sheets, comment and template delete; na-58 has End season): 85 passed.\n- pnpm e2e (whole suite): 1,305 passed, 5 failed, the five known machine-only ones (four desktop tests of publication-reading, notification-controls:151). A first full run was void: the local app hit its background time limit part-way, so the suite ran again with Playwright starting the app itself.\n- pnpm check: backlog PASS, db:check pass, isolation 248 passed, budgets pass. The shell is still 179.5 KB of 180. The new code is in lazy chunks: perks-screen 2.4 KB, perk-form 1.6 KB, ask-sheet 0.5 KB.\n- pnpm e2e:evidence e2e/na-59.spec.ts: 18 passed, no \"no close-up\" note. Frames of AC1 and AC2 cut at 390 wide: the List a perk close-up, the checked Coordinators pill and the quoted request and question all read.\n- Looked at /alpha/perks and /alpha/perks/new as the lead at 390 and 1440, and at the 320 phone pictures of the new tests (the sheet with a 60-letter word, the lead's own request).\n\n**Factory-loop rounds: 2.** 1: typecheck refused `can(member, 'confirm-perks')` without a subject, and the waiting shape was 6 px short at 320 (an inline-block with overflow visible sits on another baseline than the tag). 2: all green.\n\n**What changed, by review item**\n- Must-fix, the sheet's title: `wrap-anywhere` on the shared title in apps/web/src/ui/ask-sheet.tsx, as the Perks page's names have. It changes nothing for a question whose words fit their lines, and fixes End season's question too (same overflow with a long season name). Test: \"The confirm sheet’s question wraps inside the sheet at 320, with the longest name in one word\", with a new helper `linesOutside` in e2e/support/measure.ts, which measures each line of words against its box (`misfits` cannot see text that runs out of a box with visible overflow).\n- Should-fix 1, the resend: a send again after no answer, with other words, now lists nothing new. The server's `changed` means the first send was listed as it was, so the form lets go of the draft and returns to Perks with \"Listed before your change.\" Test: \"A perk sent again after no answer, with other words, is the one perk, and the lead is told so\" (the first answer is lost after the server took it).\n- Should-fix 2: a lead's own request says \"You asked on Wed 9 Dec. Another lead will confirm it.\" and its toast \"Asked. Another lead will confirm.\" (33 letters, one line at 320). A member's stay as they were. Test: \"A lead who asks for a perk is told another lead will confirm it\".\n- Should-fix 3: Name is a one-line TextArea with Enter sending, as What it is. Test: \"The Name field shows a long name whole at 320 wide, and Enter in it lists the perk\".\n- Should-fix 4: names quoted: \"Nora Example asked for “Lab tour”\", \"Confirm “Lab tour” for Nora Example?\". AC2's two expected strings now carry the quotes.\n- Should-fix 5: AC1's close-ups name the List a perk button and the checked Coordinators radio. The old radiogroup check went; the step now asserts the radio is checked, which is what it said in a second line before.\n- Nits: a role perk one does not hold says one's own role (\"You are a member.\", the words a page for another role already uses) instead of repeating the tag; \"You qualify.\" in the soft ink; a day's words held by non-breaking spaces; the waiting shape is a perk's (name, what, tag, standing) and as tall as the first perk to the pixel at 320 and 1440; no \"Asked for\" card before a perk exists; the empty state says \"No perks yet. Perks a lead lists are shown here.\"; the role pills in the invitation form's order (Members, Coordinators, Leads); XP in digits only, so \"1e3\" is refused; Q123 says what a lone lead's \"For leads\" perk means; rank-screen's import order and long comment line; one `ruleOf` left (now `ruleTag` on the page, `ruleTyped` in the form, `ruleOfRow` in the Worker). Tests: \"A lead with no perks sees one card…\", \"A role perk one does not hold says one’s own role…\", \"A day is never broken across two lines…\", \"While Perks waits, a perk’s shape stands where the first perk comes…\", \"The form offers the roles in the app’s order, and takes XP in digits only\".\n\n**Files**\napps/web/src/ui/ask-sheet.tsx; apps/web/src/perks/perks-screen.tsx, perk-form.tsx; apps/web/src/text/perks.ts; apps/web/src/rank/rank-screen.tsx (tidy only); apps/worker/src/chapter/perks.ts (rename only); e2e/na-59.spec.ts; e2e/support/measure.ts; docs/DESIGN.md (Perks); docs/handoff/questions.md (Q123).\n\n**Decisions made without asking**\n- The resend: I told the lead instead of fixing the words after an unanswered send. Both end with the one perk, and a perk cannot be changed yet (Q124). Telling needs no lock that has to last through a reload, and the lead lands on the perk as it was listed.\n- A lone lead is told \"Another lead will confirm it.\" too, as the task page tells a lone lead \"Another lead will review it.\" Who is \"a lead's own\" comes from `whoMay('confirm-perks')`, the way the correction page asks it, not from a role written in the screen.\n- The tag's shape while waiting is drawn in perks-screen.tsx and not added to the shared skeleton module, which is in the shell, with 0.5 KB left.\n\n**For the reviewer**\n- About 95 changed product lines in this round; the rest is tests and docs.\n- AC2's recording shows the app's shared \"Loading\" reading card for a moment after Greta signs in (apps/web/src/ui/reading-card.tsx). It is the shell's, not this change."
+        },
+        {
+          "at": "2026-12-09T14:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Second review approved at a974a36: code and design reviewers find every first-review item resolved, no must-fix. Checks: typecheck, lint, test 1,451, check (shell 179.5 of 180 KB), e2e/na-59 31 of 31, GitHub checks green. One should-fix left for later (screen-reader Loading inside the aria-hidden skeleton). See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T15:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead lists a perk by role or by season XP: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead lists a perk by role or by season XP",
+              "path": "evidence/NA-59/ac1.webm",
+              "bytes": 2256445
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T15:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — See which perks I qualify for, ask, a lead confirms: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "See which perks I qualify for, ask, a lead confirms",
+              "path": "evidence/NA-59/ac2.webm",
+              "bytes": 2591382
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T15:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-59 at code head a974a36: one evidence run on fresh demo data, 18 of 18 tests passed in Playwright, no \"no close-up\" note. Frames were cut into evidence/NA-59/frames/ and read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| AC1: a lead lists a perk by role or by season XP | pass | Greta lists \"Summit ticket\" by role (Coordinators) and \"Lab tour\" by 50 season XP. Each close-up is readable at 390 wide for 2 s or more: the form, \"Perk listed.\", the card with \"For coordinators\" and with \"50 XP this season\" and \"It opens when a season runs.\", and Nora, a member, seeing both with no List a perk. |\n| AC2: see which perks I qualify for, ask, a lead confirms | fail | Nora's \"You qualify.\" with \"Ask for it\" on Lab tour (about 2.5 s), \"You have 60 of 200 XP this season.\", \"You asked on Wed 9 Dec. A lead will confirm.\", Greta's confirm sheet, \"Perk confirmed.\", \"You confirmed it on Wed 9 Dec.\" and Nora's \"Greta Example confirmed it on Wed 9 Dec.\" are all readable. But the closing step, \"Carl, a coordinator, qualifies for Summit ticket\" (the last 10 s or so of the video), never shows its proof. The Summit ticket card ends below the frame's foot on the whole screen and in the close-up. Its \"You qualify.\" line is cut off and \"Ask for it\" is cut in half, at every frame from 0:54 to the end (frames ac2-carl-*.png, ac2-26 to ac2-30, ac2-end-*). So qualifying by role is never seen. |\n\nGallery: https://nucleate-app-evidence.pages.dev/na-59/\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-12-09T15:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. Returned by QA: AC2 fails on its video.\n\n- AC2 (I can see which perks I qualify for and ask for one, and a lead confirms): the test passed, but its last step, \"Carl, a coordinator, qualifies for Summit ticket\", never shows its proof on screen. After Carl's Perks opens, the Summit ticket card runs past the foot of the window. The close-up on the card (closeUp(summit) in e2e/na-59.spec.ts, AC2's last step) shows the card's top and cuts it off at the frame's foot: \"You qualify.\" is below the edge, and \"Ask for it\" is cut in half, from 0:54 to the end of the video. A person who watches sees the caption claim that Carl qualifies by role and cannot read it, so qualifying by role is never shown. The rest of AC2 is readable at 390 wide, including Nora's \"You qualify.\" on Lab tour, her request, Greta's confirmation and Nora reading it. Evidence: evidence/NA-59/ac2.webm (the MP4 of the run), frames in evidence/NA-59/frames/ac2-carl-*.png.\n- AC1 passed; nothing to do there.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`."
+        },
+        {
+          "at": "2026-12-09T15:11",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Started from 74e291f (second return: QA's AC2 close-up on Carl's Summit ticket, every other AC1 and AC2 close-up checked for a proof outside the window, and the review's open should-fix, the screen-reader Loading inside the aria-hidden skeleton)."
+        },
+        {
+          "at": "2026-12-09T17:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-09T17:52",
+          "author": "Claude",
+          "role": "Developer",
+          "body": "Hand-over for review, second return. Base 74e291f, head e7e3ca5 (and the board commit after it) on story/na-59. QA's return and the review's open should-fix are done.\n\n**Checks (round 1, on this machine with the pinned browser)**\n- pnpm typecheck: pass. pnpm lint: pass.\n- pnpm test: 1,451 passed (109 files).\n- pnpm e2e e2e/na-59.spec.ts: 32 passed (19 tests, 13 of them also at phone size).\n- pnpm check: backlog PASS, db:check pass, isolation 248 passed, budgets pass (shell 179.5 KB of 180, perks-screen 2.4 KB).\n- Whole browser suite: not run. No shared code changed; the one product change is in the story's own lazy screen.\n- pnpm e2e:evidence e2e/na-59.spec.ts: 19 passed, no \"no close-up\" note. AC2's frames at 390 wide: Carl's last step shows the whole Summit ticket card with \"For coordinators\", \"You qualify.\" and \"Ask for it\" from its close-up to the end. Nora's Summit step shows \"For coordinators\" and \"You are a member.\" whole. AC1's contact sheet: every close-up holds its proof.\n\n**Factory-loop rounds: 1.** All green the first time. Before the fix, the new screen-reader test failed for the right reason: the busy card's accessibility tree had no \"Loading\".\n\n**What changed**\n- QA, AC2's last step: the step brings the Summit ticket card into view (scrollIntoViewIfNeeded) before its close-up, and also names Ask for it, so the close-up holds the card's name, tag, \"You qualify.\" and the button.\n- Every other close-up in AC1 and AC2 was checked. For one recording I added a temporary log in the film's lookFor, removed before committing, that printed any named part cut by the window's edge. It found one more: \"Nor for Summit ticket, which is for coordinators\", where Nora's card ran 25 px past the foot and \"You are a member.\" was cut. That step brings the card into view now too. After the fix the log printed nothing for AC1 or AC2.\n- No assertion changed or was weakened. The only test change is closeUp() put around the existing Ask for it assertion.\n- Review should-fix: the screen-reader \"Loading\" stands beside the aria-hidden perk shape, not inside it (apps/web/src/perks/perks-screen.tsx). The new test, \"While Perks waits, a screen reader is told it is loading\", reads the busy card's aria snapshot. The waiting-shape test now finds the shape as the hidden element beside that Loading, because the old locator found it through the hidden \"Loading\". Its measurements are unchanged.\n\n**Files**\napps/web/src/perks/perks-screen.tsx; e2e/na-59.spec.ts.\n\n**Decisions made without asking**\n- closeUp in e2e/support was left as it is and does not scroll its target into view. A scroll that only a recording makes would leave the page in a different place from the fast run for every later step, and several stories assert scroll and focus places (\"no scroll after an action\"). That breaks S25's rule that a recording puts nothing into the page. TEST_STRATEGY section 2 already makes scrolling the spec's job, \"as a person would\". A better shared guard would be a run note when a named thing is cut by the window's edge, like the \"no close-up\" note. That is a change to the film support with its own na-15 tests, so it is left for a separate task.\n\n**For the reviewer**\nAbout 10 product lines changed and about 20 test lines."
+        },
+        {
+          "at": "2026-12-09T18:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review approved at e7e3ca5 after QA's return: both AC2 Summit ticket steps bring their card into view before the close-up, no assertion changed; the screen-reader Loading stands beside the hidden shape, with a test. Code and design reviewers: no must-fix, no should-fix. Checks: typecheck, lint, test 1,451, check (shell 179.5 of 180 KB), e2e/na-59 32 of 32, GitHub checks green. See docs/reviews/na-59-review.md."
+        },
+        {
+          "at": "2026-12-09T18:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead lists a perk by role or by season XP: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead lists a perk by role or by season XP",
+              "path": "evidence/NA-59/ac1.webm",
+              "bytes": 3054650
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T18:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — See which perks I qualify for, ask, a lead confirms: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "See which perks I qualify for, ask, a lead confirms",
+              "path": "evidence/NA-59/ac2.webm",
+              "bytes": 3602999
+            }
+          ]
+        },
+        {
+          "at": "2026-12-09T18:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-59 at code head e7e3ca5: one evidence run on fresh demo data (`pnpm seed`), 19 of 19 tests passed in Playwright, no \"no close-up\" note. Frames were cut into evidence/NA-59/frames/ (one every two seconds, the last two seconds at four a second, and both Summit ticket steps of AC2 at four a second) and read at full size and at 390 wide.\n\n| AC | Result | What the frames show |\n| --- | --- | --- |\n| AC1: a lead lists a perk by role or by season XP | pass | Greta opens Perks from Rank, lists \"Summit ticket\" by role (Coordinators) and \"Lab tour\" by 50 season XP; the form, \"Perk listed.\", the card with \"For coordinators\" and the card with \"50 XP this season\" and \"It opens when a season runs.\" are each readable close up at 390 wide for 2 s or more, and Nora, a member, sees both perk names with no List a perk. |\n| AC2: see which perks I qualify for, ask, a lead confirms | pass | Nora's \"You qualify.\" with \"Ask for it\" on Lab tour (about 3 s), \"You have 60 of 200 XP this season.\" on Mentor lunch, and her Summit ticket card whole with \"For coordinators\" and \"You are a member.\" (about 3 s, no longer cut); her request, Greta's confirm sheet, \"Perk confirmed.\", \"You confirmed it on Wed 9 Dec.\" and Nora's \"Greta Example confirmed it on Wed 9 Dec.\" are all readable; the last step shows Carl's whole Summit ticket card, \"For coordinators\", \"You qualify.\" and \"Ask for it\", from 0:57 to the end of the video (about 3.3 s, frames ac2-carl-21 to ac2-carl-33 and ac2-end-*). |\n\nThe cut-off that returned the story last time is gone: in both Summit ticket steps the card is brought into view before its close-up, and its last line is inside the frame at 390 wide.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-59/\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-59.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-12-09T18:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Both criteria pass on video at 390 wide. Gallery: https://nucleate-app-evidence.pages.dev/na-59/"
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-59/"
     },
     {
       "key": "NA-9",

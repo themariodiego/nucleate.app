@@ -23,11 +23,34 @@ export const isFastReview = (submittedAt: Date, reviewedAt: Date): boolean =>
 
 /**
  * Why XP was awarded: a task of the member's was approved (its size's XP, to whoever did the
- * work), or they reviewed work within `fastReviewHours` of its submission (`fastReviewXp`). A
- * task earns each kind for a member once.
+ * work), or they reviewed work within `fastReviewHours` of its submission (`fastReviewXp`); a
+ * task earns each kind for a member once. They finished onboarding, or crewed an event that was
+ * wrapped up. `focus` is focus time, by the day's rule (`xp-history.ts`), and `correction` is a
+ * lead's, with its reason (story 8.1).
  */
-export const xpKinds = ['task-approved', 'fast-review', 'onboarding', 'event-crew'] as const;
+export const xpKinds = [
+  'task-approved',
+  'fast-review',
+  'onboarding',
+  'event-crew',
+  'focus',
+  'correction',
+] as const;
 export type XpKind = (typeof xpKinds)[number];
+
+/**
+ * The kinds of XP that Rank counts (story 8.2), by name, so that a kind is private until it is
+ * named here: focus time is the member's alone (`docs/SECURITY_PRIVACY.md`, section 4), and so is
+ * any kind added later until somebody decides otherwise. A correction counts, as it corrects an
+ * award; what that tells others is question Q113.
+ */
+export const rankedXpKinds = [
+  'task-approved',
+  'fast-review',
+  'onboarding',
+  'event-crew',
+  'correction',
+] as const satisfies readonly XpKind[];
 
 const subject = z.object({ id: z.string(), title: z.string() });
 const entry = z.object({ id: z.string(), by: shownMemberSchema, at: z.iso.datetime() });
@@ -78,8 +101,10 @@ export const feedCursorSchema = z
 const award = z.object({ id: z.string(), xp: z.number().int(), at: z.iso.datetime() });
 export const awardSchema = z.discriminatedUnion('kind', [
   award.extend({ kind: z.enum(['task-approved', 'fast-review']), task: subject }),
-  award.extend({ kind: z.literal('onboarding') }),
+  award.extend({ kind: z.enum(['onboarding', 'focus']) }),
   award.extend({ kind: z.literal('event-crew'), event: subject }),
+  // A lead's correction (story 8.1): who made it, by name, and the reason they gave.
+  award.extend({ kind: z.literal('correction'), by: z.string(), reason: z.string() }),
 ]);
 export type Award = z.infer<typeof awardSchema>;
 

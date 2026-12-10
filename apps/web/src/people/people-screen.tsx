@@ -6,7 +6,7 @@ import {
   type Person,
   type Team,
 } from '@nucleate/shared';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { photoAt } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
@@ -244,6 +244,7 @@ function PeopleDirectory({
   description: RefObject<HTMLParagraphElement | null>;
 }) {
   const { chapter, member } = useMe();
+  const navigate = useNavigate();
   const keep = useContext(KeepMe);
   const { people, answered, teams, teamsKnown, change } = directory;
   const [typed, setTyped] = useState('');
@@ -253,8 +254,10 @@ function PeopleDirectory({
   const [about, setAbout] = useState<string>();
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState<MemberChange>();
-  // The member whose removal was taken back, whose Change takes the keyboard as their row returns.
-  const [returning, setReturning] = useState<string>();
+  // The member whose removal was taken back, whose Change takes the keyboard as their row returns,
+  // and the member whose XP a lead came back from correcting or not (story 8.1).
+  const backFrom = useLocation({ select: ({ state }) => state.changeOf });
+  const [returning, setReturning] = useState(backFrom);
   const tookKeyboard = useCallback(() => {
     setReturning(undefined);
   }, []);
@@ -384,6 +387,17 @@ function PeopleDirectory({
           onClose={(restoreFocus = true) => {
             if (!restoreFocus) setAbout(undefined);
             setOpen(false);
+          }}
+          canCorrectXp={Boolean(mine && can(mine, 'correct-xp', { member: selected.id }))}
+          onCorrectXp={() => {
+            // The sheet leaves with its page: the rest of a double click presses nothing there,
+            // and the page's title takes the keyboard.
+            restOfGestureGoesNowhere();
+            void navigate({
+              to: '/$chapter/people/$id/xp',
+              params: { chapter: chapter.slug, id: selected.id },
+              state: { pressed: true },
+            });
           }}
           onConfirm={(asked) => {
             restOfGestureGoesNowhere();

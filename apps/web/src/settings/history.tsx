@@ -41,11 +41,14 @@ function sentence({
   return from === to ? words.set(who, what, after) : words.changed(who, what, before, after);
 }
 
-/** One entry as a sentence: a setting's change, or (story 3.6, answer A40) a comment a lead deleted, by the names and the title as they are now. */
-const sentenceOf = (entry: HistoryEntry) =>
-  'setting' in entry
-    ? sentence(entry)
-    : words.deletedComment(entry.by || words.someone, entry.author, entry.task.title);
+/** One entry as a sentence: a setting's change, XP a lead corrected (story 8.1), or (story 3.6, answer A40) a comment a lead deleted, by the names and the title as they are now. */
+function sentenceOf(entry: HistoryEntry) {
+  if ('setting' in entry) return sentence(entry);
+  const who = entry.by || words.someone;
+  return entry.kind === 'xp-corrected'
+    ? words.correctedXp(who, entry.member, entry.xp, entry.reason)
+    : words.deletedComment(who, entry.author, entry.task.title);
+}
 
 /** How many changes are shown at first, and how many more with each press of "Show older changes". */
 const step = 20;

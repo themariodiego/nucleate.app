@@ -117,12 +117,16 @@ import {
   teams,
   templates,
   weeklyGoals,
+  rankChoices,
+  perkRequests,
+  perks,
+  seasons,
   xpLedger,
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
 import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
-import { awardsFor } from './xp';
+import { awardsFor, correctXp, historyFor } from './xp';
 import {
   feedbackFor,
   feedbackSubject,
@@ -133,6 +137,9 @@ import {
 import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
+import type { XpCorrection } from '@nucleate/shared/xp-history';
+import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
+import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
 import {
   planningList,
   reviewFor,
@@ -144,6 +151,10 @@ import {
 } from './event-planning';
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
+import { progressFor } from './progress';
+import { askForPerk, confirmPerk, listPerk, perksFor } from './perks';
+import { chooseRank, rankFor } from './rank';
+import { endSeason, startSeason } from './seasons';
 import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
 import { feedFor, publicationFor } from './feed';
@@ -205,6 +216,10 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    perkRequests,
+    perks,
+    seasons,
+    rankChoices,
     weeklyGoals,
     focusSessions,
     onboardingProgress,
@@ -826,8 +841,9 @@ export class ChapterStore extends DurableObject<Env> {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         // Their focus sessions go too, and their goal: a member's focus time is theirs alone
-        // (stories 7.1 and 7.4).
-        for (const table of [photos, teamMembers, joinRequests, focusSessions, weeklyGoals]) {
+        // (stories 7.1 and 7.4); and their choice about Rank (story 8.2).
+        const theirs = [photos, teamMembers, joinRequests, focusSessions, weeklyGoals, rankChoices];
+        for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
         tx.update(teams)
@@ -1357,6 +1373,33 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
+  /**
+   * A member's own XP history (story 8.1, `xp.ts`): who asks is an active member here, in the tab
+   * that was opened as them, and is told their own ledger and nobody else's.
+   */
+  xpHistoryFor(userId: string, before?: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
+      return historyFor(tx, actor.id, before);
+    });
+  }
+
+  /**
+   * A lead's correction of another member's XP, by the one permissions function and the server's
+   * clock. No tab is told: the member reads it in their own history, and nobody else is told it.
+   */
+  correctXp(userId: string, memberId: string, id: string, asked: XpCorrection, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
+      if (!can(actor, 'correct-xp', { member: memberId })) return 'not-allowed' as const;
+      return correctXp(tx, actor, memberId, id, asked, clock.now());
+    });
+  }
+
   feedbackFor(userId: string, id: string, action: FeedbackAction, expected?: string) {
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
@@ -1498,6 +1541,103 @@ export class ChapterStore extends DurableObject<Env> {
   /** Sets a member's own weekly goal, and answers their week. Nobody else is told, and no tab. */
   setFocusGoal(userId: string, hours: number, expected?: string) {
     return this.#focus(userId, expected, (tx, memberId, now) => setGoal(tx, memberId, hours, now));
+  }
+
+  /** Rank, the week's board, as one member is told it (story 8.2, `rank.ts`). */
+  rankFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, rankFor);
+  }
+
+  /** A member's own level, streak and milestones (story 8.3, `progress.ts`), told to them alone. */
+  progressFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, progressFor);
+  }
+
+  /** A member's own choice about Rank, and Rank as they are told it after it. No tab is told. */
+  chooseRank(userId: string, takingPart: boolean, expected?: string) {
+    return this.#focus(userId, expected, (tx, memberId, now) =>
+      chooseRank(tx, memberId, takingPart, now),
+    );
+  }
+
+  /**
+   * A lead's start of a season of Rank, or end of one (story 8.4, `seasons.ts`), by the one
+   * permissions function and the server's clock, answered with Rank as the lead is told it after
+   * it, or why it was refused. No tab is told: Rank is read when it is opened.
+   */
+  #season(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, now: Date) => boolean | { refused: SeasonRefusal },
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      if (!can(actor, 'run-seasons')) return 'not-allowed' as const;
+      const now = clock.now();
+      const answer = act(tx, now);
+      if (answer === false) return undefined;
+      return answer === true ? rankFor(tx, actor.id, now) : answer;
+    });
+  }
+
+  startSeason(userId: string, asked: NewSeason, expected?: string) {
+    return this.#season(userId, expected, (tx, now) => startSeason(tx, asked, now) ?? true);
+  }
+
+  /** Nothing where the chapter has no season of that id. */
+  endSeason(userId: string, id: string, expected?: string) {
+    return this.#season(userId, expected, (tx, now) => endSeason(tx, id, now));
+  }
+
+  /**
+   * The Perks page, or a change to it (story 8.5, `perks.ts`), for an active member of the tab
+   * that asks, by the server's clock, answered with the page as they are told it after it, or why
+   * it was refused. Who may list or confirm a perk is `can`'s, which `perks.ts` and this ask. No
+   * tab is told: the page is read when it is opened.
+   */
+  #perks(
+    userId: string,
+    expected: string | undefined,
+    act?: (
+      tx: Transaction,
+      actor: typeof members.$inferSelect,
+      now: Date,
+    ) => boolean | PerkRefusal | 'not-allowed',
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const now = clock.now();
+      const answer = act?.(tx, actor, now) ?? true;
+      if (answer === false) return undefined;
+      if (answer === 'not-allowed') return answer;
+      return answer === true ? perksFor(tx, actor, now) : { refused: answer };
+    });
+  }
+
+  perksFor(userId: string, expected?: string) {
+    return this.#perks(userId, expected);
+  }
+
+  listPerk(userId: string, asked: NewPerk, expected?: string) {
+    return this.#perks(userId, expected, (tx, actor, now) =>
+      can(actor, 'offer-perks') ? (listPerk(tx, actor, asked, now) ?? true) : 'not-allowed',
+    );
+  }
+
+  /** Nothing where the chapter has no perk of that id. */
+  askForPerk(userId: string, perkId: string, expected?: string) {
+    return this.#perks(userId, expected, (tx, actor, now) => askForPerk(tx, actor, perkId, now));
+  }
+
+  /** Nothing where the chapter has no request of that id from an active member. */
+  confirmPerk(userId: string, requestId: string, expected?: string) {
+    return this.#perks(userId, expected, (tx, actor, now) =>
+      confirmPerk(tx, actor, requestId, now),
+    );
   }
 
   /**

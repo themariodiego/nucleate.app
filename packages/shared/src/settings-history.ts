@@ -32,8 +32,27 @@ export const commentDeletedSchema = z.object({
 });
 export type CommentDeleted = z.infer<typeof commentDeletedSchema>;
 
-/** One entry of the chapter's history: a setting changed, or a comment a lead deleted. */
-export const historyEntrySchema = z.union([settingChangedSchema, commentDeletedSchema]);
+/**
+ * A lead's correction of a member's XP (story 8.1), as the history lists it for the chapter's
+ * leads: who made it, whose XP it was, by the names they have now, how much was added, or taken
+ * away where it is under nought, and the reason the lead gave.
+ */
+export const xpCorrectedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.literal('xp-corrected'),
+  member: z.string(),
+  xp: z.int(),
+  reason: z.string(),
+});
+
+/** One entry of the chapter's history: a setting changed, a comment a lead deleted, or XP a lead corrected. */
+export const historyEntrySchema = z.union([
+  settingChangedSchema,
+  commentDeletedSchema,
+  xpCorrectedSchema,
+]);
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 
 /** Why a change of settings was not made: it would leave the XP of the three sizes out of order. */

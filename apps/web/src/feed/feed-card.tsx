@@ -1,11 +1,4 @@
-import {
-  dayOf,
-  timeOfDay,
-  timeZoneOrDevice,
-  type Award,
-  type Feed,
-  type FeedItem,
-} from '@nucleate/shared';
+import { dayOf, timeOfDay, timeZoneOrDevice, type Feed, type FeedItem } from '@nucleate/shared';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { FeedActions } from './feed-actions';
@@ -22,23 +15,9 @@ import { keyboardIsOnPage } from '../ui/keyboard';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { inSentence } from '../ui/title-link';
+import { AwardLine, TaskLink } from '../xp/award-line';
 
 const words = text.feed;
-
-/** A task's title in a sentence, leading to the task. */
-function TaskLink({ task }: { task: { id: string; title: string } }) {
-  const { chapter } = useMe();
-  return (
-    <Link
-      to="/$chapter/task/$id"
-      params={{ chapter: chapter.slug, id: task.id }}
-      state={{ pressed: true }}
-      className={inSentence}
-    >
-      {task.title}
-    </Link>
-  );
-}
 
 function News({ item }: { item: FeedItem }) {
   const { chapter } = useMe();
@@ -103,39 +82,13 @@ function Finished({ item, zone }: { item: FeedItem; zone: string }) {
   );
 }
 
-/** One of the reader's own awards: the XP with what earned it, the task's title leading to the task. */
-function Earned({ award }: { award: Award }) {
-  const { chapter } = useMe();
-  return (
-    <li className="w-fit max-w-full text-body-sm leading-reading wrap-anywhere">
-      {words.earned[award.kind](award.xp)}
-      {award.kind !== 'onboarding' && (
-        <>
-          {' '}
-          “
-          {award.kind === 'event-crew' ? (
-            <Link
-              to="/$chapter/events/$id/crew"
-              params={{ chapter: chapter.slug, id: award.event.id }}
-              state={{ pressed: true }}
-              className={inSentence}
-            >
-              {award.event.title}
-            </Link>
-          ) : (
-            <TaskLink task={award.task} />
-          )}
-          ”.
-        </>
-      )}
-    </li>
-  );
-}
-
+// The line of the member's XP is as high as the link beside it, a target of 44 pixels.
 const waitingXp = (
-  <p aria-hidden className="border-b border-line pb-16 text-body-sm">
-    <Bar>{words.yourXp(0)}</Bar>
-  </p>
+  <div aria-hidden className="border-b border-line pb-16 text-body-sm">
+    <p className="flex min-h-control-dense items-center">
+      <Bar>{words.yourXp(0)}</Bar>
+    </p>
+  </div>
 );
 const waitingNews = (
   <p aria-hidden className="text-body-sm">
@@ -251,7 +204,7 @@ export function FeedCard({
   onboarded: boolean;
   loaded: ReturnType<typeof useRecipient<Feed>>;
 }) {
-  const { member } = useMe();
+  const { chapter, member } = useMe();
   const { state, refresh, guard } = loaded;
   useEffect(() => {
     if (onboarded) refresh();
@@ -278,11 +231,27 @@ export function FeedCard({
       {state.kind === 'checking' && waitingXp}
       {state.kind === 'ready' && (
         <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
-          <p className="text-body-sm">{words.yourXp(state.data.xp)}</p>
+          {/* The total, and beside it the way to every entry behind it (story 8.1). */}
+          <div className="flex flex-wrap items-center justify-between gap-x-16 text-body-sm">
+            <p>{words.yourXp(state.data.xp)}</p>
+            <Link
+              to="/$chapter/xp"
+              params={{ chapter: chapter.slug }}
+              state={{ pressed: true }}
+              className={`inline-flex min-h-control-dense items-center ${inSentence}`}
+            >
+              {words.history}
+            </Link>
+          </div>
           {state.data.mine.length > 0 && (
             <ul aria-label={words.yourAwards} className="grid grid-cols-1 gap-4">
               {state.data.mine.map((award) => (
-                <Earned key={award.id} award={award} />
+                <li
+                  key={award.id}
+                  className="w-fit max-w-full text-body-sm leading-reading wrap-anywhere"
+                >
+                  <AwardLine award={award} />
+                </li>
               ))}
             </ul>
           )}

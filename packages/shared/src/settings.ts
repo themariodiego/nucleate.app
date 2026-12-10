@@ -26,6 +26,7 @@ export type Accent = (typeof accents)[number];
 
 /** How the leaderboard works: everyone is listed and may opt out, only who opts in is, or there is none. */
 export const leaderboards = ['opt-out', 'opt-in', 'off'] as const;
+export type Leaderboard = (typeof leaderboards)[number];
 
 /** The least and the most XP a finished task of one size can be worth. */
 export const xpLimits = { least: 1, most: 1000 } as const;

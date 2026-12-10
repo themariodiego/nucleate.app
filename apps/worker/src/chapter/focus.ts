@@ -9,6 +9,7 @@ import {
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { focusSessions, members, publications, tasks } from './schema';
+import { creditFocus } from './xp';
 
 // A member's focus sessions (story 7.1). Every function here is handed the member who asks, by
 // their id in this chapter, and reads and writes that member's rows alone: a session's id from an
@@ -168,8 +169,9 @@ export function moveFocus(
  * Ends the member's session. How long they worked is the time it counted, or, for a session that
  * was stopped after four hours, the member's own answer. Under five minutes it is not recorded:
  * its row goes, and nothing is kept of it. Otherwise it is kept with its member's line on what
- * got done, and told to the chapter's feed if they chose so: one publication, with the line as
- * its title and what the session was on as its body. Refused when an answer is missing for a
+ * got done, earns its member what their focus time of the day has come to since their last
+ * session (story 8.1, `creditFocus`), and is told to the chapter's feed if they chose so: one
+ * publication, with the line as its title and what the session was on as its body. Refused when an answer is missing for a
  * stopped session or given for one that was not stopped, and when a record is missing for a
  * session that is recorded or given for one that is not.
  */
@@ -199,6 +201,7 @@ export function endFocus(
       .set({ endedAt: now, workedSeconds, done: record.done, shared: record.share })
       .where(eq(focusSessions.id, id))
       .run();
+    creditFocus(tx, memberId, now);
     if (record.share)
       tx.insert(publications)
         .values({

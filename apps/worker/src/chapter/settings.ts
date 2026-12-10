@@ -15,7 +15,7 @@ import {
 import { historyShown } from '@nucleate/shared/settings-history';
 import { desc, eq, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { auditLog, members, settings, tasks, type AuditDetail } from './schema';
+import { auditLog, members, settings, tasks, xpLedger, type AuditDetail } from './schema';
 
 const {
   name,
@@ -75,12 +75,12 @@ export function settingsForTasks(tx: Transaction) {
 }
 
 /**
- * What a week is counted by (story 7.4, and the weekly board after it): the chapter's clock, and
- * the day its weeks start on.
+ * What a week is counted by (story 7.4, and the weekly board after it): the chapter's clock, the
+ * day its weeks start on, and who the board lists (story 8.2).
  */
 export function settingsForWeek(tx: Transaction) {
-  const { timeZone, weekStart } = kept(tx) ?? startingSettings;
-  return { timeZone, weekStart };
+  const { timeZone, weekStart, leaderboard } = kept(tx) ?? startingSettings;
+  return { timeZone, weekStart, leaderboard };
 }
 
 /** The chapter's name as its settings keep it, and nothing for a chapter that has no settings row yet. */
@@ -105,7 +105,7 @@ const nameOf = (tx: Transaction, memberId: string) =>
 const titleOf = (tx: Transaction, taskId: string) =>
   tx.select({ title: tasks.title }).from(tasks).where(eq(tasks.id, taskId)).get()?.title ?? '';
 
-/** One entry of the history as it is told, by its kind: a setting's change as kept, or a lead's deletion of a comment with the names and the title as they are now. */
+/** One entry of the history as it is told, by its kind: a setting's change as kept, a lead's correction of XP as the ledger holds it, or a lead's deletion of a comment with the names and the title as they are now. */
 function toldEntry(
   tx: Transaction,
   entry: { id: string; by: string; at: Date; kind: string; detail: AuditDetail },
@@ -113,6 +113,13 @@ function toldEntry(
   const { id, by, at, detail } = entry;
   const told = { id, by, at: at.toISOString() };
   if ('setting' in detail) return { ...told, ...detail };
+  if ('correctionId' in detail) {
+    // The ledger's own row says whose XP, how much and why: the history keeps none of it twice.
+    const made = tx.select().from(xpLedger).where(eq(xpLedger.id, detail.correctionId)).get();
+    if (!made) throw new Error('A listed correction is not in the ledger.');
+    const { memberId, amount: xp, reason } = made;
+    return { ...told, kind: 'xp-corrected', member: nameOf(tx, memberId), xp, reason };
+  }
   if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
   return { ...told, kind: 'comment-deleted', author: nameOf(tx, detail.authorId), task };

@@ -302,6 +302,34 @@
       "when": 1796642109429,
       "tag": "0042_weekly_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1796673965097,
+      "tag": "0043_xp_corrections",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1796704983089,
+      "tag": "0044_rank_choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "6",
+      "when": 1796738685791,
+      "tag": "0045_seasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1796803486467,
+      "tag": "0046_perks",
+      "breakpoints": true
     }
   ]
 }

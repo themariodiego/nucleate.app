@@ -42,6 +42,10 @@ import m0039 from './0039_focus_sessions.sql';
 import m0040 from './0040_focus_session_record.sql';
 import m0041 from './0041_member_show_working.sql';
 import m0042 from './0042_weekly_goals.sql';
+import m0043 from './0043_xp_corrections.sql';
+import m0044 from './0044_rank_choices.sql';
+import m0045 from './0045_seasons.sql';
+import m0046 from './0046_perks.sql';
 
   export default {
     journal,
@@ -88,7 +92,11 @@ m0038,
 m0039,
 m0040,
 m0041,
-m0042
+m0042,
+m0043,
+m0044,
+m0045,
+m0046
     }
   }
   

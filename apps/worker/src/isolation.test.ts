@@ -6,6 +6,8 @@
 // changes a record and takes none that says nothing (`taken`): the suite fails, and says which,
 // until it has them. `pnpm check:isolation` runs it.
 import { createMcpHandler } from '@modelcontextprotocol/server';
+import { addDays, dateIn } from '@nucleate/shared';
+import { perksSchema } from '@nucleate/shared/perks';
 import {
   createExecutionContext,
   runDurableObjectAlarm,
@@ -95,6 +97,12 @@ const ofBeta: Record<string, string> = {
   teams: beta.teams[1]?.id ?? '',
 };
 
+/** A season's name and days, from a month after today to the month after, wherever a chapter is. */
+const seasonDays = () => {
+  const first = addDays(dateIn(new Date(), 'UTC'), 30);
+  return { name: 'Spring push', first, last: addDays(first, 30) };
+};
+
 /**
  * A body that a route takes, by the route as the Worker lists it, so that what is refused is the
  * record, or Beta's name, and not the words. A route that is not here is asked with a body that
@@ -155,6 +163,11 @@ const taken: Record<string, () => unknown> = {
     body: 'Add name tags.',
   }),
   'PATCH /api/c/:chapter/people/:id': () => ({ role: 'member' }),
+  // A lead's correction of a member's XP (story 8.1).
+  'PUT /api/c/:chapter/people/:id/xp-corrections/:correction': () => ({
+    xp: 5,
+    reason: 'Helped at the stand.',
+  }),
   'POST /api/c/:chapter/teams/:team/members': () => ({ members: [ofBeta.members] }),
   'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
   'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
@@ -184,6 +197,17 @@ const taken: Record<string, () => unknown> = {
   'POST /api/demo/c/:chapter/session-minutes-pass': () => ({ minutes: 1 }),
   // A member's weekly goal (story 7.4): another than the one Beta's member set.
   'PUT /api/c/:chapter/sessions/goal': () => ({ hours: 9 }),
+  // A member's choice about Rank (story 8.2): the other one than Beta's member made.
+  'PUT /api/c/:chapter/rank/choice': () => ({ takingPart: true }),
+  // A season of Rank (story 8.4), under an id of its own, a month from now in any time zone.
+  'POST /api/c/:chapter/rank/seasons': () => ({ ...seasonDays(), id: crypto.randomUUID() }),
+  // A perk (story 8.5), under an id of its own.
+  'POST /api/c/:chapter/perks': () => ({
+    id: crypto.randomUUID(),
+    name: 'Lab tour',
+    what: 'A guided tour of a partner’s lab.',
+    rule: { by: 'role', role: 'member' },
+  }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -326,9 +350,50 @@ beforeAll(async () => {
     ...{ id: ofBeta.sessions, label: 'Plan Beta’s lab visit', taskId: null, minutes: null },
   });
   const goal = await asked(birk, 'PUT', '/api/c/beta/sessions/goal', { hours: 7 });
+  // Birk leaves Beta's Rank (story 8.2): a choice of his that must stand.
+  const choice = await asked(birk, 'PUT', '/api/c/beta/rank/choice', { takingPart: false });
+  // Beta's lead starts a season of Rank (story 8.4): a season of Beta's that must stand.
+  ofBeta.seasons = crypto.randomUUID();
+  const started = await asked(betasLead, 'POST', '/api/c/beta/rank/seasons', {
+    ...seasonDays(),
+    id: ofBeta.seasons,
+  });
+  // Beta's lead lists a perk for members, and Birk asks for it (story 8.5): both must stand.
+  ofBeta.perks = crypto.randomUUID();
+  const perk = await asked(betasLead, 'POST', '/api/c/beta/perks', {
+    id: ofBeta.perks,
+    name: 'Beta’s lab tour',
+    what: 'A guided tour of Beta’s partner lab.',
+    rule: { by: 'role', role: 'member' },
+  });
+  const perkAsked = await asked(birk, 'PUT', `/api/c/beta/perks/${ofBeta.perks}/request`);
+  const betasPerks = await (await asked(betasLead, 'GET', '/api/c/beta/perks')).json();
+  ofBeta['perk-requests'] = perksSchema.parse(betasPerks).requests[0]?.id ?? '';
+  // Beta's lead corrects Birk's XP (story 8.1): an entry of his ledger that must stand.
+  ofBeta['xp-corrections'] = crypto.randomUUID();
+  const correction = await asked(
+    betasLead,
+    'PUT',
+    `/api/c/beta/people/${ofBeta.people}/xp-corrections/${ofBeta['xp-corrections']}`,
+    { xp: 4, reason: 'Ran Beta’s stand at the fair.' },
+  );
   expect(
-    [photo, request, invited, draft, comment, template, session, goal].map(({ status }) => status),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200]);
+    [
+      photo,
+      request,
+      invited,
+      draft,
+      comment,
+      template,
+      session,
+      goal,
+      correction,
+      choice,
+      started,
+      perk,
+      perkAsked,
+    ].map(({ status }) => status),
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -533,6 +598,17 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/sessions/:id/resume',
       'POST /api/c/:chapter/sessions/:id/end',
       'POST /api/demo/c/:chapter/session-minutes-pass',
+      'GET /api/c/:chapter/xp',
+      'GET /api/c/:chapter/progress',
+      'PUT /api/c/:chapter/people/:id/xp-corrections/:correction',
+      'GET /api/c/:chapter/rank',
+      'PUT /api/c/:chapter/rank/choice',
+      'POST /api/c/:chapter/rank/seasons',
+      'POST /api/c/:chapter/rank/seasons/:id/end',
+      'GET /api/c/:chapter/perks',
+      'POST /api/c/:chapter/perks',
+      'PUT /api/c/:chapter/perks/:id/request',
+      'POST /api/c/:chapter/perk-requests/:id/confirm',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

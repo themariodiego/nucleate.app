@@ -108,6 +108,33 @@ export const words = {
     mentions: [{ id: 'carl', name: 'Carl Example' }],
     editedAt: '2026-12-01T09:20:00.000Z',
     sentBackWith: 'Add the photos from the evening, and say how many came.',
+    rank: 'A row of Rank (story 8.2): the place, on the chapter’s accent for the top three, the photo, and the name over the XP, each on one line; the member’s own row on the accent’s tint, with “You”',
+    ranked: [
+      { place: 3, member: { id: 'ada', name: 'Ada Example', photo: null }, xp: 100 },
+      { place: 4, member: { id: 'nora', name: 'Nora Example', photo: null }, xp: 90 },
+      { place: 5, member: { id: 'bo', name: 'Bo Example', photo: null }, xp: 80 },
+    ],
+    season:
+      'The head of a season on Rank (story 8.4): the menu of the chapter’s seasons, newest first, its name cut on its line where it is long; under it the days of the one shown, and “Final board” once it ended',
+    seasons: [
+      {
+        id: 'winter',
+        name: 'Winter push',
+        first: '2026-12-01',
+        last: '2027-02-28',
+        state: 'running',
+      },
+      {
+        id: 'autumn',
+        name: 'Autumn push for all of the chapter teams',
+        first: '2026-09-01',
+        last: '2026-11-30',
+        state: 'ended',
+      },
+    ],
+    progress:
+      'A member’s progress on their profile (story 8.3): the way to the next level, in the chapter’s accent, at 170 of 150 to 300 XP; then milestones, earned with a tick and “Earned”, not yet with a ring and what is left',
+    levelXp: 170,
   },
   taskControls: {
     title: 'Task controls',

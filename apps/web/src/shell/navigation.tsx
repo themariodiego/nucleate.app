@@ -70,7 +70,8 @@ function PlaceLink({
 }) {
   const Glyph = icons[place];
   // A task is a part of Board: Board is marked while one is open, as More is for what is behind
-  // it, and Focus while a member's week is (story 7.4).
+  // it, Focus while a member's week is (story 7.4), Home while their XP history is (story 8.1), and
+  // Rank while a lead's page that starts a season is (story 8.4), and Perks and its page (story 8.5).
   const { route } = useWhere();
   const within =
     (place === 'board' && route === '/$chapter/task/$id') ||
@@ -78,7 +79,10 @@ function PlaceLink({
     (place === 'events' && (route?.startsWith('/$chapter/events/') ?? false)) ||
     (place === 'playbooks' && (route?.startsWith('/$chapter/playbooks/') ?? false)) ||
     (place === 'home' && route === '/$chapter/publications/$id') ||
-    (place === 'focus' && route === '/$chapter/week');
+    (place === 'home' && route === '/$chapter/xp') ||
+    (place === 'focus' && route === '/$chapter/week') ||
+    (place === 'rank' && route === '/$chapter/seasons/new') ||
+    (place === 'rank' && (route?.startsWith('/$chapter/perks') ?? false));
   return (
     <Link
       to="/$chapter/$place"
@@ -173,7 +177,8 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/invitations' ||
   route === '/$chapter/settings' ||
   route === '/$chapter/onboarding' ||
-  route === '/$chapter/people/$id';
+  route === '/$chapter/people/$id' ||
+  route === '/$chapter/people/$id/xp';
 
 // The rail lies in a layer above the page beside it, which scrolls while the rail stands still.
 

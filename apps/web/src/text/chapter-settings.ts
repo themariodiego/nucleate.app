@@ -77,6 +77,9 @@ export const settingsWords = {
   // A comment a lead deleted that was not their own (story 3.6, answer A40).
   deletedComment: (who: string, author: string, task: string) =>
     `${who} deleted a comment by ${author} on “${task}”.`,
+  // XP a lead corrected (story 8.1): the lead's reason follows, in quotation marks.
+  correctedXp: (who: string, member: string, xp: number, reason: string) =>
+    `${who} ${xp > 0 ? `added ${xp} XP to` : `took away ${-xp} XP from`} ${member}: “${reason}”.`,
   currency: 'Event budget currency',
   budgetLimit: (currency: string) => `Second approval above (${currency})`,
   budgetHint: 'Leave blank to require two leads for every positive estimate.',

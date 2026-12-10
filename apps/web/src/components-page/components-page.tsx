@@ -5,6 +5,9 @@ import { ToldRow } from '../notifications/notifications-card';
 import { inSentence } from '../ui/title-link';
 import { ActivityRow } from '../tasks/activity';
 import { MentionChoices } from '../tasks/comment-field';
+import { LevelBar, MilestoneRow } from '../profile/progress-card';
+import { SeasonHead } from '../rank/rank-season';
+import { PlaceRow } from '../rank/rank-weeks';
 import { NudgeQuestion, Refused } from '../tasks/task-actions';
 import { breakable, HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
@@ -112,6 +115,20 @@ const filters = [
   { name: words.chips.partners, icon: Handshake },
   { name: words.chips.growth, icon: Sprout },
 ];
+
+/** A season's head with a menu that chooses, as Rank's Season tab has it. */
+function ShownSeason() {
+  const seasons = words.rows.seasons;
+  const [shown, show] = useState<string>(seasons[0].id);
+  return (
+    <SeasonHead
+      seasons={seasons}
+      shown={seasons.find(({ id }) => id === shown) ?? seasons[0]}
+      timeZone="UTC"
+      onChoose={show}
+    />
+  );
+}
 
 /** Shows the building blocks of the interface, each in all its states. Local app and preview only. */
 export default function ComponentsPage() {
@@ -349,6 +366,32 @@ export default function ComponentsPage() {
                     zone={words.rows.zone}
                   />
                 </ul>
+              </Row>
+              <Row label={words.rows.rank}>
+                <ul className="grid w-full max-w-form grid-cols-1 divide-y divide-line">
+                  {words.rows.ranked.map((row) => (
+                    <PlaceRow
+                      key={row.member.id}
+                      row={row}
+                      mine={row.member.id === 'nora'}
+                      photo={undefined}
+                    />
+                  ))}
+                </ul>
+              </Row>
+              <Row label={words.rows.season}>
+                <div className="w-full max-w-form">
+                  <ShownSeason />
+                </div>
+              </Row>
+              <Row label={words.rows.progress}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-12">
+                  <LevelBar xp={words.rows.levelXp} />
+                  <ul className="grid grid-cols-1 gap-12">
+                    <MilestoneRow milestone="first-task" earned tasks={4} />
+                    <MilestoneRow milestone="ten-tasks" earned={false} tasks={4} />
+                  </ul>
+                </div>
               </Row>
             </Block>
 

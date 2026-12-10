@@ -57,12 +57,18 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'event_attendance',
       'focus_sessions',
       'weekly_goals',
+      'rank_choices',
+      'seasons',
+      'perks',
+      'perk_requests',
     ]),
   );
   // Migration 0038 identifies each unfinished membership by its own redemption.
   // Epic 7 adds focus sessions (0039), what a recorded one ends with (0040), and a member's
-  // choice to be shown among who is working now (0041), and their weekly goal (0042).
-  expect(first.applied).toHaveLength(43);
+  // choice to be shown among who is working now (0041), and their weekly goal (0042). Story 8.1
+  // adds who made a correction of XP (0043), story 8.2 a member's choice about Rank (0044),
+  // story 8.4 Rank's seasons (0045), and story 8.5 perks and the requests for them (0046).
+  expect(first.applied).toHaveLength(47);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -205,7 +211,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 38 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 42 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
