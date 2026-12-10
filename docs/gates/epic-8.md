@@ -1,8 +1,8 @@
 # Epic 8: XP, ranks and perks
 
-**Status:** the gate is stopped at the preview, so the epic is not open for acceptance yet. **Date:** 9 December 2026. **Pull request:** [#22](https://github.com/themariodiego/nucleate.app/pull/22), still a draft.
+**Status:** waiting for acceptance. **Date:** 9 December 2026; the preview passed on 10 December 2026. **Pull request:** [#22](https://github.com/themariodiego/nucleate.app/pull/22).
 
-Every check the session can run is green: types, lint, unit and Worker tests, the whole browser suite on GitHub, the backlog, isolation and budgets, accessibility, the design pass and the security review (no high finding). One check is red. GitHub cannot deploy the preview, because Cloudflare refuses its token (401, "Authentication error"). The preview therefore still serves an earlier build without Epic 8. A red check stops the gate, so this pull request stays a draft until the preview deploys. See "Needs you", item 1.
+Every check is green. On 9 December the gate stopped at the preview, because Cloudflare refused GitHub's token: it had expired. On 10 December you made a new token and put it in the `preview` environment's secret. The preview then deployed the epic, and its sign-in line was written (run 136).
 
 ## What you can do now
 - **Members:**
@@ -15,7 +15,7 @@ Every check the session can run is green: types, lint, unit and Worker tests, th
   - They list perks that a member qualifies for by role or by season XP. A member asks for one, and another lead confirms it.
 
 ## Try it
-- **Preview:** https://demo.nucleate.app/demo. Type the preview's code, then choose a demo person. **It does not hold Epic 8 until the deploy works again.** Until then, watch the videos below.
+- **Preview:** https://demo.nucleate.app/demo. Type the preview's code, then choose a demo person. It holds the epic at `837c2f1`.
 - **Sign in as:** **Alma Example**, a member of Alpha; **Aksel Example**, a coordinator; **Asta Example**, a lead. Use a second browser or a private window for the lead.
 - **Three things to try first:**
   1. **XP.** As Asta, approve a task Alma sent, then open Alma's Home: the XP and its line are there. Open **Rank**: Alma has a place this week. As Alma, choose **Leave me off**, and look at Rank again as Asta.
@@ -48,8 +48,8 @@ All on the epic branch. The browser suite ran at `3b0d1b6`; the code is the same
 | Accessibility on the epic's screens | Pass. axe, WCAG 2.2 A and AA, ran 235 scans of 81 states across 13 screens at 320, 390 and 1440 wide. It found 0 violations and 0 incomplete results, and left 0 unresolved. |
 | Design review across the epic | Approved as a set, with no must-fix and 5 should-fix. [Review](../reviews/epic-8-design-review.md) |
 | Security review | No high finding. There are 2 medium findings from this epic (M1, M2, under "Needs you"), 1 medium carried from Epic 7 (Q109), and 5 low. [Review](../reviews/epic-8-security-review.md) |
-| Performance against the preview | Not measured. The preview does not hold the epic (see the next row). Epic 7's gate explains why this session cannot measure it soundly. |
-| Preview | **Fail.** GitHub's deploy for `3b0d1b6` failed: Cloudflare answered 401, "Authentication error" ([deploy](https://github.com/themariodiego/nucleate.app/actions/runs/48376285698/job/148561777708)). The deploys for `d4ce222`, `e692138` and `e720bba` failed the same way. Every deploy before 9 December succeeded. From outside, the preview still answers, and a stranger gets no further than the code's field (`e2e/na-17.spec.ts` passed). But it is the build of `4d3e74f`, and its sign-in line was not written. |
+| Performance against the preview | Not measured. Epic 7's gate explains why this session cannot measure it soundly: requests from the session go through a proxy, and nothing signed in may run against the preview. The epic adds nothing to the public pages that the budget measures. |
+| Preview | Pass. GitHub's deploy of `837c2f1` (run 136, started by hand on 10 December) is green ([run](https://github.com/themariodiego/nucleate.app/actions/runs/48554942871)). It left its line "The demo door opened with its code: the ten demo people and nobody else, a sign-in as a lead of Alpha and out again, and 404 for a name that is not in the demo data", and found that `dk.nucleate.app` no longer answers. From outside, the preview answers, and a stranger gets no further than the code's field (`e2e/na-17.spec.ts`, 16 of 16). The runs from `d4ce222` to `837c2f1` on 9 December had failed with Cloudflare's 401, because the token had expired. |
 
 ## Decisions made without asking
 Each one is a question in `docs/handoff/questions.md`, with what was built meanwhile.
@@ -95,10 +95,7 @@ Each one is a question in `docs/handoff/questions.md`, with what was built meanw
 4. **NA-59 is about 1,220 changed lines**, over the guide of about 600. It was not split, because neither criterion stands without the other.
 
 ## Needs you
-1. **Renew the preview's Cloudflare token.**
-   - This is what stops the gate.
-   - Replace the `CLOUDFLARE_API_TOKEN` secret on GitHub as `docs/PREVIEW.md` says, then re-run the job "Deploy the preview" on the epic branch's newest run.
-   - When it is green and has left its line "The demo door opened with its code", the session marks this pull request ready.
+1. **Mark this pull request ready.** The session's guard refuses writes to GitHub, so this is yours: press **Ready for review** on #22. **The new Cloudflare token expires on 10 June 2027.** Set a reminder for early June: when it expires, the preview stops deploying with the same 401.
 2. **Decide the two privacy findings before real members use Rank.**
    - **M1.** A member who never chose, and sees "Leave me off" selected, is put on Rank if a lead switches the chapter to opt-out. A member who left Rank, was removed and was invited back is listed again. In both cases their past seasons show too.
    - **M2.** Rank counts corrections, so other members can work out a member's corrections, and a short season can show one correction alone.
