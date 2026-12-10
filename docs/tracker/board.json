@@ -10041,12 +10041,12 @@
       "story": "8.1",
       "title": "Earn XP for reviewed work",
       "parent": "NA-8",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-81-earn-xp-for-reviewed-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T04:27",
-      "updates": 30,
+      "updated": "2026-12-10T14:25",
+      "updates": 31,
       "comments": [
         {
           "at": "2026-12-07T19:32",
@@ -10311,6 +10311,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-10T14:25",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 8."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-55/"
@@ -10321,12 +10327,12 @@
       "story": "8.2",
       "title": "See the weekly leaderboard",
       "parent": "NA-8",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-82-see-the-weekly-leaderboard",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T12:01",
-      "updates": 19,
+      "updated": "2026-12-10T14:25",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-12-08T04:32",
@@ -10481,6 +10487,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-10T14:25",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 8."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-56/"
@@ -10491,12 +10503,12 @@
       "story": "8.3",
       "title": "See my level, streak and milestones",
       "parent": "NA-8",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-83-see-my-level-streak-and-milestones",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-08T13:54",
-      "updates": 10,
+      "updated": "2026-12-10T14:25",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-12-08T12:05",
@@ -10587,6 +10599,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-10T14:25",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 8."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-57/"
@@ -10597,12 +10615,12 @@
       "story": "8.4",
       "title": "Run a season",
       "parent": "NA-8",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-84-run-a-season",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-09T05:46",
-      "updates": 17,
+      "updated": "2026-12-10T14:25",
+      "updates": 18,
       "comments": [
         {
           "at": "2026-12-08T14:00",
@@ -10725,6 +10743,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-10T14:25",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 8."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-58/"
@@ -10735,12 +10759,12 @@
       "story": "8.5",
       "title": "Offer perks",
       "parent": "NA-8",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-8-stories.md#story-85-offer-perks",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-09T18:09",
-      "updates": 21,
+      "updated": "2026-12-10T14:25",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-12-09T07:57",
@@ -10907,6 +10931,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. Both criteria pass on video at 390 wide. Gallery: https://nucleate-app-evidence.pages.dev/na-59/"
+        },
+        {
+          "at": "2026-12-10T14:25",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 8."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-59/"
