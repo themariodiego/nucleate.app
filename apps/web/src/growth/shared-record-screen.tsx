@@ -52,10 +52,10 @@ export function SharedRecordScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
   const read = useCallback(
-    async (slug: string, expected: string) => ({
-      memberId: expected,
-      data: await recordApi.readShared(slug, expected, id),
-    }),
+    async (slug: string, expected: string) => {
+      const data = await recordApi.readShared(slug, expected, id);
+      return { memberId: data.memberId, data };
+    },
     [id],
   );
   const { state, guard } = useTabMember(chapter.slug, member.id, read);
@@ -80,10 +80,13 @@ export function SharedRecordScreen({ id }: { id: string }) {
     );
   }
 
-  if (refused === 'failed') {
+  if (state.kind === 'refused') {
     return (
       <Card className="grid grid-cols-1 gap-8">
         <BackToGrowth />
+        <h1 {...heading} className={titleType}>
+          {words.sharedRecordTitle}
+        </h1>
         <NotLoaded says={words.sharedFailed} retry={guard.check} />
       </Card>
     );

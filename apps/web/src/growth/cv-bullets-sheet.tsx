@@ -1,5 +1,5 @@
 import { formatCvBullets, recordFilename, type OwnRecord } from '@nucleate/shared/record';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { growthWords as words } from '../text';
 import { Button } from '../ui/button';
 import { oncePerGesture } from '../ui/keyboard';
@@ -9,23 +9,33 @@ import { useToast } from '../ui/toast';
 /**
  * Modal sheet showing the member's visible record formatted as ready-to-paste CV bullet points,
  * with Copy bullets, Download text, and Close last (per docs/DESIGN.md sheet button order).
+ * Keeps the header and action buttons in view while scrolling only the bullet preview region,
+ * marks Close as `data-sheet-start` for VerifiedPanel reopen, and restores focus to the trigger.
  */
 export function CvBulletsSheet({
   record,
   open,
   onClose,
+  returnFocus,
 }: {
   record: OwnRecord;
   open: boolean;
   onClose: () => void;
+  returnFocus?: RefObject<HTMLButtonElement | null>;
 }) {
   const showToast = useToast();
-  const copyButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   const bullets = formatCvBullets(record, words.sections);
 
   useEffect(() => {
-    if (open) copyButton.current?.focus();
-  }, [open]);
+    if (open) {
+      closeButton.current?.focus();
+    } else if (wasOpen.current) {
+      returnFocus?.current?.focus();
+    }
+    wasOpen.current = open;
+  }, [open, returnFocus]);
 
   const copyBullets = async () => {
     try {
@@ -59,7 +69,8 @@ export function CvBulletsSheet({
         <div
           role="region"
           aria-label={words.cvTextLabel}
-          className="grid grid-cols-1 gap-4 overflow-x-auto rounded-field border border-line bg-canvas p-16 text-body-sm leading-reading"
+          tabIndex={0}
+          className="grid max-h-sheet-preview grid-cols-1 gap-4 overflow-x-auto overflow-y-auto rounded-field border border-line bg-canvas p-16 text-body-sm leading-reading"
         >
           {bullets
             .trimEnd()
@@ -75,13 +86,13 @@ export function CvBulletsSheet({
             )}
         </div>
         <div className="grid grid-cols-1 gap-8">
-          <Button ref={copyButton} variant="primary" {...oncePerGesture(() => void copyBullets())}>
+          <Button variant="primary" {...oncePerGesture(() => void copyBullets())}>
             {words.copyBullets}
           </Button>
           <Button variant="secondary" {...oncePerGesture(downloadText)}>
             {words.downloadText}
           </Button>
-          <Button variant="quiet" onClick={onClose}>
+          <Button ref={closeButton} data-sheet-start variant="quiet" onClick={onClose}>
             {words.close}
           </Button>
         </div>

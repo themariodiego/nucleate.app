@@ -69,6 +69,7 @@ export const growthWords = {
   sharedOn: (day: string) => `Shared on ${day}`,
   // Shared record detail page.
   backToGrowth: 'Back to Growth',
+  sharedRecordTitle: 'Shared record',
   memberRecordTitle: (name: string) => `${name}’s record`,
   memberRecordSubtitle: 'Shared with you.',
   sharedEmpty: 'No visible lines in this record yet.',
