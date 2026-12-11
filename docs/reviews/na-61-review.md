@@ -42,3 +42,11 @@
 ## Nits
 - `apps/web/src/growth/goal-item.tsx:205,211,227` — Avoid negative-margin collision at ~420px; suppress `cursor-pointer` while `toggling`; keep Eye icon consistent on visibility chip.
 - `apps/web/src/growth/goal-parts.tsx:214` & `goal-tasks.tsx:110` — Extract shared dense link class constant next to `titleLink`.
+
+---
+
+# Review 3 — NA-61 (Story 9.2: Set goals)
+
+- **Branch:** `story/na-61` (test-only delta `cf5af33...22b21a1`)
+- **Date:** 2026-12-11
+- **Verdict:** approve (code reviewer: approve, 0 must-fix, 0 should-fix, 0 nits; no web UI files changed)
