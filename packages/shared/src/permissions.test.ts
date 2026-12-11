@@ -57,9 +57,18 @@ it('decides every action for every role, as the table says', () => {
     'see-shared-goals': [true, false, false],
     'open-one-on-one': [false, false, false],
     'post-opportunities': [true, true, true],
+    'send-feedback': [true, true, true],
+    'see-chapter-health': [true, false, false],
     'see-partners': [true, false, false],
     'manage-partners': [true, false, false],
   });
+});
+
+it('lets only leads see chapter health (story 10.3)', () => {
+  expect(can({ role: 'lead' }, 'see-chapter-health')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'see-chapter-health')).toBe(false);
+  expect(can({ role: 'member' }, 'see-chapter-health')).toBe(false);
+  expect(whoMay('see-chapter-health')).toEqual(['lead']);
 });
 
 it('lets a lead correct another member’s XP, never their own, and nobody else any (story 8.1)', () => {
@@ -90,6 +99,13 @@ it('lets any active role in the chapter post opportunities (story 9.4)', () => {
     expect(can({ role }, 'post-opportunities'), role).toBe(true);
   }
   expect(whoMay('post-opportunities')).toEqual(['lead', 'coordinator', 'member']);
+});
+
+it('lets any active role in the chapter send feedback (story 10.1)', () => {
+  for (const role of roles) {
+    expect(can({ role }, 'send-feedback'), role).toBe(true);
+  }
+  expect(whoMay('send-feedback')).toEqual(['lead', 'coordinator', 'member']);
 });
 
 it('lets a comment’s author alone edit it, whatever their role, and no lead another’s (story 3.6)', () => {

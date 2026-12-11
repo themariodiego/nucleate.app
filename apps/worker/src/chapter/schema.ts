@@ -19,6 +19,7 @@ import {
   xpKinds,
   type SettingChanged,
 } from '@nucleate/shared';
+import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
 import { opportunityKinds } from '@nucleate/shared/opportunities';
 import { partnerStages } from '@nucleate/shared/partners';
 import { sql } from 'drizzle-orm';
@@ -976,6 +977,38 @@ export const opportunitySaves = sqliteTable(
     createdAt,
   },
   (row) => [primaryKey({ columns: [row.opportunityId, row.memberId] })],
+);
+
+/**
+ * App feedback sent by a chapter member (story 10.1; R22) and triaged by chapter leads in story
+ * 10.2. Server-generated `id` plus unique `(member_id, client_id)` idempotency prevents any
+ * cross-member UUID collision oracle while keeping retries idempotent.
+ */
+export const feedback = sqliteTable(
+  'feedback',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    clientId: text().notNull(),
+    kind: text({ enum: feedbackKinds }).notNull(),
+    body: text().notNull(),
+    page: text().notNull(),
+    appVersion: text().notNull(),
+    status: text({ enum: feedbackStatuses }).notNull().default('new'),
+    reply: text(),
+    repliedAt: integer({ mode: 'timestamp_ms' }),
+    repliedBy: text().references(() => members.id, { onDelete: 'set null' }),
+    shareNameWithMaintainers: integer({ mode: 'boolean' }).notNull().default(false),
+    passedToMaintainersAt: integer({ mode: 'timestamp_ms' }),
+    createdAt,
+  },
+  (row) => [
+    uniqueIndex('feedback_by_member_client').on(row.memberId, row.clientId),
+    index('feedback_by_member_created').on(row.memberId, row.createdAt),
+    index('feedback_by_created').on(row.createdAt),
+  ],
 );
 
 /**

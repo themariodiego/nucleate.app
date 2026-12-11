@@ -70,6 +70,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'one_on_one_action_items',
       'opportunities',
       'opportunity_saves',
+      'feedback',
       'partners',
       'partner_contacts',
       'partner_requests',
@@ -83,9 +84,10 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 9.1 Growth record edits, shares and chapter role history (0047),
   // story 9.2 season goals and task links (0048),
   // story 9.3 1:1s and their action items (0049),
-  // story 9.4 opportunities and private saves (0050), and
-  // story 10.4 partners pipeline, contacts and idempotency keys (0051).
-  expect(first.applied).toHaveLength(52);
+  // story 9.4 opportunities and private saves (0050),
+  // story 10.1 app feedback (0051), and
+  // story 10.4 partners pipeline, contacts and idempotency keys (0052).
+  expect(first.applied).toHaveLength(53);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -228,7 +230,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 54 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 55 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 

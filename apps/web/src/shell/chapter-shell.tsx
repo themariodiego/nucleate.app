@@ -1,5 +1,6 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
-import { Outlet, useLocation } from '@tanstack/react-router';
+import { Link, Outlet, useLocation } from '@tanstack/react-router';
+import { MessageSquare } from 'lucide-react';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import {
   lazy,
@@ -117,6 +118,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           route === '/$chapter/week' ||
           route === '/$chapter/xp' ||
           route === '/$chapter/growth/one-on-ones/$id' ||
+          route === '/$chapter/health' ||
           route === '/$chapter/partners' ||
           route === '/$chapter/partners/$id' ||
           place === 'playbooks'
@@ -256,7 +258,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           retain={
             place === 'home' ||
             place === 'board' ||
-            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$)/.test(
+            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$|feedback$)/.test(
               route ?? '',
             )
           }
@@ -292,6 +294,20 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             waiting
           )}
         </ChapterRoute>
+        {!alone && navigation && (
+          <footer className={`flex w-full ${width} justify-center pt-8`}>
+            <Link
+              to="/$chapter/feedback"
+              params={{ chapter }}
+              search={route === '/$chapter/feedback' ? { from: undefined } : { from: pathname }}
+              state={{ pressed: true }}
+              className="inline-flex min-h-control-dense items-center gap-8 rounded-control px-16 text-body-sm text-ink-soft ease-brand hover:bg-line hover:text-ink motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink"
+            >
+              <MessageSquare aria-hidden className="size-16 shrink-0" strokeWidth={1.5} />
+              {text.shell.feedback}
+            </Link>
+          </footer>
+        )}
       </div>
       {!alone && <Bar me={navigation} />}
       {!alone && navigation && <MoreSheet me={navigation} />}

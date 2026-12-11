@@ -1,6 +1,7 @@
 import { can, type Me } from '@nucleate/shared';
 import { Link, useLocation, useMatches, useParams, useRouter } from '@tanstack/react-router';
 import {
+  Activity,
   BookOpen,
   CalendarDays,
   Contact,
@@ -180,6 +181,7 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/profile' ||
   route === '/$chapter/invitations' ||
   route === '/$chapter/settings' ||
+  route === '/$chapter/health' ||
   route === '/$chapter/onboarding' ||
   route === '/$chapter/partners' ||
   route === '/$chapter/partners/$id' ||
@@ -253,12 +255,11 @@ export function Bar({ me }: { me: Me | undefined }) {
   );
 }
 
-// A way in the sheet. In a window under 664 pixels high the sheet lays links in two columns with
-// 44-pixel rows so everything a lead is offered on a phone of 320 by 568, down to Sign out (and
-// room for Chapter health to come), stands whole in the window with nothing left to scroll to.
-// Every target keeps at least 44 pixels.
+// A way in the sheet. In a window under 664 pixels high the sheet switches to two columns of
+// 44-pixel targets with tighter padding, so that everything a lead is offered on a phone of 320
+// by 568, down to Sign out, stands whole in the window with nothing left to scroll to.
 const row =
-  'flex min-h-control short:min-h-control-dense min-w-0 items-center gap-12 short:gap-8 rounded-field px-12 short:px-8 text-body short:text-body-sm ease-brand hover:bg-line motion-safe:transition motion-safe:duration-fast aria-[current]:bg-line';
+  'flex min-h-control short:min-h-control-dense min-w-0 items-center gap-12 short:gap-8 rounded-field px-12 short:px-8 short:py-4 text-body short:text-body-sm ease-brand hover:bg-line motion-safe:transition motion-safe:duration-fast aria-[current]:bg-line';
 const rows = 'grid grid-cols-1 gap-4 short:grid-cols-2 short:gap-4';
 
 /** A way somewhere from the sheet. It takes the sheet's place in the history, so Back skips it. */
@@ -273,7 +274,7 @@ function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: str
 type Go =
   | { to: '/$chapter/$place'; params: { chapter: string; place: Place } }
   | {
-      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings' | 'onboarding' | 'partners'}`;
+      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings' | 'health' | 'onboarding' | 'partners'}`;
       params: { chapter: string };
     };
 
@@ -307,31 +308,31 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
         </div>
         <ul className={rows}>
           {places.slice(4).map((place) => (
-            <li key={place} className="grid sm:hidden">
+            <li key={place} className="grid min-w-0 sm:hidden">
               <Row icon={icons[place]} to="/$chapter/$place" params={{ ...params, place }}>
                 {text.places[place].name}
               </Row>
             </li>
           ))}
-          <li className="grid">
+          <li className="grid min-w-0">
             <Row icon={Contact} to="/$chapter/people" params={params}>
               {text.people.title}
             </Row>
           </li>
-          <li className="grid">
+          <li className="grid min-w-0">
             <Row icon={UsersRound} to="/$chapter/teams" params={params}>
               {text.teams.title}
             </Row>
           </li>
         </ul>
         <ul className={`${rows} border-t border-line pt-16 short:pt-8`}>
-          <li className="grid">
+          <li className="grid min-w-0">
             <Row icon={UserRound} to="/$chapter/profile" params={params}>
               {text.profile.title}
             </Row>
           </li>
           {can(member, 'see-partners', { onPartnershipsTeam: member.onPartnershipsTeam }) && (
-            <li className="grid">
+            <li className="grid min-w-0">
               <Row icon={Handshake} to="/$chapter/partners" params={params}>
                 {text.partners.title}
               </Row>
@@ -339,21 +340,28 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
           )}
           {/* Where no email can be sent, the page could only say so: it is not offered. */}
           {__SIGN_IN_LINKS__ && can(member, 'invite') && (
-            <li className="grid">
+            <li className="grid min-w-0">
               <Row icon={MailPlus} to="/$chapter/invitations" params={params}>
                 {text.invitations.title}
               </Row>
             </li>
           )}
           {can(member, 'manage-onboarding') && (
-            <li className="grid">
+            <li className="grid min-w-0">
               <Row icon={ListChecks} to="/$chapter/onboarding" params={params}>
                 {text.onboarding.manage}
               </Row>
             </li>
           )}
+          {can(member, 'see-chapter-health') && (
+            <li className="grid min-w-0">
+              <Row icon={Activity} to="/$chapter/health" params={params}>
+                {text.health.title}
+              </Row>
+            </li>
+          )}
           {can(member, 'change-settings') && (
-            <li className="grid">
+            <li className="grid min-w-0">
               <Row icon={Settings} to="/$chapter/settings" params={params}>
                 {text.settings.title}
               </Row>

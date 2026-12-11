@@ -24,13 +24,11 @@ import { requestKept } from './connector/pending';
 import { CouldNotLoad, CouldNotLoadNotice, HomeScreen, Notice, SignOut } from './home-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
 import { SignInScreen } from './sign-in-screen';
-import { SignInLinkScreen } from './sign-in-link-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
 import { ReadingLayout, useReadingLayout } from './ui/reading-card';
-import { PublicationScreen } from './feed/publication-screen';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
@@ -74,6 +72,9 @@ function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
 }
 const SettingsScreen = lazy(async () => ({
   default: (await import('./settings/settings-screen')).SettingsScreen,
+}));
+const HealthScreen = lazy(async () => ({
+  default: (await import('./health/health-screen')).HealthScreen,
 }));
 const PlanningPage = lazy(() => import('./events/planning-page'));
 // The Focus place and the session screen come with their words when one of them is opened.
@@ -128,12 +129,21 @@ const OneOnOneDetailScreen = lazy(async () => ({
 const OpportunitiesScreen = lazy(async () => ({
   default: (await import('./growth/opportunities-screen')).OpportunitiesScreen,
 }));
+const FeedbackScreen = lazy(async () => ({
+  default: (await import('./feedback/feedback-screen')).FeedbackScreen,
+}));
 // Partners pipeline (story 10.4) loads with its words when opened.
 const PartnersScreen = lazy(async () => ({
   default: (await import('./partners/partners-screen')).PartnersScreen,
 }));
 const PartnerDetailScreen = lazy(async () => ({
   default: (await import('./partners/partner-detail-screen')).PartnerDetailScreen,
+}));
+const SignInLinkScreen = lazy(async () => ({
+  default: (await import('./sign-in-link-screen')).SignInLinkScreen,
+}));
+const PublicationScreen = lazy(async () => ({
+  default: (await import('./feed/publication-screen')).PublicationScreen,
 }));
 function LoadingCard() {
   return (
@@ -290,7 +300,11 @@ function Publication(): ReactNode {
   const { member } = useMe();
   return (
     <ReadingDestination key={member.id + ':' + id} kind="publication" id={id}>
-      {(layout) => <PublicationScreen id={id} layout={layout} />}
+      {(layout) => (
+        <Suspense fallback={<LoadingCard />}>
+          <PublicationScreen id={id} layout={layout} />
+        </Suspense>
+      )}
     </ReadingDestination>
   );
 }
@@ -363,7 +377,11 @@ const unsubscribe = createRoute({
 const signIn = createRoute({
   getParentRoute: () => root,
   path: 'sign-in',
-  component: SignInLinkScreen,
+  component: () => (
+    <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
+      <SignInLinkScreen />
+    </Suspense>
+  ),
 });
 const invitation = createRoute({
   getParentRoute: () => root,
@@ -446,6 +464,15 @@ const settings = createRoute({
   component: () => (
     <Suspense fallback={<LoadingCard />}>
       <SettingsScreen />
+    </Suspense>
+  ),
+});
+const health = createRoute({
+  getParentRoute: () => chapter,
+  path: 'health',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <HealthScreen />
     </Suspense>
   ),
 });
@@ -565,6 +592,22 @@ const opportunities = createRoute({
       <OpportunitiesScreen />
     </Suspense>
   ),
+});
+// App feedback (story 10.1), opened from any screen with the originating path attached.
+const feedback = createRoute({
+  getParentRoute: () => chapter,
+  path: 'feedback',
+  validateSearch: (search) => ({
+    from: typeof search.from === 'string' ? search.from : undefined,
+  }),
+  component: () => {
+    const { from } = getRouteApi('/$chapter/feedback').useSearch();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <FeedbackScreen from={from} />
+      </Suspense>
+    );
+  },
 });
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
@@ -759,6 +802,7 @@ const routes = root.addChildren([
     profile,
     invitations,
     settings,
+    health,
     onboarding,
     session,
     week,
@@ -772,6 +816,7 @@ const routes = root.addChildren([
     oneOnOnesRoute,
     oneOnOneDetailRoute,
     opportunities,
+    feedback,
     partnersRoute,
     partnerDetailRoute,
     teams,

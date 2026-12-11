@@ -11711,13 +11711,129 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T22:16",
+      "updates": 14,
+      "comments": [
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 68900dd."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for NA-64 (Story 10.1: Send feedback about the app) at b660bf9. Built in parallel worktree + addressed all pre-merge code review findings: feedback table (0051_feedback.sql) with per-member (member_id, client_id) idempotency, sender-only GET/POST /api/c/:chapter/feedback, quiet footer Feedback link on every standard chapter screen carrying ?from=<pathname> + app version, lazy-loaded Feedback screen (3.8 KB, shell 179.7/180 KB). Checks: typecheck pass, lint pass, db:check pass (52 tables), 286/286 isolation+API tests pass, e2e/na-64.spec.ts 10/10 pass."
+        },
+        {
+          "at": "2026-12-11T21:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1 sent back (design approved with 0 must-fix; 1 code must-fix — see docs/reviews/na-64-review.md): apps/web/src/feedback/feedback-screen.tsx:85-91 headingRef depends on unstable [heading] object from useTitleTakesKeyboard(), stealing focus on every re-render after arriving via the Feedback link. Also take the AC1 step 4 closeUp split (so e2e:evidence gets 0 no close-up annotations) and the keyboard/draft/inset-border should-fixes."
+        },
+        {
+          "at": "2026-12-11T22:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T22:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Review 1 fixes hand-over for NA-64 at c9c2a25 (1 factory-loop round, all green). Must-fix: destructured useTitleTakesKeyboard() in apps/web/src/feedback/feedback-screen.tsx so headingRef depends on [titleRef] instead of [heading] and never steals focus on re-renders after arriving via the footer Feedback link. Should-fixes & nits: split AC1 step 4 into separate Problem and Praise steps with single-row closeUp(), navigated via feedbackLink(page).click() in the form/focus test and asserted focus stays on Message during/after in-flight submit, added focus-moved-away async retry test in e2e/na-64.spec.ts; constrained feedbackDraftSchema.submissionId to '' | UUID with unit test (packages/shared/src/feedback.ts, feedback.test.ts); stored server-generated feedback item id in ofBeta.feedback (apps/worker/src/isolation.test.ts); changed messageHint to 'Up to 2000 letters.' (apps/web/src/text/feedback.ts); added border border-line on Attached automatically (feedback-form.tsx) and Reply from leads (feedback-screen.tsx) and shaped loading skeleton closer to the loaded form; added Q135 (maintainer-name opt-in checkbox + alone focus session shell exception) to docs/handoff/questions.md. Checks: tsc (. & apps/worker) pass, eslint+prettier pass, vitest 291/291 pass (5 shared + 3 feedback API + 283 isolation), check:budgets pass (shell 179.7/180 KB, feedback-screen 4.0 KB), e2e/na-64.spec.ts 10/10 pass (verify + phone), e2e:evidence AC1-3 3/3 pass with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-11T22:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T22:08",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 2 approved by fresh-eyes code reviewer (0 must-fix, 0 should-fix; design reviewer approved with 0 must-fix; see docs/reviews/na-64-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-11T22:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — On every screen I can open Feedback, choose problem, idea or praise, and write: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "On every screen I can open Feedback, choose problem, idea or praise, and write",
+              "path": "evidence/NA-64/ac1.webm",
+              "bytes": 1913274
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The page I was on and the app version are attached for me: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The page I was on and the app version are attached for me",
+              "path": "evidence/NA-64/ac2.webm",
+              "bytes": 1157275
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can see my past feedback and its status: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can see my past feedback and its status",
+              "path": "evidence/NA-64/ac3.webm",
+              "bytes": 721935
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:16",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (3/3 passed, 0 no close-up notes; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show the footer Feedback link across Home, Events, and Board, opening Feedback to choose Problem, Idea, or Praise, sending all three with the 'Feedback sent.' confirmation, and keeping them saved after reload.\n- AC2 (pass): Frames show opening Feedback from Events attaches the Events page path and app version 0.1.0 in the 'Attached automatically' inset, preserves them on the submitted item after reload, and attaches the Growth page path when opened from Growth.\n- AC3 (pass): Frames show 'Your past feedback' listing Nora's items newest first with their New status, while another member sees only 'You have not sent any feedback yet.' and never Nora's items.\nGallery: https://nucleate-app-evidence.pages.dev/na-64/\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-64.spec.ts --grep \"AC[1-3]:\""
+        },
+        {
+          "at": "2026-12-11T22:16",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-64/"
     },
     {
       "key": "NA-65",
@@ -11739,13 +11855,109 @@
       "story": "10.3",
       "title": "See chapter health",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-103-see-chapter-health",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T23:01",
+      "updates": 9,
+      "comments": [
+        {
+          "at": "2026-12-11T22:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.3 Chapter health (520944b -> 7159423)."
+        },
+        {
+          "at": "2026-12-11T22:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (7159423); shell 179.9/180 KB, 309 unit tests, 285 isolation tests, 43 E2E pass, 4/4 evidence videos with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-11T22:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review approved with 0 must-fix (docs/reviews/na-66-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — As a lead, I see active members in the last 14 days, tasks opened and done per week, time from Open to claimed, time in review, onboarding completion and event sign-ups against attendance: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "As a lead, I see active members in the last 14 days, tasks opened and done per week, time from Open to claimed, time in review, onboarding completion and event sign-ups against attendance",
+              "path": "evidence/NA-66/ac1.webm",
+              "bytes": 6531958
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Each number says how it is counted: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Each number says how it is counted",
+              "path": "evidence/NA-66/ac2.webm",
+              "bytes": 4986660
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can export the numbers as a file: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can export the numbers as a file",
+              "path": "evidence/NA-66/ac3.webm",
+              "bytes": 1994118
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — The page ranks no one and shows no one's focus time: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "The page ranks no one and shows no one's focus time",
+              "path": "evidence/NA-66/ac4.webm",
+              "bytes": 1292860
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T23:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (4/4 passed, 0 no close-up annotations; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show lead Greta opening Chapter health from More and viewing all six numbers cleanly with readable close-ups: Active members (last 14 days) 3 of 3, Onboarding completion 33% (1 of 3 active members), Time from Open to claimed 24 hours, Time in review 2 days, Tasks opened and done per week (2 opened · 1 done), and Event sign-ups against attendance 100% (1 attended of 1 sign-up, Chapter workshop Wrap-up).\n- AC2 (pass): Frames show plain-English counting definitions below all six metrics in readable 390px close-ups, covering activity criteria (excluding focus sessions), enabled onboarding steps, medians excluding example tasks, chapter-week grouping, and wrap-up/door check-in attendance.\n- AC3 (pass): Frames show Greta exporting the CSV on Chapter health with the 'Health numbers exported.' confirmation toast (all 6 metrics and definitions, no member names) and a clear 'Export failed. Try again.' toast on simulated failure.\n- AC4 (pass): Frames show Active members (last 14 days) at 0 of 3 after 16 quiet days despite Nora's 25-minute private focus session and weekly goal, with zero member names, rankings, or focus time and the clear header statement 'No member rankings and no focus time.'\nGallery: https://nucleate-app-evidence.pages.dev/na-66/ (HTTP 200; ac1–ac4.mp4 verified Range HTTP 206 and clean H.264 1280×720 decode)\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-66.spec.ts --grep \"AC[1-4]:\""
+        },
+        {
+          "at": "2026-12-11T23:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 4 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-66/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-66/"
     },
     {
       "key": "NA-67",

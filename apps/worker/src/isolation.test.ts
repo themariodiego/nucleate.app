@@ -283,6 +283,15 @@ const taken: Record<string, () => unknown> = {
     email: 'freja@example.org',
     source: 'Warm intro',
   }),
+  // App feedback (story 10.1).
+  'POST /api/c/:chapter/feedback': () => ({
+    clientId: crypto.randomUUID(),
+    kind: 'idea',
+    body: 'Isolation test feedback.',
+    page: '/beta/board',
+    appVersion: '0.1.0',
+    shareNameWithMaintainers: false,
+  }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -517,6 +526,15 @@ beforeAll(async () => {
       },
     ],
   });
+  // Birk sends app feedback in Beta (story 10.1): it must stand private to Birk and Beta.
+  const feedbackSent = await asked(birk, 'POST', '/api/c/beta/feedback', {
+    clientId: crypto.randomUUID(),
+    kind: 'idea',
+    body: 'Beta’s private feedback note.',
+    page: '/beta/board',
+    appVersion: '0.1.0',
+    shareNameWithMaintainers: false,
+  });
   expect(
     [
       photo,
@@ -541,10 +559,11 @@ beforeAll(async () => {
       seasonGoal,
       linkedGoalTask,
       betaPartner,
+      feedbackSent,
     ].map(({ status }) => status),
   ).toEqual([
     200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200,
-    200, 200, 200,
+    200, 200, 200, 200,
   ]);
   const betaPartnerBody = await betaPartner.json<{
     partner: { id: string; contacts: { id: string }[] };
@@ -575,6 +594,7 @@ beforeAll(async () => {
   ofBeta.tasks = (await draft.json<{ id: string }>()).id;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
+  ofBeta.feedback = (await feedbackSent.json<{ items: { id: string }[] }>()).items[0]?.id ?? '';
   await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
   await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();
@@ -782,6 +802,10 @@ it('asks the routes of every story so far, and a tool', () => {
       'GET /api/c/:chapter/opportunities',
       'POST /api/c/:chapter/opportunities',
       'PUT /api/c/:chapter/opportunities/:id/save',
+      'GET /api/c/:chapter/feedback',
+      'POST /api/c/:chapter/feedback',
+      'GET /api/c/:chapter/health',
+      'GET /api/c/:chapter/health/export',
       'GET /api/c/:chapter/partners',
       'POST /api/c/:chapter/partners',
       'POST /api/c/:chapter/partners/import',
