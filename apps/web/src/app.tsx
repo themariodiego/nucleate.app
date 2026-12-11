@@ -106,6 +106,13 @@ const XpHistoryScreen = lazy(async () => ({
 const XpCorrectionScreen = lazy(async () => ({
   default: (await import('./xp/correction-screen')).XpCorrectionScreen,
 }));
+// 1:1s (story 9.3) load with their words when opened so the shell bundle stays small.
+const OneOnOnesScreen = lazy(async () => ({
+  default: (await import('./growth/one-on-ones-screen')).OneOnOnesScreen,
+}));
+const OneOnOneDetailScreen = lazy(async () => ({
+  default: (await import('./growth/one-on-one-detail-screen')).OneOnOneDetailScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -471,6 +478,29 @@ const newPerk = createRoute({
     </Suspense>
   ),
 });
+// 1:1s (story 9.3), under Growth.
+const oneOnOnesRoute = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/one-on-ones',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <OneOnOnesScreen />
+    </Suspense>
+  ),
+});
+const oneOnOneDetailRoute = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/one-on-ones/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/growth/one-on-ones/$id').useParams();
+    const { member } = useMe();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <OneOnOneDetailScreen key={member.id + ':' + id} id={id} />
+      </Suspense>
+    );
+  },
+});
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
   getParentRoute: () => chapter,
@@ -651,6 +681,8 @@ const routes = root.addChildren([
     newSeason,
     perks,
     newPerk,
+    oneOnOnesRoute,
+    oneOnOneDetailRoute,
     teams,
     team,
     newTask,

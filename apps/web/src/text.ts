@@ -7,6 +7,7 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
+export { oneOnOneWords } from './text/one-on-ones';
 export { perkWords } from './text/perks';
 export { rankWords } from './text/rank';
 export { xpWords } from './text/xp';
