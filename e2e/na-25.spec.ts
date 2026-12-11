@@ -9,19 +9,14 @@ import { misfits } from './support/measure';
 
 const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
 // What each place says will appear there, the first step it offers to a member who has not taken
-// it, and the part of her profile the step opens with the keyboard on it. Board, Focus, Rank (since
-// story 8.2), Events and Playbooks have content and first steps of their own.
+// it, and the part of her profile the step opens with the keyboard on it. Board, Focus, Rank,
+// Events, Playbooks and Growth (since story 9.1) have content and first steps of their own.
 type EmptyPlace = Exclude<
   (typeof places)[number],
-  'Board' | 'Focus' | 'Rank' | 'Events' | 'Playbooks'
+  'Board' | 'Focus' | 'Rank' | 'Events' | 'Playbooks' | 'Growth'
 >;
 const emptyStates: Record<EmptyPlace, [string, string, string]> = {
   Home: ['Your tasks and your week will be here.', 'Fill in your profile', 'A line about you'],
-  Growth: [
-    'Your record, your goals and new opportunities will be here.',
-    'Add skills to build',
-    'Skills you want to build',
-  ],
 };
 const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
 
@@ -235,11 +230,11 @@ test('AC3: every place says what will appear there and what I can do first', asy
       await expect(named).toBeInViewport();
     });
   }
-  await test.step('On a phone too: Growth, under the logo', async () => {
+  await test.step('On a phone too: Home, under the logo', async () => {
     await page.setViewportSize(onPhone);
-    await page.goto('/alpha/growth');
-    await expect(closeUp(page.getByText(emptyStates.Growth[0]))).toBeVisible();
-    await expect(closeUp(page.getByRole('button', { name: 'Add skills to build' }))).toBeVisible();
+    await page.goto('/alpha/home');
+    await expect(closeUp(page.getByText(emptyStates.Home[0]))).toBeVisible();
+    await expect(closeUp(page.getByRole('button', { name: 'Fill in your profile' }))).toBeVisible();
     expect(await misfits(page)).toEqual([]);
   });
 });
@@ -448,6 +443,7 @@ test('What she saves is what she finds: her profile, Home, the sheet and the rai
 
   await page.getByRole('button', { name: 'Fill in your profile' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Gudrun Sample');
+  await page.getByLabel('A line about you', { exact: true }).fill('Biotech student');
   await page.getByLabel('Skills you have', { exact: true }).fill('Writing');
   await page.getByLabel('Skills you want to build', { exact: true }).fill('Design');
   await page.getByLabel('Add a photo').setInputFiles({
@@ -475,10 +471,10 @@ test('What she saves is what she finds: her profile, Home, the sheet and the rai
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Gudrun Sample');
   await expect(page.getByLabel('Skills you have', { exact: true })).toHaveValue('Writing');
   // A place's first step now offers a change of what she added. (Board offered her skills until
-  // story 3.1 gave it content of its own, and Rank her photo until story 8.2 did.)
-  await rail(page).getByRole('link', { name: 'Growth' }).click();
+  // story 3.1 gave it content of its own, Rank her photo until story 8.2, and Growth her wants until story 9.1.)
+  await rail(page).getByRole('link', { name: 'Home' }).click();
   await expect(
-    page.getByRole('button', { name: 'Change skills to build', exact: true }),
+    page.getByRole('button', { name: 'Change your profile', exact: true }),
   ).toBeVisible();
   // Only the saves were sent: the chapter was not asked who she is again.
   expect(asked.filter((method) => method === 'GET')).toEqual([]);

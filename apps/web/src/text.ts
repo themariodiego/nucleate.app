@@ -7,6 +7,7 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
+export { growthWords } from './text/growth';
 export { perkWords } from './text/perks';
 export { rankWords } from './text/rank';
 export { xpWords } from './text/xp';
@@ -184,10 +185,9 @@ export const text = {
     playbooks: {
       name: 'Playbooks',
     },
+    // Growth has content of its own since story 9.1: its words are in `text/growth.ts`.
     growth: {
       name: 'Growth',
-      toCome: 'Your record, your goals and new opportunities will be here.',
-      firstStep: ['Add skills to build', 'Change skills to build'],
     },
   },
   crew: {
