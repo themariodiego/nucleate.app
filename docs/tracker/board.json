@@ -11711,13 +11711,38 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T21:42",
+      "updates": 4,
+      "comments": [
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 68900dd."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for NA-64 (Story 10.1: Send feedback about the app) at b660bf9. Built in parallel worktree + addressed all pre-merge code review findings: feedback table (0051_feedback.sql) with per-member (member_id, client_id) idempotency, sender-only GET/POST /api/c/:chapter/feedback, quiet footer Feedback link on every standard chapter screen carrying ?from=<pathname> + app version, lazy-loaded Feedback screen (3.8 KB, shell 179.7/180 KB). Checks: typecheck pass, lint pass, db:check pass (52 tables), 286/286 isolation+API tests pass, e2e/na-64.spec.ts 10/10 pass."
+        }
+      ]
     },
     {
       "key": "NA-65",
