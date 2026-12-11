@@ -10961,13 +10961,38 @@
       "story": "9.1",
       "title": "Keep my record",
       "parent": "NA-9",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-91-keep-my-record",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T10:34",
+      "updates": 4,
+      "comments": [
+        {
+          "at": "2026-12-11T09:02",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T09:02",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 2c705c2."
+        },
+        {
+          "at": "2026-12-11T10:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T10:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for NA-60 (Story 9.1: Keep my record). Base commit: `2c705c2`, head commit before board update: `29944e7`.\n\n### Factory-loop rounds\n- Round 1: typecheck fail (2 strict TS issues in `shared-record-screen.tsx` and `record-pdf.ts`), lint skipped, related tests 316/319 (3 assertions updated for `oneLine` whitespace collapse, `en-GB` `Sept`, and `abandon` 45 tables).\n- Round 2: typecheck pass, lint fail (11 ESLint issues), NA-60 E2E 8/9 (AC1–AC4 pass desktop + phone; test 5 StrictMode double-mount abort fixed).\n- Round 3: typecheck pass, lint pass (with `NODE_OPTIONS=--max-old-space-size=4096`), `pnpm check` pass (255/255 isolation, builds/CSP, shell 179.7/180 KB), `pnpm test` 1,455/1,470 (15 migration-replay upgrade failures fixed by dropping the 3 new `0047` tables in `apps/worker/src/api/migration-fixtures.ts`, verified 53/53 pass). Visual inspection via `pnpm look` caught row text squeezing beside Edit/Hide; stacked row text full-width. Evidence recording caught 2 `no close-up` warnings (AC2 split hidden/show steps, AC3 per-line bullets in `CvBulletsSheet`), re-recorded 5/5 pass with 0 `no close-up` warnings and 390px frames visually inspected.\n- Round 4 (final tree `29944e7`): `pnpm typecheck` pass · `pnpm lint` pass · `pnpm test` 1,470/1,470 (112/112 files) pass · `pnpm check` pass (backlog, migrations, 255/255 isolation, builds/CSP, budgets: shell 179.7 KB / 180 KB; lazy chunks `growth-screen` 3.4 KB, `record-api` 2.1 KB, `shared-record-screen` 1.2 KB) · E2E: `e2e/na-60.spec.ts` 9/9 (desktop + phone), `e2e/na-25.spec.ts` (all pass; updated 2 empty-place checks from Growth to Home as NA-56 did for Rank), `e2e/na-27.spec.ts` (all pass), `e2e/smoke.spec.ts` (2/2), `e2e/verified-views.spec.ts` (30/30), plus 69/69 across `chapter-access-loss`, `chapter-route-boundary`, `na-23`, `na-24`, `na-55`, and `na-56` (full 1,320-test local `pnpm e2e` spans ~30m and exceeds the 10m per-command limit; full suite runs in CI `Checks`). `pnpm e2e:evidence e2e/na-60.spec.ts` 5/5 pass, 0 `no close-up` notes.\n\n### Files changed\n- Shared: `packages/shared/package.json`, `packages/shared/src/index.ts`, `packages/shared/src/dates.ts` (+ `dates.test.ts`), `packages/shared/src/permissions.ts` (+ `permissions.test.ts`), `packages/shared/src/record.ts` (+ `record.test.ts`), `packages/shared/src/record-pdf.ts` (+ `record-pdf.test.ts`).\n- Worker: `apps/worker/src/chapter/schema.ts`, `apps/worker/migrations/chapter/0047_member_record.sql` (+ journal/snapshot/migrations.js), `apps/worker/src/chapter/record.ts`, `apps/worker/src/chapter/chapter-store.ts` (+ `chapter-store.test.ts`), `apps/worker/src/api/record.ts` (+ `record.test.ts`), `apps/worker/src/api/api.ts`, `apps/worker/src/api/migration-fixtures.ts`, `apps/worker/src/isolation.test.ts`.\n- Web: `apps/web/src/growth/record-api.ts`, `apps/web/src/growth/record-entry-row.tsx`, `apps/web/src/growth/cv-bullets-sheet.tsx`, `apps/web/src/growth/growth-screen.tsx`, `apps/web/src/growth/shared-record-screen.tsx`, `apps/web/src/text/growth.ts`, `apps/web/src/text.ts`, `apps/web/src/app.tsx`, `apps/web/src/shell/navigation.tsx`, `apps/web/src/shell/places.tsx`.\n- Tests & Docs: `e2e/na-60.spec.ts`, `e2e/na-25.spec.ts`, `docs/SECURITY_PRIVACY.md`, `docs/handoff/questions.md`.\n\n### Decisions made without asking (logged in `docs/handoff/questions.md`)\n- **Q126:** Events crewed includes every published event where the member holds a crew role (hideable if upcoming); roles held includes current chapter role, past chapter roles recorded in `member_role_history` on role changes, and current team coordinator / team member roles; playbooks written credits version-1 authorship (`publication.by`) plus seeded guides owned by the member (`owner_id`), excluding the unowned starter welcome guide.\n- **Q127:** Sharing is per active lead on Growth (chapters may have multiple co-leads); shared leads open a read-only view (`/<chapter>/growth/shared/<id>`) from Growth's \"Shared with you\" card showing only visible lines in the member's rewritten wording (never hidden lines or original pre-rewrite text); all unauthorized readers receive 404; demoting a lead clears their shares so re-promotion never silently restores access, and removing a member clears their record edits, shares and role history.\n- **Zero-dependency PDF export:** Implemented a pure PDF 1.4 generator (`packages/shared/src/record-pdf.ts`, WinAnsiEncoding, Helvetica/Helvetica-Bold, multi-page wrapping, exact xref offsets) served from `GET /api/c/:chapter/record/pdf` so PDF export adds 0 KB to the web shell bundle and no third-party dependencies.\n- **Note for CI/Review:** `pnpm lint` required `NODE_OPTIONS=--max-old-space-size=4096` locally due to ESLint type-aware linting memory growth across the full repo."
+        }
+      ]
     },
     {
       "key": "NA-61",
