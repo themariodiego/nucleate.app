@@ -12,6 +12,7 @@ export { growthWords } from './text/growth';
 export { oneOnOneWords } from './text/one-on-ones';
 export { perkWords } from './text/perks';
 export { opportunityWords } from './text/opportunities';
+export { partnerWords } from './text/partners';
 export { rankWords } from './text/rank';
 export { xpWords } from './text/xp';
 
@@ -31,6 +32,7 @@ export const text = {
   when: (day: string, time: string) => `${day}, ${time}`,
   // XP as a figure, wherever it is shown: Home, the XP history, My week, Rank.
   xp: xpFigure,
+  partners: { title: 'Partners' },
   signIn: {
     title: 'Sign in to your chapter',
     howItWorks: 'We email you a link that signs you in.',

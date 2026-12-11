@@ -128,6 +128,13 @@ const OneOnOneDetailScreen = lazy(async () => ({
 const OpportunitiesScreen = lazy(async () => ({
   default: (await import('./growth/opportunities-screen')).OpportunitiesScreen,
 }));
+// Partners pipeline (story 10.4) loads with its words when opened.
+const PartnersScreen = lazy(async () => ({
+  default: (await import('./partners/partners-screen')).PartnersScreen,
+}));
+const PartnerDetailScreen = lazy(async () => ({
+  default: (await import('./partners/partner-detail-screen')).PartnerDetailScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -708,6 +715,27 @@ const publication = createRoute({
   path: 'publications/$id',
   component: Publication,
 });
+const partnersRoute = createRoute({
+  getParentRoute: () => chapter,
+  path: 'partners',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <PartnersScreen />
+    </Suspense>
+  ),
+});
+const partnerDetailRoute = createRoute({
+  getParentRoute: () => chapter,
+  path: 'partners/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/partners/$id').useParams();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <PartnerDetailScreen key={id} id={id} />
+      </Suspense>
+    );
+  },
+});
 const peopleOfChapter = createRoute({
   getParentRoute: () => chapter,
   path: 'people',
@@ -744,6 +772,8 @@ const routes = root.addChildren([
     oneOnOnesRoute,
     oneOnOneDetailRoute,
     opportunities,
+    partnersRoute,
+    partnerDetailRoute,
     teams,
     team,
     newTask,
