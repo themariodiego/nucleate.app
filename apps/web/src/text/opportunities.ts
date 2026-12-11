@@ -1,0 +1,71 @@
+// Wording for Opportunities (story 9.4; R21), exported through the shared product catalogue.
+
+const whole = (day: string) => day.replaceAll(' ', '\u00a0');
+
+export const opportunityWords = {
+  title: 'Opportunities',
+  fromGrowth: 'Open opportunities',
+  back: 'Back to Growth',
+  whatFor: 'Jobs, internships, grants and courses shared by your chapter.',
+  share: 'Share an opportunity',
+  list: 'Opportunities',
+  failed: 'Opportunities could not be loaded.',
+  none: 'No open opportunities yet. Share one for the chapter.',
+  noneForKind: 'No open opportunities of this kind yet.',
+  noneSaved: 'No saved opportunities yet.',
+  filterByKind: 'Filter by kind',
+  savedFilter: 'Saved',
+  clearFilters: 'Clear filters',
+  kinds: {
+    job: 'Job',
+    internship: 'Internship',
+    grant: 'Grant',
+    course: 'Course',
+  },
+  kindTabs: {
+    all: 'All',
+    job: 'Jobs',
+    internship: 'Internships',
+    grant: 'Grants',
+    course: 'Courses',
+  },
+  closes: (day: string) => `Closes ${whole(day)}`,
+  sharedBy: (name: string) => `Shared by ${name}`,
+  save: 'Save',
+  saved: 'Saved',
+  saveNamed: (title: string) => `Save ${title}`,
+  unsaveNamed: (title: string) => `Remove ${title} from saved`,
+  // Toasts: one line, about thirty letters at most on the narrowest phone.
+  posted: 'Opportunity posted.',
+  postedBefore: 'Posted before your change.',
+  closingPast: 'Closing date has passed.',
+  savedToast: 'Opportunity saved.',
+  unsavedToast: 'Removed from saved.',
+  notSaved: 'Not saved. Try again.',
+  noAnswer: 'No answer. Check the list.',
+  form: {
+    title: 'Share an opportunity',
+    whatFor:
+      'Share a job, internship, grant or course with your chapter. It leaves the list after its closing date.',
+    name: 'Title',
+    nameHint: (letters: number) =>
+      `One line of ${letters} letters at most, such as Summer Biotech Intern.`,
+    nameMissing: 'Give the opportunity a title.',
+    kind: 'Kind',
+    kinds: {
+      job: { name: 'Job' },
+      internship: { name: 'Internship' },
+      grant: { name: 'Grant' },
+      course: { name: 'Course' },
+    },
+    link: 'Link',
+    linkHint: 'A web address starting with https:// or http://.',
+    linkWrong: 'Enter a link starting with https:// or http://.',
+    closingDate: 'Closing date',
+    closingHint: 'Shown through this day on the chapter’s calendar.',
+    closingMissing: 'Choose a closing date.',
+    closingPast: 'Choose today or a later date.',
+    submit: 'Post opportunity',
+    cancel: 'Cancel',
+  },
+};

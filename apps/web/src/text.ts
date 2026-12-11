@@ -11,6 +11,7 @@ export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
 export { oneOnOneWords } from './text/one-on-ones';
 export { perkWords } from './text/perks';
+export { opportunityWords } from './text/opportunities';
 export { rankWords } from './text/rank';
 export { xpWords } from './text/xp';
 
@@ -416,6 +417,7 @@ export const text = {
       'offer-perks': 'list perks',
       'confirm-perks': 'confirm perks',
       'see-shared-goals': 'see goals members share with leads',
+      'post-opportunities': 'post opportunities',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and

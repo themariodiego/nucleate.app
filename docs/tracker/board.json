@@ -11582,13 +11582,110 @@
       "story": "9.4",
       "title": "Share opportunities",
       "parent": "NA-9",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-94-share-opportunities",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T14:57",
+      "updates": 11,
+      "comments": [
+        {
+          "at": "2026-12-11T14:48",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T14:48",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 9fecbbd."
+        },
+        {
+          "at": "2026-12-11T14:48",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T14:48",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Integrated NA-63 (Story 9.4: Share opportunities) onto `epic/9-growth` (`9fecbbd`).\n\n**Factory loop:**\n- Round 1: `typecheck` pass, `lint` pass, `db:check` pass, `vitest` (330/330 across shared/worker/isolation) pass, `check:isolation` (281/281 + source scan) pass, `check:budgets` pass (shell **179.3 KB / 180 KB**; `opportunities-screen` 4.3 KB, `opportunities` 0.8 KB), `e2e` (22/22 across `e2e/na-63.spec.ts` + `e2e/na-60.spec.ts` in `verify` + `phone`) pass, `e2e:evidence` AC1–AC3 (3/3 passed, **0 `no close-up` annotations**).\n\n**Changes:**\n- Merged `epic/9-growth` (`9fecbbd`, containing NA-60..NA-62 and migrations `0047`..`0049`) into `story/na-63`.\n- Replaced old `0047_illegal_reavers.sql` with sequential migration `0050_opportunities.sql` (`opportunities`, `opportunity_saves`); updated `chapter-store.test.ts` (51 applied migrations / 51 tables) and `migration-fixtures.ts`.\n- Added quiet `Opportunities` card (`ToOpportunities`) inside `VerifiedPanel` on `apps/web/src/growth/growth-screen.tsx` linking to `/$chapter/growth/opportunities`.\n- Switched `packages/shared/src/index.ts` to type-only export for `./opportunities` and updated web/worker runtime imports to `@nucleate/shared/opportunities` so shell bundle stays at 179.3 KB (under 180 KB).\n- Applied R2 review fixes: gated `Share an opportunity` button on `can(member, 'post-opportunities')` in `apps/web/src/growth/opportunities-screen.tsx`; added `scrollIntoViewIfNeeded()` before `closeUp()` calls in `e2e/na-63.spec.ts` AC1/AC3; updated `docs/ARCHITECTURE.md` and `docs/SECURITY_PRIVACY.md`; logged open product questions Q133 (closing-date chapter clock) and Q134 (member removal keeping posted opportunities while deleting private saves) in `docs/handoff/questions.md`."
+        },
+        {
+          "at": "2026-12-11T14:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T14:50",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review approved by fresh-eyes code and design reviewers (0 must-fix; see docs/reviews/na-63-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Anyone in the chapter can post an opportunity with its kind, link and closing date: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Anyone in the chapter can post an opportunity with its kind, link and closing date",
+              "path": "evidence/NA-63/ac1.webm",
+              "bytes": 1437783
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Filter by kind and save liked opportunities privately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Filter by kind and save liked opportunities privately",
+              "path": "evidence/NA-63/ac2.webm",
+              "bytes": 1925888
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — A post leaves the list after its closing date: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "A post leaves the list after its closing date",
+              "path": "evidence/NA-63/ac3.webm",
+              "bytes": 546143
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded for NA-63 (3/3 criteria passed, 0 `no close-up` annotations, demo data only, all proving frames verified readable at full size and 390px phone width for 2+ seconds):\n\n- **AC1 (pass):** Frames show Nora Example opening the empty Opportunities screen, filling in title (`Summer Biotech Intern`), kind (`Internship`), link and closing date (`12/25/2026`), posting with the `\"Opportunity posted.\"` toast, and both Nora and Greta Example seeing the new card with its underlined link, `Internship` badge and `Closes Fri 25 Dec`.\n- **AC2 (pass):** Frames show filtering by `Grants` (`Nordic Life Science Grant`) and `Courses` (`Clinical Trials Course`), saving the grant (`\"Opportunity saved.\"`), seeing only the saved grant under the `Saved` filter after reload, unsaving it to `\"No saved opportunities yet.\"` (`\"Removed from saved.\"`), and Carl Example seeing an empty `Saved` view confirming bookmarks stay private.\n- **AC3 (pass):** Frames show `Today's Research Grant` (`Closes Fri 11 Dec`) still listed alongside `Next Week's Course` on its closing date, and one day later leaving the list so only `Next Week's Course` (`Closes Thu 17 Dec`) remains.\n\n**Record again:** `pnpm seed && pnpm e2e:evidence e2e/na-63.spec.ts --grep \"AC[1-3]:\"`\n**Publishing:** `pnpm evidence:publish` populated `evidence/gallery/na-63/ac1.mp4..ac3.mp4` and `ac1.jpg..ac3.jpg` locally, then failed on Cloudflare upload (HTTP 400 `Authentication failed (9106)` — no Cloudflare credentials configured in this environment). Videos are saved locally in `evidence/NA-63/` and `evidence/gallery/na-63/` and need publishing."
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ]
     },
     {
       "key": "NA-10",

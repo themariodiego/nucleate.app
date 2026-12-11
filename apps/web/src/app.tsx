@@ -109,7 +109,7 @@ const XpCorrectionScreen = lazy(async () => ({
 const ConsentScreen = lazy(async () => ({
   default: (await import('./connector/consent-screen')).ConsentScreen,
 }));
-// Growth, contribution records (story 9.1), season goals (story 9.2), and 1:1s (story 9.3) load with their words when opened.
+// Growth, contribution records (story 9.1), season goals (story 9.2), 1:1s (story 9.3), and opportunities (story 9.4) load with their words when opened.
 const GrowthScreen = lazy(async () => ({
   default: (await import('./growth/growth-screen')).GrowthScreen,
 }));
@@ -124,6 +124,9 @@ const OneOnOnesScreen = lazy(async () => ({
 }));
 const OneOnOneDetailScreen = lazy(async () => ({
   default: (await import('./growth/one-on-one-detail-screen')).OneOnOneDetailScreen,
+}));
+const OpportunitiesScreen = lazy(async () => ({
+  default: (await import('./growth/opportunities-screen')).OpportunitiesScreen,
 }));
 function LoadingCard() {
   return (
@@ -546,6 +549,16 @@ const oneOnOneDetailRoute = createRoute({
     );
   },
 });
+// Opportunities shared in the chapter (story 9.4), under Growth.
+const opportunities = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/opportunities',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <OpportunitiesScreen />
+    </Suspense>
+  ),
+});
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
   getParentRoute: () => chapter,
@@ -730,6 +743,7 @@ const routes = root.addChildren([
     growthGoals,
     oneOnOnesRoute,
     oneOnOneDetailRoute,
+    opportunities,
     teams,
     team,
     newTask,

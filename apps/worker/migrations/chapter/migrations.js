@@ -49,6 +49,7 @@ import m0046 from './0046_perks.sql';
 import m0047 from './0047_member_record.sql';
 import m0048 from './0048_goals.sql';
 import m0049 from './0049_one_on_ones.sql';
+import m0050 from './0050_opportunities.sql';
 
   export default {
     journal,
@@ -102,7 +103,8 @@ m0045,
 m0046,
 m0047,
 m0048,
-m0049
+m0049,
+m0050
     }
   }
   

@@ -351,6 +351,13 @@
       "when": 1796997502922,
       "tag": "0049_one_on_ones",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1796999724359,
+      "tag": "0050_opportunities",
+      "breakpoints": true
     }
   ]
 }

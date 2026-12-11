@@ -98,6 +98,7 @@ const allowed = {
   'view-record': { roles: [], recordOwner: true },
   'see-shared-goals': { roles: ['lead'] },
   'open-one-on-one': { roles: [], participants: true },
+  'post-opportunities': { roles: ['lead', 'coordinator', 'member'] },
 } as const satisfies Record<
   string,
   {
