@@ -11582,12 +11582,12 @@
       "story": "9.4",
       "title": "Share opportunities",
       "parent": "NA-9",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-94-share-opportunities",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T14:50",
-      "updates": 6,
+      "updated": "2026-12-11T14:57",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-12-11T14:48",
@@ -11624,6 +11624,66 @@
           "author": "Claude",
           "role": "AI Review",
           "body": "Review approved by fresh-eyes code and design reviewers (0 must-fix; see docs/reviews/na-63-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Anyone in the chapter can post an opportunity with its kind, link and closing date: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Anyone in the chapter can post an opportunity with its kind, link and closing date",
+              "path": "evidence/NA-63/ac1.webm",
+              "bytes": 1437783
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Filter by kind and save liked opportunities privately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Filter by kind and save liked opportunities privately",
+              "path": "evidence/NA-63/ac2.webm",
+              "bytes": 1925888
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — A post leaves the list after its closing date: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "A post leaves the list after its closing date",
+              "path": "evidence/NA-63/ac3.webm",
+              "bytes": 546143
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded for NA-63 (3/3 criteria passed, 0 `no close-up` annotations, demo data only, all proving frames verified readable at full size and 390px phone width for 2+ seconds):\n\n- **AC1 (pass):** Frames show Nora Example opening the empty Opportunities screen, filling in title (`Summer Biotech Intern`), kind (`Internship`), link and closing date (`12/25/2026`), posting with the `\"Opportunity posted.\"` toast, and both Nora and Greta Example seeing the new card with its underlined link, `Internship` badge and `Closes Fri 25 Dec`.\n- **AC2 (pass):** Frames show filtering by `Grants` (`Nordic Life Science Grant`) and `Courses` (`Clinical Trials Course`), saving the grant (`\"Opportunity saved.\"`), seeing only the saved grant under the `Saved` filter after reload, unsaving it to `\"No saved opportunities yet.\"` (`\"Removed from saved.\"`), and Carl Example seeing an empty `Saved` view confirming bookmarks stay private.\n- **AC3 (pass):** Frames show `Today's Research Grant` (`Closes Fri 11 Dec`) still listed alongside `Next Week's Course` on its closing date, and one day later leaving the list so only `Next Week's Course` (`Closes Thu 17 Dec`) remains.\n\n**Record again:** `pnpm seed && pnpm e2e:evidence e2e/na-63.spec.ts --grep \"AC[1-3]:\"`\n**Publishing:** `pnpm evidence:publish` populated `evidence/gallery/na-63/ac1.mp4..ac3.mp4` and `ac1.jpg..ac3.jpg` locally, then failed on Cloudflare upload (HTTP 400 `Authentication failed (9106)` — no Cloudflare credentials configured in this environment). Videos are saved locally in `evidence/NA-63/` and `evidence/gallery/na-63/` and need publishing."
+        },
+        {
+          "at": "2026-12-11T14:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ]
     },
