@@ -1009,3 +1009,28 @@ export const feedback = sqliteTable(
     index('feedback_by_created').on(row.createdAt),
   ],
 );
+
+/**
+ * Notifications sent to a feedback item's sender when a chapter lead changes its status
+ * (story 10.2; R22). Separate from task `notifications` (which require a task FK) and cleared
+ * when the feedback item or sender is deleted.
+ */
+export const feedbackNotifications = sqliteTable(
+  'feedback_notifications',
+  {
+    id,
+    feedbackId: text()
+      .notNull()
+      .references(() => feedback.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    byId: text()
+      .notNull()
+      .references(() => members.id),
+    status: text({ enum: feedbackStatuses }).notNull(),
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+    createdAt,
+  },
+  (row) => [index('feedback_notifications_by_member').on(row.memberId, row.read, row.createdAt)],
+);

@@ -254,7 +254,7 @@ const taken: Record<string, () => unknown> = {
     closingDate: addDays(dateIn(new Date(), 'UTC'), 14),
   }),
   'PUT /api/c/:chapter/opportunities/:id/save': () => ({ saved: true }),
-  // App feedback (story 10.1).
+  // App feedback (stories 10.1 and 10.2).
   'POST /api/c/:chapter/feedback': () => ({
     clientId: crypto.randomUUID(),
     kind: 'idea',
@@ -263,6 +263,11 @@ const taken: Record<string, () => unknown> = {
     appVersion: '0.1.0',
     shareNameWithMaintainers: false,
   }),
+  'PATCH /api/c/:chapter/feedback/:id': () => ({
+    status: 'planned',
+    reply: 'Planned in isolation test.',
+  }),
+  'POST /api/c/:chapter/feedback/:id/pass': () => ({}),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -481,7 +486,7 @@ beforeAll(async () => {
   const linkedGoalTask = await asked(birk, 'POST', `/api/c/beta/goals/${ofBeta.goals}/tasks`, {
     taskId: 'demo-beta-task-1',
   });
-  // Birk sends app feedback in Beta (story 10.1): it must stand private to Birk and Beta.
+  // Birk sends app feedback in Beta (stories 10.1 and 10.2): it must stand private to Beta.
   const feedbackSent = await asked(birk, 'POST', '/api/c/beta/feedback', {
     clientId: crypto.randomUUID(),
     kind: 'idea',
