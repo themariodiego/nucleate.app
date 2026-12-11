@@ -14,12 +14,12 @@ export const healthTitleType = 'w-fit max-w-full text-title sm:text-title-lg';
 /** Skeleton reserving the exact card layout while Chapter health is loading. */
 export const healthWaiting: ReactNode = (
   <div aria-busy="true" className="grid grid-cols-1 gap-24">
-    <Card aria-hidden className="grid grid-cols-1 gap-16">
+    <Card aria-hidden className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-8">
         {waitingLine(words.title, healthTitleType)}
-        {waitingLine(words.whatFor('Chapter'), 'text-body-sm')}
+        {waitingLine(words.whatFor('Chapter'), 'w-fit max-w-form text-body-sm')}
       </div>
-      <div className="grid justify-items-start">{waitingButton(words.exportCsv)}</div>
+      <div className="justify-self-start">{waitingButton(words.exportCsv)}</div>
     </Card>
     <Card aria-hidden className="grid grid-cols-1 gap-24 sm:grid-cols-2">
       {[
@@ -157,7 +157,7 @@ export function HealthView({
           heading={words.onboarding.heading}
           figure={onboardingFigure}
           detail={
-            data.onboarding.totalMembers > 0
+            data.onboarding.enabledSteps > 0 && data.onboarding.totalMembers > 0
               ? words.onboarding.detail(
                   data.onboarding.completedMembers,
                   data.onboarding.totalMembers,
@@ -243,7 +243,7 @@ export function HealthView({
                     <span className="text-body wrap-anywhere">{event.title}</span>
                     <Tag>{words.events.source[event.source]}</Tag>
                   </div>
-                  <p className="text-body-sm text-ink-soft">
+                  <p className="w-fit max-w-form text-body-sm text-ink-soft">
                     {dayOfDate(event.date, data.timeZone)} ·{' '}
                     {words.events.rowCounts(event.signups, event.attended)}
                   </p>

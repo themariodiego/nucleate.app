@@ -258,9 +258,10 @@ test('AC1: As a lead, I see active members in the last 14 days, tasks opened and
       .getByRole('list', { name: 'Recent past events' })
       .getByRole('listitem')
       .first();
+    const eventCounts = eventRow.getByText(/signed up/);
     await eventRow.scrollIntoViewIfNeeded();
-    await expect(closeUp(eventRow)).toContainText('1 signed up');
-    await expect(eventRow).toContainText('1 attended');
+    await expect(closeUp(eventCounts)).toContainText('1 signed up');
+    await expect(eventCounts).toContainText('1 attended');
   });
 
   await test.step('The layout fits cleanly across phone, narrowest phone and desktop widths', async () => {
