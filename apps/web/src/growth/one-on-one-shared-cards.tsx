@@ -11,6 +11,7 @@ import { Card } from '../ui/card';
 import { Field, TextArea } from '../ui/field';
 import { useLeaveGuard } from '../ui/leave-guard';
 import { inSentence } from '../ui/title-link';
+import { useVerifiedTickets } from '../ui/verified-panel';
 
 const titleType = 'text-title sm:text-title-lg wrap-anywhere';
 
@@ -53,7 +54,10 @@ export function OneOnOneSharedCards({
   const [savingNotes, setSavingNotes] = useState(false);
   const savingPlanRef = useRef(false);
   const savingNotesRef = useRef(false);
-  const leaveGuard = useLeaveGuard(() => planDirty || notesDirty);
+  const planEditRef = useRef(0);
+  const notesEditRef = useRef(0);
+  const ticket = useVerifiedTickets();
+  const leaveGuard = useLeaveGuard(() => Boolean(ticket()) && (planDirty || notesDirty));
 
   useEffect(() => {
     if (!planDirty) {
@@ -75,11 +79,12 @@ export function OneOnOneSharedCards({
       return;
     }
     setDateError(undefined);
+    const revision = planEditRef.current;
     savingPlanRef.current = true;
     setSavingPlan(true);
     try {
       const ok = await onSavePlan(date, agenda.trim());
-      if (ok) setPlanDirty(false);
+      if (ok && planEditRef.current === revision) setPlanDirty(false);
     } finally {
       savingPlanRef.current = false;
       setSavingPlan(false);
@@ -89,11 +94,12 @@ export function OneOnOneSharedCards({
   const submitNotes = async (event: SubmitEvent) => {
     event.preventDefault();
     if (savingNotes || savingNotesRef.current) return;
+    const revision = notesEditRef.current;
     savingNotesRef.current = true;
     setSavingNotes(true);
     try {
       const ok = await onSaveNotes(notes.trim());
-      if (ok) setNotesDirty(false);
+      if (ok && notesEditRef.current === revision) setNotesDirty(false);
     } finally {
       savingNotesRef.current = false;
       setSavingNotes(false);
@@ -127,6 +133,7 @@ export function OneOnOneSharedCards({
             value={date}
             error={dateError}
             onChange={(event) => {
+              planEditRef.current += 1;
               setDate(event.target.value);
               setPlanDirty(true);
               if (dateError) setDateError(undefined);
@@ -138,6 +145,7 @@ export function OneOnOneSharedCards({
             value={agenda}
             maxLength={oneOnOneLimits.agenda}
             onChange={(event) => {
+              planEditRef.current += 1;
               setAgenda(event.target.value);
               setPlanDirty(true);
             }}
@@ -158,6 +166,7 @@ export function OneOnOneSharedCards({
             value={notes}
             maxLength={oneOnOneLimits.notes}
             onChange={(event) => {
+              notesEditRef.current += 1;
               setNotes(event.target.value);
               setNotesDirty(true);
             }}

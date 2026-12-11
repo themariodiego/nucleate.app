@@ -78,23 +78,23 @@ export function OneOnOneDetailScreen({ id }: { id: string }) {
     }
     if (memberChanged(error) || responseStatus(error) === 401) {
       guard.deny(error);
-      return;
+      return undefined;
     }
     const status = responseStatus(error);
     if (status === 403 || status === 404) {
       ticket.report(error);
       showToast({ message: words.notSaved });
       refreshQuiet();
-      return;
+      return undefined;
     }
     const refused = await oneOnOnesApi.refused(error);
-    const message =
-      refused === 'alreadyTask'
-        ? words.alreadyTask
-        : refused === 'holdLimit'
-          ? words.holdLimit
-          : words.notSaved;
-    showToast({ message });
+    if (refused === 'alreadyTask') {
+      showToast({ message: words.alreadyTask });
+      refreshQuiet();
+      return refused;
+    }
+    showToast({ message: refused === 'holdLimit' ? words.holdLimit : words.notSaved });
+    return refused;
   };
 
   const mutate = async (
@@ -120,7 +120,10 @@ export function OneOnOneDetailScreen({ id }: { id: string }) {
       }
       return true;
     } catch (error) {
-      if (ticket.current()) await handleError(error, ticket, rollback);
+      if (ticket.current()) {
+        const refused = await handleError(error, ticket, rollback);
+        if (refused === 'alreadyTask') return true;
+      }
       return false;
     }
   };

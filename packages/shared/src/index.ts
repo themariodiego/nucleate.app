@@ -375,4 +375,4 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
-export * from './one-on-ones';
+export type * from './one-on-ones';

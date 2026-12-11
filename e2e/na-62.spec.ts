@@ -241,23 +241,6 @@ test('AC3: an action item can be turned into a task @phone', async ({
     await expect(title(page, 'Draft speaker invite email')).toBeVisible();
     await expect(closeUp(page.getByText(`Held by ${names.nora}.`))).toBeVisible();
   });
-
-  await test.step('Removing an action item hands focus cleanly instead of dropping to body', async () => {
-    await page.goto(`/${gamma.slug}/growth/one-on-ones/${id}`);
-    await field(page, 'New action item').fill('Confirm room booking');
-    await button(page, 'Add action item').click();
-    const second = page
-      .getByRole('list', { name: 'Action items', exact: true })
-      .getByRole('listitem')
-      .filter({ hasText: 'Confirm room booking' });
-    await expect(second).toBeVisible();
-    const remove = button(second, 'Remove');
-    await remove.focus();
-    await remove.press('Enter');
-    await expect(second).toHaveCount(0);
-    const activeTag = await page.evaluate(() => document.activeElement?.tagName ?? '');
-    expect(activeTag).not.toBe('BODY');
-  });
 });
 
 test('AC4: nobody else, including other leads, can open the 1:1 @phone', async ({
@@ -314,7 +297,7 @@ test('AC4: nobody else, including other leads, can open the 1:1 @phone', async (
   });
 });
 
-test('private tab-return covers 1:1 notes until re-verified and failed writes roll back cleanly', async ({
+test('private tab-return covers 1:1 notes, failed writes roll back, and removal preserves focus', async ({
   page,
   chapter: { gamma, nextWeek },
 }) => {
@@ -368,6 +351,21 @@ test('private tab-return covers 1:1 notes until re-verified and failed writes ro
     await heldAdd.remove();
     await page.clock.resume();
   }
+
+  // Removing an action item hands focus cleanly instead of dropping to document.body.
+  await field(page, 'New action item').fill('Confirm room booking');
+  await button(page, 'Add action item').click();
+  const added = page
+    .getByRole('list', { name: 'Action items', exact: true })
+    .getByRole('listitem')
+    .filter({ hasText: 'Confirm room booking' });
+  await expect(added).toBeVisible();
+  const remove = button(added, 'Remove');
+  await remove.focus();
+  await remove.press('Enter');
+  await expect(added).toHaveCount(0);
+  const activeTag = await page.evaluate(() => document.activeElement?.tagName ?? '');
+  expect(activeTag).not.toBe('BODY');
 
   // Return after switching to another lead in a second tab: refusal is shown, never Greta's notes.
   await returnToMemberTab(page, {

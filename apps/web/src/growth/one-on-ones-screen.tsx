@@ -173,6 +173,11 @@ export function OneOnOnesScreen() {
         return false;
       }
       const refused = await oneOnOnesApi.refused(error);
+      if (refused === 'changed') {
+        showToast({ message: words.plannedBefore });
+        refreshQuiet();
+        return true;
+      }
       showToast({ message: refused === 'notLead' ? words.notLead : words.notSaved });
       return false;
     }
