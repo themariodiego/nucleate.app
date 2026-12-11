@@ -66,6 +66,8 @@ export {
   type AuthorAction,
   type CommentSubject,
   type MemberAction,
+  type OneOnOneAction,
+  type OneOnOneSubject,
   type ReviewAction,
   type ReviewSubject,
   type Role,
@@ -373,3 +375,4 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
+export * from './one-on-ones';

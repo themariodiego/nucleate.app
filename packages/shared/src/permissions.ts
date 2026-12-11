@@ -30,6 +30,11 @@ export interface XpSubject {
   member: string;
 }
 
+/** A 1:1, as far as who may open or edit it (story 9.3): its two participants alone, by their ids in the chapter. */
+export interface OneOnOneSubject {
+  participants: readonly [string, string];
+}
+
 /**
  * Who may do what, as a table: for each thing that can be asked, the roles that may, and whether
  * the team coordinator of the team it is asked for may too. `invite` is everything about a
@@ -79,6 +84,7 @@ const allowed = {
   'run-seasons': { roles: ['lead'] },
   'offer-perks': { roles: ['lead'] },
   'confirm-perks': { roles: ['lead'], member: true },
+  'open-one-on-one': { roles: [], participants: true },
 } as const satisfies Record<
   string,
   {
@@ -89,6 +95,7 @@ const allowed = {
     eventOwner?: true;
     eventCrew?: true;
     member?: true;
+    participants?: true;
   }
 >;
 export type Action = keyof typeof allowed;
@@ -122,10 +129,15 @@ export type MemberAction = {
   [A in Action]: (typeof allowed)[A] extends { member: true } ? A : never;
 }[Action];
 
+/** The actions that are asked of a 1:1, which only its two participants may take (never other leads). */
+export type OneOnOneAction = {
+  [A in Action]: (typeof allowed)[A] extends { participants: true } ? A : never;
+}[Action];
+
 /** The actions that are asked of nothing but the member's role. */
 export type RoleAction = Exclude<
   Action,
-  TeamAction | ReviewAction | AuthorAction | EventOwnerAction | MemberAction
+  TeamAction | ReviewAction | AuthorAction | EventOwnerAction | MemberAction | OneOnOneAction
 >;
 
 /**
@@ -162,9 +174,15 @@ export function can(
   xp: XpSubject,
 ): boolean;
 export function can(
+  actor: { id: string; role: Role },
+  action: OneOnOneAction,
+  oneOnOne: OneOnOneSubject,
+): boolean;
+export function can(
   actor: { id?: string; role: Role },
   action: Action,
-  subject?: TeamSubject | ReviewSubject | CommentSubject | EventSubject | XpSubject,
+  subject?:
+    TeamSubject | ReviewSubject | CommentSubject | EventSubject | XpSubject | OneOnOneSubject,
 ) {
   // Nobody reviews their own work, nor corrects their own XP, whatever their role: asked before
   // the role is.
@@ -183,6 +201,9 @@ export function can(
     return Boolean(actor.id && subject.owner === actor.id);
   if (subject && 'author' in subject && 'author' in allowed[action]) {
     return Boolean(subject.author && subject.author === actor.id);
+  }
+  if (subject && 'participants' in subject && 'participants' in allowed[action]) {
+    return Boolean(actor.id && subject.participants.includes(actor.id));
   }
   return false;
 }
