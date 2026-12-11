@@ -10961,12 +10961,12 @@
       "story": "9.1",
       "title": "Keep my record",
       "parent": "NA-9",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-91-keep-my-record",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T11:54",
-      "updates": 10,
+      "updated": "2026-12-11T12:18",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-11T09:02",
@@ -11027,6 +11027,82 @@
           "author": "Claude",
           "role": "AI Review",
           "body": "Review 2 approved by fresh-eyes code and design reviewers (0 must-fix, see docs/reviews/na-60-review.md). GitHub Checks run 48774487897 passed Lint, Types, Unit/Worker tests, Database, and Backlog/Budgets on 7d3685d (browser suite finishing). Moving to In QA; should-fix items logged for later."
+        },
+        {
+          "at": "2026-12-11T12:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Growth shows tasks, events, roles and playbooks: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Growth shows tasks, events, roles and playbooks",
+              "path": "evidence/NA-60/ac1.webm",
+              "bytes": 2008114
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Rewrite any line in own words and hide a line: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Rewrite any line in own words and hide a line",
+              "path": "evidence/NA-60/ac2.webm",
+              "bytes": 2064126
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Export record as PDF and CV bullet points: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "Export record as PDF and CV bullet points",
+              "path": "evidence/NA-60/ac3.webm",
+              "bytes": 1421128
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Record is private unless shared with a lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Record is private unless shared with a lead",
+              "path": "evidence/NA-60/ac4.webm",
+              "bytes": 1723747
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review for NA-60 (0 `no close-up` notes, demo data only):\n\n- **AC1 (pass):** Close-up frames at 390px wide clearly show Carl’s Growth record across all four sections for 2+ seconds each: `Tasks finished` (`Draft the autumn partner deck`, `11 Dec 2026`), `Events crewed` (`Autumn lab night — Welcome desk`, `18 Dec 2026`), `Roles held` (`Team coordinator, Events` and `Coordinator, Gamma`), and `Playbooks written` (`Host a partner meetup`, `11 Dec 2026`).\n- **AC2 (pass):** Close-up frames at 390px wide clearly show editing and saving a task line (`Built sponsor overview deck for 20 biotech founders`, `11 Dec 2026 · Edited`) persisting across reload, hiding `Host a partner meetup` (`Line hidden. Undo`) and seeing it stay under `Hidden lines (1)` after reload, and restoring it with `Show`, each readable for 2+ seconds.\n- **AC3 (fail):** Step 1 (`PDF downloaded.`), Step 2 (`CV bullet points` preview with rewritten line), and the end of Step 4 (`CV bullet points downloaded.` after closing the sheet) are readable at 390px wide, but in Step 3 (`He copies the CV bullet points`) the open `CV bullet points` modal sheet sits above the fixed bottom toast in stacking order and cuts off the top half of every letter in `CV bullet points copied.` for the entire step (`evidence/NA-60/frames/ac3/w390/t_013.png`, `evidence/NA-60/frames/ac3/full/t_013.png`). The same toast-behind-sheet clipping also occurs in Step 4 while the sheet is open (`t_015.png`, `t_016.png`) before `Close` reveals the toast.\n- **AC4 (pass):** Close-up frames at 390px wide clearly show Greta (lead) and Nora (member) seeing `You cannot see this record` before sharing, Carl sharing his record with Greta (`Can see your record.`, `Record shared.`), Greta opening `Carl Example’s record` (`Shared with you.`) while Nora remains blocked, and Greta seeing `You cannot see this record` again after Carl stops sharing.\n\nVideos are saved locally in `evidence/NA-60/` and `evidence/gallery/na-60/` (`ac1.mp4`–`ac4.mp4`); `pnpm evidence:publish` failed with Cloudflare 400 (`Authentication failed (9106)`) because Cloudflare credentials are not configured in this VM.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-60.spec.ts`"
+        },
+        {
+          "at": "2026-12-11T12:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC3 failed visual QA on evidence video: in Step 3 ('He copies the CV bullet points'), the open 'CV bullet points' modal sheet renders above the fixed bottom toast and cuts off the top half of every letter in 'CV bullet points copied.' for the entire step (evidence/NA-60/frames/ac3/w390/t_013.png, check/s3_02.png–s3_05.png). The same toast-behind-sheet clipping also appears in Step 4 while the sheet is open (t_015.png–t_016.png). Ensure toast confirmations render above Sheet (or are unobstructed while the sheet is open) so 'CV bullet points copied.' is cleanly readable at 390px wide for 2+ seconds."
         }
       ]
     },
