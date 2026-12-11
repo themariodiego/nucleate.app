@@ -24,7 +24,7 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
   const mutate = useGoalChange(loaded);
   const [selectedTask, setSelectedTask] = useState('');
   const [linking, setLinking] = useState(false);
-  const [unlinking, setUnlinking] = useState<string | null>(null);
+  const [unlinkingIds, setUnlinkingIds] = useState<ReadonlySet<string>>(() => new Set());
   const selectEl = useRef<HTMLSelectElement>(null);
   const unlinkRefs = useRef(new Map<string, HTMLButtonElement | null>());
   const focusAfterTaskChange = useRef<string | null | undefined>(undefined);
@@ -65,22 +65,29 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
   };
 
   const unlinkTask = async (task: GoalTask, index: number) => {
-    setUnlinking(task.id);
+    setUnlinkingIds((prev) => new Set(prev).add(task.id));
     const nextTask = goal.tasks[index + 1] ?? goal.tasks[index - 1];
     focusAfterTaskChange.current = nextTask?.id ?? null;
-    await mutate({
-      send: () => goalsApi.unlinkTask(chapter.slug, member.id, goal.id, task.id),
-      done: words.taskUnlinked,
-      optimistic: (current: Goals) => ({
-        ...current,
-        goals: current.goals.map((one) =>
-          one.id === goal.id
-            ? { ...one, tasks: one.tasks.filter((item) => item.id !== task.id) }
-            : one,
-        ),
-      }),
-    });
-    setUnlinking(null);
+    try {
+      await mutate({
+        send: () => goalsApi.unlinkTask(chapter.slug, member.id, goal.id, task.id),
+        done: words.taskUnlinked,
+        optimistic: (current: Goals) => ({
+          ...current,
+          goals: current.goals.map((one) =>
+            one.id === goal.id
+              ? { ...one, tasks: one.tasks.filter((item) => item.id !== task.id) }
+              : one,
+          ),
+        }),
+      });
+    } finally {
+      setUnlinkingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(task.id);
+        return next;
+      });
+    }
   };
 
   return (
@@ -111,7 +118,7 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
                     variant="quiet"
                     dense
                     aria-label={words.unlinkTask(task.title)}
-                    loading={unlinking === task.id}
+                    loading={unlinkingIds.has(task.id)}
                     {...oncePerGesture(() => void unlinkTask(task, index))}
                   >
                     {words.unlink}

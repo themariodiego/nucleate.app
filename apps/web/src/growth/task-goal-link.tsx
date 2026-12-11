@@ -34,30 +34,37 @@ export function TaskGoalLink({ taskId }: { taskId: string }) {
   const { chapter, member } = useMe();
   const loaded = useMemberRows(chapter.slug, member.id, goalsApi.read);
   const mutate = useGoalChange(loaded);
-  const [busyGoalId, setBusyGoalId] = useState<string | null>(null);
+  const [busyGoalIds, setBusyGoalIds] = useState<ReadonlySet<string>>(() => new Set());
   const headingRef = useRef<HTMLHeadingElement>(null);
   const data = loaded.state === 'ready' ? loaded.data : undefined;
 
   const toggle = async (goal: Goal, linked: boolean) => {
     const task = data?.availableTasks.find((t) => t.id === taskId);
-    setBusyGoalId(goal.id);
-    await mutate({
-      send: () =>
-        linked
-          ? goalsApi.unlinkTask(chapter.slug, member.id, goal.id, taskId)
-          : goalsApi.linkTask(chapter.slug, member.id, goal.id, taskId),
-      done: linked ? words.taskUnlinked : words.taskLinked,
-      optimistic: (current: Goals) => ({
-        ...current,
-        goals: current.goals.map((one) => {
-          if (one.id !== goal.id) return one;
-          if (linked) return { ...one, tasks: one.tasks.filter((t) => t.id !== taskId) };
-          if (!task || one.tasks.some((t) => t.id === taskId)) return one;
-          return { ...one, tasks: [...one.tasks, task] };
+    setBusyGoalIds((prev) => new Set(prev).add(goal.id));
+    try {
+      await mutate({
+        send: () =>
+          linked
+            ? goalsApi.unlinkTask(chapter.slug, member.id, goal.id, taskId)
+            : goalsApi.linkTask(chapter.slug, member.id, goal.id, taskId),
+        done: linked ? words.taskUnlinked : words.taskLinked,
+        optimistic: (current: Goals) => ({
+          ...current,
+          goals: current.goals.map((one) => {
+            if (one.id !== goal.id) return one;
+            if (linked) return { ...one, tasks: one.tasks.filter((t) => t.id !== taskId) };
+            if (!task || one.tasks.some((t) => t.id === taskId)) return one;
+            return { ...one, tasks: [...one.tasks, task] };
+          }),
         }),
-      }),
-    });
-    setBusyGoalId(null);
+      });
+    } finally {
+      setBusyGoalIds((prev) => {
+        const next = new Set(prev);
+        next.delete(goal.id);
+        return next;
+      });
+    }
   };
 
   return (
@@ -83,7 +90,7 @@ export function TaskGoalLink({ taskId }: { taskId: string }) {
                       dense
                       wrapLabel
                       aria-pressed={linked}
-                      loading={busyGoalId === goal.id}
+                      loading={busyGoalIds.has(goal.id)}
                       {...oncePerGesture(() => void toggle(goal, linked))}
                     >
                       <Icon icon={linked ? Check : Target} />

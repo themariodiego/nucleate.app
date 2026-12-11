@@ -4,6 +4,7 @@ import {
   dateIn,
   dayOf,
   dayOfDate,
+  dayWithYear,
   dayWithoutYear,
   deviceTimeZone,
   firstInstantOfDate,
@@ -33,6 +34,11 @@ it('says a day as a person reads it, by the calendar of the zone, with its year 
   // Late on the 19th in Copenhagen is the 20th in Tokyo.
   expect(dayOf(new Date('2026-11-19T22:30:00Z'), 'Asia/Tokyo', now)).toBe('Fri 20 Nov');
   expect(dayOf(new Date('2025-03-02T10:00:00Z'), 'Europe/Copenhagen', now)).toBe('Sun 2 Mar 2025');
+});
+
+it('says a record date with its year in the requested time zone', () => {
+  expect(dayWithYear(new Date('2026-12-11T12:00:00Z'), 'Europe/Copenhagen')).toBe('11 Dec 2026');
+  expect(dayWithYear(new Date('2026-12-31T23:30:00Z'), 'Europe/Copenhagen')).toBe('1 Jan 2027');
 });
 
 it('knows a time zone by a name the platform has for it, and never by an offset from UTC', () => {

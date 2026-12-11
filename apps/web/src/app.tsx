@@ -35,7 +35,7 @@ import { PublicationScreen } from './feed/publication-screen';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
-import { NoPageHere, PlaceScreen } from './shell/places';
+import { NoPageHere } from './shell/places';
 import { text } from './text';
 import { BoardOpening } from './tasks/board-waiting';
 import { Centred } from './ui/centred';
@@ -105,6 +105,13 @@ const XpHistoryScreen = lazy(async () => ({
 }));
 const XpCorrectionScreen = lazy(async () => ({
   default: (await import('./xp/correction-screen')).XpCorrectionScreen,
+}));
+// Growth, contribution records (story 9.1) and season goals (story 9.2) load with their words when opened.
+const GrowthScreen = lazy(async () => ({
+  default: (await import('./growth/growth-screen')).GrowthScreen,
+}));
+const SharedRecordScreen = lazy(async () => ({
+  default: (await import('./growth/shared-record-screen')).SharedRecordScreen,
 }));
 const GoalsScreen = lazy(async () => ({
   default: (await import('./growth/goals-screen')).GoalsScreen,
@@ -238,7 +245,13 @@ function Place(): ReactNode {
         <RankScreen onSeason={onSeason} />
       </Suspense>
     );
-  return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
+  if (name === 'growth')
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <GrowthScreen />
+      </Suspense>
+    );
+  return <HomeScreen />;
 }
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
@@ -474,6 +487,19 @@ const newPerk = createRoute({
     </Suspense>
   ),
 });
+// A member's shared Growth record read by a lead (story 9.1).
+const sharedRecord = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/shared/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/growth/shared/$id').useParams();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <SharedRecordScreen key={id} id={id} />
+      </Suspense>
+    );
+  },
+});
 // Season goals (story 9.2), under Growth.
 const growthGoals = createRoute({
   getParentRoute: () => chapter,
@@ -664,6 +690,7 @@ const routes = root.addChildren([
     newSeason,
     perks,
     newPerk,
+    sharedRecord,
     growthGoals,
     teams,
     team,

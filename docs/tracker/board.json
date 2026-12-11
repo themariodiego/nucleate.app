@@ -10961,13 +10961,256 @@
       "story": "9.1",
       "title": "Keep my record",
       "parent": "NA-9",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-91-keep-my-record",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T12:50",
+      "updates": 27,
+      "comments": [
+        {
+          "at": "2026-12-11T09:02",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T09:02",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 2c705c2."
+        },
+        {
+          "at": "2026-12-11T10:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T10:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for NA-60 (Story 9.1: Keep my record). Base commit: `2c705c2`, head commit before board update: `29944e7`.\n\n### Factory-loop rounds\n- Round 1: typecheck fail (2 strict TS issues in `shared-record-screen.tsx` and `record-pdf.ts`), lint skipped, related tests 316/319 (3 assertions updated for `oneLine` whitespace collapse, `en-GB` `Sept`, and `abandon` 45 tables).\n- Round 2: typecheck pass, lint fail (11 ESLint issues), NA-60 E2E 8/9 (AC1–AC4 pass desktop + phone; test 5 StrictMode double-mount abort fixed).\n- Round 3: typecheck pass, lint pass (with `NODE_OPTIONS=--max-old-space-size=4096`), `pnpm check` pass (255/255 isolation, builds/CSP, shell 179.7/180 KB), `pnpm test` 1,455/1,470 (15 migration-replay upgrade failures fixed by dropping the 3 new `0047` tables in `apps/worker/src/api/migration-fixtures.ts`, verified 53/53 pass). Visual inspection via `pnpm look` caught row text squeezing beside Edit/Hide; stacked row text full-width. Evidence recording caught 2 `no close-up` warnings (AC2 split hidden/show steps, AC3 per-line bullets in `CvBulletsSheet`), re-recorded 5/5 pass with 0 `no close-up` warnings and 390px frames visually inspected.\n- Round 4 (final tree `29944e7`): `pnpm typecheck` pass · `pnpm lint` pass · `pnpm test` 1,470/1,470 (112/112 files) pass · `pnpm check` pass (backlog, migrations, 255/255 isolation, builds/CSP, budgets: shell 179.7 KB / 180 KB; lazy chunks `growth-screen` 3.4 KB, `record-api` 2.1 KB, `shared-record-screen` 1.2 KB) · E2E: `e2e/na-60.spec.ts` 9/9 (desktop + phone), `e2e/na-25.spec.ts` (all pass; updated 2 empty-place checks from Growth to Home as NA-56 did for Rank), `e2e/na-27.spec.ts` (all pass), `e2e/smoke.spec.ts` (2/2), `e2e/verified-views.spec.ts` (30/30), plus 69/69 across `chapter-access-loss`, `chapter-route-boundary`, `na-23`, `na-24`, `na-55`, and `na-56` (full 1,320-test local `pnpm e2e` spans ~30m and exceeds the 10m per-command limit; full suite runs in CI `Checks`). `pnpm e2e:evidence e2e/na-60.spec.ts` 5/5 pass, 0 `no close-up` notes.\n\n### Files changed\n- Shared: `packages/shared/package.json`, `packages/shared/src/index.ts`, `packages/shared/src/dates.ts` (+ `dates.test.ts`), `packages/shared/src/permissions.ts` (+ `permissions.test.ts`), `packages/shared/src/record.ts` (+ `record.test.ts`), `packages/shared/src/record-pdf.ts` (+ `record-pdf.test.ts`).\n- Worker: `apps/worker/src/chapter/schema.ts`, `apps/worker/migrations/chapter/0047_member_record.sql` (+ journal/snapshot/migrations.js), `apps/worker/src/chapter/record.ts`, `apps/worker/src/chapter/chapter-store.ts` (+ `chapter-store.test.ts`), `apps/worker/src/api/record.ts` (+ `record.test.ts`), `apps/worker/src/api/api.ts`, `apps/worker/src/api/migration-fixtures.ts`, `apps/worker/src/isolation.test.ts`.\n- Web: `apps/web/src/growth/record-api.ts`, `apps/web/src/growth/record-entry-row.tsx`, `apps/web/src/growth/cv-bullets-sheet.tsx`, `apps/web/src/growth/growth-screen.tsx`, `apps/web/src/growth/shared-record-screen.tsx`, `apps/web/src/text/growth.ts`, `apps/web/src/text.ts`, `apps/web/src/app.tsx`, `apps/web/src/shell/navigation.tsx`, `apps/web/src/shell/places.tsx`.\n- Tests & Docs: `e2e/na-60.spec.ts`, `e2e/na-25.spec.ts`, `docs/SECURITY_PRIVACY.md`, `docs/handoff/questions.md`.\n\n### Decisions made without asking (logged in `docs/handoff/questions.md`)\n- **Q126:** Events crewed includes every published event where the member holds a crew role (hideable if upcoming); roles held includes current chapter role, past chapter roles recorded in `member_role_history` on role changes, and current team coordinator / team member roles; playbooks written credits version-1 authorship (`publication.by`) plus seeded guides owned by the member (`owner_id`), excluding the unowned starter welcome guide.\n- **Q127:** Sharing is per active lead on Growth (chapters may have multiple co-leads); shared leads open a read-only view (`/<chapter>/growth/shared/<id>`) from Growth's \"Shared with you\" card showing only visible lines in the member's rewritten wording (never hidden lines or original pre-rewrite text); all unauthorized readers receive 404; demoting a lead clears their shares so re-promotion never silently restores access, and removing a member clears their record edits, shares and role history.\n- **Zero-dependency PDF export:** Implemented a pure PDF 1.4 generator (`packages/shared/src/record-pdf.ts`, WinAnsiEncoding, Helvetica/Helvetica-Bold, multi-page wrapping, exact xref offsets) served from `GET /api/c/:chapter/record/pdf` so PDF export adds 0 KB to the web shell bundle and no third-party dependencies.\n- **Note for CI/Review:** `pnpm lint` required `NODE_OPTIONS=--max-old-space-size=4096` locally due to ESLint type-aware linting memory growth across the full repo."
+        },
+        {
+          "at": "2026-12-11T10:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1 sent back (see docs/reviews/na-60-review.md). Must-fix items:\n1. apps/web/src/growth/growth-screen.tsx:209 — Do not call `loaded.guard.deny(error)` on 404 write refusals from `PUT /record/entry` or `PUT /record/shares/:id` (use `ticket.report(error)` for object-scoped 403/404, keep `guard.deny` for 401/412, show `words.notSaved`, and refresh the record).\n2. apps/web/src/growth/growth-screen.tsx:193 — Make `saveEntry`, `resetEntry`, `hideEntry`, `showEntry`, and `toggleShare` optimistic with rollback and error toast on failure (NF7), and track `Reset to original` loading separately from `Save`.\n3. apps/web/src/growth/shared-record-screen.tsx:56 — Return `{ memberId: data.memberId, data }` from the server payload instead of `expected`, and handle any remaining `state.kind === 'refused'` (`not-allowed`, `unusable`) with `<NotLoaded>` instead of sticking on the skeleton.\n4. /alpha/growth (`RecordEntryRow` / `HiddenRow`) — Keep keyboard focus on `Hide`/`Show` while pending (`loading` instead of native `disabled`), and move focus predictably to the next/previous row control, `Hidden lines` toggle, or section/card heading when a row unmounts instead of dropping to `document.body`.\n5. /alpha/growth (`LeadShareRow` at 320px) — Prevent the lead name/status column from shrinking mid-word beside `Stop sharing` at 320×568 (give the person block enough min-width or stack the button underneath on narrow phones).\n\nAlso worth taking while fixing (in docs/reviews/na-60-review.md): AC1/AC3/AC4 `closeUp` improvements so QA evidence videos frame every proving element cleanly (especially AC4 step 5 navigating to the refused page instead of leaving Carl's shared record on screen), bounded scroll + `data-sheet-start` on `CvBulletsSheet`, and private tab-return + rollback E2E coverage."
+        },
+        {
+          "at": "2026-12-11T10:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started return 1 from 8e0b4f1."
+        },
+        {
+          "at": "2026-12-11T11:35",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T11:35",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for NA-60 return 1 (from `8e0b4f1`, full story base `2c705c2`, code head before board update: `f46d0ed`).\n\n### Review 1 items addressed\n- **Must-fix 1 (404 write refusals):** `useGrowthRecord` now uses `loaded.guard.deny(error)` only for 401/412 (`memberChanged` / `responseStatus === 401`), and calls `ticket.report(error)` + `words.notSaved` toast + `loaded.refresh()` for object-scoped 403/404 write refusals so a demoted lead or stale entry key never locks the member out of the chapter shell.\n- **Must-fix 2 (optimistic updates + rollback):** `saveEntry`, `resetEntry`, `hideEntry`, `showEntry`, and `toggleShare` all apply optimistically via `underWay` with `sent`/`kept` response ordering, rolling back immediately with a toast on failure. `RecordEntryRow` closes the inline form immediately on Save/Reset to show the optimistic line at once (eliminating any Save spinner on Reset).\n- **Must-fix 3 (SharedRecordScreen identity + refusal states):** `SharedRecordScreen` now returns `{ memberId: data.memberId, data }` from the server payload, handles every remaining `state.kind === 'refused'` (`failed`, `not-allowed`, `unusable`) with `<NotLoaded>` instead of sticking on the skeleton, and includes an `<h1>` landmark (`Shared record`) on the failed-load card.\n- **Must-fix 4 (keyboard focus on Hide/Show):** Removed native `disabled={busy}` from `Edit`, `Hide`, and `Show` (using `aria-disabled` when that specific entry is in flight). Hiding a visible row hands keyboard focus predictably to the next/previous visible row's `Hide` button or `Hidden lines (N)` toggle; showing a hidden row hands focus to the next/previous `Show` button or the restored row's `Edit` button (never `document.body`).\n- **Must-fix 5 (320px LeadShareRow):** `LeadShareRow` stacks below `sm` (`flex-col items-start`) so lead names and status copy get full card width without mid-word wrapping beside `Stop sharing`, and aligns side-by-side from `sm` up.\n- **Should-fix & Nits:** Added `closeUp` framing to AC1 Step 4 (both `chapterRole` and `teamRole`), AC3 Step 4 (`stopClock` + `CV bullet points downloaded.` toast), and AC4 Step 5 (navigated Nora to the refused shared-record page). Bounded `CvBulletsSheet` preview scrolling (`max-h-sheet-preview`, `tabIndex={0}` + Sheet Tab trap support), marked `Close` with `data-sheet-start`, and restored focus to `CV bullet points` on close. Fixed phone focus-ring margin (`-mr-8 sm:-mr-16`, `gap-x-8` for 320px single-row fit), flush left alignment on `Hidden lines (N)` and `Reset to original`, full-width stacked export buttons below `sm`, split `growth-screen.tsx` into `use-growth-record.ts` + `record-sharing.tsx` and `chapter/record.ts` into `record-entries.ts` + `record.ts` (every module < 265 lines), filtered task approvals with `inArray`, removed `ArrayBuffer` cast in `api/record.ts` and unused `clock` in `api/record.test.ts`, wrapped PDF chapter subtitle with `wrapText`, and added E2E coverage for private tab return (`returnToMemberTab`), optimistic 500/404 rollback without shell lockout, Hide/Show keyboard focus handoff, and `SharedRecordScreen` 403 refusal recovery.\n\n### Factory-loop rounds\n- Round 1: `pnpm typecheck` pass · `pnpm lint` fail (1 Prettier warning in `use-growth-record.ts`, formatted) · `pnpm test:related` 720/720 (42/42 files) pass · `pnpm e2e e2e/na-60.spec.ts` 10/10 pass · `pnpm check` pass (shell 179.7/180 KB). Visual inspection across 320/390/1440 caught `Download PDF` dimming during share toggles and 4px wrap on `Edit`/`Hide` at 320px — both fixed.\n- Round 2 (final tree `f46d0ed`): `pnpm typecheck` pass · `NODE_OPTIONS=--max-old-space-size=4096 pnpm lint` pass · `pnpm test` 1,471/1,471 (112/112 files) pass · `pnpm e2e e2e/na-60.spec.ts e2e/na-25.spec.ts e2e/na-27.spec.ts e2e/smoke.spec.ts e2e/verified-views.spec.ts` 67/67 pass · `pnpm check` pass (backlog, migrations 45/11 tables, 255/255 isolation, builds/CSP, budgets: shell 179.7 KB / 180 KB, `growth-screen` 4.4 KB, `record-api` 2.1 KB, `shared-record-screen` 1.2 KB) · `pnpm e2e:evidence e2e/na-60.spec.ts` 6/6 pass, 0 `no close-up` notes, 390px frames visually verified.\n\n### Files changed in return 1\n- Shared: `packages/shared/src/record-pdf.ts`, `packages/shared/src/record-pdf.test.ts`\n- Worker: `apps/worker/src/chapter/record-entries.ts` (new), `apps/worker/src/chapter/record.ts`, `apps/worker/src/api/record.ts`, `apps/worker/src/api/record.test.ts`\n- Web: `apps/web/src/styles.css`, `apps/web/src/ui/sheet.tsx`, `apps/web/src/text/growth.ts`, `apps/web/src/growth/cv-bullets-sheet.tsx`, `apps/web/src/growth/record-entry-row.tsx`, `apps/web/src/growth/record-sharing.tsx` (new), `apps/web/src/growth/use-growth-record.ts` (new), `apps/web/src/growth/growth-screen.tsx`, `apps/web/src/growth/shared-record-screen.tsx`\n- E2E: `e2e/na-60.spec.ts`"
+        },
+        {
+          "at": "2026-12-11T11:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T11:54",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 2 approved by fresh-eyes code and design reviewers (0 must-fix, see docs/reviews/na-60-review.md). GitHub Checks run 48774487897 passed Lint, Types, Unit/Worker tests, Database, and Backlog/Budgets on 7d3685d (browser suite finishing). Moving to In QA; should-fix items logged for later."
+        },
+        {
+          "at": "2026-12-11T12:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Growth shows tasks, events, roles and playbooks: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Growth shows tasks, events, roles and playbooks",
+              "path": "evidence/NA-60/ac1.webm",
+              "bytes": 2008114
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Rewrite any line in own words and hide a line: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Rewrite any line in own words and hide a line",
+              "path": "evidence/NA-60/ac2.webm",
+              "bytes": 2064126
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Export record as PDF and CV bullet points: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "Export record as PDF and CV bullet points",
+              "path": "evidence/NA-60/ac3.webm",
+              "bytes": 1421128
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Record is private unless shared with a lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Record is private unless shared with a lead",
+              "path": "evidence/NA-60/ac4.webm",
+              "bytes": 1723747
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review for NA-60 (0 `no close-up` notes, demo data only):\n\n- **AC1 (pass):** Close-up frames at 390px wide clearly show Carl’s Growth record across all four sections for 2+ seconds each: `Tasks finished` (`Draft the autumn partner deck`, `11 Dec 2026`), `Events crewed` (`Autumn lab night — Welcome desk`, `18 Dec 2026`), `Roles held` (`Team coordinator, Events` and `Coordinator, Gamma`), and `Playbooks written` (`Host a partner meetup`, `11 Dec 2026`).\n- **AC2 (pass):** Close-up frames at 390px wide clearly show editing and saving a task line (`Built sponsor overview deck for 20 biotech founders`, `11 Dec 2026 · Edited`) persisting across reload, hiding `Host a partner meetup` (`Line hidden. Undo`) and seeing it stay under `Hidden lines (1)` after reload, and restoring it with `Show`, each readable for 2+ seconds.\n- **AC3 (fail):** Step 1 (`PDF downloaded.`), Step 2 (`CV bullet points` preview with rewritten line), and the end of Step 4 (`CV bullet points downloaded.` after closing the sheet) are readable at 390px wide, but in Step 3 (`He copies the CV bullet points`) the open `CV bullet points` modal sheet sits above the fixed bottom toast in stacking order and cuts off the top half of every letter in `CV bullet points copied.` for the entire step (`evidence/NA-60/frames/ac3/w390/t_013.png`, `evidence/NA-60/frames/ac3/full/t_013.png`). The same toast-behind-sheet clipping also occurs in Step 4 while the sheet is open (`t_015.png`, `t_016.png`) before `Close` reveals the toast.\n- **AC4 (pass):** Close-up frames at 390px wide clearly show Greta (lead) and Nora (member) seeing `You cannot see this record` before sharing, Carl sharing his record with Greta (`Can see your record.`, `Record shared.`), Greta opening `Carl Example’s record` (`Shared with you.`) while Nora remains blocked, and Greta seeing `You cannot see this record` again after Carl stops sharing.\n\nVideos are saved locally in `evidence/NA-60/` and `evidence/gallery/na-60/` (`ac1.mp4`–`ac4.mp4`); `pnpm evidence:publish` failed with Cloudflare 400 (`Authentication failed (9106)`) because Cloudflare credentials are not configured in this VM.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-60.spec.ts`"
+        },
+        {
+          "at": "2026-12-11T12:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC3 failed visual QA on evidence video: in Step 3 ('He copies the CV bullet points'), the open 'CV bullet points' modal sheet renders above the fixed bottom toast and cuts off the top half of every letter in 'CV bullet points copied.' for the entire step (evidence/NA-60/frames/ac3/w390/t_013.png, check/s3_02.png–s3_05.png). The same toast-behind-sheet clipping also appears in Step 4 while the sheet is open (t_015.png–t_016.png). Ensure toast confirmations render above Sheet (or are unobstructed while the sheet is open) so 'CV bullet points copied.' is cleanly readable at 390px wide for 2+ seconds."
+        },
+        {
+          "at": "2026-12-11T12:19",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started return 2 from cfcffd7."
+        },
+        {
+          "at": "2026-12-11T12:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T12:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Return 2 complete (`f6b3ac5`), fixing the single QA evidence finding on AC3:\n\n### Fix\n- **`apps/web/src/growth/cv-bullets-sheet.tsx`:** Replaced `useToast()` (which rendered in the document layer behind the native top-layer `<dialog>` of `<Sheet>` and clipped the top half of `CV bullet points copied.` / `CV bullet points downloaded.`) with an unobstructed in-sheet status region directly above the action buttons using design tokens only (`min-h-line text-body-sm`, `w-fit text-green-ink` with `role=\"status\"` for confirmations and `w-fit text-red-ink` with `role=\"alert\"` for clipboard errors). Clears the notice automatically whenever the sheet closes so reopening starts clean and avoids layout shift.\n- **`e2e/na-60.spec.ts`:** Updated AC3 steps 3 and 4 to assert and `closeUp(...)` the in-sheet `role=\"status\"` confirmation directly without `stopClock` toast workarounds, and added `test.setTimeout(90_000)` to multi-user AC4 (matching `e2e/na-57.spec.ts`) so its 7 user switches/navigations do not flake on the 30s default timeout under load.\n\n### Factory-loop rounds\n- Round 1: `tsc --noEmit` pass · `eslint` pass · `prettier --check` pass · `pnpm check:budgets` pass (shell 179.7 KB / 180 KB, `growth-screen` 4.5 KB / 60 KB) · `pnpm e2e e2e/na-60.spec.ts` 8/10 pass (AC4 hit 30s default timeout on last navigation after page loaded; gave AC4 90s timeout).\n- Round 2 (`f6b3ac5`): `tsc --noEmit` pass · `eslint` pass · `prettier --check` pass · `pnpm check:budgets` pass (shell 179.7 KB / 180 KB) · `pnpm seed && pnpm e2e e2e/na-60.spec.ts` 10/10 pass (desktop + phone) · `pnpm seed && pnpm e2e:evidence e2e/na-60.spec.ts --grep \"AC3:\"` pass, 0 `no close-up` notes; 390px ffmpeg frames inspected (`f_22.png`–`f_24.png` for `CV bullet points copied.`, `f_25.png`/`f_28.png`/`f_30.png` for `CV bullet points downloaded.`) confirming both confirmations are 100% unobstructed, crisp, and held 2+ seconds.\n\n### Decisions made without asking\n- Used `text-green-ink` (`#045456`, 8.7:1 on white) with `w-fit` inside a `min-h-line` wrapper so the confirmation line has high contrast, zero button shift on appearance, and tight close-up framing in evidence videos.\n- Added `test.setTimeout(90_000)` on AC4 to prevent 30s timeout flake across seven sign-in/navigation steps.\n\n### Files changed\n- `apps/web/src/growth/cv-bullets-sheet.tsx`\n- `e2e/na-60.spec.ts`"
+        },
+        {
+          "at": "2026-12-11T12:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T12:41",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 3 approved by fresh-eyes code and design reviewers (0 must-fix, 0 should-fix; see docs/reviews/na-60-review.md). Moving to In QA for final evidence pass."
+        },
+        {
+          "at": "2026-12-11T12:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Growth shows tasks, events, roles and playbooks: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Growth shows tasks, events, roles and playbooks",
+              "path": "evidence/NA-60/ac1.webm",
+              "bytes": 1922051
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Rewrite any line in own words and hide a line: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Rewrite any line in own words and hide a line",
+              "path": "evidence/NA-60/ac2.webm",
+              "bytes": 2048029
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Export record as PDF and CV bullet points: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Export record as PDF and CV bullet points",
+              "path": "evidence/NA-60/ac3.webm",
+              "bytes": 1464252
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Record is private unless shared with a lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Record is private unless shared with a lead",
+              "path": "evidence/NA-60/ac4.webm",
+              "bytes": 1471630
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T12:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review for NA-60 — Pass 2 (4/4 passed, 0 `no close-up` notes, demo data only):\n\n- **AC1 (pass):** Close-up frames at 390px wide clearly show Carl’s Growth record across all four sections for 2+ seconds each: `Tasks finished` (`Draft the autumn partner deck`, `11 Dec 2026`), `Events crewed` (`Autumn lab night — Welcome desk`, `18 Dec 2026`), `Roles held` (`Team coordinator, Events` and `Coordinator, Gamma`), and `Playbooks written` (`Host a partner meetup`, `11 Dec 2026`).\n- **AC2 (pass):** Close-up frames at 390px wide clearly show editing and saving a task line (`Built sponsor overview deck for 20 biotech founders`, `11 Dec 2026 · Edited`) persisting after reload, hiding `Host a partner meetup` (`Line hidden. Undo`) and seeing it stay under `Hidden lines (1)` after reload, and restoring it via `Show`, each readable for 2+ seconds.\n- **AC3 (pass):** Close-up frames at 390px wide clearly show `PDF downloaded.` (held 2+ seconds), the `CV bullet points` sheet with the rewritten bullet (`• Built sponsor overview deck for 20 biotech founders (11 Dec 2026)`, held 3+ seconds), the unobstructed in-sheet `CV bullet points copied.` confirmation above `Copy bullets` (held 2+ seconds, `t_022.png`–`t_024.png`), and the unobstructed in-sheet `CV bullet points downloaded.` confirmation above `Copy bullets` (held 2+ seconds, `t_027.png`–`t_029.png`), resolving the Pass 1 toast-clipping defect.\n- **AC4 (pass):** Close-up frames at 390px wide clearly show Greta (lead) and Nora (member) seeing `You cannot see this record` before sharing, Carl sharing with Greta (`Can see your record.`, `Record shared.`), Greta viewing Carl’s shared record (`Shared with you.`) while Nora remains blocked, and Greta seeing `You cannot see this record` again after Carl stops sharing.\n\nVideos are saved locally in `evidence/NA-60/` and `evidence/gallery/na-60/` (`ac1.mp4`–`ac4.mp4` and posters `ac1.jpg`–`ac4.jpg`); `pnpm evidence:publish` failed with Cloudflare 400 (`Authentication failed (9106)`) because no Cloudflare token is configured in this VM, so gallery upload awaits Cloudflare credentials.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-60.spec.ts --grep \"AC[1-4]:\"`"
+        },
+        {
+          "at": "2026-12-11T12:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ]
     },
     {
       "key": "NA-61",

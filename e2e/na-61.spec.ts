@@ -68,9 +68,11 @@ test('AC1: I can write up to three goals for the season @phone', async ({ page, 
   await test.step('Growth leads to Season goals, empty at first', async () => {
     await page.goto(`/${gamma.slug}/growth`);
     await page.getByRole('link', { name: 'Set your season goals' }).click();
-    await expect(closeUp(title(page, 'Season goals'))).toBeFocused();
+    await expect(title(page, 'Season goals')).toBeFocused();
     await expect(
-      page.getByText('No goals yet. Write up to three goals to guide your work this season.'),
+      closeUp(
+        page.getByText('No goals yet. Write up to three goals to guide your work this season.'),
+      ),
     ).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
@@ -128,7 +130,11 @@ test('AC1: I can write up to three goals for the season @phone', async ({ page, 
 
   await test.step('Confirming deletion frees a slot and keeps keyboard focus', async () => {
     const sheet = page.getByRole('dialog');
+    const deleted = page.waitForResponse(
+      (res) => res.request().method() === 'DELETE' && res.url().includes('/goals/') && res.ok(),
+    );
     await button(sheet, 'Delete').click();
+    await deleted;
     await expect(goalItem(page, 'Write two playbooks')).toHaveCount(0);
     await expect(page.getByText('2 of 3 goals', { exact: true })).toBeVisible();
     const addGoal = button(page, 'Add goal');
@@ -250,13 +256,22 @@ test('AC3: I can link a task to a goal and see my linked tasks under it @phone',
     await expect(closeUp(goalChip)).toHaveAttribute('aria-pressed', 'true');
   });
 
-  await test.step('Back on Season goals, both linked tasks stand under the goal, and unlinking keeps focus', async () => {
+  await test.step('Back on Season goals, both linked tasks stand under the goal', async () => {
     await openGoals(page, gamma);
     const goal = goalItem(page, 'Host the welcome meetup');
     await expect(goal.getByRole('link', { name: firstTask, exact: true })).toBeVisible();
     await expect(closeUp(goal.getByRole('link', { name: secondTask, exact: true }))).toBeVisible();
+  });
+
+  await test.step('Unlinking a task removes it from the goal and keeps keyboard focus', async () => {
+    const goal = goalItem(page, 'Host the welcome meetup');
+    const unlinked = page.waitForResponse(
+      (res) => res.request().method() === 'DELETE' && res.url().includes('/tasks/') && res.ok(),
+    );
     await button(goal, `Unlink ${firstTask}`).click();
+    await unlinked;
     await expect(goal.getByRole('link', { name: firstTask, exact: true })).toHaveCount(0);
+    await expect(closeUp(goal.getByRole('link', { name: secondTask, exact: true }))).toBeVisible();
     expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
   });
 });

@@ -13,7 +13,9 @@
     "./rank": "./src/rank.ts",
     "./progress": "./src/progress.ts",
     "./perks": "./src/perks.ts",
-    "./goals": "./src/goals.ts"
+    "./goals": "./src/goals.ts",
+    "./record": "./src/record.ts",
+    "./record-pdf": "./src/record-pdf.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

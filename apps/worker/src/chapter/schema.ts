@@ -792,6 +792,62 @@ export const perkRequests = sqliteTable(
 );
 
 /**
+ * A member's own edits to their Growth contribution record (story 9.1): rewritten wording in
+ * their own words (`customText`) and whether a line is hidden (`hidden`). Kept in a table of its
+ * own so nothing that reads members can leak private record edits.
+ */
+export const recordEntries = sqliteTable(
+  'record_entries',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    entryKey: text().notNull(),
+    customText: text(),
+    hidden: integer({ mode: 'boolean' }).notNull().default(false),
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.entryKey] })],
+);
+
+/**
+ * Which active chapter leads a member has explicitly chosen to share their Growth record with
+ * (story 9.1). Private by default: nobody sees a member's record without a row here and an active
+ * lead role.
+ */
+export const recordShares = sqliteTable(
+  'record_shares',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    leadId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.leadId] })],
+);
+
+/**
+ * Previous chapter roles held by a member (story 9.1), recorded whenever a lead changes a
+ * member's role so "roles I held" keeps earlier chapter roles as well as the current one.
+ */
+export const memberRoleHistory = sqliteTable(
+  'member_role_history',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    role: text({ enum: roles }).notNull(),
+    startedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+    endedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [index('member_role_history_by_member').on(row.memberId, row.endedAt)],
+);
+
+/**
  * A member's personal season goals (story 9.2): up to three per member for the active season
  * (`seasonId`, or null when no season runs). Private to the member by default (`sharedWithLeads`
  * is false); only chapter leads read goals where `sharedWithLeads` is true.

@@ -88,6 +88,7 @@ import {
   invitations,
   joinRequests,
   members,
+  memberRoleHistory,
   notifications,
   mailQueue,
   mailOff,
@@ -122,6 +123,8 @@ import {
   perks,
   goals,
   goalTasks,
+  recordEntries,
+  recordShares,
   seasons,
   xpLedger,
 } from './schema';
@@ -143,6 +146,7 @@ import type { GoalRefusal, NewGoal, UpdateGoal } from '@nucleate/shared/goals';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
+import type { RecordEntryChange } from '@nucleate/shared/record';
 import {
   planningList,
   reviewFor,
@@ -166,6 +170,7 @@ import {
   updateGoal,
 } from './goals';
 import { chooseRank, rankFor } from './rank';
+import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
 import { endSeason, startSeason } from './seasons';
 import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
@@ -230,6 +235,9 @@ function empty(tx: Transaction): void {
   const everything = [
     goalTasks,
     goals,
+    recordShares,
+    recordEntries,
+    memberRoleHistory,
     perkRequests,
     perks,
     seasons,
@@ -841,6 +849,29 @@ export class ChapterStore extends DurableObject<Env> {
           })
           .run();
       }
+      // Record previous chapter role before updating so Growth's "roles I held" keeps history.
+      if ('role' in change && change.role !== member.role) {
+        const previous = tx
+          .select({ endedAt: memberRoleHistory.endedAt })
+          .from(memberRoleHistory)
+          .where(eq(memberRoleHistory.memberId, memberId))
+          .orderBy(desc(memberRoleHistory.endedAt))
+          .limit(1)
+          .get();
+        tx.insert(memberRoleHistory)
+          .values({
+            id: crypto.randomUUID(),
+            memberId,
+            role: member.role,
+            startedAt: previous?.endedAt ?? member.createdAt,
+            endedAt: now,
+          })
+          .run();
+        // A demoted lead loses existing record shares so re-promotion never silently re-grants access.
+        if (member.role === 'lead' && change.role !== 'lead') {
+          tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();
+        }
+      }
       // A member who is paused or removed leaves who is working now; resumed, they return (story 7.3).
       const { relisted } = relisting(tx, memberId, now, () =>
         tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run(),
@@ -855,12 +886,24 @@ export class ChapterStore extends DurableObject<Env> {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         // Their focus sessions go too, and their goal: a member's focus time is theirs alone
-        // (stories 7.1 and 7.4); and their choice about Rank (story 8.2).
-        const theirs = [photos, teamMembers, joinRequests, focusSessions, weeklyGoals, rankChoices];
+        // (stories 7.1 and 7.4); their choice about Rank (story 8.2); and their private Growth
+        // record edits, shares and role history (story 9.1).
+        const theirs = [
+          photos,
+          teamMembers,
+          joinRequests,
+          focusSessions,
+          weeklyGoals,
+          rankChoices,
+          recordEntries,
+          recordShares,
+          memberRoleHistory,
+        ];
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
         clearMemberGoals(tx, memberId);
+        tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();
         tx.update(teams)
           .set({ coordinatorId: null })
           .where(eq(teams.coordinatorId, memberId))
@@ -1656,6 +1699,50 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
+   * The signed-in member's own Growth contribution record (story 9.1), bound to the member the
+   * tab opened as (`expected`, `'member-changed'` otherwise).
+   */
+  recordFor(userId: string, chapterName: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return ownRecordFor(tx, actor, chapterName);
+    });
+  }
+
+  /** Rewrites or hides one line in the member's own Growth record. */
+  updateRecordEntry(
+    userId: string,
+    chapterName: string,
+    change: RecordEntryChange,
+    expected?: string,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return updateRecordEntry(tx, actor, chapterName, change, clock.now());
+    });
+  }
+
+  /** Shares or stops sharing the member's own Growth record with a chapter lead. */
+  setRecordShare(
+    userId: string,
+    chapterName: string,
+    leadId: string,
+    shared: boolean,
+    expected?: string,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return setRecordShare(tx, actor, chapterName, leadId, shared, clock.now());
+    });
+  }
+
+  /**
    * Season goals (story 9.2, `goals.ts`) for an active member of the tab that asks, by the
    * server's clock, answered with the goals payload after the change, or why it was refused.
    */
@@ -1705,6 +1792,16 @@ export class ChapterStore extends DurableObject<Env> {
 
   unlinkGoalTask(userId: string, goalId: string, taskId: string, expected?: string) {
     return this.#goals(userId, expected, (tx, actor) => unlinkGoalTask(tx, actor, goalId, taskId));
+  }
+
+  /** Reads another member's shared record only when `can(..., 'view-record')` allows it. */
+  sharedRecordFor(userId: string, targetMemberId: string, chapterName: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return sharedRecordFor(tx, actor, targetMemberId, chapterName);
+    });
   }
 
   /**

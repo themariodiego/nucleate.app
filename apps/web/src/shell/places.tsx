@@ -5,19 +5,18 @@ import {
   type ReviewAction,
   type RoleAction,
 } from '@nucleate/shared';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
-import { inSentence } from '../ui/title-link';
 import { useMe, useTitleTakesKeyboard } from './chapter';
 import type { Place } from './navigation';
 
-/** A place that has nothing of its own yet. Board, Focus, Rank, Events and Playbooks have content of their own. */
-type EmptyPlace = Exclude<Place, 'board' | 'focus' | 'rank' | 'playbooks' | 'events'>;
+/** A place that has nothing of its own yet. Board, Focus, Rank, Events, Playbooks and Growth have content of their own. */
+type EmptyPlace = Exclude<Place, 'board' | 'focus' | 'rank' | 'playbooks' | 'events' | 'growth'>;
 
 /**
  * A place's card while the place has nothing of its own yet: its name, what `children` add, what
@@ -63,7 +62,6 @@ type Member = Me['member'];
 /** The part of the profile each place's first step leads to, and whether the member has filled it. */
 const firstSteps: Record<EmptyPlace, [part: string, done: (member: Member) => boolean]> = {
   home: ['line', ({ line }) => line !== ''],
-  growth: ['wants', ({ wants }) => wants.length > 0],
 };
 
 /**
@@ -80,16 +78,6 @@ export function PlaceScreen({ place, children }: { place: EmptyPlace; children?:
   return (
     <PlaceCard place={place} done={done(member)} onFirstStep={toProfile}>
       {children}
-      {place === 'growth' && (
-        <Link
-          to="/$chapter/growth/goals"
-          params={{ chapter: chapter.slug }}
-          state={{ pressed: true }}
-          className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
-        >
-          {text.places.growth.goals}
-        </Link>
-      )}
     </PlaceCard>
   );
 }
