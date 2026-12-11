@@ -96,7 +96,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-60 | 9.1 Keep my record | In Acceptance | 4/4 pass |
-| NA-61 | 9.2 Set goals | In Progress |  |
+| NA-61 | 9.2 Set goals | In Review |  |
 | NA-62 | 9.3 Hold 1:1s | New |  |
 | NA-63 | 9.4 Share opportunities | New |  |
 

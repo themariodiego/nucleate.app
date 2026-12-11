@@ -11218,12 +11218,12 @@
       "story": "9.2",
       "title": "Set goals",
       "parent": "NA-9",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-92-set-goals",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T13:18",
-      "updates": 5,
+      "updated": "2026-12-11T13:24",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-12-11T13:06",
@@ -11254,6 +11254,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review 1 sent back (code approved, 1 design must-fix; see docs/reviews/na-61-review.md): /alpha/task/<id> TaskGoalLink goal buttons overflow horizontally past the card and viewport at 320/390/1440px because Button has shrink-0 without max-w-full/min-w-0 wrapping. Also worth taking: render ToGoals inside VerifiedPanel so Growth does not jump on load, and make goal headings larger than nested linked task links."
+        },
+        {
+          "at": "2026-12-11T13:24",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T13:24",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Addressed Review 1 design must-fix and visual should-fixes (commit b9a541a, 1 round):\n\nChanges:\n- apps/web/src/ui/button.tsx & apps/web/src/growth/task-goal-link.tsx: Moved shrink-0 to non-wrapping buttons, constrained wrapLabel buttons to max-w-full min-w-0 shrink with a min-w-0 max-w-full text-left label span, and added max-w-full min-w-0 on TaskGoalLink's container and goal title span so 120-char goals wrap cleanly with 0px overflow at 320, 390, and 1440px.\n- apps/web/src/growth/growth-screen.tsx: Rendered ToGoals inside VerifiedPanel's ready branch so Growth does not jump on load.\n- apps/web/src/growth/goal-parts.tsx & goal-tasks.tsx: Set SharedGoalsCard goal headings to text-title-sm and nested linked task links to text-body with min-h-control-dense for clear hierarchy.\n- apps/web/src/growth/goal-item.tsx: Switched 'Leads can see this' toggle to chipLook with loading spinner and aligned Edit/Delete cleanly on one desktop row and flush at narrow widths; wrapped toggleShare, confirmDelete, and goal-tasks.tsx linkSelected loading cleanup in try/finally.\n- e2e/na-61.spec.ts: Extended long-title wrapping test to 120 chars and asserted misfits(page) === [] on both //growth/goals and //task/ at 320, 390, and 1440px.\n\nChecks (Round 1, all green):\n- tsc --noEmit -p .: PASS\n- eslint + prettier --check (7 modified files): PASS\n- pnpm check:budgets: PASS (shell 179.8 KB of 180 KB; goals-screen 4.3 KB; growth-screen 4.6 KB; task-screen 10.3 KB)\n- pnpm seed && pnpm e2e e2e/na-61.spec.ts (verify + phone): 10/10 PASS"
         }
       ]
     },
