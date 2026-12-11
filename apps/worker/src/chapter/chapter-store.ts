@@ -128,6 +128,7 @@ import {
   oneOnOnes,
   opportunities,
   opportunitySaves,
+  feedback,
   recordEntries,
   recordShares,
   seasons,
@@ -148,6 +149,7 @@ import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
 import type { GoalRefusal, NewGoal, UpdateGoal } from '@nucleate/shared/goals';
+import type { FeedbackRefusal, NewFeedback } from '@nucleate/shared/feedback';
 import type { NewOpportunity, OpportunityRefusal } from '@nucleate/shared/opportunities';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
@@ -194,6 +196,7 @@ import {
   unlinkGoalTask,
   updateGoal,
 } from './goals';
+import { ownFeedbackFor, sendFeedback } from './app-feedback';
 import { chapterHealthFor } from './health';
 import { opportunitiesFor, postOpportunity, setOpportunitySaved } from './opportunities';
 import { chooseRank, rankFor } from './rank';
@@ -260,6 +263,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    feedback,
     opportunitySaves,
     opportunities,
     oneOnOneActionItems,
@@ -918,7 +922,8 @@ export class ChapterStore extends DurableObject<Env> {
         // Off every team, with their requests, and coordinating none: in the same transaction.
         // Their focus sessions go too, and their goal: a member's focus time is theirs alone
         // (stories 7.1 and 7.4); their choice about Rank (story 8.2); their private Growth
-        // record edits, shares and role history (story 9.1); and saved opportunities (story 9.4).
+        // record edits, shares and role history (story 9.1); saved opportunities (story 9.4);
+        // and app feedback (story 10.1).
         const theirs = [
           photos,
           teamMembers,
@@ -927,6 +932,7 @@ export class ChapterStore extends DurableObject<Env> {
           weeklyGoals,
           rankChoices,
           opportunitySaves,
+          feedback,
           recordEntries,
           recordShares,
           memberRoleHistory,
@@ -934,6 +940,7 @@ export class ChapterStore extends DurableObject<Env> {
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
+        tx.update(feedback).set({ repliedBy: null }).where(eq(feedback.repliedBy, memberId)).run();
         clearMemberGoals(tx, memberId);
         tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();
         tx.update(teams)
@@ -1767,6 +1774,36 @@ export class ChapterStore extends DurableObject<Env> {
   setOpportunitySaved(userId: string, opportunityId: string, saved: boolean, expected?: string) {
     return this.#opportunities(userId, expected, (tx, actor, now) =>
       setOpportunitySaved(tx, actor, opportunityId, saved, now),
+    );
+  }
+
+  #appFeedback(
+    userId: string,
+    expected: string | undefined,
+    act?: (
+      tx: Transaction,
+      actor: typeof members.$inferSelect,
+      now: Date,
+    ) => FeedbackRefusal | 'not-allowed' | undefined,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const now = clock.now();
+      const refused = act?.(tx, actor, now);
+      if (refused === 'not-allowed') return refused;
+      return refused ? { refused } : ownFeedbackFor(tx, actor);
+    });
+  }
+
+  ownFeedbackFor(userId: string, expected?: string) {
+    return this.#appFeedback(userId, expected);
+  }
+
+  sendFeedback(userId: string, asked: NewFeedback, expected?: string) {
+    return this.#appFeedback(userId, expected, (tx, actor, now) =>
+      sendFeedback(tx, actor, asked, now),
     );
   }
 

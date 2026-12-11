@@ -18,6 +18,7 @@
     "./record-pdf": "./src/record-pdf.ts",
     "./one-on-ones": "./src/one-on-ones.ts",
     "./opportunities": "./src/opportunities.ts",
+    "./feedback": "./src/feedback.ts",
     "./health": "./src/health.ts"
   },
   "dependencies": {

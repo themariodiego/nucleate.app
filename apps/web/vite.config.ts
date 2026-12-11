@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -70,6 +70,10 @@ export default defineConfig(({ command, mode }) => {
   // The local app: the dev server tells the Worker so, below.
   const isLocalApp = command === 'serve' && cloudflareEnv === undefined;
 
+  const { version: appVersion = '0.1.0' } = JSON.parse(
+    readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+  ) as { version?: string };
+
   return {
     plugins: [
       react(),
@@ -95,6 +99,7 @@ export default defineConfig(({ command, mode }) => {
       // and, since the demo inbox (answer A20), the preview. The Worker says the same in
       // apps/worker/src/auth/outbox.ts, and the two change together (question Q48).
       __SIGN_IN_LINKS__: forLocalOrPreview,
+      __APP_VERSION__: JSON.stringify(appVersion),
     },
     server: { port: Number(new URL(appOrigin()).port), strictPort: true },
   };
