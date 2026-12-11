@@ -72,6 +72,8 @@ export interface RecordSubject {
  * (`member`), since nobody confirms their own, whatever their role.
  * `view-record` is reading a member's growth record (story 9.1): for the member themselves, or for
  * a lead of the chapter whom the member has shared their record with, and for nobody else.
+ * `see-chapter-health` is reading and exporting the chapter's aggregate health numbers (story
+ * 10.3): for leads alone.
  */
 const allowed = {
   invite: { roles: ['lead'] },
@@ -99,6 +101,7 @@ const allowed = {
   'see-shared-goals': { roles: ['lead'] },
   'open-one-on-one': { roles: [], participants: true },
   'post-opportunities': { roles: ['lead', 'coordinator', 'member'] },
+  'see-chapter-health': { roles: ['lead'] },
 } as const satisfies Record<
   string,
   {

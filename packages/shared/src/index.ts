@@ -383,3 +383,4 @@ export type { Crew, CrewChange } from './crew';
 export type * from './goals';
 export type * from './one-on-ones';
 export type * from './opportunities';
+export type * from './health';
