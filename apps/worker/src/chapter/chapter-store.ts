@@ -120,6 +120,8 @@ import {
   rankChoices,
   perkRequests,
   perks,
+  goals,
+  goalTasks,
   seasons,
   xpLedger,
 } from './schema';
@@ -136,7 +138,16 @@ import {
 } from './feedback';
 import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
-import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
+import type {
+  CreateDraft,
+  Decision,
+  EditDraft,
+  EndFocus,
+  GoalRefusal,
+  NewGoal,
+  StartFocus,
+  UpdateGoal,
+} from '@nucleate/shared';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
@@ -153,6 +164,15 @@ import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
 import { progressFor } from './progress';
 import { askForPerk, confirmPerk, listPerk, perksFor } from './perks';
+import {
+  clearMemberGoals,
+  createGoal,
+  deleteGoal,
+  goalsFor,
+  linkGoalTask,
+  unlinkGoalTask,
+  updateGoal,
+} from './goals';
 import { chooseRank, rankFor } from './rank';
 import { endSeason, startSeason } from './seasons';
 import { setGoal, weekFor } from './week';
@@ -216,6 +236,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    goalTasks,
+    goals,
     perkRequests,
     perks,
     seasons,
@@ -846,6 +868,7 @@ export class ChapterStore extends DurableObject<Env> {
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
+        clearMemberGoals(tx, memberId);
         tx.update(teams)
           .set({ coordinatorId: null })
           .where(eq(teams.coordinatorId, memberId))
@@ -1638,6 +1661,58 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#perks(userId, expected, (tx, actor, now) =>
       confirmPerk(tx, actor, requestId, now),
     );
+  }
+
+  /**
+   * Season goals (story 9.2, `goals.ts`) for an active member of the tab that asks, by the
+   * server's clock, answered with the goals payload after the change, or why it was refused.
+   */
+  #goals(
+    userId: string,
+    expected: string | undefined,
+    act?: (tx: Transaction, actor: typeof members.$inferSelect, now: Date) => boolean | GoalRefusal,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const now = clock.now();
+      const answer = act?.(tx, actor, now) ?? true;
+      if (answer === false) return undefined;
+      return answer === true ? goalsFor(tx, actor, now) : { refused: answer };
+    });
+  }
+
+  goalsFor(userId: string, expected?: string) {
+    return this.#goals(userId, expected);
+  }
+
+  createGoal(userId: string, asked: NewGoal, expected?: string) {
+    return this.#goals(
+      userId,
+      expected,
+      (tx, actor, now) => createGoal(tx, actor, asked, now) ?? true,
+    );
+  }
+
+  updateGoal(userId: string, goalId: string, change: UpdateGoal, expected?: string) {
+    return this.#goals(userId, expected, (tx, actor, now) =>
+      updateGoal(tx, actor, goalId, change, now),
+    );
+  }
+
+  deleteGoal(userId: string, goalId: string, expected?: string) {
+    return this.#goals(userId, expected, (tx, actor) => deleteGoal(tx, actor, goalId));
+  }
+
+  linkGoalTask(userId: string, goalId: string, taskId: string, expected?: string) {
+    return this.#goals(userId, expected, (tx, actor, now) =>
+      linkGoalTask(tx, actor, goalId, taskId, now),
+    );
+  }
+
+  unlinkGoalTask(userId: string, goalId: string, taskId: string, expected?: string) {
+    return this.#goals(userId, expected, (tx, actor) => unlinkGoalTask(tx, actor, goalId, taskId));
   }
 
   /**

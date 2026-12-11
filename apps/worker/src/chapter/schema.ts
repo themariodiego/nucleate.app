@@ -790,3 +790,40 @@ export const perkRequests = sqliteTable(
   },
   (row) => [uniqueIndex('perk_requests_once').on(row.perkId, row.memberId)],
 );
+
+/**
+ * A member's personal season goals (story 9.2): up to three per member for the active season
+ * (`seasonId`, or null when no season runs). Private to the member by default (`sharedWithLeads`
+ * is false); only chapter leads read goals where `sharedWithLeads` is true.
+ */
+export const goals = sqliteTable(
+  'goals',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    seasonId: text().references(() => seasons.id, { onDelete: 'set null' }),
+    title: text().notNull(),
+    note: text().notNull().default(''),
+    sharedWithLeads: integer({ mode: 'boolean' }).notNull().default(false),
+    createdAt,
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [index('goals_by_member_season').on(row.memberId, row.seasonId, row.createdAt)],
+);
+
+/** On-board chapter tasks that a member linked to one of their goals (story 9.2). */
+export const goalTasks = sqliteTable(
+  'goal_tasks',
+  {
+    goalId: text()
+      .notNull()
+      .references(() => goals.id, { onDelete: 'cascade' }),
+    taskId: text()
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.goalId, row.taskId] })],
+);

@@ -208,6 +208,15 @@ const taken: Record<string, () => unknown> = {
     what: 'A guided tour of a partner’s lab.',
     rule: { by: 'role', role: 'member' },
   }),
+  // Season goals (story 9.2), under an id of its own.
+  'POST /api/c/:chapter/goals': () => ({
+    id: crypto.randomUUID(),
+    title: 'Lead an autumn workshop',
+    note: '',
+    sharedWithLeads: false,
+  }),
+  'PATCH /api/c/:chapter/goals/:id': () => ({ sharedWithLeads: true }),
+  'POST /api/c/:chapter/goals/:id/tasks': () => ({ taskId: ofBeta.tasks }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -377,6 +386,17 @@ beforeAll(async () => {
     `/api/c/beta/people/${ofBeta.people}/xp-corrections/${ofBeta['xp-corrections']}`,
     { xp: 4, reason: 'Ran Beta’s stand at the fair.' },
   );
+  // Birk sets a season goal in Beta and links a task to it (story 9.2): both must stand.
+  ofBeta.goals = crypto.randomUUID();
+  const seasonGoal = await asked(birk, 'POST', '/api/c/beta/goals', {
+    id: ofBeta.goals,
+    title: 'Beta’s workshop goal',
+    note: 'Private plan in Beta.',
+    sharedWithLeads: true,
+  });
+  const linkedGoalTask = await asked(birk, 'POST', `/api/c/beta/goals/${ofBeta.goals}/tasks`, {
+    taskId: 'demo-beta-task-1',
+  });
   expect(
     [
       photo,
@@ -392,8 +412,10 @@ beforeAll(async () => {
       started,
       perk,
       perkAsked,
+      seasonGoal,
+      linkedGoalTask,
     ].map(({ status }) => status),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200]);
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (

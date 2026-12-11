@@ -330,6 +330,13 @@
       "when": 1796803486467,
       "tag": "0046_perks",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796988979062,
+      "tag": "0047_warm_maximus",
+      "breakpoints": true
     }
   ]
 }
