@@ -56,6 +56,7 @@ it('decides every action for every role, as the table says', () => {
     'open-one-on-one': [false, false, false],
     'post-opportunities': [true, true, true],
     'send-feedback': [true, true, true],
+    'handle-feedback': [true, false, false],
   });
 });
 
@@ -94,6 +95,13 @@ it('lets any active role in the chapter send feedback (story 10.1)', () => {
     expect(can({ role }, 'send-feedback'), role).toBe(true);
   }
   expect(whoMay('send-feedback')).toEqual(['lead', 'coordinator', 'member']);
+});
+
+it('lets leads alone handle feedback in the chapter inbox (story 10.2)', () => {
+  expect(can({ role: 'lead' }, 'handle-feedback')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'handle-feedback')).toBe(false);
+  expect(can({ role: 'member' }, 'handle-feedback')).toBe(false);
+  expect(whoMay('handle-feedback')).toEqual(['lead']);
 });
 
 it('lets a comment’s author alone edit it, whatever their role, and no lead another’s (story 3.6)', () => {

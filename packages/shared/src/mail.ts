@@ -23,3 +23,12 @@ export const notificationEmailSchema = messageSchema.extend({
   to: z.string(),
   id: z.string(),
 });
+export const maintainerFeedbackEmailSchema = z.object({
+  kind: z.literal('maintainer-feedback'),
+  summary: z.string(),
+  sections: z.array(z.object({ heading: z.string(), lines: z.array(z.string()) })),
+  link: z.string().regex(/^\/[a-z0-9-]+\/feedback$/),
+  sentAt: z.iso.datetime(),
+  to: z.string(),
+  id: z.string(),
+});

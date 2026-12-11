@@ -97,3 +97,31 @@ export const feedbackDraftSchema = z.object({
   shareNameWithMaintainers: z.boolean(),
 });
 export type FeedbackDraft = z.infer<typeof feedbackDraftSchema>;
+
+/** One feedback item as a chapter lead sees it in the lead inbox (story 10.2; R22). */
+export const leadFeedbackItemSchema = ownFeedbackItemSchema.extend({
+  senderName: z.string().nullable(),
+  repliedByName: z.string().nullable(),
+  passedToMaintainersAt: z.iso.datetime().nullable(),
+});
+export type LeadFeedbackItem = z.infer<typeof leadFeedbackItemSchema>;
+
+/** What `GET /api/c/:chapter/feedback/inbox` returns to an active chapter lead, newest first. */
+export const leadFeedbackListSchema = z.object({
+  memberId: z.string().min(1),
+  timeZone: z.string().min(1),
+  items: z.array(leadFeedbackItemSchema),
+});
+export type LeadFeedbackList = z.infer<typeof leadFeedbackListSchema>;
+
+/** What a lead sends when marking a feedback item's status and reply (story 10.2; R22). */
+export const handleFeedbackSchema = z.strictObject({
+  status: z.enum(feedbackStatuses),
+  reply: z
+    .string()
+    .trim()
+    .max(feedbackLimits.reply)
+    .transform((value) => (value.length > 0 ? value : null))
+    .nullable(),
+});
+export type HandleFeedback = z.infer<typeof handleFeedbackSchema>;
