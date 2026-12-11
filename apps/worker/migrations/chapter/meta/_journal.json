@@ -334,8 +334,22 @@
     {
       "idx": 47,
       "version": "6",
-      "when": 1796989043683,
-      "tag": "0047_flaky_the_twelve",
+      "when": 1796980452962,
+      "tag": "0047_member_record",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796993659621,
+      "tag": "0048_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1796997502922,
+      "tag": "0049_one_on_ones",
       "breakpoints": true
     }
   ]

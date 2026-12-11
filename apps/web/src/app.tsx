@@ -20,7 +20,6 @@ import {
   type ReactNode,
 } from 'react';
 import { api, useAnswer } from './api';
-import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, CouldNotLoadNotice, HomeScreen, Notice, SignOut } from './home-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
@@ -35,7 +34,7 @@ import { PublicationScreen } from './feed/publication-screen';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
-import { NoPageHere, PlaceScreen } from './shell/places';
+import { NoPageHere } from './shell/places';
 import { text } from './text';
 import { BoardOpening } from './tasks/board-waiting';
 import { Centred } from './ui/centred';
@@ -106,7 +105,20 @@ const XpHistoryScreen = lazy(async () => ({
 const XpCorrectionScreen = lazy(async () => ({
   default: (await import('./xp/correction-screen')).XpCorrectionScreen,
 }));
-// 1:1s (story 9.3) load with their words when opened so the shell bundle stays small.
+// Connector consent loads when opened at `/authorize` so the shell bundle stays small.
+const ConsentScreen = lazy(async () => ({
+  default: (await import('./connector/consent-screen')).ConsentScreen,
+}));
+// Growth, contribution records (story 9.1), season goals (story 9.2), and 1:1s (story 9.3) load with their words when opened.
+const GrowthScreen = lazy(async () => ({
+  default: (await import('./growth/growth-screen')).GrowthScreen,
+}));
+const SharedRecordScreen = lazy(async () => ({
+  default: (await import('./growth/shared-record-screen')).SharedRecordScreen,
+}));
+const GoalsScreen = lazy(async () => ({
+  default: (await import('./growth/goals-screen')).GoalsScreen,
+}));
 const OneOnOnesScreen = lazy(async () => ({
   default: (await import('./growth/one-on-ones-screen')).OneOnOnesScreen,
 }));
@@ -242,7 +254,13 @@ function Place(): ReactNode {
         <RankScreen onSeason={onSeason} />
       </Suspense>
     );
-  return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
+  if (name === 'growth')
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <GrowthScreen />
+      </Suspense>
+    );
+  return <HomeScreen />;
 }
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
@@ -320,7 +338,11 @@ const start = createRoute({ getParentRoute: () => root, path: '/', component: St
 const consent = createRoute({
   getParentRoute: () => root,
   path: 'authorize',
-  component: ConsentScreen,
+  component: () => (
+    <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
+      <ConsentScreen />
+    </Suspense>
+  ),
 });
 const unsubscribe = createRoute({
   getParentRoute: () => root,
@@ -475,6 +497,29 @@ const newPerk = createRoute({
   component: () => (
     <Suspense fallback={<LoadingCard />}>
       <PerkScreen />
+    </Suspense>
+  ),
+});
+// A member's shared Growth record read by a lead (story 9.1).
+const sharedRecord = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/shared/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/growth/shared/$id').useParams();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <SharedRecordScreen key={id} id={id} />
+      </Suspense>
+    );
+  },
+});
+// Season goals (story 9.2), under Growth.
+const growthGoals = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/goals',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <GoalsScreen />
     </Suspense>
   ),
 });
@@ -681,6 +726,8 @@ const routes = root.addChildren([
     newSeason,
     perks,
     newPerk,
+    sharedRecord,
+    growthGoals,
     oneOnOnesRoute,
     oneOnOneDetailRoute,
     teams,

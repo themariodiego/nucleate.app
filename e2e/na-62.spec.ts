@@ -106,9 +106,9 @@ test('AC1: a lead and a member can plan a 1:1 with a date and an agenda both can
     await expect(title(page, `1:1 with ${names.nora}`)).toBeVisible();
     detailUrl = page.url();
     await expect(field(page, 'Date')).toHaveValue(nextWeek);
-    await expect(closeUp(field(page, 'Agenda'))).toHaveValue(
-      'Review mentoring goals for the term.',
-    );
+    const agenda = field(page, 'Agenda');
+    await agenda.scrollIntoViewIfNeeded();
+    await expect(closeUp(agenda)).toHaveValue('Review mentoring goals for the term.');
   });
 
   await test.step('Nora opens the same 1:1 and updates the date and agenda', async () => {
@@ -136,9 +136,9 @@ test('AC1: a lead and a member can plan a 1:1 with a date and an agenda both can
   });
 
   await test.step('Greta sees the updated agenda Nora saved', async () => {
-    await expect(closeUp(field(page, 'Agenda'))).toHaveValue(
-      'Review mentoring goals and workshop talk.',
-    );
+    const agenda = field(page, 'Agenda');
+    await agenda.scrollIntoViewIfNeeded();
+    await expect(closeUp(agenda)).toHaveValue('Review mentoring goals and workshop talk.');
   });
 });
 
@@ -161,7 +161,9 @@ test('AC2: notes are shared: both people see everything written there @phone', a
     await gamma.signInAs('nora');
     await page.goto(`/${gamma.slug}/growth/one-on-ones/${id}`);
     await expect(title(page, `1:1 with ${names.greta}`)).toBeVisible();
-    await expect(closeUp(field(page, 'Shared notes'))).toHaveValue(
+    const notes = field(page, 'Shared notes');
+    await notes.scrollIntoViewIfNeeded();
+    await expect(closeUp(notes)).toHaveValue(
       'Discussed biotech partner outreach and seminar timeline.',
     );
   });
@@ -180,6 +182,7 @@ test('AC2: notes are shared: both people see everything written there @phone', a
     await gamma.signInAs('greta');
     await page.goto(`/${gamma.slug}/growth/one-on-ones/${id}`);
     const notes = field(page, 'Shared notes');
+    await notes.scrollIntoViewIfNeeded();
     await expect(closeUp(notes)).toHaveValue(
       'Discussed biotech partner outreach and seminar timeline.\nNora will draft the speaker list by Friday.',
     );
@@ -197,9 +200,9 @@ test('AC3: an action item can be turned into a task @phone', async ({
     await field(page, 'New action item').fill('Draft speaker invite email');
     await stopClock(page);
     await button(page, 'Add action item').click();
-    await expect(
-      closeUp(page.getByText('Draft speaker invite email', { exact: true })),
-    ).toBeVisible();
+    const added = page.getByText('Draft speaker invite email', { exact: true });
+    await added.scrollIntoViewIfNeeded();
+    await expect(closeUp(added)).toBeVisible();
   });
   await page.clock.resume();
 
@@ -227,6 +230,7 @@ test('AC3: an action item can be turned into a task @phone', async ({
       .getByRole('listitem')
       .filter({ hasText: 'Draft speaker invite email' });
     const viewTask = item.getByRole('link', { name: 'View task', exact: true });
+    await viewTask.scrollIntoViewIfNeeded();
     await expect(closeUp(viewTask)).toBeVisible();
     await expect(viewTask).toBeFocused();
     await expect(button(item, 'Turn into task')).toHaveCount(0);
@@ -239,7 +243,9 @@ test('AC3: an action item can be turned into a task @phone', async ({
       .filter({ hasText: 'Draft speaker invite email' });
     await item.getByRole('link', { name: 'View task', exact: true }).click();
     await expect(title(page, 'Draft speaker invite email')).toBeVisible();
-    await expect(closeUp(page.getByText(`Held by ${names.nora}.`))).toBeVisible();
+    const heldBy = page.getByText(`Held by ${names.nora}.`);
+    await heldBy.scrollIntoViewIfNeeded();
+    await expect(closeUp(heldBy)).toBeVisible();
   });
 });
 

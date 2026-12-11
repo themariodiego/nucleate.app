@@ -22,6 +22,7 @@ const taskStateLabels: Record<TaskState, string> = {
 
 export const oneOnOneWords = {
   title: '1:1s',
+  fromGrowth: 'Open 1:1s',
   backToGrowth: 'Back to Growth',
   backToList: 'Back to 1:1s',
   subtitle: 'Shared agendas, notes and action items. Only the two of you can open each 1:1.',

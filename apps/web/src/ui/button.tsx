@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 const shape =
-  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control border px-24 text-body ease-brand select-none motion-safe:transition motion-safe:duration-fast unavailable:cursor-not-allowed';
+  'relative inline-flex cursor-pointer items-center justify-center rounded-control border px-24 text-body ease-brand select-none motion-safe:transition motion-safe:duration-fast unavailable:cursor-not-allowed';
 
 // How each kind looks, and how it answers the pointer and a press. A press changes the fill as well
 // as the scale, so it answers with motion off too, and from the keyboard, where nothing hovers first.
@@ -49,8 +49,8 @@ export function Button({
   const blocked = ariaDisabled === true || ariaDisabled === 'true';
   const interaction = blocked ? '' : `${answers} ${answersAPress}`;
   const size = wrapLabel
-    ? `${dense ? 'min-h-control-dense' : 'min-h-control'} min-w-0 py-8 whitespace-normal wrap-anywhere`
-    : `${dense ? 'h-control-dense' : 'h-control'} whitespace-nowrap`;
+    ? `${dense ? 'min-h-control-dense' : 'min-h-control'} max-w-full min-w-0 shrink py-8 whitespace-normal wrap-anywhere`
+    : `${dense ? 'h-control-dense' : 'h-control'} shrink-0 whitespace-nowrap`;
   return (
     <button
       type={type}
@@ -65,7 +65,9 @@ export function Button({
       {...rest}
     >
       {/* The label keeps its place and its name while the spinner shows, so the button keeps its width. */}
-      <span className={`inline-flex items-center gap-8 ${loading ? 'opacity-0' : ''}`}>
+      <span
+        className={`inline-flex items-center gap-8 ${wrapLabel ? 'max-w-full min-w-0 text-left' : ''} ${loading ? 'opacity-0' : ''}`}
+      >
         {children}
       </span>
       {loading && (

@@ -792,6 +792,99 @@ export const perkRequests = sqliteTable(
 );
 
 /**
+ * A member's own edits to their Growth contribution record (story 9.1): rewritten wording in
+ * their own words (`customText`) and whether a line is hidden (`hidden`). Kept in a table of its
+ * own so nothing that reads members can leak private record edits.
+ */
+export const recordEntries = sqliteTable(
+  'record_entries',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    entryKey: text().notNull(),
+    customText: text(),
+    hidden: integer({ mode: 'boolean' }).notNull().default(false),
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.entryKey] })],
+);
+
+/**
+ * Which active chapter leads a member has explicitly chosen to share their Growth record with
+ * (story 9.1). Private by default: nobody sees a member's record without a row here and an active
+ * lead role.
+ */
+export const recordShares = sqliteTable(
+  'record_shares',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    leadId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.leadId] })],
+);
+
+/**
+ * Previous chapter roles held by a member (story 9.1), recorded whenever a lead changes a
+ * member's role so "roles I held" keeps earlier chapter roles as well as the current one.
+ */
+export const memberRoleHistory = sqliteTable(
+  'member_role_history',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    role: text({ enum: roles }).notNull(),
+    startedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+    endedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [index('member_role_history_by_member').on(row.memberId, row.endedAt)],
+);
+
+/**
+ * A member's personal season goals (story 9.2): up to three per member for the active season
+ * (`seasonId`, or null when no season runs). Private to the member by default (`sharedWithLeads`
+ * is false); only chapter leads read goals where `sharedWithLeads` is true.
+ */
+export const goals = sqliteTable(
+  'goals',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    seasonId: text().references(() => seasons.id, { onDelete: 'set null' }),
+    title: text().notNull(),
+    note: text().notNull().default(''),
+    sharedWithLeads: integer({ mode: 'boolean' }).notNull().default(false),
+    createdAt,
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [index('goals_by_member_season').on(row.memberId, row.seasonId, row.createdAt)],
+);
+
+/** On-board chapter tasks that a member linked to one of their goals (story 9.2). */
+export const goalTasks = sqliteTable(
+  'goal_tasks',
+  {
+    goalId: text()
+      .notNull()
+      .references(() => goals.id, { onDelete: 'cascade' }),
+    taskId: text()
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.goalId, row.taskId] })],
+);
+
+/**
  * A 1:1 between one lead and one member of the chapter (story 9.3). Private to those two
  * participants alone (`leadId` and `memberId`): nobody else in the chapter, other leads included,
  * can list, open, read or edit it. `date` is a day on the chapter's calendar (`YYYY-MM-DD`).

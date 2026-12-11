@@ -68,6 +68,8 @@ export {
   type MemberAction,
   type OneOnOneAction,
   type OneOnOneSubject,
+  type RecordAction,
+  type RecordSubject,
   type ReviewAction,
   type ReviewSubject,
   type Role,
@@ -183,6 +185,7 @@ export {
   dateIn,
   dayOf,
   dayOfDate,
+  dayWithYear,
   deviceTimeZone,
   firstInstantOfDate,
   startOfWeek,
@@ -375,4 +378,6 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
+// Season goals (story 9.2) and 1:1s (story 9.3) load with their screens: values come from `@nucleate/shared/goals` and `@nucleate/shared/one-on-ones`.
+export type * from './goals';
 export type * from './one-on-ones';

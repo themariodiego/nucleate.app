@@ -207,6 +207,10 @@
 @utility min-h-line {
   min-height: 1lh;
 }
+/* Bounded vertical preview inside a modal sheet so its title and actions stay visible while scrolling. */
+@utility max-h-sheet-preview {
+  max-height: max(120px, calc(100dvh - 340px));
+}
 
 @layer base {
   /* The canvas is the page itself: the first paint and the edge a phone shows on overscroll. */

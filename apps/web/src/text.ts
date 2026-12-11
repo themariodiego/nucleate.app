@@ -7,6 +7,8 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
+export { goalWords } from './text/goals';
+export { growthWords } from './text/growth';
 export { oneOnOneWords } from './text/one-on-ones';
 export { perkWords } from './text/perks';
 export { rankWords } from './text/rank';
@@ -185,10 +187,9 @@ export const text = {
     playbooks: {
       name: 'Playbooks',
     },
+    // Growth has content of its own since story 9.1: its words are in `text/growth.ts`.
     growth: {
       name: 'Growth',
-      toCome: 'Your record, your goals and new opportunities will be here.',
-      firstStep: ['Add skills to build', 'Change skills to build'],
     },
   },
   crew: {
@@ -414,6 +415,7 @@ export const text = {
       'run-seasons': 'start and end seasons',
       'offer-perks': 'list perks',
       'confirm-perks': 'confirm perks',
+      'see-shared-goals': 'see goals members share with leads',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and

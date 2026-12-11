@@ -18,9 +18,11 @@ const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[numb
           ? can({ id: 'm1', role }, action, { author: 'm2' })
           : action === 'correct-xp' || action === 'confirm-perks'
             ? can({ id: 'm1', role }, action, { member: 'm2' })
-            : action === 'open-one-on-one'
-              ? can({ id: 'm1', role }, action, { participants: ['m2', 'm3'] })
-              : can({ role }, action);
+            : action === 'view-record'
+              ? can({ id: 'm1', role }, action, { recordOwner: 'm2', sharedWithAsker: false })
+              : action === 'open-one-on-one'
+                ? can({ id: 'm1', role }, action, { participants: ['m2', 'm3'] })
+                : can({ role }, action);
 
 it('decides every action for every role, as the table says', () => {
   const table = Object.fromEntries(
@@ -49,6 +51,8 @@ it('decides every action for every role, as the table says', () => {
     'run-seasons': [true, false, false],
     'offer-perks': [true, false, false],
     'confirm-perks': [true, false, false],
+    'view-record': [false, false, false],
+    'see-shared-goals': [true, false, false],
     'open-one-on-one': [false, false, false],
   });
 });
@@ -161,6 +165,44 @@ it('reserves the event roster for the owner, in every role', () => {
     expect(can({ id: 'm1', role }, 'see-event-attendees', { owner: 'm1' })).toBe(true);
     expect(can({ id: 'm2', role }, 'see-event-attendees', { owner: 'm1' })).toBe(false);
   }
+});
+
+it('keeps a member’s growth record private to themselves unless shared with an active lead (story 9.1)', () => {
+  for (const role of roles) {
+    // Owner always sees their own record, shared or not.
+    expect(
+      can({ id: 'carl', role }, 'view-record', { recordOwner: 'carl', sharedWithAsker: false }),
+    ).toBe(true);
+    // Unshared record is refused to every other role, leads included.
+    expect(
+      can({ id: 'greta', role }, 'view-record', { recordOwner: 'carl', sharedWithAsker: false }),
+    ).toBe(false);
+  }
+  // A lead whom the member shared with may read it.
+  expect(
+    can({ id: 'greta', role: 'lead' }, 'view-record', {
+      recordOwner: 'carl',
+      sharedWithAsker: true,
+    }),
+  ).toBe(true);
+  // A non-lead (such as a demoted lead) cannot read it even if a share row existed.
+  for (const role of ['coordinator', 'member'] as const) {
+    expect(
+      can({ id: 'greta', role }, 'view-record', { recordOwner: 'carl', sharedWithAsker: true }),
+    ).toBe(false);
+  }
+  // Empty ids are refused.
+  expect(
+    can({ id: '', role: 'lead' }, 'view-record', { recordOwner: '', sharedWithAsker: true }),
+  ).toBe(false);
+  expect(whoMay('view-record')).toEqual([]);
+});
+
+it('lets leads alone see goals that members chose to share (story 9.2)', () => {
+  expect(can({ role: 'lead' }, 'see-shared-goals')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'see-shared-goals')).toBe(false);
+  expect(can({ role: 'member' }, 'see-shared-goals')).toBe(false);
+  expect(whoMay('see-shared-goals')).toEqual(['lead']);
 });
 
 it('limits a 1:1 strictly to its two participants, refusing other leads and empty ids (story 9.3)', () => {
