@@ -55,6 +55,7 @@ it('decides every action for every role, as the table says', () => {
     'see-shared-goals': [true, false, false],
     'open-one-on-one': [false, false, false],
     'post-opportunities': [true, true, true],
+    'send-feedback': [true, true, true],
   });
 });
 
@@ -86,6 +87,13 @@ it('lets any active role in the chapter post opportunities (story 9.4)', () => {
     expect(can({ role }, 'post-opportunities'), role).toBe(true);
   }
   expect(whoMay('post-opportunities')).toEqual(['lead', 'coordinator', 'member']);
+});
+
+it('lets any active role in the chapter send feedback (story 10.1)', () => {
+  for (const role of roles) {
+    expect(can({ role }, 'send-feedback'), role).toBe(true);
+  }
+  expect(whoMay('send-feedback')).toEqual(['lead', 'coordinator', 'member']);
 });
 
 it('lets a comment’s author alone edit it, whatever their role, and no lead another’s (story 3.6)', () => {
