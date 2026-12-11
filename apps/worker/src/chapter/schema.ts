@@ -790,3 +790,56 @@ export const perkRequests = sqliteTable(
   },
   (row) => [uniqueIndex('perk_requests_once').on(row.perkId, row.memberId)],
 );
+
+/**
+ * A 1:1 between one lead and one member of the chapter (story 9.3). Private to those two
+ * participants alone (`leadId` and `memberId`): nobody else in the chapter, other leads included,
+ * can list, open, read or edit it. `date` is a day on the chapter's calendar (`YYYY-MM-DD`).
+ * `agenda` and `notes` are shared plain text edited by either participant; there is no private
+ * section.
+ */
+export const oneOnOnes = sqliteTable(
+  'one_on_ones',
+  {
+    id,
+    leadId: text()
+      .notNull()
+      .references(() => members.id),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    date: text().notNull(),
+    agenda: text().notNull().default(''),
+    notes: text().notNull().default(''),
+    createdAt,
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [
+    index('one_on_ones_by_lead').on(row.leadId, row.date),
+    index('one_on_ones_by_member').on(row.memberId, row.date),
+  ],
+);
+
+/**
+ * An action item recorded inside a 1:1 (story 9.3). Private to the 1:1's two participants.
+ * Turning it into a task links `taskId` (and records `taskRequestId` for idempotency) so it
+ * cannot be duplicated on double-click or retry; the task itself is a normal chapter task on
+ * the board and holds no pointer back to the 1:1.
+ */
+export const oneOnOneActionItems = sqliteTable(
+  'one_on_one_action_items',
+  {
+    id,
+    oneOnOneId: text()
+      .notNull()
+      .references(() => oneOnOnes.id, { onDelete: 'cascade' }),
+    text: text().notNull(),
+    taskId: text().references(() => tasks.id),
+    taskRequestId: text(),
+    createdById: text()
+      .notNull()
+      .references(() => members.id),
+    createdAt,
+  },
+  (row) => [index('one_on_one_action_items_by_one_on_one').on(row.oneOnOneId, row.createdAt)],
+);

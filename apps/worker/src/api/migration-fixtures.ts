@@ -1,4 +1,6 @@
 export function removeWrap(sql: SqlStorage) {
+  sql.exec('DROP TABLE one_on_one_action_items');
+  sql.exec('DROP TABLE one_on_ones');
   sql.exec('DROP TABLE perk_requests');
   sql.exec('DROP TABLE perks');
   sql.exec('DROP TABLE seasons');
