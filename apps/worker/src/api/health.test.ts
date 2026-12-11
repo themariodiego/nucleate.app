@@ -248,8 +248,8 @@ it('computes weekly tasks, claim/review medians, onboarding completion and event
         {
           kind: 'wrap',
           expectedMember: 'member-demo-alpha.lead',
-          attended: 1,
-          worked: 'Great turnout.',
+          attended: 3,
+          worked: 'Walk-ins packed the room.',
           change: 'Start on time.',
         },
         'PUT',
@@ -265,15 +265,16 @@ it('computes weekly tasks, claim/review medians, onboarding completion and event
   expect(health?.timeInReview).toEqual({ medianMinutes: 2340, sampleSize: 2 });
   // Current week opened: demo-alpha-task-1 + our new task = 2; done: demo-alpha-finished + our new task = 2.
   expect(health?.tasksPerWeek[0]).toMatchObject({ opened: 2, done: 2 });
-  // Past event sign-ups vs attendance: 2 confirmed, 1 attended = 50%.
+  // Past event sign-ups vs attendance: 2 confirmed, 3 attended (walk-ins) = 150%.
   expect(health?.events).toMatchObject({
     totalEvents: 1,
     totalSignups: 2,
-    totalAttended: 1,
-    attendancePercent: 50,
+    totalAttended: 3,
+    attendancePercent: 150,
   });
 
-  // Export neutralizes the leading '=' in the event title.
+  // Export neutralizes the leading '=' in the event title and preserves walk-in attendance > 100%.
   const csv = (await lead.exportHealth()).text;
   expect(csv).toContain("'=SUM(A1:A2) Spring Kickoff");
+  expect(csv).toContain('150%');
 });

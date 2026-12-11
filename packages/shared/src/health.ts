@@ -56,7 +56,7 @@ export const chapterHealthSchema = z.object({
     totalEvents: z.number().int().min(0),
     totalSignups: z.number().int().min(0),
     totalAttended: z.number().int().min(0),
-    attendancePercent: z.number().int().min(0).max(100).nullable(),
+    attendancePercent: z.number().int().min(0).nullable(),
     recent: z.array(eventAttendanceRowSchema),
   }),
 });
@@ -145,18 +145,20 @@ export function formatHealthCsv(health: ChapterHealth): string {
       'Onboarding completion',
       `As of ${health.asOfDate}`,
       health.onboarding.completionPercent === null
-        ? 'No active steps'
+        ? 'No steps enabled'
         : `${health.onboarding.completionPercent}%`,
-      `${health.onboarding.completedMembers} of ${health.onboarding.totalMembers} active members (${health.onboarding.enabledSteps} enabled steps)`,
+      `${health.onboarding.completedMembers} of ${health.onboarding.totalMembers} active members (${health.onboarding.enabledSteps} enabled ${health.onboarding.enabledSteps === 1 ? 'step' : 'steps'})`,
       'Share of active members who completed every enabled onboarding step.',
     ],
     [
       'Overview',
       'Event sign-ups against attendance',
       `As of ${health.asOfDate}`,
-      health.events.attendancePercent === null
-        ? 'No data yet'
-        : `${health.events.attendancePercent}%`,
+      health.events.attendancePercent !== null
+        ? `${health.events.attendancePercent}%`
+        : health.events.totalEvents > 0
+          ? 'No sign-ups'
+          : 'No data yet',
       `${health.events.totalAttended} attended of ${health.events.totalSignups} ${health.events.totalSignups === 1 ? 'sign-up' : 'sign-ups'} across ${health.events.totalEvents} past ${health.events.totalEvents === 1 ? 'event' : 'events'}`,
       'Confirmed sign-ups compared with recorded attendance across past published events (uses wrap-up headcount when published, otherwise door check-ins).',
     ],

@@ -14,6 +14,7 @@ export const healthWords = {
   noData: 'No data yet',
   noSteps: 'No steps enabled',
   noMembers: 'No active members',
+  noSignups: 'No sign-ups',
   activeMembers: {
     heading: 'Active members (last 14 days)',
     figure: (active: number, total: number) => `${active} of ${total}`,

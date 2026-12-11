@@ -1,9 +1,9 @@
 import { can } from '@nucleate/shared';
 import { useState } from 'react';
-import { memberChanged, refusalOf, responseStatus } from '../api';
+import { refusalOf, requiresAccessCheck } from '../api';
 import { useMe } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { healthWords as words } from '../text/health';
+import { healthWords as words } from '../text';
 import { Card } from '../ui/card';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
@@ -36,7 +36,7 @@ function Health({ chapterSlug, memberId }: { chapterSlug: string; memberId: stri
       showToast({ message: words.exported });
     } catch (error) {
       if (!ticket.current()) return;
-      if (memberChanged(error) || responseStatus(error) === 401 || responseStatus(error) === 403) {
+      if (requiresAccessCheck(error)) {
         guard.deny(error);
         return;
       }
@@ -56,7 +56,7 @@ function Health({ chapterSlug, memberId }: { chapterSlug: string; memberId: stri
         <MemberChanged />
       </Card>
     ) : state.kind === 'refused' ? (
-      refusal === 'signed-out' ? (
+      refusal === 'signed-out' || refusal === 'not-found' ? (
         <Card className="grid grid-cols-1 gap-16">
           <h1 className={healthTitleType}>{words.title}</h1>
           <MemberChanged error={state.error} />

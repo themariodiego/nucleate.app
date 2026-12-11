@@ -124,4 +124,66 @@ describe('formatHealthCsv', () => {
     expect(csv).toContain('"\'=HYPERLINK(""http://evil.test"",""Click"")"');
     expect(csv).not.toContain('member-lead');
   });
+
+  it('accepts walk-in attendance above 100% and formats zero-signup events and singular onboarding steps cleanly', () => {
+    const walkIn = chapterHealthSchema.parse(
+      sampleHealth({
+        onboarding: {
+          completedMembers: 2,
+          totalMembers: 5,
+          completionPercent: 40,
+          enabledSteps: 1,
+        },
+        events: {
+          totalEvents: 1,
+          totalSignups: 4,
+          totalAttended: 6,
+          attendancePercent: 150,
+          recent: [
+            {
+              id: 'evt-walkin',
+              title: 'Open mixer',
+              date: '2026-12-05',
+              signups: 4,
+              attended: 6,
+              source: 'wrap-up',
+            },
+          ],
+        },
+      }),
+    );
+    const walkInCsv = formatHealthCsv(walkIn);
+    expect(walkInCsv).toContain('150%');
+    expect(walkInCsv).toContain('(1 enabled step)');
+
+    const noSignups = chapterHealthSchema.parse(
+      sampleHealth({
+        onboarding: {
+          completedMembers: 0,
+          totalMembers: 5,
+          completionPercent: null,
+          enabledSteps: 0,
+        },
+        events: {
+          totalEvents: 1,
+          totalSignups: 0,
+          totalAttended: 3,
+          attendancePercent: null,
+          recent: [
+            {
+              id: 'evt-dropin',
+              title: 'Drop-in coffee',
+              date: '2026-12-05',
+              signups: 0,
+              attended: 3,
+              source: 'wrap-up',
+            },
+          ],
+        },
+      }),
+    );
+    const noSignupsCsv = formatHealthCsv(noSignups);
+    expect(noSignupsCsv).toContain('No steps enabled');
+    expect(noSignupsCsv).toContain('No sign-ups');
+  });
 });

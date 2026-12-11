@@ -122,4 +122,33 @@ describe('summarizeEventAttendance', () => {
       ],
     });
   });
+
+  it('allows walk-in attendance above 100% and returns null percent when signups are zero', () => {
+    const pastEvents = [{ id: 'e1', title: 'Walk-in mixer', date: '2026-12-05' }];
+    const withWalkIns = summarizeEventAttendance(
+      pastEvents,
+      new Map([['e1', 4]]),
+      new Map([['e1', 6]]),
+      new Map(),
+    );
+    expect(withWalkIns).toMatchObject({
+      totalEvents: 1,
+      totalSignups: 4,
+      totalAttended: 6,
+      attendancePercent: 150,
+    });
+
+    const dropInOnly = summarizeEventAttendance(
+      pastEvents,
+      new Map(),
+      new Map([['e1', 3]]),
+      new Map(),
+    );
+    expect(dropInOnly).toMatchObject({
+      totalEvents: 1,
+      totalSignups: 0,
+      totalAttended: 3,
+      attendancePercent: null,
+    });
+  });
 });

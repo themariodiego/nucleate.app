@@ -177,53 +177,72 @@ test('AC1: As a lead, I see active members in the last 14 days, tasks opened and
   page,
   seeded: { gamma },
 }) => {
-  await test.step('Greta, a lead, opens Chapter health from More', async () => {
+  await test.step('Greta, a lead, opens More and sees Chapter health', async () => {
     await page.goto(`/${gamma.slug}/home`);
     await expect(title(page, 'Home')).toBeVisible();
     await button(page, 'More').click();
     const sheet = page.getByRole('dialog', { name: 'More' });
     const link = sheet.getByRole('link', { name: 'Chapter health', exact: true });
-    await link.scrollIntoViewIfNeeded();
     await expect(closeUp(link)).toBeVisible();
-    await link.click();
-    await expect(title(page, 'Chapter health')).toBeVisible();
+  });
+
+  await test.step('She opens Chapter health', async () => {
+    const sheet = page.getByRole('dialog', { name: 'More' });
+    await sheet.getByRole('link', { name: 'Chapter health', exact: true }).click();
+    await expect(closeUp(title(page, 'Chapter health'))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 
-  await test.step('She sees active members in the last 14 days and onboarding completion', async () => {
+  await test.step('She sees active members in the last 14 days', async () => {
     const activeValue = metric(page, 'Active members (last 14 days)').getByText('3 of 3', {
       exact: true,
     });
     await activeValue.scrollIntoViewIfNeeded();
     await expect(closeUp(activeValue)).toBeVisible();
+  });
 
+  await test.step('She sees onboarding completion', async () => {
     const onboarding = metric(page, 'Onboarding completion');
     const onboardingValue = onboarding.getByText('33%', { exact: true });
     await onboardingValue.scrollIntoViewIfNeeded();
-    await expect(onboardingValue).toBeVisible();
+    await expect(closeUp(onboardingValue)).toBeVisible();
     await expect(onboarding).toContainText('1 of 3 active members');
   });
 
-  await test.step('She sees median time from Open to claimed and time in review', async () => {
+  await test.step('She sees median time from Open to claimed', async () => {
     const claimValue = metric(page, 'Time from Open to claimed').getByText('24 hours', {
       exact: true,
     });
     await claimValue.scrollIntoViewIfNeeded();
     await expect(closeUp(claimValue)).toBeVisible();
+  });
 
+  await test.step('She sees median time in review', async () => {
     const reviewValue = metric(page, 'Time in review').getByText('2 days', { exact: true });
     await reviewValue.scrollIntoViewIfNeeded();
-    await expect(reviewValue).toBeVisible();
+    await expect(closeUp(reviewValue)).toBeVisible();
   });
 
   await test.step('She sees tasks opened and done per week', async () => {
     const list = page.getByRole('list', { name: 'Tasks opened and done per week' });
-    const firstRow = list.getByRole('listitem').first();
+    const rows = list.getByRole('listitem');
+    const firstRow = rows.first();
     const firstCounts = firstRow.getByText(/\d+ opened · \d+ done/);
     await firstRow.scrollIntoViewIfNeeded();
-    await expect(list.getByRole('listitem')).toHaveCount(4);
-    await expect(closeUp(firstCounts)).toContainText('opened');
-    await expect(list).toContainText('1 done');
+    await expect(rows).toHaveCount(4);
+    await expect(closeUp(firstCounts)).toHaveText(/^[12] opened · 1 done$/);
+    const allRows = await rows.allInnerTexts();
+    const totals = allRows.reduce(
+      (sum, rowText) => {
+        const match = /(\d+) opened · (\d+) done/.exec(rowText);
+        return {
+          opened: sum.opened + Number(match?.[1] ?? 0),
+          done: sum.done + Number(match?.[2] ?? 0),
+        };
+      },
+      { opened: 0, done: 0 },
+    );
+    expect(totals).toEqual({ opened: 2, done: 1 });
   });
 
   await test.step('She sees event sign-ups against attendance', async () => {
@@ -232,12 +251,15 @@ test('AC1: As a lead, I see active members in the last 14 days, tasks opened and
     await eventsValue.scrollIntoViewIfNeeded();
     await expect(closeUp(eventsValue)).toBeVisible();
     await expect(events).toContainText('1 attended of 1 sign-up');
+  });
+
+  await test.step('She sees recent past event sign-ups and attendance', async () => {
     const eventRow = page
       .getByRole('list', { name: 'Recent past events' })
       .getByRole('listitem')
       .first();
     await eventRow.scrollIntoViewIfNeeded();
-    await expect(eventRow).toContainText('1 signed up');
+    await expect(closeUp(eventRow)).toContainText('1 signed up');
     await expect(eventRow).toContainText('1 attended');
   });
 
@@ -253,46 +275,52 @@ test('AC1: As a lead, I see active members in the last 14 days, tasks opened and
 test('AC2: Each number says how it is counted @phone', async ({ page, seeded: { gamma } }) => {
   await openHealth(page, gamma.slug);
 
-  await test.step('Active members and onboarding each explain how they are counted', async () => {
+  await test.step('Active members explains how it is counted', async () => {
     const activeNote = metric(page, 'Active members (last 14 days)').getByText(
       /Focus sessions are never counted/,
     );
     await activeNote.scrollIntoViewIfNeeded();
     await expect(closeUp(activeNote)).toBeVisible();
+  });
 
+  await test.step('Onboarding completion explains how it is counted', async () => {
     const onboardingNote = metric(page, 'Onboarding completion').getByText(
       /enabled onboarding steps/,
     );
     await onboardingNote.scrollIntoViewIfNeeded();
-    await expect(onboardingNote).toBeVisible();
+    await expect(closeUp(onboardingNote)).toBeVisible();
   });
 
-  await test.step('Time to claim and time in review each explain how they are counted', async () => {
+  await test.step('Time from Open to claimed explains how it is counted', async () => {
     const claimNote = metric(page, 'Time from Open to claimed').getByText(
       /Median time from publishing a task/,
     );
     await claimNote.scrollIntoViewIfNeeded();
     await expect(closeUp(claimNote)).toBeVisible();
+  });
 
+  await test.step('Time in review explains how it is counted', async () => {
     const reviewNote = metric(page, 'Time in review').getByText(
       /Median time from submitting a task for review/,
     );
     await reviewNote.scrollIntoViewIfNeeded();
-    await expect(reviewNote).toBeVisible();
+    await expect(closeUp(reviewNote)).toBeVisible();
   });
 
-  await test.step('Weekly tasks and event attendance each explain how they are counted', async () => {
+  await test.step('Tasks opened and done per week explains how it is counted', async () => {
     const tasksNote = metric(page, 'Tasks opened and done per week').getByText(
       /excluding example tasks/,
     );
     await tasksNote.scrollIntoViewIfNeeded();
     await expect(closeUp(tasksNote)).toBeVisible();
+  });
 
+  await test.step('Event sign-ups against attendance explains how it is counted', async () => {
     const eventsNote = metric(page, 'Event sign-ups against attendance').getByText(
       /Confirmed sign-ups compared with recorded attendance/,
     );
     await eventsNote.scrollIntoViewIfNeeded();
-    await expect(eventsNote).toBeVisible();
+    await expect(closeUp(eventsNote)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 });
@@ -434,4 +462,41 @@ test('Chapter health hides its numbers while the tab is covered and checks ident
       await expect(page.locator('main')).toContainText('Your sign-in changed.');
     },
   });
+});
+
+test('Chapter health recovers from a load error and clears numbers on mid-session demotion or removal', async ({
+  page,
+  seeded: { gamma },
+}) => {
+  // Initial load error (500) -> Try again recovers cleanly.
+  let failHealth = true;
+  await page.route(`**/api/c/${gamma.slug}/health`, (route) =>
+    failHealth ? route.fulfill({ status: 500 }) : route.continue(),
+  );
+  await page.goto(`/${gamma.slug}/health`);
+  await expect(page.getByText('Chapter health could not be loaded.')).toBeVisible();
+  failHealth = false;
+  await button(page, 'Try again').click();
+  await expect(metric(page, 'Active members (last 14 days)')).toContainText('3 of 3');
+  await page.unroute(`**/api/c/${gamma.slug}/health`);
+
+  // Mid-session demotion (403 on export) clears cached health numbers and shows NotForYourRole.
+  await page.route(`**/api/c/${gamma.slug}/health/export`, (route) =>
+    route.fulfill({ status: 403 }),
+  );
+  await button(page, 'Export CSV').click();
+  await expect(metric(page, 'Active members (last 14 days)')).toHaveCount(0);
+  await expect(title(page, 'This page is for leads')).toBeVisible();
+  await page.unroute(`**/api/c/${gamma.slug}/health/export`);
+
+  // Reload and verify mid-session removal (404 on export) clears cached numbers and shows MemberChanged.
+  await openHealth(page, gamma.slug);
+  await expect(metric(page, 'Active members (last 14 days)')).toContainText('3 of 3');
+  await page.route(`**/api/c/${gamma.slug}/health/export`, (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await button(page, 'Export CSV').click();
+  await expect(metric(page, 'Active members (last 14 days)')).toHaveCount(0);
+  await expect(page.locator('main').getByRole('status')).toContainText('You no longer have access');
+  await page.unroute(`**/api/c/${gamma.slug}/health/export`);
 });

@@ -2,8 +2,7 @@ import { dayOfDate, dayWithoutYear } from '@nucleate/shared';
 import { formatHealthDuration, type ChapterHealth } from '@nucleate/shared/health';
 import { useId, type ReactNode } from 'react';
 import { useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
-import { healthWords as words } from '../text/health';
+import { healthWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { oncePerGesture } from '../ui/keyboard';
@@ -37,8 +36,28 @@ export const healthWaiting: ReactNode = (
       ))}
     </Card>
     <Card aria-hidden className="grid grid-cols-1 gap-16">
-      {waitingLine(words.tasksPerWeek.heading, 'text-title-sm')}
-      {waitingLine(words.tasksPerWeek.counts(2, 1), 'text-body-sm')}
+      <div className="grid grid-cols-1 gap-8">
+        {waitingLine(words.tasksPerWeek.heading, 'text-title-sm')}
+        {waitingLine(words.tasksPerWeek.how('UTC', 'monday'), 'text-body-sm')}
+      </div>
+      <div className="grid grid-cols-1 divide-y divide-line">
+        {[0, 1, 2, 3].map((row) => (
+          <div
+            key={row}
+            className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4 py-12 first:pt-0 last:pb-0"
+          >
+            {waitingLine('Mon 7 Dec – Sun 13 Dec', 'text-body')}
+            {waitingLine(words.tasksPerWeek.counts(2, 1), 'text-body-sm')}
+          </div>
+        ))}
+      </div>
+    </Card>
+    <Card aria-hidden className="grid grid-cols-1 gap-16">
+      <div className="grid grid-cols-1 gap-8">
+        {waitingLine(words.events.heading, 'text-title-sm')}
+        {waitingLine('80%', 'text-display')}
+        {waitingLine(words.events.how, 'text-body-sm')}
+      </div>
     </Card>
     <span className="sr-only">{text.load.waiting}</span>
   </div>
@@ -103,7 +122,11 @@ export function HealthView({
       ? words.noData
       : formatHealthDuration(data.timeInReview.medianMinutes);
   const eventsFigure =
-    data.events.attendancePercent === null ? words.noData : `${data.events.attendancePercent}%`;
+    data.events.attendancePercent !== null
+      ? `${data.events.attendancePercent}%`
+      : data.events.totalEvents > 0
+        ? words.noSignups
+        : words.noData;
 
   return (
     <div className="grid grid-cols-1 gap-24">
