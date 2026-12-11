@@ -7,6 +7,7 @@ import { test as base, closeUp } from './support/evidence';
 import { stopClock, title } from './support/focus';
 import { gammaWith, names, ownPage } from './support/gamma';
 import { misfits } from './support/measure';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 // Story 9.1, "Keep my record": Growth shows a member's record of tasks finished with dates,
 // events crewed, roles held and playbooks written; they can rewrite any line in their own words
@@ -195,7 +196,7 @@ test('AC1: Growth shows my record: tasks I finished with dates, events I crewed,
     const teamRole = rowWith(rolesList, 'Team coordinator, Events');
     await chapterRole.scrollIntoViewIfNeeded();
     await expect(closeUp(chapterRole)).toContainText('Coordinator, Gamma');
-    await expect(teamRole).toContainText('Team coordinator, Events');
+    await expect(closeUp(teamRole)).toContainText('Team coordinator, Events');
   });
 
   await test.step('Playbooks written shows the guide he published', async () => {
@@ -338,17 +339,23 @@ test('AC3: I can export my record as a PDF and as CV bullet points @phone', asyn
 
   await test.step('He can also download the CV bullet points as a text file', async () => {
     const sheet = page.getByRole('dialog', { name: 'CV bullet points' });
+    await stopClock(page);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       button(sheet, 'Download text').click(),
     ]);
+    await expect(
+      closeUp(page.getByText('CV bullet points downloaded.', { exact: true })),
+    ).toBeVisible();
     expect(download.suggestedFilename()).toMatch(/\.txt$/i);
     const content = await readFile(await download.path(), 'utf8');
     expect(content).toContain(rewritten);
     expect(content).not.toContain('Host a partner meetup');
-    await button(sheet, 'Close').click();
-    await expect(sheet).toBeHidden();
   });
+  await page.clock.resume();
+  const sheet = page.getByRole('dialog', { name: 'CV bullet points' });
+  await button(sheet, 'Close').click();
+  await expect(sheet).toBeHidden();
 });
 
 test('AC4: Only I can see my record, unless I share it with a lead @phone', async ({
@@ -418,6 +425,8 @@ test('AC4: Only I can see my record, unless I share it with a lead @phone', asyn
       headers: ownPage(),
     });
     expect(refused.status()).toBe(404);
+    await page.goto(`/${gamma.slug}/growth/shared/${ids.carl}`);
+    await expect(closeUp(title(page, 'You cannot see this record'))).toBeVisible();
   });
 
   await test.step('When Carl stops sharing, Greta loses access again', async () => {
@@ -480,4 +489,125 @@ test('Growth fits 320, 390 and 1440 pixels wide, validates edits and recovers fr
     await page.setViewportSize(viewport);
     expect(await misfits(page), `${viewport.width}px`).toEqual([]);
   }
+});
+
+test('Growth hides private entries on tab return, rolls back failed writes cleanly and hands off keyboard focus', async ({
+  page,
+  record: { gamma, ids },
+}) => {
+  await openGrowth(page, gamma);
+  const taskLine = 'Draft the autumn partner deck';
+  await expect(rowWith(sectionList(page, 'Tasks finished'), taskLine)).toBeVisible();
+
+  // 1. Private tab-return protection: leaving and returning covers Carl's record until re-verified.
+  await returnToMemberTab(page, {
+    url: `${gamma.at}/record`,
+    covered: async () => {
+      await expect(page.getByText(taskLine)).toHaveCount(0);
+    },
+    afterRelease: async () => {
+      await expect(rowWith(sectionList(page, 'Tasks finished'), taskLine)).toBeVisible();
+    },
+  });
+
+  // Opening CV bullet points across a tab return reopens on Close (data-sheet-start) and returns focus to the trigger.
+  await button(page, 'CV bullet points').click();
+  const sheet = page.getByRole('dialog', { name: 'CV bullet points' });
+  await expect(sheet).toBeVisible();
+  await expect(button(sheet, 'Close')).toBeFocused();
+  await returnToMemberTab(page, {
+    url: `${gamma.at}/record`,
+    covered: async () => {
+      await expect(page.getByText(taskLine)).toHaveCount(0);
+    },
+    afterRelease: async () => {
+      await expect(sheet).toBeVisible();
+      await expect(button(sheet, 'Close')).toBeFocused();
+    },
+  });
+  await button(sheet, 'Close').click();
+  await expect(sheet).toBeHidden();
+  await expect(button(page, 'CV bullet points')).toBeFocused();
+
+  // 2. Optimistic rewrite updates immediately before server replies, then rolls back on 500 with toast.
+  const entryHold = await holdMemberResponse(page, `${gamma.at}/record/entry`, 'PUT', {
+    refuseBeforeCommit: 500,
+  });
+  try {
+    const taskRow = rowWith(sectionList(page, 'Tasks finished'), taskLine);
+    await taskRow.getByRole('button', { name: 'Edit' }).click();
+    await page.getByLabel('Rewrite in your own words', { exact: true }).fill('Optimistic line');
+    await button(page, 'Save').click();
+    await entryHold.held;
+    await expect(rowWith(sectionList(page, 'Tasks finished'), 'Optimistic line')).toBeVisible();
+    entryHold.release();
+    await entryHold.delivered;
+    await expect(rowWith(sectionList(page, 'Tasks finished'), taskLine)).toBeVisible();
+    await expect(page.getByText('Not saved. Try again.', { exact: true })).toBeVisible();
+  } finally {
+    await entryHold.remove();
+  }
+
+  // 3. Object-scoped 404 write refusal on share rolls back with toast and does NOT lock out the chapter shell.
+  const shareHold = await holdMemberResponse(
+    page,
+    `${gamma.at}/record/shares/${ids.greta}`,
+    'PUT',
+    { refuseBeforeCommit: 404 },
+  );
+  try {
+    const gretaRow = rowWith(sectionList(page, 'Chapter leads'), names.greta);
+    await gretaRow.scrollIntoViewIfNeeded();
+    await gretaRow.getByRole('button', { name: `Share your record with ${names.greta}` }).click();
+    await shareHold.held;
+    await expect(gretaRow).toContainText('Can see your record.');
+    shareHold.release();
+    await shareHold.delivered;
+    await expect(gretaRow).toContainText('Cannot see your record.');
+    await expect(page.getByText('Not saved. Try again.', { exact: true })).toBeVisible();
+    await expect(title(page, 'Growth')).toBeVisible();
+  } finally {
+    await shareHold.remove();
+  }
+
+  // 4. Keyboard focus handoff on Hide and Show: focus moves predictably, never to document.body.
+  const taskHide = rowWith(sectionList(page, 'Tasks finished'), taskLine).getByRole('button', {
+    name: 'Hide',
+  });
+  await taskHide.focus();
+  await page.keyboard.press('Enter');
+  await expect(sectionList(page, 'Tasks finished')).toHaveCount(0);
+  await expect(
+    rowWith(sectionList(page, 'Events crewed'), 'Autumn lab night').getByRole('button', {
+      name: 'Hide',
+    }),
+  ).toBeFocused();
+
+  // Expand Hidden lines and Show via keyboard: focus moves to the restored row's Edit button, never body.
+  const hiddenToggle = button(page, 'Hidden lines (1)');
+  await hiddenToggle.click();
+  const hiddenShow = rowWith(sectionList(page, 'Hidden lines'), taskLine).getByRole('button', {
+    name: 'Show',
+  });
+  await hiddenShow.focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    rowWith(sectionList(page, 'Tasks finished'), taskLine).getByRole('button', { name: 'Edit' }),
+  ).toBeFocused();
+
+  // 5. SharedRecordScreen handles non-404 refusals (e.g. 403/500) with heading landmark and Try again.
+  let failShared = true;
+  await page.route(`**/api/c/${gamma.slug}/record/members/${ids.carl}`, async (route) => {
+    if (failShared && route.request().method() === 'GET') {
+      await route.fulfill({ status: 403 });
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto(`/${gamma.slug}/growth/shared/${ids.carl}`);
+  await expect(title(page, 'Shared record')).toBeVisible();
+  await expect(page.getByText('This record could not be loaded.', { exact: true })).toBeVisible();
+  failShared = false;
+  await button(page, 'Try again').click();
+  await expect(title(page, `${names.carl}’s record`)).toBeVisible();
 });
