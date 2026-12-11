@@ -234,6 +234,7 @@ test('AC3: I can link a task to a goal and see my linked tasks under it @phone',
   await test.step('Her linked task appears under the goal with its link and state', async () => {
     const goal = goalItem(page, 'Host the welcome meetup');
     const link = goal.getByRole('link', { name: firstTask, exact: true });
+    await link.scrollIntoViewIfNeeded();
     await expect(closeUp(link)).toBeVisible();
     await expect(goal).toContainText('Open');
     await expectNoAccessibilityViolations(page);
@@ -260,7 +261,9 @@ test('AC3: I can link a task to a goal and see my linked tasks under it @phone',
     await openGoals(page, gamma);
     const goal = goalItem(page, 'Host the welcome meetup');
     await expect(goal.getByRole('link', { name: firstTask, exact: true })).toBeVisible();
-    await expect(closeUp(goal.getByRole('link', { name: secondTask, exact: true }))).toBeVisible();
+    const secondLink = goal.getByRole('link', { name: secondTask, exact: true });
+    await secondLink.scrollIntoViewIfNeeded();
+    await expect(closeUp(secondLink)).toBeVisible();
   });
 
   await test.step('Unlinking a task removes it from the goal and keeps keyboard focus', async () => {
@@ -271,7 +274,9 @@ test('AC3: I can link a task to a goal and see my linked tasks under it @phone',
     await button(goal, `Unlink ${firstTask}`).click();
     await unlinked;
     await expect(goal.getByRole('link', { name: firstTask, exact: true })).toHaveCount(0);
-    await expect(closeUp(goal.getByRole('link', { name: secondTask, exact: true }))).toBeVisible();
+    const secondLink = goal.getByRole('link', { name: secondTask, exact: true });
+    await secondLink.scrollIntoViewIfNeeded();
+    await expect(closeUp(secondLink)).toBeVisible();
     expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
   });
 });
