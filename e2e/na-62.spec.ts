@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { addDays, dateIn, dayOfDate } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { test as base, closeUp } from './support/evidence';
 import { stopClock, title } from './support/focus';
@@ -12,6 +13,7 @@ import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 // including other leads — can open the 1:1.
 
 type Gamma = Awaited<ReturnType<typeof gammaWith>>;
+const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
 
 /** Gamma with Greta (lead), Carl (second lead) and Nora (member), on Copenhagen's clock. */
 async function gammaOf(page: Page) {
@@ -69,6 +71,7 @@ test('AC1: a lead and a member can plan a 1:1 with a date and an agenda both can
   page,
   chapter: { gamma, nextWeek, twoWeeks },
 }) => {
+  await page.setViewportSize(onPhone);
   await test.step('Greta opens 1:1s and sees none planned yet', async () => {
     await page.goto(`/${gamma.slug}/growth/one-on-ones`);
     await expect(title(page, '1:1s')).toBeVisible();
@@ -146,6 +149,7 @@ test('AC2: notes are shared: both people see everything written there @phone', a
   page,
   meeting: { gamma, id },
 }) => {
+  await page.setViewportSize(onPhone);
   await test.step('Greta writes shared notes in the 1:1', async () => {
     await page.goto(`/${gamma.slug}/growth/one-on-ones/${id}`);
     await expect(title(page, `1:1 with ${names.nora}`)).toBeVisible();

@@ -26,7 +26,7 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 **Question:** Story 9.3 says "A lead and a member can plan a 1:1 with a date and an agenda both can edit." Should both a lead and a member be able to initiate planning a 1:1 (as long as one participant is an active lead), and can two leads hold a 1:1 together?
 **Why it matters:** Letting members initiate a 1:1 with a lead makes mentorship two-way rather than waiting for a lead to schedule it; requiring at least one participant to be an active lead matches the story's "a lead and a member" wording while still letting co-leads hold 1:1s with each other if needed.
 **Options:** A either a lead or a member can plan a 1:1, as long as the two participants are distinct active chapter members and at least one is a lead (leads can pick any other active member including another lead; non-leads pick an active lead) / B only leads can initiate planning a 1:1 / C any two chapter members can hold a 1:1 regardless of role.
-**Meanwhile:** A (`apps/worker/src/chapter/one-on-ones.ts`, `eligiblePartnersFor` and `planOneOnOne`). Switching to B or C is a small filter change in `one-on-ones.ts`.
+**Meanwhile:** A (`apps/worker/src/chapter/one-on-ones.ts`, `partnersFor` and `planOneOnOne`). Switching to B or C is a small filter change in `one-on-ones.ts`.
 
 ### Q130 · NA-61, which tasks can be linked to a season goal · 2026-12-11
 **Question:** Story 9.2 says "I can link a task to a goal and see my linked tasks under it." Can a member link any on-board task in their chapter, or only tasks they currently hold or finished?

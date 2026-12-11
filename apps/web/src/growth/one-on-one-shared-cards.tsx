@@ -127,7 +127,7 @@ export function OneOnOneSharedCards({
               {words.withPerson(partner.name)}
             </h1>
           </div>
-          <p className="text-body-sm text-ink-soft">
+          <p className="w-fit max-w-full text-body-sm text-ink-soft">
             {day} · {words.privateNotice(partner.name)}
           </p>
         </div>

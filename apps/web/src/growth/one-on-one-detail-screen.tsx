@@ -19,7 +19,7 @@ import { OneOnOneActionItems } from './one-on-one-action-items';
 import { BackToOneOnOnes, OneOnOneSharedCards } from './one-on-one-shared-cards';
 import { oneOnOnesApi } from './one-on-ones-api';
 
-const titleType = 'text-title sm:text-title-lg wrap-anywhere';
+const titleType = 'w-fit max-w-full text-title sm:text-title-lg wrap-anywhere';
 
 const waiting: ReactNode = (
   <div aria-busy="true" className="grid grid-cols-1 gap-24">

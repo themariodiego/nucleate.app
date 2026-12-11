@@ -14,7 +14,7 @@ const agendaText = z.string().trim().max(oneOnOneLimits.agenda);
 const notesText = z.string().trim().max(oneOnOneLimits.notes);
 
 /** What planning a new 1:1 sends: client-made UUID for idempotency, partner, calendar day and agenda. */
-export const newOneOnOneSchema = z.object({
+export const newOneOnOneSchema = z.strictObject({
   id: z.uuid(),
   partnerId: idInChapterSchema,
   date: z.iso.date(),
@@ -24,7 +24,7 @@ export type NewOneOnOne = z.infer<typeof newOneOnOneSchema>;
 
 /** What editing a 1:1 sends: any subset of date, agenda and shared notes (at least one field). */
 export const oneOnOneChangeSchema = z
-  .object({
+  .strictObject({
     date: z.iso.date().optional(),
     agenda: agendaText.optional(),
     notes: notesText.optional(),
@@ -37,7 +37,7 @@ export const oneOnOneChangeSchema = z
 export type OneOnOneChange = z.infer<typeof oneOnOneChangeSchema>;
 
 /** What adding an action item sends: client-made UUID and one-line text (max 80 chars). */
-export const newOneOnOneActionItemSchema = z.object({
+export const newOneOnOneActionItemSchema = z.strictObject({
   id: z.uuid(),
   text: oneLine(oneOnOneLimits.actionItem),
 });
@@ -47,7 +47,7 @@ export type NewOneOnOneActionItem = z.infer<typeof newOneOnOneActionItemSchema>;
  * What turning an action item into a chapter task sends: a requestId for idempotency on retry,
  * task title, why it matters, what done looks like, size, optional due date, and optional assignee.
  */
-export const actionItemToTaskSchema = z.object({
+export const actionItemToTaskSchema = z.strictObject({
   requestId: z.uuid(),
   title: oneLine(taskLimits.title),
   why: z.string().trim().max(taskLimits.text),

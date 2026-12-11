@@ -155,7 +155,7 @@ export function OneOnOneActionItems({
               }}
               className="grid grid-cols-1 gap-12 py-16 first:pt-0 last:pb-0"
             >
-              <p className="text-body-sm wrap-anywhere">{item.text}</p>
+              <p className="w-fit max-w-full text-body-sm wrap-anywhere">{item.text}</p>
               <div className="flex flex-wrap items-center gap-x-16 gap-y-4">
                 {item.task ? (
                   <>

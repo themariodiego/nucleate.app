@@ -98,3 +98,30 @@ it('builds a single-line preview of an agenda', () => {
   expect(preview.length).toBeLessThanOrEqual(oneOnOneLimits.agendaPreview);
   expect(preview.endsWith('…')).toBe(true);
 });
+
+it('rejects unknown fields on request schemas', () => {
+  expect(
+    newOneOnOneSchema.safeParse({
+      id,
+      partnerId: 'member-nora',
+      date: '2027-02-18',
+      extra: true,
+    }).success,
+  ).toBe(false);
+  expect(oneOnOneChangeSchema.safeParse({ notes: 'ok', extra: true }).success).toBe(false);
+  expect(newOneOnOneActionItemSchema.safeParse({ id, text: 'Do thing', extra: true }).success).toBe(
+    false,
+  );
+  expect(
+    actionItemToTaskSchema.safeParse({
+      requestId: id,
+      title: 'Draft invite',
+      why: 'Why',
+      done: 'Done',
+      size: 'small',
+      due: null,
+      assigneeId: null,
+      extra: true,
+    }).success,
+  ).toBe(false);
+});
