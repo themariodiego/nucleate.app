@@ -71,11 +71,13 @@ test('AC1: a lead and a member can plan a 1:1 with a date and an agenda both can
 }) => {
   await test.step('Greta opens 1:1s and sees none planned yet', async () => {
     await page.goto(`/${gamma.slug}/growth/one-on-ones`);
-    await expect(closeUp(title(page, '1:1s'))).toBeVisible();
+    await expect(title(page, '1:1s')).toBeVisible();
     await expect(
-      page.getByText('No 1:1s yet. Plan one with a date and an agenda you both can edit.', {
-        exact: true,
-      }),
+      closeUp(
+        page.getByText('No 1:1s yet. Plan one with a date and an agenda you both can edit.', {
+          exact: true,
+        }),
+      ),
     ).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
@@ -93,15 +95,20 @@ test('AC1: a lead and a member can plan a 1:1 with a date and an agenda both can
   });
   await page.clock.resume();
 
-  let detailUrl = '';
-  await test.step('The planned 1:1 appears in Greta’s list and opens cleanly', async () => {
+  await test.step('The planned 1:1 appears in Greta’s list', async () => {
     const link = page.getByRole('link', { name: new RegExp(names.nora) });
     await expect(closeUp(link)).toBeVisible();
-    await link.click();
+  });
+
+  let detailUrl = '';
+  await test.step('Opening the 1:1 shows the date and agenda', async () => {
+    await page.getByRole('link', { name: new RegExp(names.nora) }).click();
     await expect(title(page, `1:1 with ${names.nora}`)).toBeVisible();
     detailUrl = page.url();
     await expect(field(page, 'Date')).toHaveValue(nextWeek);
-    await expect(field(page, 'Agenda')).toHaveValue('Review mentoring goals for the term.');
+    await expect(closeUp(field(page, 'Agenda'))).toHaveValue(
+      'Review mentoring goals for the term.',
+    );
   });
 
   await test.step('Nora opens the same 1:1 and updates the date and agenda', async () => {
@@ -120,12 +127,18 @@ test('AC1: a lead and a member can plan a 1:1 with a date and an agenda both can
   });
   await page.clock.resume();
 
-  await test.step('Greta sees the updated date and agenda Nora saved', async () => {
+  await test.step('Greta sees the updated date Nora saved', async () => {
     await gamma.signInAs('greta');
     await page.goto(detailUrl);
     await expect(title(page, `1:1 with ${names.nora}`)).toBeVisible();
     await expect(closeUp(page.getByText(dayOfDate(twoWeeks, copenhagen)))).toBeVisible();
-    await expect(field(page, 'Agenda')).toHaveValue('Review mentoring goals and workshop talk.');
+    await expect(field(page, 'Date')).toHaveValue(twoWeeks);
+  });
+
+  await test.step('Greta sees the updated agenda Nora saved', async () => {
+    await expect(closeUp(field(page, 'Agenda'))).toHaveValue(
+      'Review mentoring goals and workshop talk.',
+    );
   });
 });
 
@@ -144,15 +157,17 @@ test('AC2: notes are shared: both people see everything written there @phone', a
   });
   await page.clock.resume();
 
-  await test.step('Nora sees Greta’s notes and adds her own update', async () => {
+  await test.step('Nora opens the 1:1 and reads Greta’s notes', async () => {
     await gamma.signInAs('nora');
     await page.goto(`/${gamma.slug}/growth/one-on-ones/${id}`);
     await expect(title(page, `1:1 with ${names.greta}`)).toBeVisible();
-    const notes = field(page, 'Shared notes');
-    await expect(closeUp(notes)).toHaveValue(
+    await expect(closeUp(field(page, 'Shared notes'))).toHaveValue(
       'Discussed biotech partner outreach and seminar timeline.',
     );
-    await notes.fill(
+  });
+
+  await test.step('Nora adds her own update to the shared notes', async () => {
+    await field(page, 'Shared notes').fill(
       'Discussed biotech partner outreach and seminar timeline.\nNora will draft the speaker list by Friday.',
     );
     await stopClock(page);
@@ -206,17 +221,25 @@ test('AC3: an action item can be turned into a task @phone', async ({
   });
   await page.clock.resume();
 
-  await test.step('The action item links to the real task on the board', async () => {
+  await test.step('The action item shows the linked task with focus on View task', async () => {
     const item = page
       .getByRole('list', { name: 'Action items', exact: true })
       .getByRole('listitem')
       .filter({ hasText: 'Draft speaker invite email' });
     const viewTask = item.getByRole('link', { name: 'View task', exact: true });
     await expect(closeUp(viewTask)).toBeVisible();
+    await expect(viewTask).toBeFocused();
     await expect(button(item, 'Turn into task')).toHaveCount(0);
-    await viewTask.click();
-    await expect(closeUp(title(page, 'Draft speaker invite email'))).toBeVisible();
-    await expect(page.getByText(`Held by ${names.nora}.`)).toBeVisible();
+  });
+
+  await test.step('Opening View task goes to the chapter task assigned to Nora', async () => {
+    const item = page
+      .getByRole('list', { name: 'Action items', exact: true })
+      .getByRole('listitem')
+      .filter({ hasText: 'Draft speaker invite email' });
+    await item.getByRole('link', { name: 'View task', exact: true }).click();
+    await expect(title(page, 'Draft speaker invite email')).toBeVisible();
+    await expect(closeUp(page.getByText(`Held by ${names.nora}.`))).toBeVisible();
   });
 
   await test.step('Removing an action item hands focus cleanly instead of dropping to body', async () => {

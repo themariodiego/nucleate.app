@@ -1,7 +1,7 @@
 import { dayOfDate } from '@nucleate/shared';
 import { oneOnOneLimits, type OneOnOneDetail } from '@nucleate/shared/one-on-ones';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { photoAt } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { oneOnOneWords as words } from '../text';
@@ -9,6 +9,7 @@ import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Field, TextArea } from '../ui/field';
+import { useLeaveGuard } from '../ui/leave-guard';
 import { inSentence } from '../ui/title-link';
 
 const titleType = 'text-title sm:text-title-lg wrap-anywhere';
@@ -47,13 +48,18 @@ export function OneOnOneSharedCards({
   const [notes, setNotes] = useState(oneOnOne.notes);
   const [planDirty, setPlanDirty] = useState(false);
   const [notesDirty, setNotesDirty] = useState(false);
+  const [dateError, setDateError] = useState<string | undefined>();
   const [savingPlan, setSavingPlan] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
+  const savingPlanRef = useRef(false);
+  const savingNotesRef = useRef(false);
+  const leaveGuard = useLeaveGuard(() => planDirty || notesDirty);
 
   useEffect(() => {
     if (!planDirty) {
       setDate(oneOnOne.date);
       setAgenda(oneOnOne.agenda);
+      setDateError(undefined);
     }
   }, [oneOnOne.date, oneOnOne.agenda, planDirty]);
 
@@ -63,19 +69,35 @@ export function OneOnOneSharedCards({
 
   const submitPlan = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (!date) return;
+    if (savingPlan || savingPlanRef.current) return;
+    if (!date) {
+      setDateError(words.dateMissing);
+      return;
+    }
+    setDateError(undefined);
+    savingPlanRef.current = true;
     setSavingPlan(true);
-    const ok = await onSavePlan(date, agenda.trim());
-    setSavingPlan(false);
-    if (ok) setPlanDirty(false);
+    try {
+      const ok = await onSavePlan(date, agenda.trim());
+      if (ok) setPlanDirty(false);
+    } finally {
+      savingPlanRef.current = false;
+      setSavingPlan(false);
+    }
   };
 
   const submitNotes = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (savingNotes || savingNotesRef.current) return;
+    savingNotesRef.current = true;
     setSavingNotes(true);
-    const ok = await onSaveNotes(notes.trim());
-    setSavingNotes(false);
-    if (ok) setNotesDirty(false);
+    try {
+      const ok = await onSaveNotes(notes.trim());
+      if (ok) setNotesDirty(false);
+    } finally {
+      savingNotesRef.current = false;
+      setSavingNotes(false);
+    }
   };
 
   return (
@@ -103,9 +125,11 @@ export function OneOnOneSharedCards({
             label={words.dateLabel}
             type="date"
             value={date}
+            error={dateError}
             onChange={(event) => {
               setDate(event.target.value);
               setPlanDirty(true);
+              if (dateError) setDateError(undefined);
             }}
           />
           <TextArea
@@ -145,6 +169,7 @@ export function OneOnOneSharedCards({
           </div>
         </form>
       </Card>
+      {leaveGuard}
     </>
   );
 }

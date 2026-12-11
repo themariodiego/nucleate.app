@@ -4,9 +4,9 @@ import type {
   OneOnOneActionItem,
   OneOnOneDetail,
 } from '@nucleate/shared/one-on-ones';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { memberChanged, refusalOf, responseStatus } from '../api';
-import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { useMe } from '../shell/chapter';
 import { oneOnOneWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { MemberChanged } from '../ui/member-changed';
@@ -24,8 +24,8 @@ const titleType = 'text-title sm:text-title-lg wrap-anywhere';
 const waiting: ReactNode = (
   <Card aria-busy="true" className="grid grid-cols-1 gap-16">
     <div aria-hidden className="grid grid-cols-1 gap-12">
-      {waitingLine(words.withPerson('Nora Example'), 'text-title')}
-      {waitingLine(words.privateNotice('Nora Example'))}
+      {waitingLine(words.withPerson(words.waitingPerson), 'text-title')}
+      {waitingLine(words.privateNotice(words.waitingPerson))}
     </div>
     <span className="sr-only">{text.load.waiting}</span>
   </Card>
@@ -33,7 +33,6 @@ const waiting: ReactNode = (
 
 export function OneOnOneDetailScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
-  const heading = useTitleTakesKeyboard();
   const showToast = useToast();
 
   const read = useCallback(
@@ -42,16 +41,24 @@ export function OneOnOneDetailScreen({ id }: { id: string }) {
   );
   const { state, guard } = useTabMember(chapter.slug, member.id, read);
   const detail = state.kind === 'ready' ? state.data : undefined;
+  const latestDetail = useRef<OneOnOneDetail | undefined>(detail);
+  useEffect(() => {
+    latestDetail.current = detail;
+  }, [detail]);
 
   const refreshQuiet = useCallback(() => {
     const ticket = guard.ticket();
     if (!ticket) return;
     void read(chapter.slug, member.id).then(
       (answer) => {
-        ticket.update(answer);
+        if (ticket.update(answer)) latestDetail.current = answer.data;
       },
       (error: unknown) => {
-        if (ticket.current() && (memberChanged(error) || responseStatus(error) === 401)) {
+        const status = responseStatus(error);
+        if (
+          ticket.current() &&
+          (memberChanged(error) || status === 401 || status === 403 || status === 404)
+        ) {
           guard.deny(error);
         }
       },
@@ -61,9 +68,14 @@ export function OneOnOneDetailScreen({ id }: { id: string }) {
   const handleError = async (
     error: unknown,
     ticket: NonNullable<ReturnType<typeof guard.ticket>>,
-    previous: OneOnOneDetail,
+    rollback?: (current: OneOnOneDetail) => OneOnOneDetail,
   ) => {
-    ticket.update({ memberId: previous.memberId, data: previous });
+    if (rollback && latestDetail.current) {
+      const reverted = rollback(latestDetail.current);
+      if (ticket.update({ memberId: reverted.memberId, data: reverted })) {
+        latestDetail.current = reverted;
+      }
+    }
     if (memberChanged(error) || responseStatus(error) === 401) {
       guard.deny(error);
       return;
@@ -86,42 +98,55 @@ export function OneOnOneDetailScreen({ id }: { id: string }) {
   };
 
   const mutate = async (
-    optimistic: OneOnOneDetail | undefined,
+    apply: ((current: OneOnOneDetail) => OneOnOneDetail) | undefined,
+    rollback: ((current: OneOnOneDetail) => OneOnOneDetail) | undefined,
     send: () => Promise<OneOnOneDetail>,
     toastMessage: string,
   ) => {
     const ticket = guard.ticket();
-    if (!ticket || !detail) return false;
-    const previous = detail;
-    if (optimistic) ticket.update({ memberId: previous.memberId, data: optimistic });
+    const current = latestDetail.current;
+    if (!ticket || !current) return false;
+    if (apply) {
+      const optimistic = apply(current);
+      if (ticket.update({ memberId: optimistic.memberId, data: optimistic })) {
+        latestDetail.current = optimistic;
+      }
+    }
     try {
       const saved = await send();
       if (ticket.update({ memberId: saved.memberId, data: saved })) {
+        latestDetail.current = saved;
         showToast({ message: toastMessage });
       }
       return true;
     } catch (error) {
-      if (ticket.current()) await handleError(error, ticket, previous);
+      if (ticket.current()) await handleError(error, ticket, rollback);
       return false;
     }
   };
 
-  const savePlan = (date: string, agenda: string) =>
-    mutate(
-      detail && { ...detail, oneOnOne: { ...detail.oneOnOne, date, agenda } },
+  const savePlan = (date: string, agenda: string) => {
+    const prevDate = latestDetail.current?.oneOnOne.date ?? date;
+    const prevAgenda = latestDetail.current?.oneOnOne.agenda ?? agenda;
+    return mutate(
+      (cur) => ({ ...cur, oneOnOne: { ...cur.oneOnOne, date, agenda } }),
+      (cur) => ({ ...cur, oneOnOne: { ...cur.oneOnOne, date: prevDate, agenda: prevAgenda } }),
       () => oneOnOnesApi.update(chapter.slug, member.id, id, { date, agenda }),
       words.planSavedToast,
     );
+  };
 
-  const saveNotes = (notes: string) =>
-    mutate(
-      detail && { ...detail, oneOnOne: { ...detail.oneOnOne, notes } },
+  const saveNotes = (notes: string) => {
+    const prevNotes = latestDetail.current?.oneOnOne.notes ?? notes;
+    return mutate(
+      (cur) => ({ ...cur, oneOnOne: { ...cur.oneOnOne, notes } }),
+      (cur) => ({ ...cur, oneOnOne: { ...cur.oneOnOne, notes: prevNotes } }),
       () => oneOnOnesApi.update(chapter.slug, member.id, id, { notes }),
       words.notesSavedToast,
     );
+  };
 
-  const addActionItem = (textValue: string) => {
-    const itemId = crypto.randomUUID();
+  const addActionItem = (itemId: string, textValue: string) => {
     const optimisticItem: OneOnOneActionItem = {
       id: itemId,
       text: textValue,
@@ -129,13 +154,20 @@ export function OneOnOneDetailScreen({ id }: { id: string }) {
       task: null,
     };
     return mutate(
-      detail && {
-        ...detail,
+      (cur) => ({
+        ...cur,
         oneOnOne: {
-          ...detail.oneOnOne,
-          actionItems: [...detail.oneOnOne.actionItems, optimisticItem],
+          ...cur.oneOnOne,
+          actionItems: [...cur.oneOnOne.actionItems, optimisticItem],
         },
-      },
+      }),
+      (cur) => ({
+        ...cur,
+        oneOnOne: {
+          ...cur.oneOnOne,
+          actionItems: cur.oneOnOne.actionItems.filter((entry) => entry.id !== itemId),
+        },
+      }),
       () =>
         oneOnOnesApi.addActionItem(chapter.slug, member.id, id, { id: itemId, text: textValue }),
       words.actionAddedToast,
@@ -143,13 +175,22 @@ export function OneOnOneDetailScreen({ id }: { id: string }) {
   };
 
   const removeActionItem = async (item: OneOnOneActionItem) => {
+    const index =
+      latestDetail.current?.oneOnOne.actionItems.findIndex((entry) => entry.id === item.id) ?? -1;
     await mutate(
-      detail && {
-        ...detail,
+      (cur) => ({
+        ...cur,
         oneOnOne: {
-          ...detail.oneOnOne,
-          actionItems: detail.oneOnOne.actionItems.filter((entry) => entry.id !== item.id),
+          ...cur.oneOnOne,
+          actionItems: cur.oneOnOne.actionItems.filter((entry) => entry.id !== item.id),
         },
+      }),
+      (cur) => {
+        if (cur.oneOnOne.actionItems.some((entry) => entry.id === item.id)) return cur;
+        const restored = [...cur.oneOnOne.actionItems];
+        const at = index >= 0 ? Math.min(index, restored.length) : restored.length;
+        restored.splice(at, 0, item);
+        return { ...cur, oneOnOne: { ...cur.oneOnOne, actionItems: restored } };
       },
       () => oneOnOnesApi.removeActionItem(chapter.slug, member.id, id, item.id),
       words.actionRemovedToast,
@@ -159,57 +200,56 @@ export function OneOnOneDetailScreen({ id }: { id: string }) {
   const turnIntoTask = (item: OneOnOneActionItem, asked: ActionItemToTask) =>
     mutate(
       undefined,
+      undefined,
       () => oneOnOnesApi.turnIntoTask(chapter.slug, member.id, id, item.id, asked),
       can(member, 'publish-tasks') ? words.taskCreatedToast : words.taskSuggestedToast,
     );
 
   const refusal = state.kind === 'refused' ? refusalOf(state.error) : undefined;
+  const fallback =
+    state.kind === 'checking' ? (
+      waiting
+    ) : state.kind === 'changed' ? (
+      <Card className="grid grid-cols-1 gap-16">
+        <BackToOneOnOnes />
+        <h1 className={titleType}>{words.title}</h1>
+        <MemberChanged />
+      </Card>
+    ) : state.kind === 'refused' ? (
+      <Card className="grid grid-cols-1 gap-16">
+        <BackToOneOnOnes />
+        <h1 className={titleType}>{refusal === 'not-found' ? words.notFoundTitle : words.title}</h1>
+        {refusal === 'signed-out' ? (
+          <MemberChanged error={state.error} />
+        ) : refusal === 'not-found' ? (
+          <p className="text-body-sm text-ink-soft">{words.notFoundSays}</p>
+        ) : (
+          <NotLoaded says={words.detailFailed} retry={guard.check} announce />
+        )}
+      </Card>
+    ) : null;
 
   return (
-    <>
-      <VerifiedPanel
-        key={member.id}
-        data={detail}
-        ticket={guard.ticket}
-        keepsSheets
-        fallback={null}
-      >
-        {(loaded) => (
-          <div className="grid grid-cols-1 gap-24">
-            <OneOnOneSharedCards loaded={loaded} onSavePlan={savePlan} onSaveNotes={saveNotes} />
-            <OneOnOneActionItems
-              chapterSlug={chapter.slug}
-              oneOnOne={loaded.oneOnOne}
-              onAdd={addActionItem}
-              onRemove={removeActionItem}
-              onTurnIntoTask={turnIntoTask}
-            />
-          </div>
-        )}
-      </VerifiedPanel>
-      {state.kind === 'checking' && waiting}
-      {state.kind === 'changed' && (
-        <Card className="grid grid-cols-1 gap-16">
-          <BackToOneOnOnes />
-          <h1 {...heading} className={titleType}>
-            {words.notFoundTitle}
-          </h1>
-          <MemberChanged />
-        </Card>
+    <VerifiedPanel
+      key={member.id}
+      data={detail}
+      ticket={guard.ticket}
+      keepsSheets
+      recovery={state.kind === 'changed' || state.kind === 'refused'}
+      fallback={fallback}
+    >
+      {(loaded) => (
+        <div className="grid grid-cols-1 gap-24">
+          <OneOnOneSharedCards loaded={loaded} onSavePlan={savePlan} onSaveNotes={saveNotes} />
+          <OneOnOneActionItems
+            chapterSlug={chapter.slug}
+            oneOnOne={loaded.oneOnOne}
+            onAdd={addActionItem}
+            onRemove={removeActionItem}
+            onTurnIntoTask={turnIntoTask}
+          />
+        </div>
       )}
-      {state.kind === 'refused' && (
-        <Card className="grid grid-cols-1 gap-16">
-          <BackToOneOnOnes />
-          <h1 {...heading} className={titleType}>
-            {refusal === 'not-found' ? words.notFoundTitle : words.title}
-          </h1>
-          {refusal === 'not-found' ? (
-            <p className="text-body-sm text-ink-soft">{words.notFoundSays}</p>
-          ) : (
-            <NotLoaded says={words.detailFailed} retry={guard.check} />
-          )}
-        </Card>
-      )}
-    </>
+    </VerifiedPanel>
   );
 }

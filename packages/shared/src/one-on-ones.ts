@@ -131,6 +131,7 @@ export const oneOnOneRefusals = [
 ] as const;
 export type OneOnOneRefusal = (typeof oneOnOneRefusals)[number];
 
+/** Body of a 409 refusal from a 1:1 mutation, naming why it was refused. */
 export const oneOnOneRefusedSchema = z.object({
   refused: z.enum(oneOnOneRefusals),
 });

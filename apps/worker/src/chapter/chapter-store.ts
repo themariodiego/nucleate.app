@@ -162,6 +162,7 @@ import type {
 } from '@nucleate/shared/one-on-ones';
 import {
   addOneOnOneActionItem,
+  OneOnOneRollback,
   removeOneOnOneActionItem,
   turnActionItemIntoTask,
 } from './one-on-one-actions';
@@ -1725,11 +1726,17 @@ export class ChapterStore extends DurableObject<Env> {
     expected?: string,
   ) {
     const now = clock.now();
-    const answer = await this.#write(userId, now, (tx, actor) =>
-      expected === undefined || expected === actor.id
-        ? turnActionItemIntoTask(tx, actor, id, itemId, asked, now)
-        : ('member-changed' as const),
-    );
+    let answer;
+    try {
+      answer = await this.#write(userId, now, (tx, actor) =>
+        expected === undefined || expected === actor.id
+          ? turnActionItemIntoTask(tx, actor, id, itemId, asked, now)
+          : ('member-changed' as const),
+      );
+    } catch (error) {
+      if (error instanceof OneOnOneRollback) return { refused: error.refused };
+      throw error;
+    }
     if (!answer || answer === 'member-changed' || 'refused' in answer) return answer;
     if (answer.onBoard) this.broadcast(liveEvents.tasks);
     return answer.detail;

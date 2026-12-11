@@ -35,19 +35,24 @@ export function OneOnOneTaskSheet({
     null,
   );
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const prevItemId = useRef<string | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!item) return;
-    setRequestId(crypto.randomUUID());
-    setTitle(item.text);
-    setWhy('');
-    setDone('');
-    setSize('medium');
-    setDue('');
-    setAssignee(mayAssign ? oneOnOne.member.id : UNASSIGNED);
-    setError(null);
-    cancelRef.current?.focus();
+    const nextId = item?.id ?? null;
+    if (nextId !== prevItemId.current && item) {
+      setRequestId(crypto.randomUUID());
+      setTitle(item.text);
+      setWhy('');
+      setDone('');
+      setSize('medium');
+      setDue('');
+      setAssignee(mayAssign ? oneOnOne.member.id : UNASSIGNED);
+      setError(null);
+      cancelRef.current?.focus();
+    }
+    prevItemId.current = nextId;
   }, [item, mayAssign, oneOnOne.member.id]);
 
   const assigneeOptions: Record<string, string> = {
@@ -58,7 +63,7 @@ export function OneOnOneTaskSheet({
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (!item) return;
+    if (submitting || submittingRef.current || !item) return;
     const trimmedTitle = title.trim();
     const trimmedWhy = why.trim();
     const trimmedDone = done.trim();
@@ -75,18 +80,22 @@ export function OneOnOneTaskSheet({
       return;
     }
     setError(null);
+    submittingRef.current = true;
     setSubmitting(true);
-    const ok = await onSubmit(item, {
-      requestId,
-      title: trimmedTitle,
-      why: trimmedWhy,
-      done: trimmedDone,
-      size,
-      due: due || null,
-      assigneeId: mayAssign && assignee !== UNASSIGNED ? assignee : null,
-    });
-    setSubmitting(false);
-    if (ok) onClose();
+    try {
+      await onSubmit(item, {
+        requestId,
+        title: trimmedTitle,
+        why: trimmedWhy,
+        done: trimmedDone,
+        size,
+        due: due || null,
+        assigneeId: mayAssign && assignee !== UNASSIGNED ? assignee : null,
+      });
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (

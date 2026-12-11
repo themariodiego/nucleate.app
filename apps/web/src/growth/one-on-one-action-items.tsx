@@ -24,13 +24,15 @@ export function OneOnOneActionItems({
 }: {
   chapterSlug: string;
   oneOnOne: OneOnOne;
-  onAdd: (text: string) => Promise<boolean>;
+  onAdd: (id: string, text: string) => Promise<boolean>;
   onRemove: (item: OneOnOneActionItem) => Promise<void>;
   onTurnIntoTask: (item: OneOnOneActionItem, asked: ActionItemToTask) => Promise<boolean>;
 }) {
   const [newText, setNewText] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
+  const pendingAdd = useRef<{ id: string; text: string } | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [converting, setConverting] = useState<OneOnOneActionItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,20 +41,31 @@ export function OneOnOneActionItems({
 
   const handleAdd = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (adding || addingRef.current) return;
     const trimmed = newText.trim();
     if (!trimmed) {
       setError(words.newActionItemMissing);
       return;
     }
+    const itemId =
+      pendingAdd.current?.text === trimmed ? pendingAdd.current.id : crypto.randomUUID();
+    pendingAdd.current = { id: itemId, text: trimmed };
     setError(undefined);
+    addingRef.current = true;
     setAdding(true);
     setNewText('');
-    const ok = await onAdd(trimmed);
-    setAdding(false);
-    if (!ok) setNewText(trimmed);
+    try {
+      const ok = await onAdd(itemId, trimmed);
+      if (ok) pendingAdd.current = null;
+      else setNewText(trimmed);
+    } finally {
+      addingRef.current = false;
+      setAdding(false);
+    }
   };
 
   const handleRemove = async (item: OneOnOneActionItem, index: number) => {
+    if (removingId === item.id) return;
     // Decide the next keyboard stop before the row leaves so focus never drops to document.body.
     const remaining = oneOnOne.actionItems.filter((entry) => entry.id !== item.id);
     const neighbor = remaining[index] ?? remaining[index - 1];
@@ -69,8 +82,11 @@ export function OneOnOneActionItems({
       inputRef.current?.focus();
     };
     requestAnimationFrame(moveFocus);
-    await onRemove(item);
-    setRemovingId(null);
+    try {
+      await onRemove(item);
+    } finally {
+      setRemovingId(null);
+    }
   };
 
   const closeSheet = (createdForId?: string) => {
@@ -103,7 +119,9 @@ export function OneOnOneActionItems({
           maxLength={oneOnOneLimits.actionItem}
           error={error}
           onChange={(event) => {
-            setNewText(event.target.value);
+            const value = event.target.value;
+            setNewText(value);
+            if (!value.trim()) pendingAdd.current = null;
             if (error) setError(undefined);
           }}
         />

@@ -88,6 +88,13 @@ function checkAssignee(
   return held >= mostHeld ? 'holdLimit' : undefined;
 }
 
+/** Sentinel thrown inside a transaction so SQLite rolls back a created task on assign refusal. */
+export class OneOnOneRollback extends Error {
+  constructor(readonly refused: OneOnOneRefusal) {
+    super(refused);
+  }
+}
+
 /** Turns an action item into a real chapter task, linked back so retries never duplicate it. */
 export function turnActionItemIntoTask(
   tx: Transaction,
@@ -125,13 +132,22 @@ export function turnActionItemIntoTask(
   const created = startTask(
     tx,
     actor,
-    { ...asked, teamId: null, playbookId: null, state: mayPublish ? 'open' : 'suggested' },
+    {
+      title: asked.title,
+      why: asked.why,
+      done: asked.done,
+      size: asked.size,
+      due: asked.due,
+      teamId: null,
+      playbookId: null,
+      state: mayPublish ? 'open' : 'suggested',
+    },
     now,
   );
   if (!created || 'refused' in created) return { refused: 'changed' };
   if (mayPublish && asked.assigneeId) {
     const assigned = assignTask(tx, actor, created.id, asked.assigneeId, undefined, now);
-    if (!assigned || 'refused' in assigned) return { refused: 'holdLimit' };
+    if (!assigned || 'refused' in assigned) throw new OneOnOneRollback('holdLimit');
   }
   tx.update(oneOnOneActionItems)
     .set({ taskId: created.id, taskRequestId: asked.requestId })

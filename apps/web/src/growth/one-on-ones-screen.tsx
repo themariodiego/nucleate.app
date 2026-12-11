@@ -2,7 +2,7 @@ import { dayOfDate } from '@nucleate/shared';
 import { agendaPreviewOf, type OneOnOneSummary } from '@nucleate/shared/one-on-ones';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { memberChanged, photoAt, responseStatus } from '../api';
+import { memberChanged, photoAt, refusalOf, responseStatus } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { oneOnOneWords as words, text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -75,7 +75,7 @@ function OneOnOneRow({
 const waiting: ReactNode = (
   <>
     <div aria-hidden className="grid grid-cols-1 gap-12">
-      {waitingLine(words.withPerson('Nora Example'), 'text-title-sm')}
+      {waitingLine(words.withPerson(words.waitingPerson), 'text-title-sm')}
       {waitingLine(words.empty)}
     </div>
     <span className="sr-only">{text.load.waiting}</span>
@@ -116,15 +116,19 @@ export function OneOnOnesScreen() {
     );
   }, [chapter.slug, member.id, guard, read]);
 
-  const handlePlan = async (asked: { partnerId: string; date: string; agenda: string }) => {
+  const handlePlan = async (asked: {
+    id: string;
+    partnerId: string;
+    date: string;
+    agenda: string;
+  }) => {
     const ticket = guard.ticket();
     if (!ticket || !list) return false;
     const partner = list.partners.find((p) => p.id === asked.partnerId);
     if (!partner) return false;
-    const id = crypto.randomUUID();
     const selfShown = { id: member.id, name: member.name, photo: member.photo };
     const optimisticRow: OneOnOneSummary = {
-      id,
+      id: asked.id,
       date: asked.date,
       lead: member.role === 'lead' ? selfShown : partner,
       member: member.role === 'lead' ? partner : selfShown,
@@ -138,7 +142,7 @@ export function OneOnOnesScreen() {
       data: { ...list, oneOnOnes: [optimisticRow, ...list.oneOnOnes] },
     });
     try {
-      const saved = await oneOnOnesApi.plan(chapter.slug, member.id, { id, ...asked });
+      const saved = await oneOnOnesApi.plan(chapter.slug, member.id, asked);
       if (!ticket.current()) return true;
       const confirmed: OneOnOneSummary = {
         id: saved.oneOnOne.id,
@@ -174,6 +178,19 @@ export function OneOnOnesScreen() {
     }
   };
 
+  const fallback =
+    state.kind === 'checking' ? (
+      waiting
+    ) : state.kind === 'changed' ? (
+      <MemberChanged />
+    ) : state.kind === 'refused' ? (
+      refusalOf(state.error) === 'signed-out' ? (
+        <MemberChanged error={state.error} />
+      ) : (
+        <NotLoaded says={words.failed} retry={guard.check} announce />
+      )
+    ) : null;
+
   return (
     <Card aria-busy={state.kind === 'checking' || undefined} className="grid grid-cols-1 gap-8">
       <BackToGrowth />
@@ -189,7 +206,8 @@ export function OneOnOnesScreen() {
           data={list}
           ticket={guard.ticket}
           keepsSheets
-          fallback={null}
+          recovery={state.kind === 'changed' || state.kind === 'refused'}
+          fallback={fallback}
         >
           {(loaded) => (
             <>
@@ -231,9 +249,6 @@ export function OneOnOnesScreen() {
             </>
           )}
         </VerifiedPanel>
-        {state.kind === 'checking' && waiting}
-        {state.kind === 'changed' && <MemberChanged />}
-        {state.kind === 'refused' && <NotLoaded says={words.failed} retry={guard.check} />}
       </div>
     </Card>
   );
