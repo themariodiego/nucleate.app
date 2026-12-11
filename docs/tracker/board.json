@@ -11437,13 +11437,38 @@
       "story": "9.3",
       "title": "Hold 1:1s",
       "parent": "NA-9",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-93-hold-11s",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T14:06",
+      "updates": 4,
+      "comments": [
+        {
+          "at": "2026-12-11T14:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T14:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 51bf273."
+        },
+        {
+          "at": "2026-12-11T14:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T14:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Integrated NA-62 (Story 9.3: Hold 1:1s) onto epic/9-growth (51bf273).\n\nFactory loop:\n- Round 1: typecheck pass, lint pass, db:check pass, check:backlog pass, check:isolation pass (277/277), check:budgets pass (shell 179.1 KB / 180 KB), vitest targeted (5 files, 327/327) pass, e2e (na-62 + na-60, 19/19 verify + phone) pass.\n\nKey changes:\n- Merged epic/9-growth (51bf273, NA-60 + NA-61) into story/na-62 and resolved conflicts across app.tsx, text.ts, packages/shared (package.json, index.ts, permissions.ts, permissions.test.ts), and apps/worker (schema.ts, chapter-store.ts, chapter-store.test.ts, migration-fixtures.ts, isolation.test.ts).\n- Replaced old 0047_flaky_the_twelve.sql with sequential migration 0049_one_on_ones.sql (keeping 0047_member_record.sql and 0048_goals.sql untouched); updated chapter-store.test.ts to 50 applied migrations and 49 tables, and migration-fixtures.ts to drop one_on_one_action_items and one_on_ones.\n- Added quiet ToOneOnOnes link card inside GrowthScreen VerifiedPanel (right next to ToGoals) leading to /$chapter/growth/one-on-ones.\n- Lazy-loaded ConsentScreen in apps/web/src/app.tsx (1.8 KB chunk) to reclaim shell bundle headroom (179.1 KB / 180 KB).\n- Added scrollIntoViewIfNeeded() before closeUp() assertions in e2e/na-62.spec.ts for targets below 720px to prevent QA video recording issues.\n- Updated docs/ARCHITECTURE.md (1:1s tables & routes), docs/SECURITY_PRIVACY.md (strict two-participant privacy, 404 for other leads), and docs/handoff/questions.md (Q131, Q132).\n\nDecisions made without asking (recorded in docs/handoff/questions.md):\n- Q131: Either a lead or a member can initiate a 1:1 as long as at least one participant is an active lead.\n- Q132: Turning a 1:1 action item into a task follows can(actor, 'publish-tasks') (leads publish directly; members create a task suggestion), with no pointer from the task back to the 1:1.\n- Lazy-loaded ConsentScreen at /authorize to keep the shell bundle under 180 KB without changing any route behavior."
+        }
+      ]
     },
     {
       "key": "NA-63",
