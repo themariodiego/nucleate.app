@@ -358,6 +358,13 @@
       "when": 1796999724359,
       "tag": "0050_opportunities",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "6",
+      "when": 1797022801885,
+      "tag": "0051_partners",
+      "breakpoints": true
     }
   ]
 }

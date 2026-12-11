@@ -254,6 +254,35 @@ const taken: Record<string, () => unknown> = {
     closingDate: addDays(dateIn(new Date(), 'UTC'), 14),
   }),
   'PUT /api/c/:chapter/opportunities/:id/save': () => ({ saved: true }),
+  // Partners pipeline (story 10.4): create, import, update, add contact.
+  'POST /api/c/:chapter/partners': () => ({
+    requestId: crypto.randomUUID(),
+    name: 'Beta Biotech Example',
+    ask: 'Annual venue support',
+    ownerId: ofBeta.members,
+    stage: 'lead',
+    contacts: [
+      {
+        name: 'Soren Example',
+        role: 'Partner Lead',
+        email: 'soren@example.org',
+        source: 'Nordic Summit',
+      },
+    ],
+  }),
+  'POST /api/c/:chapter/partners/import': () => ({
+    requestId: crypto.randomUUID(),
+    defaultSource: 'Imported from beta.csv',
+    rows: [{ organisation: 'Beta Imported Org', ownerId: ofBeta.members }],
+  }),
+  'PATCH /api/c/:chapter/partners/:id': () => ({ stage: 'contacted' }),
+  'POST /api/c/:chapter/partners/:id/contacts': () => ({
+    requestId: crypto.randomUUID(),
+    name: 'Freja Example',
+    role: 'Director',
+    email: 'freja@example.org',
+    source: 'Warm intro',
+  }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -472,6 +501,22 @@ beforeAll(async () => {
   const linkedGoalTask = await asked(birk, 'POST', `/api/c/beta/goals/${ofBeta.goals}/tasks`, {
     taskId: 'demo-beta-task-1',
   });
+  // Beta's lead adds a partner organisation with a business contact (story 10.4): both must stand.
+  const betaPartner = await asked(betasLead, 'POST', '/api/c/beta/partners', {
+    requestId: crypto.randomUUID(),
+    name: 'Beta Sponsor Org',
+    ask: 'Sponsor Beta symposium',
+    ownerId: 'member-demo-beta.lead',
+    stage: 'proposal',
+    contacts: [
+      {
+        name: 'Henrik Sample',
+        role: 'VP',
+        email: 'henrik@example.org',
+        source: 'Beta conference',
+      },
+    ],
+  });
   expect(
     [
       photo,
@@ -495,11 +540,17 @@ beforeAll(async () => {
       recordShare,
       seasonGoal,
       linkedGoalTask,
+      betaPartner,
     ].map(({ status }) => status),
   ).toEqual([
     200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200,
-    200, 200,
+    200, 200, 200,
   ]);
+  const betaPartnerBody = await betaPartner.json<{
+    partner: { id: string; contacts: { id: string }[] };
+  }>();
+  ofBeta.partners = betaPartnerBody.partner.id;
+  ofBeta.contacts = betaPartnerBody.partner.contacts[0]?.id ?? '';
   ofBeta.steps = crypto.randomUUID();
   expect(
     (

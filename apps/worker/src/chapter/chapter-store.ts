@@ -127,6 +127,9 @@ import {
   oneOnOnes,
   opportunities,
   opportunitySaves,
+  partnerContacts,
+  partnerRequests,
+  partners,
   recordEntries,
   recordShares,
   seasons,
@@ -148,6 +151,12 @@ import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
 import type { GoalRefusal, NewGoal, UpdateGoal } from '@nucleate/shared/goals';
 import type { NewOpportunity, OpportunityRefusal } from '@nucleate/shared/opportunities';
+import type {
+  AddPartnerContact,
+  ImportPartners,
+  NewPartner,
+  PartnerChange,
+} from '@nucleate/shared/partners';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
@@ -194,6 +203,17 @@ import {
   updateGoal,
 } from './goals';
 import { opportunitiesFor, postOpportunity, setOpportunitySaved } from './opportunities';
+import {
+  addPartnerContact,
+  createPartner,
+  deletePartnerContact,
+  isOnPartnershipsTeam,
+  partnerDetailFor,
+  partnersListFor,
+  unassignPartnersOfMember,
+  updatePartner,
+} from './partners';
+import { importPartners } from './partners-import';
 import { chooseRank, rankFor } from './rank';
 import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
 import { endSeason, startSeason } from './seasons';
@@ -258,6 +278,9 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    partnerRequests,
+    partnerContacts,
+    partners,
     opportunitySaves,
     opportunities,
     oneOnOneActionItems,
@@ -665,11 +688,13 @@ export class ChapterStore extends DurableObject<Env> {
       .select({ id: photos.id })
       .from(photos)
       .where(eq(photos.memberId, found.id));
+    const onPartnershipsTeam = this.#db.transaction((tx) => isOnPartnershipsTeam(tx, found.id));
     const { redemptionRef: reference, ...profile } = found;
     return {
       ...profile,
       email: profile.email ?? '',
       photo: photo.get()?.id ?? null,
+      onPartnershipsTeam,
       ...(!profile.name && reference ? { registrationReference: reference } : {}),
     };
   }
@@ -939,6 +964,7 @@ export class ChapterStore extends DurableObject<Env> {
           .where(eq(teams.coordinatorId, memberId))
           .run();
         removeOneOnOnesOfMember(tx, memberId);
+        unassignPartnersOfMember(tx, memberId);
       }
       // The private removal receipt can include the unnamed row after its contact details were erased.
       const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
@@ -1765,6 +1791,64 @@ export class ChapterStore extends DurableObject<Env> {
   setOpportunitySaved(userId: string, opportunityId: string, saved: boolean, expected?: string) {
     return this.#opportunities(userId, expected, (tx, actor, now) =>
       setOpportunitySaved(tx, actor, opportunityId, saved, now),
+    );
+  }
+
+  #partners<Result>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, actor: typeof members.$inferSelect, now: Date) => Result,
+  ): Result | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return act(tx, actor, clock.now());
+    });
+  }
+
+  partnersFor(userId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) => partnersListFor(tx, actor, now));
+  }
+
+  partnerFor(userId: string, partnerId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      partnerDetailFor(tx, actor, partnerId, now),
+    );
+  }
+
+  createPartner(userId: string, asked: NewPartner, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      createPartner(tx, actor, asked, now),
+    );
+  }
+
+  updatePartner(userId: string, partnerId: string, change: PartnerChange, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      updatePartner(tx, actor, partnerId, change, now),
+    );
+  }
+
+  addPartnerContact(
+    userId: string,
+    partnerId: string,
+    asked: AddPartnerContact,
+    expected?: string,
+  ) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      addPartnerContact(tx, actor, partnerId, asked, now),
+    );
+  }
+
+  deletePartnerContact(userId: string, partnerId: string, contactId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      deletePartnerContact(tx, actor, partnerId, contactId, now),
+    );
+  }
+
+  importPartners(userId: string, asked: ImportPartners, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      importPartners(tx, actor, asked, now),
     );
   }
 
