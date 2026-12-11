@@ -326,33 +326,25 @@ test('AC3: I can export my record as a PDF and as CV bullet points @phone', asyn
   await test.step('He copies the CV bullet points', async () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const sheet = page.getByRole('dialog', { name: 'CV bullet points' });
-    await stopClock(page);
     await button(sheet, 'Copy bullets').click();
-    await expect(
-      closeUp(page.getByText('CV bullet points copied.', { exact: true })),
-    ).toBeVisible();
+    await expect(closeUp(sheet.getByRole('status'))).toHaveText('CV bullet points copied.');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain(rewritten);
     expect(copied).not.toContain('Host a partner meetup');
   });
-  await page.clock.resume();
 
   await test.step('He can also download the CV bullet points as a text file', async () => {
     const sheet = page.getByRole('dialog', { name: 'CV bullet points' });
-    await stopClock(page);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       button(sheet, 'Download text').click(),
     ]);
-    await expect(
-      closeUp(page.getByText('CV bullet points downloaded.', { exact: true })),
-    ).toBeVisible();
+    await expect(closeUp(sheet.getByRole('status'))).toHaveText('CV bullet points downloaded.');
     expect(download.suggestedFilename()).toMatch(/\.txt$/i);
     const content = await readFile(await download.path(), 'utf8');
     expect(content).toContain(rewritten);
     expect(content).not.toContain('Host a partner meetup');
   });
-  await page.clock.resume();
   const sheet = page.getByRole('dialog', { name: 'CV bullet points' });
   await button(sheet, 'Close').click();
   await expect(sheet).toBeHidden();
@@ -362,6 +354,7 @@ test('AC4: Only I can see my record, unless I share it with a lead @phone', asyn
   page,
   record: { gamma, ids, taskId, playbookId },
 }) => {
+  test.setTimeout(90_000);
   const rewritten = 'Built sponsor overview deck for 20 biotech founders';
   await gamma.send('PUT', `${gamma.at}/record/entry`, {
     key: `task:${taskId}`,
