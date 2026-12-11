@@ -11711,12 +11711,12 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T22:05",
-      "updates": 7,
+      "updated": "2026-12-11T22:08",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-11T21:42",
@@ -11759,6 +11759,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Review 1 fixes hand-over for NA-64 at c9c2a25 (1 factory-loop round, all green). Must-fix: destructured useTitleTakesKeyboard() in apps/web/src/feedback/feedback-screen.tsx so headingRef depends on [titleRef] instead of [heading] and never steals focus on re-renders after arriving via the footer Feedback link. Should-fixes & nits: split AC1 step 4 into separate Problem and Praise steps with single-row closeUp(), navigated via feedbackLink(page).click() in the form/focus test and asserted focus stays on Message during/after in-flight submit, added focus-moved-away async retry test in e2e/na-64.spec.ts; constrained feedbackDraftSchema.submissionId to '' | UUID with unit test (packages/shared/src/feedback.ts, feedback.test.ts); stored server-generated feedback item id in ofBeta.feedback (apps/worker/src/isolation.test.ts); changed messageHint to 'Up to 2000 letters.' (apps/web/src/text/feedback.ts); added border border-line on Attached automatically (feedback-form.tsx) and Reply from leads (feedback-screen.tsx) and shaped loading skeleton closer to the loaded form; added Q135 (maintainer-name opt-in checkbox + alone focus session shell exception) to docs/handoff/questions.md. Checks: tsc (. & apps/worker) pass, eslint+prettier pass, vitest 291/291 pass (5 shared + 3 feedback API + 283 isolation), check:budgets pass (shell 179.7/180 KB, feedback-screen 4.0 KB), e2e/na-64.spec.ts 10/10 pass (verify + phone), e2e:evidence AC1-3 3/3 pass with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-11T22:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T22:08",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 2 approved by fresh-eyes code reviewer (0 must-fix, 0 should-fix; design reviewer approved with 0 must-fix; see docs/reviews/na-64-review.md). Moving to In QA."
         }
       ]
     },

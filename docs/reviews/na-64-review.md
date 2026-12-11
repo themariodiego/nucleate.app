@@ -22,3 +22,17 @@
 - `packages/shared/src/feedback.ts:94` — Constrain `feedbackDraftSchema.submissionId` to `z.union([z.literal(''), z.uuid()])`.
 - `apps/worker/src/isolation.test.ts:485-493` — Store the server-generated feedback item `id` in `ofBeta.feedback`.
 - `/alpha/feedback` — Change `"Up to 2000 characters."` to `"Up to 2000 letters."`.
+
+---
+
+# Review 2 — NA-64 (Story 10.1: Send feedback about the app)
+
+- **Branch:** `story/na-64` (delta `79ac1c7...55d36fa`)
+- **Date:** 2026-12-11
+- **Verdict:** approve (code reviewer: approve, 0 must-fix, 0 should-fix; design reviewer: approve, 0 must-fix)
+
+## Checks on reviewed head (`55d36fa`)
+- `tsc --noEmit`: pass · `eslint` & `prettier`: pass · `vitest` (feedback + isolation): 291/291 pass · `check:budgets`: pass (shell `179.7 KB / 180 KB`) · `e2e/na-64.spec.ts`: 10/10 pass · `e2e:evidence` AC1–AC3: 3/3 pass with 0 `no close-up` annotations.
+
+## Nits
+- `docs/handoff/questions.md:20-22` — Q135 says "story 10.3" where maintainer escalation is story 10.2 (NA-65).
