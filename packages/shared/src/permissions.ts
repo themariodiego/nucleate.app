@@ -30,6 +30,20 @@ export interface XpSubject {
   member: string;
 }
 
+/** A 1:1, as far as who may open or edit it (story 9.3): its two participants alone, by their ids in the chapter. */
+export interface OneOnOneSubject {
+  participants: readonly [string, string];
+}
+
+/**
+ * A member's growth record, as far as who may read it (story 9.1): whose it is, and whether that
+ * member has shared it with the asker.
+ */
+export interface RecordSubject {
+  recordOwner: string;
+  sharedWithAsker: boolean;
+}
+
 /**
  * Who may do what, as a table: for each thing that can be asked, the roles that may, and whether
  * the team coordinator of the team it is asked for may too. `invite` is everything about a
@@ -56,6 +70,8 @@ export interface XpSubject {
  * `offer-perks` is listing a perk with what it is and how to qualify (story 8.5), and
  * `confirm-perks` confirming a member's request for one: asked with whose request it is
  * (`member`), since nobody confirms their own, whatever their role.
+ * `view-record` is reading a member's growth record (story 9.1): for the member themselves, or for
+ * a lead of the chapter whom the member has shared their record with, and for nobody else.
  */
 const allowed = {
   invite: { roles: ['lead'] },
@@ -79,6 +95,9 @@ const allowed = {
   'run-seasons': { roles: ['lead'] },
   'offer-perks': { roles: ['lead'] },
   'confirm-perks': { roles: ['lead'], member: true },
+  'view-record': { roles: [], recordOwner: true },
+  'see-shared-goals': { roles: ['lead'] },
+  'open-one-on-one': { roles: [], participants: true },
   'post-opportunities': { roles: ['lead', 'coordinator', 'member'] },
 } as const satisfies Record<
   string,
@@ -90,6 +109,8 @@ const allowed = {
     eventOwner?: true;
     eventCrew?: true;
     member?: true;
+    recordOwner?: true;
+    participants?: true;
   }
 >;
 export type Action = keyof typeof allowed;
@@ -123,18 +144,35 @@ export type MemberAction = {
   [A in Action]: (typeof allowed)[A] extends { member: true } ? A : never;
 }[Action];
 
+/** The actions that are asked for a member's private growth record (story 9.1). */
+export type RecordAction = {
+  [A in Action]: (typeof allowed)[A] extends { recordOwner: true } ? A : never;
+}[Action];
+
+/** The actions that are asked of a 1:1, which only its two participants may take (never other leads). */
+export type OneOnOneAction = {
+  [A in Action]: (typeof allowed)[A] extends { participants: true } ? A : never;
+}[Action];
+
 /** The actions that are asked of nothing but the member's role. */
 export type RoleAction = Exclude<
   Action,
-  TeamAction | ReviewAction | AuthorAction | EventOwnerAction | MemberAction
+  | TeamAction
+  | ReviewAction
+  | AuthorAction
+  | EventOwnerAction
+  | MemberAction
+  | RecordAction
+  | OneOnOneAction
 >;
 
 /**
  * Whether a member of a chapter may do something there. The one place that decides it: a chapter's
  * store asks here before it does anything, and a screen only to leave out what would be refused.
  * An action asked for one team is asked with the team, and the member's id in the chapter; one
- * asked for a task in review with the task, one asked for a comment with the comment, and one
- * asked of a member's XP with whose it is, the same way.
+ * asked for a task in review with the task, one asked for a comment with the comment, one asked of
+ * a member's XP with whose it is, and one asked of a member's growth record with whose it is and
+ * whether it is shared with the asker, the same way.
  */
 export function can(actor: { role: Role }, action: RoleAction): boolean;
 export function can(
@@ -163,15 +201,36 @@ export function can(
   xp: XpSubject,
 ): boolean;
 export function can(
+  actor: { id: string; role: Role },
+  action: RecordAction,
+  record: RecordSubject,
+): boolean;
+export function can(
+  actor: { id: string; role: Role },
+  action: OneOnOneAction,
+  oneOnOne: OneOnOneSubject,
+): boolean;
+export function can(
   actor: { id?: string; role: Role },
   action: Action,
-  subject?: TeamSubject | ReviewSubject | CommentSubject | EventSubject | XpSubject,
+  subject?:
+    | TeamSubject
+    | ReviewSubject
+    | CommentSubject
+    | EventSubject
+    | XpSubject
+    | RecordSubject
+    | OneOnOneSubject,
 ) {
   // Nobody reviews their own work, nor corrects their own XP, whatever their role: asked before
   // the role is.
   if (subject && 'holder' in subject && subject.holder === actor.id) return false;
   if (subject && 'member' in subject && (!actor.id || subject.member === actor.id)) return false;
   if (whoMay(action).includes(actor.role)) return true;
+  if (subject && 'recordOwner' in subject && 'recordOwner' in allowed[action]) {
+    if (actor.id && subject.recordOwner === actor.id) return true;
+    return Boolean(actor.id && actor.role === 'lead' && subject.sharedWithAsker);
+  }
   if (subject && 'coordinator' in subject && 'teamCoordinator' in allowed[action]) {
     return Boolean(subject.coordinator && subject.coordinator === actor.id);
   }
@@ -184,6 +243,9 @@ export function can(
     return Boolean(actor.id && subject.owner === actor.id);
   if (subject && 'author' in subject && 'author' in allowed[action]) {
     return Boolean(subject.author && subject.author === actor.id);
+  }
+  if (subject && 'participants' in subject && 'participants' in allowed[action]) {
+    return Boolean(actor.id && subject.participants.includes(actor.id));
   }
   return false;
 }

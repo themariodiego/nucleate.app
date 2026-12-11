@@ -3,7 +3,7 @@ import {
   opportunityRefusedSchema,
   type NewOpportunity,
   type Opportunities,
-} from '@nucleate/shared';
+} from '@nucleate/shared/opportunities';
 import { ask, conflictOf } from '../api';
 import type { MemberAnswer } from '../tab-member';
 

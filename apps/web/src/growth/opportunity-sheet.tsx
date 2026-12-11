@@ -5,7 +5,7 @@ import {
   opportunityLimits,
   type NewOpportunity,
   type OpportunityDraft,
-} from '@nucleate/shared';
+} from '@nucleate/shared/opportunities';
 import { useEffect, useRef, useState } from 'react';
 import { opportunityWords } from '../text';
 import { Button } from '../ui/button';

@@ -1,10 +1,10 @@
+import { can, dayOfDate } from '@nucleate/shared';
 import {
-  dayOfDate,
   isSafeOpportunityLink,
   opportunityKinds,
   type Opportunities,
   type OpportunityKind,
-} from '@nucleate/shared';
+} from '@nucleate/shared/opportunities';
 import { Link } from '@tanstack/react-router';
 import { Bookmark, BookmarkCheck } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -186,17 +186,19 @@ export function OpportunitiesScreen() {
             const items = data === readyData ? visible : filterItems(data);
             return (
               <div className="grid grid-cols-1 gap-24">
-                <div className="grid justify-items-start">
-                  <Button
-                    ref={shareButton}
-                    loading={posting}
-                    onClick={() => {
-                      setSheetOpen(true);
-                    }}
-                  >
-                    {words.share}
-                  </Button>
-                </div>
+                {can(member, 'post-opportunities') && (
+                  <div className="grid justify-items-start">
+                    <Button
+                      ref={shareButton}
+                      loading={posting}
+                      onClick={() => {
+                        setSheetOpen(true);
+                      }}
+                    >
+                      {words.share}
+                    </Button>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 gap-12">
                   <Segmented
                     id="opportunity-kind"

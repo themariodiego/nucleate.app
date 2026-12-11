@@ -13,11 +13,13 @@ import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { reviews, drafts } from './event-planning';
 import { events } from './events';
 import { focus } from './focus';
+import { goals } from './goals';
 import { proposals } from './proposals';
 import { feed } from './feed';
 import { invitations } from './invitations';
 import { live } from './live';
 import { notifications } from './notifications';
+import { oneOnOnes } from './one-on-ones';
 import { people } from './people';
 import { playbooks } from './playbooks';
 import { profiles } from './profiles';
@@ -28,6 +30,7 @@ import { templates } from './templates';
 import { perks } from './perks';
 import { opportunities } from './opportunities';
 import { rank } from './rank';
+import { record } from './record';
 import { xp } from './xp';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
@@ -123,6 +126,7 @@ const chapter = new Hono<InChapter>()
   .route('/', xp)
   .route('/', rank)
   .route('/', perks)
+  .route('/', record)
   .route('/', opportunities)
   .route('/connector', consent)
   .route('/events', events)
@@ -134,8 +138,10 @@ const chapter = new Hono<InChapter>()
   .route('/invitations', invitations)
   .route('/live', live)
   .route('/notifications', notifications)
+  .route('/one-on-ones', oneOnOnes)
   .route('/settings', settings)
   .route('/tasks', tasks)
+  .route('/goals', goals)
   .route('/teams', teams)
   .route('/templates', templates);
 

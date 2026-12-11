@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { opportunitiesSchema, type NewOpportunity } from '@nucleate/shared';
+import { opportunitiesSchema, type NewOpportunity } from '@nucleate/shared/opportunities';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { clock } from '../clock';
 import worker from '../index';

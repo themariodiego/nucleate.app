@@ -334,8 +334,29 @@
     {
       "idx": 47,
       "version": "6",
-      "when": 1796988990069,
-      "tag": "0047_illegal_reavers",
+      "when": 1796980452962,
+      "tag": "0047_member_record",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796993659621,
+      "tag": "0048_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1796997502922,
+      "tag": "0049_one_on_ones",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1796999724359,
+      "tag": "0050_opportunities",
       "breakpoints": true
     }
   ]

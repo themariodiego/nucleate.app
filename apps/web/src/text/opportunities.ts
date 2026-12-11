@@ -4,6 +4,7 @@ const whole = (day: string) => day.replaceAll(' ', '\u00a0');
 
 export const opportunityWords = {
   title: 'Opportunities',
+  fromGrowth: 'Open opportunities',
   back: 'Back to Growth',
   whatFor: 'Jobs, internships, grants and courses shared by your chapter.',
   share: 'Share an opportunity',

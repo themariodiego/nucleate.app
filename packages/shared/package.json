@@ -13,6 +13,10 @@
     "./rank": "./src/rank.ts",
     "./progress": "./src/progress.ts",
     "./perks": "./src/perks.ts",
+    "./goals": "./src/goals.ts",
+    "./record": "./src/record.ts",
+    "./record-pdf": "./src/record-pdf.ts",
+    "./one-on-ones": "./src/one-on-ones.ts",
     "./opportunities": "./src/opportunities.ts"
   },
   "dependencies": {

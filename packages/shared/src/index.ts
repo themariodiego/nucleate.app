@@ -66,6 +66,10 @@ export {
   type AuthorAction,
   type CommentSubject,
   type MemberAction,
+  type OneOnOneAction,
+  type OneOnOneSubject,
+  type RecordAction,
+  type RecordSubject,
   type ReviewAction,
   type ReviewSubject,
   type Role,
@@ -181,6 +185,7 @@ export {
   dateIn,
   dayOf,
   dayOfDate,
+  dayWithYear,
   deviceTimeZone,
   firstInstantOfDate,
   startOfWeek,
@@ -373,23 +378,8 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
-export {
-  isOpportunityOpen,
-  isSafeOpportunityLink,
-  newOpportunitySchema,
-  opportunitiesSchema,
-  opportunityDraftSchema,
-  opportunityKinds,
-  opportunityLimits,
-  opportunityLinkSchema,
-  opportunityRefusedSchema,
-  opportunitySaveSchema,
-  opportunitySchema,
-  type NewOpportunity,
-  type Opportunities,
-  type Opportunity,
-  type OpportunityDraft,
-  type OpportunityKind,
-  type OpportunityRefusal,
-  type OpportunitySave,
-} from './opportunities';
+// Season goals (story 9.2), 1:1s (story 9.3), and opportunities (story 9.4) load with their screens:
+// runtime values come from `@nucleate/shared/goals`, `@nucleate/shared/one-on-ones`, and `@nucleate/shared/opportunities`.
+export type * from './goals';
+export type * from './one-on-ones';
+export type * from './opportunities';

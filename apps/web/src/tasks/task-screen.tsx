@@ -28,6 +28,7 @@ import { TaskForm } from './task-form';
 import { breakable, HolderLine, standingOf, TaskFacts } from './task-parts';
 import { TaskFormWaiting } from './task-waiting';
 import { TemplateGroup } from './templates';
+import { TaskGoalLink } from '../growth/task-goal-link';
 
 const words = text.tasks;
 
@@ -156,62 +157,70 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
   const playbook = board.playbooks.find(({ id }) => id === task.playbookId);
   const holderLine = useRef<HTMLDivElement>(null);
   return (
-    <Card className="grid grid-cols-1 gap-24">
-      <div className="grid grid-cols-1 gap-12">
-        <h1 {...useTitleTakesKeyboard()} className="text-title wrap-anywhere sm:text-title-lg">
-          {task.title}
-        </h1>
-        <div role="group" aria-label={words.about} className="grid grid-cols-1 gap-12">
-          <TaskFacts task={task} board={board} full />
-          <Standing task={task} holderLine={holderLine} />
+    <>
+      <Card className="grid grid-cols-1 gap-24">
+        <div className="grid grid-cols-1 gap-12">
+          <h1 {...useTitleTakesKeyboard()} className="text-title wrap-anywhere sm:text-title-lg">
+            {task.title}
+          </h1>
+          <div role="group" aria-label={words.about} className="grid grid-cols-1 gap-12">
+            <TaskFacts task={task} board={board} full />
+            <Standing task={task} holderLine={holderLine} />
+          </div>
         </div>
-      </div>
-      {task.sentBack && (
-        <Part title={words.changesAskedBy(task.sentBack.by)} apart>
-          {task.sentBack.comment}
-        </Part>
-      )}
-      {task.why && <Part title={words.why}>{task.why}</Part>}
-      {task.done && (
-        <Part title={words.done} apart>
-          {task.done}
-        </Part>
-      )}
-      {playbook && (
-        <Part title={words.playbook}>
-          <Link
-            to="/$chapter/playbooks/$id"
-            params={{ chapter: chapter.slug, id: playbook.id }}
-            state={{ pressed: true }}
-            className={titleLink}
-          >
-            {playbook.title}
-          </Link>
-        </Part>
-      )}
-      {task.submission && (
-        <>
-          <Part title={words.whatWasDone}>{task.submission.note}</Part>
-          <Part title={words.proof}>
-            <ul
-              aria-label={words.proof}
-              className="grid grid-cols-1 gap-8 text-body leading-reading"
-            >
-              {task.submission.links.map((link, at) => (
-                <li key={`${at}-${link}`} className="wrap-anywhere">
-                  <a href={link} target="_blank" rel="noopener noreferrer" className={inSentence}>
-                    {breakable(link)}
-                  </a>
-                </li>
-              ))}
-            </ul>
+        {task.sentBack && (
+          <Part title={words.changesAskedBy(task.sentBack.by)} apart>
+            {task.sentBack.comment}
           </Part>
-        </>
-      )}
-      <TaskActions task={task} xp={board.xp[task.size]} onChanged={onChanged} elseTo={holderLine} />
-      {isOnBoard(task.state) && can(member, 'publish-tasks') && <TemplateGroup task={task} />}
-      {isOnBoard(task.state) && <Activity taskId={task.id} heard={heard} />}
-    </Card>
+        )}
+        {task.why && <Part title={words.why}>{task.why}</Part>}
+        {task.done && (
+          <Part title={words.done} apart>
+            {task.done}
+          </Part>
+        )}
+        {playbook && (
+          <Part title={words.playbook}>
+            <Link
+              to="/$chapter/playbooks/$id"
+              params={{ chapter: chapter.slug, id: playbook.id }}
+              state={{ pressed: true }}
+              className={titleLink}
+            >
+              {playbook.title}
+            </Link>
+          </Part>
+        )}
+        {task.submission && (
+          <>
+            <Part title={words.whatWasDone}>{task.submission.note}</Part>
+            <Part title={words.proof}>
+              <ul
+                aria-label={words.proof}
+                className="grid grid-cols-1 gap-8 text-body leading-reading"
+              >
+                {task.submission.links.map((link, at) => (
+                  <li key={`${at}-${link}`} className="wrap-anywhere">
+                    <a href={link} target="_blank" rel="noopener noreferrer" className={inSentence}>
+                      {breakable(link)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Part>
+          </>
+        )}
+        <TaskActions
+          task={task}
+          xp={board.xp[task.size]}
+          onChanged={onChanged}
+          elseTo={holderLine}
+        />
+        {isOnBoard(task.state) && can(member, 'publish-tasks') && <TemplateGroup task={task} />}
+        {isOnBoard(task.state) && <Activity taskId={task.id} heard={heard} />}
+      </Card>
+      {isOnBoard(task.state) && <TaskGoalLink taskId={task.id} />}
+    </>
   );
 }
 

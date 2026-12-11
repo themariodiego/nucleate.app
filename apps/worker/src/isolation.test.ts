@@ -94,6 +94,7 @@ const ofBeta: Record<string, string> = {
   feed: 'publication-beta-welcome',
   members: 'member-demo-beta.member1',
   requests: 'member-demo-beta.member1',
+  shares: 'member-demo-beta.lead',
   teams: beta.teams[1]?.id ?? '',
 };
 
@@ -207,6 +208,42 @@ const taken: Record<string, () => unknown> = {
     name: 'Lab tour',
     what: 'A guided tour of a partner’s lab.',
     rule: { by: 'role', role: 'member' },
+  }),
+  // A member's Growth record line edit and lead share (story 9.1).
+  'PUT /api/c/:chapter/record/entry': () => ({
+    key: 'task:demo-beta-finished',
+    text: 'Rewritten line',
+  }),
+  'PUT /api/c/:chapter/record/shares/:id': () => ({ shared: true }),
+  // Season goals (story 9.2), under an id of its own.
+  'POST /api/c/:chapter/goals': () => ({
+    id: crypto.randomUUID(),
+    title: 'Lead an autumn workshop',
+    note: '',
+    sharedWithLeads: false,
+  }),
+  'PATCH /api/c/:chapter/goals/:id': () => ({ sharedWithLeads: true }),
+  'POST /api/c/:chapter/goals/:id/tasks': () => ({ taskId: ofBeta.tasks }),
+  // 1:1s (story 9.3): plan, edit, add action item, and turn action item into a task.
+  'POST /api/c/:chapter/one-on-ones': () => ({
+    id: crypto.randomUUID(),
+    partnerId: ofBeta.members,
+    date: '2027-02-18',
+    agenda: 'Review mentoring goals.',
+  }),
+  'PATCH /api/c/:chapter/one-on-ones/:id': () => ({ agenda: 'Updated agenda.' }),
+  'POST /api/c/:chapter/one-on-ones/:id/action-items': () => ({
+    id: crypto.randomUUID(),
+    text: 'Draft outreach email',
+  }),
+  'POST /api/c/:chapter/one-on-ones/:id/action-items/:itemId/task': () => ({
+    requestId: crypto.randomUUID(),
+    title: 'Draft outreach email',
+    why: 'Partners need notice.',
+    done: 'Email sent.',
+    size: 'small',
+    due: null,
+    assigneeId: null,
   }),
   // An opportunity (story 9.4), and saving one.
   'POST /api/c/:chapter/opportunities': () => ({
@@ -378,6 +415,21 @@ beforeAll(async () => {
   const perkAsked = await asked(birk, 'PUT', `/api/c/beta/perks/${ofBeta.perks}/request`);
   const betasPerks = await (await asked(betasLead, 'GET', '/api/c/beta/perks')).json();
   ofBeta['perk-requests'] = perksSchema.parse(betasPerks).requests[0]?.id ?? '';
+  // Beta's lead plans a 1:1 with Birk and adds an action item (story 9.3): both must stand.
+  ofBeta['one-on-ones'] = crypto.randomUUID();
+  const oneOnOne = await asked(betasLead, 'POST', '/api/c/beta/one-on-ones', {
+    id: ofBeta['one-on-ones'],
+    partnerId: ofBeta.members,
+    date: '2027-02-18',
+    agenda: 'Beta’s private 1:1 agenda',
+  });
+  ofBeta['action-items'] = crypto.randomUUID();
+  const actionItem = await asked(
+    betasLead,
+    'POST',
+    `/api/c/beta/one-on-ones/${ofBeta['one-on-ones']}/action-items`,
+    { id: ofBeta['action-items'], text: 'Beta’s private action item' },
+  );
   // Beta's member posts and saves an opportunity (story 9.4): both must stand.
   ofBeta.opportunities = crypto.randomUUID();
   const opportunity = await asked(birk, 'POST', '/api/c/beta/opportunities', {
@@ -401,6 +453,25 @@ beforeAll(async () => {
     `/api/c/beta/people/${ofBeta.people}/xp-corrections/${ofBeta['xp-corrections']}`,
     { xp: 4, reason: 'Ran Beta’s stand at the fair.' },
   );
+  // Birk rewrites his Beta record line and shares his record with Beta's lead (story 9.1): both must stand.
+  const recordEdit = await asked(birk, 'PUT', '/api/c/beta/record/entry', {
+    key: 'role:chapter:member',
+    text: 'Active volunteer in Beta chapter',
+  });
+  const recordShare = await asked(birk, 'PUT', `/api/c/beta/record/shares/${ofBeta.shares}`, {
+    shared: true,
+  });
+  // Birk sets a season goal in Beta and links a task to it (story 9.2): both must stand.
+  ofBeta.goals = crypto.randomUUID();
+  const seasonGoal = await asked(birk, 'POST', '/api/c/beta/goals', {
+    id: ofBeta.goals,
+    title: 'Beta’s workshop goal',
+    note: 'Private plan in Beta.',
+    sharedWithLeads: true,
+  });
+  const linkedGoalTask = await asked(birk, 'POST', `/api/c/beta/goals/${ofBeta.goals}/tasks`, {
+    taskId: 'demo-beta-task-1',
+  });
   expect(
     [
       photo,
@@ -416,10 +487,19 @@ beforeAll(async () => {
       started,
       perk,
       perkAsked,
+      oneOnOne,
+      actionItem,
       opportunity,
       opportunitySaved,
+      recordEdit,
+      recordShare,
+      seasonGoal,
+      linkedGoalTask,
     ].map(({ status }) => status),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200]);
+  ).toEqual([
+    200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200,
+    200, 200,
+  ]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -635,6 +715,19 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/perks',
       'PUT /api/c/:chapter/perks/:id/request',
       'POST /api/c/:chapter/perk-requests/:id/confirm',
+      'GET /api/c/:chapter/goals',
+      'POST /api/c/:chapter/goals',
+      'PATCH /api/c/:chapter/goals/:id',
+      'DELETE /api/c/:chapter/goals/:id',
+      'POST /api/c/:chapter/goals/:id/tasks',
+      'DELETE /api/c/:chapter/goals/:id/tasks/:task',
+      'GET /api/c/:chapter/one-on-ones',
+      'POST /api/c/:chapter/one-on-ones',
+      'GET /api/c/:chapter/one-on-ones/:id',
+      'PATCH /api/c/:chapter/one-on-ones/:id',
+      'POST /api/c/:chapter/one-on-ones/:id/action-items',
+      'DELETE /api/c/:chapter/one-on-ones/:id/action-items/:itemId',
+      'POST /api/c/:chapter/one-on-ones/:id/action-items/:itemId/task',
       'GET /api/c/:chapter/opportunities',
       'POST /api/c/:chapter/opportunities',
       'PUT /api/c/:chapter/opportunities/:id/save',

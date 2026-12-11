@@ -76,6 +76,15 @@ export function dayOf(moment: Date, timeZone = deviceTimeZone(), now = new Date(
   return year === said({ year: 'numeric' }, now) ? day : `${day} ${year}`;
 }
 
+/** A date with its year, as a CV record shows it: "11 Dec 2026". */
+export const dayWithYear = (moment: Date, timeZone = deviceTimeZone()): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone,
+  }).format(moment);
+
 /**
  * The calendar day a moment falls on in a time zone, as a date is kept: "2026-11-19". What a due
  * date is: a day of its chapter's calendar, the same day for every reader, wherever they are.

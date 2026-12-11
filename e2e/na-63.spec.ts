@@ -134,6 +134,7 @@ test('AC1: anyone in the chapter can post an opportunity with its kind, a link a
     await sheet.getByRole('radio', { name: 'Internship' }).check();
     await field(sheet, 'Link').fill('https://example.com/summer-biotech');
     await field(sheet, 'Closing date').fill(closing);
+    await field(sheet, 'Closing date').scrollIntoViewIfNeeded();
     await expect(closeUp(field(sheet, 'Closing date'))).toHaveValue(closing);
     await expectNoAccessibilityViolations(page);
   });
@@ -148,6 +149,7 @@ test('AC1: anyone in the chapter can post an opportunity with its kind, a link a
   await test.step('The opportunity appears with its link, kind and closing date', async () => {
     const row = itemNamed(page, 'Summer Biotech Intern');
     const link = row.getByRole('link', { name: 'Summer Biotech Intern' });
+    await row.scrollIntoViewIfNeeded();
     await expect(closeUp(row)).toContainText(`Closes ${closingShown}`);
     await expect(row).toContainText('Internship');
     await expect(row).toContainText(`Shared by ${names.nora}`);
@@ -161,6 +163,7 @@ test('AC1: anyone in the chapter can post an opportunity with its kind, a link a
     await gamma.signInAs('greta');
     await openOpportunities(page, gamma);
     const row = itemNamed(page, 'Summer Biotech Intern');
+    await row.scrollIntoViewIfNeeded();
     await expect(closeUp(row)).toContainText('Internship');
     await expect(row).toContainText(`Closes ${closingShown}`);
   });
@@ -256,6 +259,7 @@ test('AC3: a post leaves the list after its closing date @phone', async ({
   await test.step('On its closing date, the post is still in the list', async () => {
     await openOpportunities(page, gamma);
     const grant = itemNamed(page, 'Today’s Research Grant');
+    await grant.scrollIntoViewIfNeeded();
     await expect(closeUp(grant)).toBeVisible();
     await expect(itemNamed(page, 'Next Week’s Course')).toBeVisible();
   });
@@ -265,7 +269,9 @@ test('AC3: a post leaves the list after its closing date @phone', async ({
     await page.reload();
     await expect(title(page, 'Opportunities')).toBeVisible();
     await expect(itemNamed(page, 'Today’s Research Grant')).toHaveCount(0);
-    await expect(closeUp(itemNamed(page, 'Next Week’s Course'))).toBeVisible();
+    const course = itemNamed(page, 'Next Week’s Course');
+    await course.scrollIntoViewIfNeeded();
+    await expect(closeUp(course)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 });

@@ -3,7 +3,7 @@ import {
   opportunitySaveSchema,
   type Opportunities,
   type OpportunityRefusal,
-} from '@nucleate/shared';
+} from '@nucleate/shared/opportunities';
 import { Hono, type Context } from 'hono';
 import { chapterStore } from '../chapter/doors';
 import type { InChapter } from './api';

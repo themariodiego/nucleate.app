@@ -1,13 +1,11 @@
+import { can, dateIn, type Role } from '@nucleate/shared';
 import {
-  can,
-  dateIn,
   isOpportunityOpen,
   type NewOpportunity,
   type Opportunities,
   type Opportunity,
   type OpportunityRefusal,
-  type Role,
-} from '@nucleate/shared';
+} from '@nucleate/shared/opportunities';
 import { and, asc, desc, eq, gte } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { shownMembers } from './members';
