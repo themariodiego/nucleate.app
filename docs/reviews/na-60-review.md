@@ -38,3 +38,37 @@
 - `apps/worker/src/api/record.test.ts:358` — Remove the unused `clock` import and placeholder assertion.
 - `/alpha/growth`, `Download PDF` and `CV bullet points` action row at 390×844 — Full-width when stacked below `sm`.
 - `/alpha/growth/shared/<id>`, load error state — Include an `<h1>` heading landmark on the failed-load card.
+
+---
+
+# Review 2 — NA-60 (Story 9.1: Keep my record)
+
+- **Branch:** `story/na-60` (base `2c705c2`, reviewed head `7d3685d`)
+- **Date:** 2026-12-11
+- **Verdict:** approve (code reviewer: approve; design reviewer: approve)
+
+## Criteria → tests
+- AC1: ok — `AC1: Growth shows my record: tasks I finished with dates, events I crewed, roles I held and playbooks I wrote @phone` (`e2e/na-60.spec.ts:168`)
+- AC2: ok — `AC2: I can rewrite any line in my own words and hide a line @phone` (`e2e/na-60.spec.ts:210`)
+- AC3: ok — `AC3: I can export my record as a PDF and as CV bullet points @phone` (`e2e/na-60.spec.ts:275`)
+- AC4: ok — `AC4: Only I can see my record, unless I share it with a lead @phone` (`e2e/na-60.spec.ts:361`)
+
+## Checks on reviewed head (`7d3685d`)
+- GitHub Actions `Checks` run `48774487897` (PR #30): Lint pass, Types pass, Unit and worker tests pass, Database pass, Backlog check and budgets pass; Browser tests in progress (checked before merge).
+- Local builder verification on `f46d0ed`: `pnpm typecheck` pass, `pnpm lint` pass, `pnpm test` 1,471/1,471 pass, `pnpm check` pass (255/255 isolation, shell 179.7/180 KB), `e2e/na-60.spec.ts` 10/10 pass.
+
+## Must-fix
+- None.
+
+## Should-fix (for a later story)
+- `e2e/na-60.spec.ts:197` — Scroll `rolesList` or both `chapterRole` and `teamRole` into view before `closeUp`.
+- `apps/web/src/growth/use-growth-record.ts:105-112` — Call `loaded.refresh()` when an out-of-order earlier mutation resolves after a later one.
+- `/alpha/growth`, loading, 390×844 and 320×568 — Make the two export button skeletons full-width below `sm` to match the stacked buttons (`test-results/design/na-60-r2/growth-loading.phone.png`).
+- `/alpha/growth`, filled (long dates / `Edited`), 320×568 — Align wrapped `Edit`/`Hide` buttons consistently with the left edge below `sm` (`test-results/design/na-60-r2/growth-full-4sections.narrow.png`).
+- `/alpha/growth/shared/<id>`, filled — Pass `activeOptions={{ exact: true }}` to `Back to Growth` so TanStack Router does not set `aria-current="page"` (`test-results/design/na-60-r2/shared-record-filled.desktop.png`).
+
+## Nits
+- `packages/shared/src/record.ts:122` and `packages/shared/src/record-pdf.ts:148` — Avoid prepending `Nucleate ` when `record.chapterName` already includes it.
+- `apps/worker/src/chapter/record.ts:87` — Treat `change.text === target.original` as reset (`null`) instead of marking `Edited`.
+- `apps/web/src/growth/use-growth-record.ts:184-186` — Restore focus to the rolled-back row or heading if hiding the only visible entry fails and rolls back.
+- `/alpha/growth`, Shared with you card — Add trailing full stop to `Shared on 11 Dec 2026.` to match neighbouring sentences.

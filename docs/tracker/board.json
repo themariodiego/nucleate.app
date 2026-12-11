@@ -10961,12 +10961,12 @@
       "story": "9.1",
       "title": "Keep my record",
       "parent": "NA-9",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-91-keep-my-record",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T11:35",
-      "updates": 8,
+      "updated": "2026-12-11T11:54",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-11T09:02",
@@ -11015,6 +11015,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Hand-over for NA-60 return 1 (from `8e0b4f1`, full story base `2c705c2`, code head before board update: `f46d0ed`).\n\n### Review 1 items addressed\n- **Must-fix 1 (404 write refusals):** `useGrowthRecord` now uses `loaded.guard.deny(error)` only for 401/412 (`memberChanged` / `responseStatus === 401`), and calls `ticket.report(error)` + `words.notSaved` toast + `loaded.refresh()` for object-scoped 403/404 write refusals so a demoted lead or stale entry key never locks the member out of the chapter shell.\n- **Must-fix 2 (optimistic updates + rollback):** `saveEntry`, `resetEntry`, `hideEntry`, `showEntry`, and `toggleShare` all apply optimistically via `underWay` with `sent`/`kept` response ordering, rolling back immediately with a toast on failure. `RecordEntryRow` closes the inline form immediately on Save/Reset to show the optimistic line at once (eliminating any Save spinner on Reset).\n- **Must-fix 3 (SharedRecordScreen identity + refusal states):** `SharedRecordScreen` now returns `{ memberId: data.memberId, data }` from the server payload, handles every remaining `state.kind === 'refused'` (`failed`, `not-allowed`, `unusable`) with `<NotLoaded>` instead of sticking on the skeleton, and includes an `<h1>` landmark (`Shared record`) on the failed-load card.\n- **Must-fix 4 (keyboard focus on Hide/Show):** Removed native `disabled={busy}` from `Edit`, `Hide`, and `Show` (using `aria-disabled` when that specific entry is in flight). Hiding a visible row hands keyboard focus predictably to the next/previous visible row's `Hide` button or `Hidden lines (N)` toggle; showing a hidden row hands focus to the next/previous `Show` button or the restored row's `Edit` button (never `document.body`).\n- **Must-fix 5 (320px LeadShareRow):** `LeadShareRow` stacks below `sm` (`flex-col items-start`) so lead names and status copy get full card width without mid-word wrapping beside `Stop sharing`, and aligns side-by-side from `sm` up.\n- **Should-fix & Nits:** Added `closeUp` framing to AC1 Step 4 (both `chapterRole` and `teamRole`), AC3 Step 4 (`stopClock` + `CV bullet points downloaded.` toast), and AC4 Step 5 (navigated Nora to the refused shared-record page). Bounded `CvBulletsSheet` preview scrolling (`max-h-sheet-preview`, `tabIndex={0}` + Sheet Tab trap support), marked `Close` with `data-sheet-start`, and restored focus to `CV bullet points` on close. Fixed phone focus-ring margin (`-mr-8 sm:-mr-16`, `gap-x-8` for 320px single-row fit), flush left alignment on `Hidden lines (N)` and `Reset to original`, full-width stacked export buttons below `sm`, split `growth-screen.tsx` into `use-growth-record.ts` + `record-sharing.tsx` and `chapter/record.ts` into `record-entries.ts` + `record.ts` (every module < 265 lines), filtered task approvals with `inArray`, removed `ArrayBuffer` cast in `api/record.ts` and unused `clock` in `api/record.test.ts`, wrapped PDF chapter subtitle with `wrapText`, and added E2E coverage for private tab return (`returnToMemberTab`), optimistic 500/404 rollback without shell lockout, Hide/Show keyboard focus handoff, and `SharedRecordScreen` 403 refusal recovery.\n\n### Factory-loop rounds\n- Round 1: `pnpm typecheck` pass · `pnpm lint` fail (1 Prettier warning in `use-growth-record.ts`, formatted) · `pnpm test:related` 720/720 (42/42 files) pass · `pnpm e2e e2e/na-60.spec.ts` 10/10 pass · `pnpm check` pass (shell 179.7/180 KB). Visual inspection across 320/390/1440 caught `Download PDF` dimming during share toggles and 4px wrap on `Edit`/`Hide` at 320px — both fixed.\n- Round 2 (final tree `f46d0ed`): `pnpm typecheck` pass · `NODE_OPTIONS=--max-old-space-size=4096 pnpm lint` pass · `pnpm test` 1,471/1,471 (112/112 files) pass · `pnpm e2e e2e/na-60.spec.ts e2e/na-25.spec.ts e2e/na-27.spec.ts e2e/smoke.spec.ts e2e/verified-views.spec.ts` 67/67 pass · `pnpm check` pass (backlog, migrations 45/11 tables, 255/255 isolation, builds/CSP, budgets: shell 179.7 KB / 180 KB, `growth-screen` 4.4 KB, `record-api` 2.1 KB, `shared-record-screen` 1.2 KB) · `pnpm e2e:evidence e2e/na-60.spec.ts` 6/6 pass, 0 `no close-up` notes, 390px frames visually verified.\n\n### Files changed in return 1\n- Shared: `packages/shared/src/record-pdf.ts`, `packages/shared/src/record-pdf.test.ts`\n- Worker: `apps/worker/src/chapter/record-entries.ts` (new), `apps/worker/src/chapter/record.ts`, `apps/worker/src/api/record.ts`, `apps/worker/src/api/record.test.ts`\n- Web: `apps/web/src/styles.css`, `apps/web/src/ui/sheet.tsx`, `apps/web/src/text/growth.ts`, `apps/web/src/growth/cv-bullets-sheet.tsx`, `apps/web/src/growth/record-entry-row.tsx`, `apps/web/src/growth/record-sharing.tsx` (new), `apps/web/src/growth/use-growth-record.ts` (new), `apps/web/src/growth/growth-screen.tsx`, `apps/web/src/growth/shared-record-screen.tsx`\n- E2E: `e2e/na-60.spec.ts`"
+        },
+        {
+          "at": "2026-12-11T11:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T11:54",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 2 approved by fresh-eyes code and design reviewers (0 must-fix, see docs/reviews/na-60-review.md). GitHub Checks run 48774487897 passed Lint, Types, Unit/Worker tests, Database, and Backlog/Budgets on 7d3685d (browser suite finishing). Moving to In QA; should-fix items logged for later."
         }
       ]
     },
