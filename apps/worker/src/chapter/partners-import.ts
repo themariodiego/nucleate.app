@@ -32,10 +32,14 @@ export function importPartners(
     .select()
     .from(partnerRequests)
     .where(
-      and(eq(partnerRequests.actorId, actor.id), eq(partnerRequests.requestId, asked.requestId)),
+      and(
+        eq(partnerRequests.actorId, actor.id),
+        eq(partnerRequests.kind, 'import'),
+        eq(partnerRequests.requestId, asked.requestId),
+      ),
     )
     .get();
-  if (prior?.kind === 'import') {
+  if (prior) {
     const [added = 0, updated = 0, contacts = 0] = prior.resultId.split(':').map(Number);
     return {
       memberId: actor.id,
@@ -81,14 +85,16 @@ export function importPartners(
       org = { id, ask: row.ask, fresh: true };
       existing.set(key, org);
       organisationsAdded++;
-    } else if (!org.fresh) {
-      updatedIds.add(org.id);
+    } else {
+      if (!org.fresh) updatedIds.add(org.id);
       const fillAsk = !org.ask && row.ask ? row.ask : undefined;
       if (fillAsk) org.ask = fillAsk;
-      tx.update(partners)
-        .set({ ...(fillAsk && { ask: fillAsk }), updatedAt: now })
-        .where(eq(partners.id, org.id))
-        .run();
+      if (!org.fresh || fillAsk) {
+        tx.update(partners)
+          .set({ ...(fillAsk && { ask: fillAsk }), updatedAt: now })
+          .where(eq(partners.id, org.id))
+          .run();
+      }
     }
     if (row.contactName) {
       tx.insert(partnerContacts)
@@ -112,8 +118,9 @@ export function importPartners(
   tx.insert(partnerRequests)
     .values({
       actorId: actor.id,
-      requestId: asked.requestId,
       kind: 'import',
+      requestId: asked.requestId,
+      partnerId: null,
       resultId: summary,
       createdAt: now,
     })

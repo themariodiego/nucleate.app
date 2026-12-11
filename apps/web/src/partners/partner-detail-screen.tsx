@@ -74,16 +74,29 @@ export function PartnerDetailScreen({ id }: { id: string }) {
   const { state, guard } = useTabMember(chapter.slug, member.id, read);
   const detail = state.kind === 'ready' ? state.data : undefined;
 
+  const stageSeq = useRef(0);
+  const ownerSeq = useRef(0);
+  const pendingDeletes = useRef<Set<string>>(new Set());
+  const mutationGen = useRef(0);
+
   const refreshQuiet = useCallback(() => {
     const ticket = guard.ticket();
     if (!ticket) return;
+    const gen = mutationGen.current;
     void read(chapter.slug, member.id).then(
       (answer) => {
-        ticket.update(answer);
+        if (ticket.current() && mutationGen.current === gen) {
+          ticket.update(answer);
+        }
       },
       (error: unknown) => {
-        if (ticket.current() && (memberChanged(error) || responseStatus(error) === 401)) {
+        if (!ticket.current()) return;
+        const status = responseStatus(error);
+        if (memberChanged(error) || status === 401) {
           guard.deny(error);
+        } else if (status === 403 || status === 404) {
+          ticket.report(error);
+          guard.check();
         }
       },
     );
@@ -101,7 +114,7 @@ export function PartnerDetailScreen({ id }: { id: string }) {
     if (status === 403 || status === 404) {
       ticket.report(error);
       showToast({ message: words.toasts.notSaved });
-      refreshQuiet();
+      guard.check();
       return;
     }
     const refused = await partnersApi.refused(error);
@@ -111,21 +124,48 @@ export function PartnerDetailScreen({ id }: { id: string }) {
 
   const handleStageChange = (nextStage: PartnerStage) => {
     const ticket = guard.ticket();
-    if (!ticket || !detail || detail.partner.stage === nextStage) return;
-    const previous = detail;
+    const current = guard.snapshot();
+    if (!ticket || current.kind !== 'ready' || current.data.partner.stage === nextStage) return;
+    const priorStage = current.data.partner.stage;
+    const seq = ++stageSeq.current;
+    mutationGen.current++;
     ticket.update({
-      memberId: previous.memberId,
-      data: { ...previous, partner: { ...previous.partner, stage: nextStage } },
+      memberId: current.data.memberId,
+      data: { ...current.data, partner: { ...current.data.partner, stage: nextStage } },
     });
     void partnersApi.update(chapter.slug, member.id, id, { stage: nextStage }).then(
       (saved) => {
-        if (!ticket.current()) return;
-        ticket.update({ memberId: saved.memberId, data: saved });
+        if (!ticket.current() || stageSeq.current !== seq) return;
+        const latest = guard.snapshot();
+        if (latest.kind !== 'ready') return;
+        ticket.update({
+          memberId: saved.memberId,
+          data: {
+            ...latest.data,
+            owners: saved.owners,
+            partner: {
+              ...latest.data.partner,
+              stage: saved.partner.stage,
+              updatedAt: saved.partner.updatedAt,
+            },
+          },
+        });
         showToast({ message: words.toasts.stageUpdated });
       },
       (error: unknown) => {
         if (!ticket.current()) return;
-        ticket.update({ memberId: previous.memberId, data: previous });
+        const status = responseStatus(error);
+        const revoked = memberChanged(error) || status === 401 || status === 403 || status === 404;
+        if (stageSeq.current === seq && !revoked) {
+          const latest = guard.snapshot();
+          if (latest.kind === 'ready') {
+            ticket.update({
+              memberId: latest.data.memberId,
+              data: { ...latest.data, partner: { ...latest.data.partner, stage: priorStage } },
+            });
+          }
+          refreshQuiet();
+        }
         void handleWriteError(error, ticket);
       },
     );
@@ -133,24 +173,54 @@ export function PartnerDetailScreen({ id }: { id: string }) {
 
   const handleOwnerChange = (nextOwnerId: string) => {
     const ticket = guard.ticket();
-    if (!ticket || !detail) return;
+    const current = guard.snapshot();
+    if (!ticket || current.kind !== 'ready') return;
     const ownerId = nextOwnerId || null;
-    if ((detail.partner.owner?.id ?? null) === ownerId) return;
-    const previous = detail;
-    const nextOwner = ownerId ? (detail.owners.find((o) => o.id === ownerId) ?? null) : null;
+    const priorOwner = current.data.partner.owner;
+    if ((priorOwner?.id ?? null) === ownerId) return;
+    const seq = ++ownerSeq.current;
+    mutationGen.current++;
+    const nextOwner = ownerId
+      ? (current.data.owners.find((o) => o.id === ownerId) ??
+        (priorOwner?.id === ownerId ? priorOwner : null))
+      : null;
     ticket.update({
-      memberId: previous.memberId,
-      data: { ...previous, partner: { ...previous.partner, owner: nextOwner } },
+      memberId: current.data.memberId,
+      data: { ...current.data, partner: { ...current.data.partner, owner: nextOwner } },
     });
     void partnersApi.update(chapter.slug, member.id, id, { ownerId }).then(
       (saved) => {
-        if (!ticket.current()) return;
-        ticket.update({ memberId: saved.memberId, data: saved });
+        if (!ticket.current() || ownerSeq.current !== seq) return;
+        const latest = guard.snapshot();
+        if (latest.kind !== 'ready') return;
+        ticket.update({
+          memberId: saved.memberId,
+          data: {
+            ...latest.data,
+            owners: saved.owners,
+            partner: {
+              ...latest.data.partner,
+              owner: saved.partner.owner,
+              updatedAt: saved.partner.updatedAt,
+            },
+          },
+        });
         showToast({ message: words.toasts.ownerUpdated });
       },
       (error: unknown) => {
         if (!ticket.current()) return;
-        ticket.update({ memberId: previous.memberId, data: previous });
+        const status = responseStatus(error);
+        const revoked = memberChanged(error) || status === 401 || status === 403 || status === 404;
+        if (ownerSeq.current === seq && !revoked) {
+          const latest = guard.snapshot();
+          if (latest.kind === 'ready') {
+            ticket.update({
+              memberId: latest.data.memberId,
+              data: { ...latest.data, partner: { ...latest.data.partner, owner: priorOwner } },
+            });
+          }
+          refreshQuiet();
+        }
         void handleWriteError(error, ticket);
       },
     );
@@ -158,11 +228,24 @@ export function PartnerDetailScreen({ id }: { id: string }) {
 
   const handleAddContact = async (asked: AddPartnerContact) => {
     const ticket = guard.ticket();
-    if (!ticket || !detail) return false;
+    if (!ticket) return false;
+    mutationGen.current++;
     try {
       const saved = await partnersApi.addContact(chapter.slug, member.id, id, asked);
-      if (!ticket.current()) return true;
-      ticket.update({ memberId: saved.memberId, data: saved });
+      const latest = guard.snapshot();
+      if (!ticket.current() || latest.kind !== 'ready') return true;
+      ticket.update({
+        memberId: saved.memberId,
+        data: {
+          ...latest.data,
+          owners: saved.owners,
+          partner: {
+            ...latest.data.partner,
+            contacts: saved.partner.contacts.filter((c) => !pendingDeletes.current.has(c.id)),
+            updatedAt: saved.partner.updatedAt,
+          },
+        },
+      });
       showToast({ message: words.toasts.contactAdded });
       return true;
     } catch (error) {
@@ -175,17 +258,19 @@ export function PartnerDetailScreen({ id }: { id: string }) {
   const handleConfirmDelete = () => {
     const target = confirmDelete;
     const ticket = guard.ticket();
-    if (!target || !ticket || !detail) return;
+    const current = guard.snapshot();
+    if (!target || !ticket || current.kind !== 'ready') return;
     setConfirmDelete(null);
 
-    const contacts = detail.partner.contacts;
+    const contacts = current.data.partner.contacts;
     const idx = contacts.findIndex((c) => c.id === target.id);
     const nextFocusId = contacts[idx + 1]?.id ?? contacts[idx - 1]?.id;
-    const previous = detail;
+    pendingDeletes.current.add(target.id);
+    mutationGen.current++;
     const remaining = contacts.filter((c) => c.id !== target.id);
     ticket.update({
-      memberId: previous.memberId,
-      data: { ...previous, partner: { ...previous.partner, contacts: remaining } },
+      memberId: current.data.memberId,
+      data: { ...current.data, partner: { ...current.data.partner, contacts: remaining } },
     });
     requestAnimationFrame(() => {
       if (nextFocusId) deleteRefs.current.get(nextFocusId)?.focus();
@@ -194,13 +279,44 @@ export function PartnerDetailScreen({ id }: { id: string }) {
 
     void partnersApi.deleteContact(chapter.slug, member.id, id, target.id).then(
       (saved) => {
+        pendingDeletes.current.delete(target.id);
         if (!ticket.current()) return;
-        ticket.update({ memberId: saved.memberId, data: saved });
+        const latest = guard.snapshot();
+        if (latest.kind !== 'ready') return;
+        ticket.update({
+          memberId: saved.memberId,
+          data: {
+            ...latest.data,
+            owners: saved.owners,
+            partner: {
+              ...latest.data.partner,
+              contacts: saved.partner.contacts.filter((c) => !pendingDeletes.current.has(c.id)),
+              updatedAt: saved.partner.updatedAt,
+            },
+          },
+        });
         showToast({ message: words.toasts.contactDeleted });
       },
       (error: unknown) => {
+        pendingDeletes.current.delete(target.id);
         if (!ticket.current()) return;
-        ticket.update({ memberId: previous.memberId, data: previous });
+        const status = responseStatus(error);
+        const revoked = memberChanged(error) || status === 401 || status === 403 || status === 404;
+        if (!revoked) {
+          const latest = guard.snapshot();
+          if (latest.kind === 'ready') {
+            const currentContacts = latest.data.partner.contacts;
+            if (!currentContacts.some((c) => c.id === target.id)) {
+              const restored = [...currentContacts];
+              restored.splice(Math.min(Math.max(idx, 0), restored.length), 0, target);
+              ticket.update({
+                memberId: latest.data.memberId,
+                data: { ...latest.data, partner: { ...latest.data.partner, contacts: restored } },
+              });
+            }
+          }
+          refreshQuiet();
+        }
         void handleWriteError(error, ticket);
       },
     );
@@ -245,6 +361,9 @@ export function PartnerDetailScreen({ id }: { id: string }) {
           const { partner, owners, timeZone } = loaded;
           const ownerOptions: Record<string, string> = {
             '': words.unassigned,
+            ...(partner.owner && !owners.some((o) => o.id === partner.owner?.id)
+              ? { [partner.owner.id]: partner.owner.name }
+              : {}),
             ...Object.fromEntries(owners.map((o) => [o.id, o.name])),
           };
           return (

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { teamsSchema } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { test as base, closeUp } from './support/evidence';
+import { test as base, caption, closeUp } from './support/evidence';
 import { stopClock, title } from './support/focus';
 import { gammaWith, names } from './support/gamma';
 import { misfits } from './support/measure';
@@ -103,8 +103,7 @@ test('AC1: I can add an organisation with its contacts, what we are asking for a
   await test.step('The organisation appears with its ask, owner and contact count', async () => {
     const row = partnerRow(page, 'Nordic BioLabs Example');
     await row.scrollIntoViewIfNeeded();
-    await expect(closeUp(row.getByRole('link', { name: 'Nordic BioLabs Example' }))).toBeVisible();
-    await expect(row).toContainText('Venue sponsor for the winter symposium');
+    await expect(closeUp(row)).toContainText('Venue sponsor for the winter symposium');
     await expect(row).toContainText(names.greta);
     await expect(row).toContainText('1 contact');
     await expectNoAccessibilityViolations(page);
@@ -147,14 +146,20 @@ test('AC2: I can move it through the stages Lead, Contacted, In conversation, Pr
     const row = partnerRow(page, 'Scandi Diagnostics Example');
     const select = row.getByLabel('Stage for Scandi Diagnostics Example', { exact: true });
     for (const label of ['Contacted', 'In conversation', 'Proposal', 'Committed'] as const) {
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(`/api/c/${gamma.slug}/partners/${partner.id}`) &&
+          response.request().method() === 'PATCH' &&
+          response.status() === 200,
+      );
       await select.selectOption({ label });
-      await expect(page.getByText('Stage updated.', { exact: true })).toBeVisible();
+      await saved;
     }
     await select.scrollIntoViewIfNeeded();
     await expect(closeUp(select)).toHaveValue('committed');
   });
 
-  await test.step('Opening the organisation detail moves it to Lost and persists after reload', async () => {
+  await test.step('Opening the organisation detail moves it to Lost and confirms the save', async () => {
     await partnerRow(page, 'Scandi Diagnostics Example')
       .getByRole('link', { name: 'Scandi Diagnostics Example', exact: true })
       .click();
@@ -164,8 +169,10 @@ test('AC2: I can move it through the stages Lead, Contacted, In conversation, Pr
     await stopClock(page);
     await detailStage.selectOption({ label: 'Lost' });
     await expect(closeUp(page.getByText('Stage updated.', { exact: true }))).toBeVisible();
-    await page.clock.resume();
+  });
+  await page.clock.resume();
 
+  await test.step('The Lost stage persists after reload and all six stages are available', async () => {
     await page.reload();
     await expect(title(page, 'Scandi Diagnostics Example')).toBeVisible();
     const afterReload = field(page, 'Stage');
@@ -232,13 +239,10 @@ test('AC3: I can import organisations and contacts from a spreadsheet file and s
   await test.step('Both imported organisations appear in the pipeline', async () => {
     expect(importRequests).toBe(1);
     const fjord = partnerRow(page, 'Fjord Therapeutics Example');
-    await fjord.scrollIntoViewIfNeeded();
-    await expect(
-      closeUp(fjord.getByRole('link', { name: 'Fjord Therapeutics Example' })),
-    ).toBeVisible();
-    await expect(fjord).toContainText('2 contacts');
     const baltic = partnerRow(page, 'Baltic MedTech Example');
-    await expect(baltic).toContainText('1 contact');
+    await partnerList(page).scrollIntoViewIfNeeded();
+    await expect(closeUp(fjord)).toContainText('2 contacts');
+    await expect(closeUp(baltic)).toContainText('1 contact');
   });
 });
 
@@ -299,13 +303,13 @@ test('AC4: Each contact shows where we got their details, and I can delete a con
     await expect(page.getByText('ida@example.org')).toHaveCount(0);
     // Focus hands off cleanly to the remaining contact's delete button (never document.body).
     await expect(button(page, 'Delete Oskar Example')).toBeFocused();
-    const remaining = page.getByText('Source: Referred by chapter alumni', { exact: true });
-    await remaining.scrollIntoViewIfNeeded();
-    await expect(closeUp(remaining)).toBeVisible();
 
     await page.reload();
     await expect(title(page, 'Nordic Genomics Example')).toBeVisible();
     await expect(page.getByText('Ida Example')).toHaveCount(0);
+    const remaining = page.getByText('Source: Referred by chapter alumni', { exact: true });
+    await remaining.scrollIntoViewIfNeeded();
+    await expect(closeUp(remaining)).toBeVisible();
     const detail = await gamma.send('GET', `${gamma.at}/partners/${partner.id}`);
     const body = (await detail.json()) as { partner: { contacts: { name: string }[] } };
     expect(body.partner.contacts.map((c) => c.name)).toEqual(['Oskar Example']);
@@ -342,10 +346,10 @@ test('AC5: Members outside the partnerships team cannot open Partners @phone', a
     const more = page.getByRole('dialog', { name: 'More', exact: true });
     await expect(more.getByRole('link', { name: 'Teams', exact: true })).toBeVisible();
     await expect(more.getByRole('link', { name: 'Partners', exact: true })).toHaveCount(0);
-    await page.keyboard.press('Escape');
   });
 
   await test.step('Navigating directly to Partners shows a clear refusal and hides all partner data', async () => {
+    await page.keyboard.press('Escape');
     await page.goto(`/${gamma.slug}/partners`);
     const refusedHeading = title(page, 'Partners is for the partnerships team');
     await expect(refusedHeading).toBeVisible();
@@ -354,6 +358,11 @@ test('AC5: Members outside the partnerships team cannot open Partners @phone', a
     await expect(page.getByText('Secret Sponsor Example')).toHaveCount(0);
     await expect(page.getByText('Henrik Example')).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
+    await caption(
+      page,
+      'Navigating directly to Partners shows a clear refusal and hides all partner data',
+      'bottom',
+    );
   });
 
   await test.step('Direct detail URL and API routes return 404 for members and non-partnerships coordinators', async () => {
@@ -365,8 +374,16 @@ test('AC5: Members outside the partnerships team cannot open Partners @phone', a
 
     await gamma.signInAs('carl');
     await page.goto(`/${gamma.slug}/partners`);
-    await expect(title(page, 'Partners is for the partnerships team')).toBeVisible();
+    const carlRefused = title(page, 'Partners is for the partnerships team');
+    await expect(carlRefused).toBeVisible();
+    await carlRefused.scrollIntoViewIfNeeded();
+    await expect(closeUp(carlRefused)).toBeVisible();
     expect((await page.request.get(`${gamma.at}/partners`)).status()).toBe(404);
+    await caption(
+      page,
+      'Direct detail URL and API routes return 404 for members and non-partnerships coordinators',
+      'bottom',
+    );
   });
 });
 

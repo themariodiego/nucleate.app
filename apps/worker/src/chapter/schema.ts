@@ -1036,10 +1036,11 @@ export const partnerRequests = sqliteTable(
     actorId: text()
       .notNull()
       .references(() => members.id, { onDelete: 'cascade' }),
-    requestId: text().notNull(),
     kind: text().notNull(),
+    requestId: text().notNull(),
+    partnerId: text(),
     resultId: text().notNull(),
     createdAt,
   },
-  (row) => [primaryKey({ columns: [row.actorId, row.requestId] })],
+  (row) => [primaryKey({ columns: [row.actorId, row.kind, row.requestId] })],
 );

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9b7b6123-c243-4456-bb0a-e3c1e42437c9",
+  "id": "867933e4-797e-43b4-ae7d-b072c5ef3f3c",
   "prevId": "453838f1-49e0-497c-96e7-a5237f78cef2",
   "tables": {
     "audit_log": {
@@ -2354,6 +2354,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "request_id": {
           "name": "request_id",
           "type": "text",
@@ -2361,11 +2368,11 @@
           "notNull": true,
           "autoincrement": false
         },
-        "kind": {
-          "name": "kind",
+        "partner_id": {
+          "name": "partner_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "result_id": {
@@ -2400,12 +2407,13 @@
         }
       },
       "compositePrimaryKeys": {
-        "partner_requests_actor_id_request_id_pk": {
+        "partner_requests_actor_id_kind_request_id_pk": {
           "columns": [
             "actor_id",
+            "kind",
             "request_id"
           ],
-          "name": "partner_requests_actor_id_request_id_pk"
+          "name": "partner_requests_actor_id_kind_request_id_pk"
         }
       },
       "uniqueConstraints": {},

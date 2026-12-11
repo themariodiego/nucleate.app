@@ -1,5 +1,6 @@
 import type { ShownMember } from '@nucleate/shared';
 import {
+  hasFormulaPrefix,
   newPartnerSchema,
   optionalBusinessEmailSchema,
   partnerLimits,
@@ -96,15 +97,35 @@ export function PartnerFormSheet({
 
   const clearError = (key: string) => {
     setErrors((prev) => {
-      if (!(key in prev)) return prev;
-      return Object.fromEntries(Object.entries(prev).filter(([entry]) => entry !== key));
+      if (!(key in prev) && !('form' in prev)) return prev;
+      return Object.fromEntries(
+        Object.entries(prev).filter(([entry]) => entry !== key && entry !== 'form'),
+      );
     });
   };
 
   const focusField = (fieldName: string) => {
-    const el = formRef.current?.querySelector<HTMLElement>(`[name="${fieldName}"]`);
+    const escaped = CSS.escape(fieldName);
+    const el = formRef.current?.querySelector<HTMLElement>(`[name="${escaped}"]`);
     el?.focus();
     el?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const removeContact = (contactKey: string, idx: number) => {
+    const nextKey = contacts[idx + 1]?.key ?? contacts[idx - 1]?.key;
+    setContacts((prev) => prev.filter((c) => c.key !== contactKey));
+    setErrors((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).filter(
+          ([entry]) => !entry.endsWith(`-${contactKey}`) && entry !== 'form',
+        ),
+      ),
+    );
+    if (nextKey) {
+      requestAnimationFrame(() => {
+        focusField(`contact-name-${nextKey}`);
+      });
+    }
   };
 
   const submit = async (event: SubmitEvent) => {
@@ -112,17 +133,32 @@ export function PartnerFormSheet({
     if (saving || savingRef.current) return;
     const nextErrors: Record<string, string> = {};
     if (!name.trim()) nextErrors.organisation = words.organisationMissing;
+    else if (hasFormulaPrefix(name)) nextErrors.organisation = words.formulaNotAllowed;
     if (!ask.trim()) nextErrors.ask = words.askMissing;
+    else if (hasFormulaPrefix(ask)) nextErrors.ask = words.formulaNotAllowed;
     if (!ownerId) nextErrors.owner = words.ownerMissing;
 
     const activeContacts = contacts.filter(hasContactInput);
-    activeContacts.forEach((c, idx) => {
-      if (!c.name.trim()) nextErrors[`contact-name-${idx}`] = words.contactNameMissing;
-      if (c.email.trim() && !optionalBusinessEmailSchema.safeParse(c.email).success) {
-        nextErrors[`contact-email-${idx}`] = words.contactEmailWrong;
+    for (const c of activeContacts) {
+      if (!c.name.trim()) nextErrors[`contact-name-${c.key}`] = words.contactNameMissing;
+      else if (hasFormulaPrefix(c.name)) {
+        nextErrors[`contact-name-${c.key}`] = words.formulaNotAllowed;
       }
-      if (!c.source.trim()) nextErrors[`contact-source-${idx}`] = words.contactSourceMissing;
-    });
+      if (hasFormulaPrefix(c.role)) {
+        nextErrors[`contact-role-${c.key}`] = words.formulaNotAllowed;
+      }
+      if (c.email.trim()) {
+        if (hasFormulaPrefix(c.email)) {
+          nextErrors[`contact-email-${c.key}`] = words.formulaNotAllowed;
+        } else if (!optionalBusinessEmailSchema.safeParse(c.email).success) {
+          nextErrors[`contact-email-${c.key}`] = words.contactEmailWrong;
+        }
+      }
+      if (!c.source.trim()) nextErrors[`contact-source-${c.key}`] = words.contactSourceMissing;
+      else if (hasFormulaPrefix(c.source)) {
+        nextErrors[`contact-source-${c.key}`] = words.formulaNotAllowed;
+      }
+    }
 
     const firstBad = Object.keys(nextErrors)[0];
     if (firstBad) {
@@ -146,9 +182,45 @@ export function PartnerFormSheet({
       })),
     });
     if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const fallback: Record<string, string> = {};
+      let focusTarget: string | undefined;
+      const [head, second, third] = issue?.path ?? [];
+      if (head === 'name') {
+        fallback.organisation = words.organisationMissing;
+        focusTarget = 'organisation';
+      } else if (head === 'ask') {
+        fallback.ask = words.askMissing;
+        focusTarget = 'ask';
+      } else if (head === 'ownerId') {
+        fallback.owner = words.ownerMissing;
+        focusTarget = 'owner';
+      } else if (head === 'contacts' && typeof second === 'number') {
+        const badContact = activeContacts[second];
+        if (badContact) {
+          const field =
+            third === 'email'
+              ? `contact-email-${badContact.key}`
+              : third === 'source'
+                ? `contact-source-${badContact.key}`
+                : third === 'role'
+                  ? `contact-role-${badContact.key}`
+                  : `contact-name-${badContact.key}`;
+          fallback[field] =
+            third === 'email'
+              ? words.contactEmailWrong
+              : third === 'source'
+                ? words.contactSourceMissing
+                : words.checkFields;
+          focusTarget = field;
+        }
+      }
+      if (Object.keys(fallback).length === 0) {
+        fallback.form = words.checkFields;
+      }
       setTries((n) => n + 1);
-      setErrors({ organisation: words.organisationMissing });
-      focusField('organisation');
+      setErrors(fallback);
+      if (focusTarget) focusField(focusTarget);
       return;
     }
 
@@ -231,6 +303,8 @@ export function PartnerFormSheet({
               label={words.owner}
               value={ownerId}
               options={ownerOptions}
+              error={errors.owner}
+              errorNumber={tries}
               onChange={(value) => {
                 setOwnerId(value);
                 clearError('owner');
@@ -257,54 +331,57 @@ export function PartnerFormSheet({
                 className="grid grid-cols-1 gap-12 rounded-field border border-line p-12"
               >
                 <Field
-                  name={`contact-name-${idx}`}
+                  name={`contact-name-${contact.key}`}
                   label={words.contactName}
                   value={contact.name}
                   maxLength={partnerLimits.contactName}
-                  error={errors[`contact-name-${idx}`]}
+                  error={errors[`contact-name-${contact.key}`]}
                   errorNumber={tries}
                   autoComplete="off"
                   onChange={(event) => {
                     updateContact(contact.key, { name: event.target.value });
-                    clearError(`contact-name-${idx}`);
+                    clearError(`contact-name-${contact.key}`);
                   }}
                 />
                 <Field
-                  name={`contact-role-${idx}`}
+                  name={`contact-role-${contact.key}`}
                   label={words.contactRole}
                   value={contact.role}
                   maxLength={partnerLimits.contactRole}
+                  error={errors[`contact-role-${contact.key}`]}
+                  errorNumber={tries}
                   autoComplete="off"
                   onChange={(event) => {
                     updateContact(contact.key, { role: event.target.value });
+                    clearError(`contact-role-${contact.key}`);
                   }}
                 />
                 <Field
-                  name={`contact-email-${idx}`}
+                  name={`contact-email-${contact.key}`}
                   type="email"
                   label={words.contactEmail}
                   value={contact.email}
                   maxLength={partnerLimits.contactEmail}
-                  error={errors[`contact-email-${idx}`]}
+                  error={errors[`contact-email-${contact.key}`]}
                   errorNumber={tries}
                   autoComplete="off"
                   onChange={(event) => {
                     updateContact(contact.key, { email: event.target.value });
-                    clearError(`contact-email-${idx}`);
+                    clearError(`contact-email-${contact.key}`);
                   }}
                 />
                 <Field
-                  name={`contact-source-${idx}`}
+                  name={`contact-source-${contact.key}`}
                   label={words.contactSource}
                   hint={words.contactSourceHint}
                   value={contact.source}
                   maxLength={partnerLimits.contactSource}
-                  error={errors[`contact-source-${idx}`]}
+                  error={errors[`contact-source-${contact.key}`]}
                   errorNumber={tries}
                   autoComplete="off"
                   onChange={(event) => {
                     updateContact(contact.key, { source: event.target.value });
-                    clearError(`contact-source-${idx}`);
+                    clearError(`contact-source-${contact.key}`);
                   }}
                 />
                 {contacts.length > 1 && (
@@ -313,7 +390,7 @@ export function PartnerFormSheet({
                       variant="quiet"
                       dense
                       onClick={() => {
-                        setContacts((prev) => prev.filter((c) => c.key !== contact.key));
+                        removeContact(contact.key, idx);
                       }}
                     >
                       {words.removeContact}
@@ -337,6 +414,11 @@ export function PartnerFormSheet({
             )}
           </div>
         </div>
+        {errors.form && (
+          <p key={`${errors.form} ${tries}`} role="alert" className="text-body-sm text-red-ink">
+            {errors.form}
+          </p>
+        )}
         <div className="grid shrink-0 grid-cols-1 gap-12 bg-surface">
           <Button type="submit" loading={saving} {...oncePerGesture()}>
             {words.submit}

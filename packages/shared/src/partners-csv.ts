@@ -1,10 +1,25 @@
 import {
+  hasFormulaPrefix,
   optionalBusinessEmailSchema,
   partnerLimits,
   partnerNameKey,
   type PartnerStage,
 } from './partners';
 import { z } from './zod';
+
+/** Typed validation error for a single spreadsheet row, formatted in the web text catalogue. */
+export type SpreadsheetRowError =
+  | { code: 'formulaPrefix' }
+  | { code: 'missingOrganisation' }
+  | { code: 'organisationTooLong'; max: number }
+  | { code: 'askTooLong'; max: number }
+  | { code: 'unknownStage'; value: string }
+  | { code: 'contactNameTooLong'; max: number }
+  | { code: 'contactRoleTooLong'; max: number }
+  | { code: 'contactSourceTooLong'; max: number }
+  | { code: 'invalidEmail'; value: string }
+  | { code: 'missingContactName' }
+  | { code: 'invalidDate'; value: string };
 
 /** A parsed spreadsheet row ready for user preview before anything is saved. */
 export interface ParsedPartnerRow {
@@ -18,7 +33,7 @@ export interface ParsedPartnerRow {
   contactEmail: string;
   contactSource: string;
   lastContactedAt: string | null;
-  errors: string[];
+  errors: SpreadsheetRowError[];
 }
 
 export type SpreadsheetFileError =
@@ -97,7 +112,6 @@ const stageAliases: Record<string, PartnerStage> = {
   lost: 'lost',
 };
 
-const formulaStart = /^[=+@\t\r]/;
 const daySchema = z.iso.date();
 
 const clean = (cell: string) => cell.trim().replace(/\s+/g, ' ');
@@ -241,29 +255,41 @@ export function parsePartnersSpreadsheet(
   let contactCount = 0;
 
   dataRows.forEach((cells, index) => {
-    const errors: string[] = [];
-    const rawOrg = valueAt(cells, 'organisation').trim();
-    const rawAsk = valueAt(cells, 'ask').trim();
-    const rawStage = valueAt(cells, 'stage').trim();
-    const rawOwner = valueAt(cells, 'owner').trim();
-    const rawContactName = valueAt(cells, 'contactName').trim();
-    const rawContactRole = valueAt(cells, 'contactRole').trim();
-    const rawContactEmail = valueAt(cells, 'contactEmail').trim();
-    const rawContactSource = valueAt(cells, 'contactSource').trim();
-    const rawLastContact = valueAt(cells, 'lastContactedAt').trim();
+    const errors: SpreadsheetRowError[] = [];
+    const rawOrgCell = valueAt(cells, 'organisation');
+    const rawAskCell = valueAt(cells, 'ask');
+    const rawStageCell = valueAt(cells, 'stage');
+    const rawOwnerCell = valueAt(cells, 'owner');
+    const rawContactNameCell = valueAt(cells, 'contactName');
+    const rawContactRoleCell = valueAt(cells, 'contactRole');
+    const rawContactEmailCell = valueAt(cells, 'contactEmail');
+    const rawContactSourceCell = valueAt(cells, 'contactSource');
+    const rawLastContactCell = valueAt(cells, 'lastContactedAt');
 
-    const textCells = [
-      rawOrg,
-      rawAsk,
-      rawOwner,
-      rawContactName,
-      rawContactRole,
-      rawContactEmail,
-      rawContactSource,
+    // Check formula-leading characters (=, +, -, @, tab, CR) BEFORE trimming so leading tabs/CRs
+    // or whitespace-padded formulas cannot slip past CSV injection checks.
+    const rawTextCells = [
+      rawOrgCell,
+      rawAskCell,
+      rawOwnerCell,
+      rawContactNameCell,
+      rawContactRoleCell,
+      rawContactEmailCell,
+      rawContactSourceCell,
     ];
-    if (textCells.some((value) => formulaStart.test(value))) {
-      errors.push('Cells cannot start with =, + or @.');
+    if (rawTextCells.some(hasFormulaPrefix)) {
+      errors.push({ code: 'formulaPrefix' });
     }
+
+    const rawOrg = rawOrgCell.trim();
+    const rawAsk = rawAskCell.trim();
+    const rawStage = rawStageCell.trim();
+    const rawOwner = rawOwnerCell.trim();
+    const rawContactName = rawContactNameCell.trim();
+    const rawContactRole = rawContactRoleCell.trim();
+    const rawContactEmail = rawContactEmailCell.trim();
+    const rawContactSource = rawContactSourceCell.trim();
+    const rawLastContact = rawLastContactCell.trim();
 
     const organisation = clean(rawOrg);
     const ask = rawAsk.replace(/\r\n?/g, '\n');
@@ -273,46 +299,46 @@ export function parsePartnersSpreadsheet(
     const contactEmailRaw = rawContactEmail.toLowerCase();
     const contactSource = clean(rawContactSource);
 
-    if (!organisation) errors.push('Missing organisation name.');
+    if (!organisation) errors.push({ code: 'missingOrganisation' });
     else if (organisation.length > partnerLimits.name) {
-      errors.push(`Organisation name exceeds ${partnerLimits.name} characters.`);
+      errors.push({ code: 'organisationTooLong', max: partnerLimits.name });
     }
     if (ask.length > partnerLimits.ask) {
-      errors.push(`Ask exceeds ${partnerLimits.ask} characters.`);
+      errors.push({ code: 'askTooLong', max: partnerLimits.ask });
     }
 
     let stage: PartnerStage = 'lead';
     if (rawStage) {
       const mapped = stageAliases[clean(rawStage).toLowerCase()];
-      if (!mapped) errors.push(`Unknown stage “${rawStage}”.`);
+      if (!mapped) errors.push({ code: 'unknownStage', value: rawStage });
       else stage = mapped;
     }
 
     if (contactName.length > partnerLimits.contactName) {
-      errors.push(`Contact name exceeds ${partnerLimits.contactName} characters.`);
+      errors.push({ code: 'contactNameTooLong', max: partnerLimits.contactName });
     }
     if (contactRole.length > partnerLimits.contactRole) {
-      errors.push(`Contact role exceeds ${partnerLimits.contactRole} characters.`);
+      errors.push({ code: 'contactRoleTooLong', max: partnerLimits.contactRole });
     }
     if (contactSource.length > partnerLimits.contactSource) {
-      errors.push(`Contact source exceeds ${partnerLimits.contactSource} characters.`);
+      errors.push({ code: 'contactSourceTooLong', max: partnerLimits.contactSource });
     }
 
     let contactEmail = '';
     if (contactEmailRaw) {
       const parsedEmail = optionalBusinessEmailSchema.safeParse(contactEmailRaw);
-      if (!parsedEmail.success) errors.push(`Invalid email “${rawContactEmail}”.`);
+      if (!parsedEmail.success) errors.push({ code: 'invalidEmail', value: rawContactEmail });
       else contactEmail = parsedEmail.data;
     }
 
-    if ((contactRole || contactEmail || contactSource) && !contactName) {
-      errors.push('Contact details need a contact name.');
+    if ((contactRole || contactEmail || contactSource || rawLastContact) && !contactName) {
+      errors.push({ code: 'missingContactName' });
     }
 
     let lastContactedAt: string | null = null;
     if (rawLastContact) {
       const parsedDay = daySchema.safeParse(rawLastContact);
-      if (!parsedDay.success) errors.push(`Invalid date “${rawLastContact}” (use YYYY-MM-DD).`);
+      if (!parsedDay.success) errors.push({ code: 'invalidDate', value: rawLastContact });
       else lastContactedAt = parsedDay.data;
     }
 

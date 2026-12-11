@@ -110,3 +110,45 @@ it('normalises organisation names and flags contacts with no activity for 24 mon
   expect(isContactStale(null, '2024-12-10T10:00:00Z', '2026-12-11')).toBe(true);
   expect(isContactStale(null, '2025-01-10T10:00:00Z', '2026-12-11')).toBe(false);
 });
+
+it('rejects formula-leading prefixes before trimming across partner and import schemas', () => {
+  for (const bad of ['=CMD()', '+1+1', '-1+1', '@SUM(A1)', '\tNordic', '\rNordic', '  =CMD()']) {
+    expect(
+      importPartnersSchema.safeParse({
+        requestId: uuid,
+        defaultSource: 'Imported from sponsors.csv',
+        rows: [{ organisation: bad }],
+      }).success,
+      `import organisation ${JSON.stringify(bad)}`,
+    ).toBe(false);
+    expect(
+      importPartnersSchema.safeParse({
+        requestId: uuid,
+        defaultSource: bad,
+        rows: [{ organisation: 'Good Org' }],
+      }).success,
+      `import defaultSource ${JSON.stringify(bad)}`,
+    ).toBe(false);
+    expect(
+      newPartnerSchema.safeParse({
+        requestId: uuid,
+        name: bad,
+        ask: 'Venue sponsor',
+        ownerId: 'member-1',
+      }).success,
+      `newPartner name ${JSON.stringify(bad)}`,
+    ).toBe(false);
+    expect(
+      addPartnerContactSchema.safeParse({
+        requestId: uuid,
+        name: 'Freja Example',
+        source: bad,
+      }).success,
+      `addPartnerContact source ${JSON.stringify(bad)}`,
+    ).toBe(false);
+    expect(
+      partnerChangeSchema.safeParse({ ask: bad }).success,
+      `partnerChange ask ${JSON.stringify(bad)}`,
+    ).toBe(false);
+  }
+});

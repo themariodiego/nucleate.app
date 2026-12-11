@@ -143,16 +143,27 @@ export function PartnersScreen() {
   const { state, guard } = useTabMember(chapter.slug, member.id, read);
   const list = state.kind === 'ready' ? state.data : undefined;
 
+  const stageSeq = useRef<Map<string, number>>(new Map());
+  const mutationGen = useRef(0);
+
   const refreshQuiet = useCallback(() => {
     const ticket = guard.ticket();
     if (!ticket) return;
+    const gen = mutationGen.current;
     void read(chapter.slug, member.id).then(
       (answer) => {
-        ticket.update(answer);
+        if (ticket.current() && mutationGen.current === gen) {
+          ticket.update(answer);
+        }
       },
       (error: unknown) => {
-        if (ticket.current() && (memberChanged(error) || responseStatus(error) === 401)) {
+        if (!ticket.current()) return;
+        const status = responseStatus(error);
+        if (memberChanged(error) || status === 401) {
           guard.deny(error);
+        } else if (status === 403 || status === 404) {
+          ticket.report(error);
+          guard.check();
         }
       },
     );
@@ -170,7 +181,7 @@ export function PartnersScreen() {
     if (status === 403 || status === 404) {
       ticket.report(error);
       showToast({ message: words.toasts.notSaved });
-      refreshQuiet();
+      guard.check();
       return;
     }
     const refused = await partnersApi.refused(error);
@@ -181,10 +192,12 @@ export function PartnersScreen() {
 
   const handleCreate = async (asked: NewPartner) => {
     const ticket = guard.ticket();
-    if (!ticket || !list) return false;
+    if (!ticket) return false;
+    mutationGen.current++;
     try {
       const saved = await partnersApi.create(chapter.slug, member.id, asked);
-      if (!ticket.current()) return true;
+      const current = guard.snapshot();
+      if (!ticket.current() || current.kind !== 'ready') return true;
       const summary: PartnerSummary = {
         id: saved.partner.id,
         name: saved.partner.name,
@@ -195,10 +208,10 @@ export function PartnersScreen() {
         staleContactCount: saved.partner.contacts.filter((c) => c.flaggedForDeletion).length,
         updatedAt: saved.partner.updatedAt,
       };
-      const rest = list.partners.filter((p) => p.id !== summary.id);
+      const rest = current.data.partners.filter((p) => p.id !== summary.id);
       ticket.update({
         memberId: saved.memberId,
-        data: { ...list, partners: [summary, ...rest], owners: saved.owners },
+        data: { ...current.data, partners: [summary, ...rest], owners: saved.owners },
       });
       showToast({ message: words.toasts.added });
       return true;
@@ -211,26 +224,62 @@ export function PartnersScreen() {
 
   const handleMoveStage = (item: PartnerSummary, nextStage: PartnerStage) => {
     const ticket = guard.ticket();
-    if (!ticket || !list || item.stage === nextStage) return;
-    const previous = list;
-    const optimistic = list.partners.map((p) =>
-      p.id === item.id ? { ...p, stage: nextStage } : p,
-    );
-    ticket.update({ memberId: previous.memberId, data: { ...previous, partners: optimistic } });
+    const current = guard.snapshot();
+    if (!ticket || current.kind !== 'ready') return;
+    const liveItem = current.data.partners.find((p) => p.id === item.id) ?? item;
+    if (liveItem.stage === nextStage) return;
+    const priorStage = liveItem.stage;
+    const seq = (stageSeq.current.get(item.id) ?? 0) + 1;
+    stageSeq.current.set(item.id, seq);
+    mutationGen.current++;
+
+    ticket.update({
+      memberId: current.data.memberId,
+      data: {
+        ...current.data,
+        partners: current.data.partners.map((p) =>
+          p.id === item.id ? { ...p, stage: nextStage } : p,
+        ),
+      },
+    });
     void partnersApi.update(chapter.slug, member.id, item.id, { stage: nextStage }).then(
       (saved) => {
-        if (!ticket.current()) return;
-        const confirmed = previous.partners.map((p) =>
-          p.id === saved.partner.id
-            ? { ...p, stage: saved.partner.stage, updatedAt: saved.partner.updatedAt }
-            : p,
-        );
-        ticket.update({ memberId: saved.memberId, data: { ...previous, partners: confirmed } });
+        if (!ticket.current() || stageSeq.current.get(item.id) !== seq) return;
+        const latest = guard.snapshot();
+        if (latest.kind !== 'ready') return;
+        ticket.update({
+          memberId: saved.memberId,
+          data: {
+            ...latest.data,
+            owners: saved.owners,
+            partners: latest.data.partners.map((p) =>
+              p.id === saved.partner.id
+                ? { ...p, stage: saved.partner.stage, updatedAt: saved.partner.updatedAt }
+                : p,
+            ),
+          },
+        });
         showToast({ message: words.toasts.stageUpdated });
       },
       (error: unknown) => {
         if (!ticket.current()) return;
-        ticket.update({ memberId: previous.memberId, data: previous });
+        const status = responseStatus(error);
+        const revoked = memberChanged(error) || status === 401 || status === 403 || status === 404;
+        if (stageSeq.current.get(item.id) === seq && !revoked) {
+          const latest = guard.snapshot();
+          if (latest.kind === 'ready') {
+            ticket.update({
+              memberId: latest.data.memberId,
+              data: {
+                ...latest.data,
+                partners: latest.data.partners.map((p) =>
+                  p.id === item.id ? { ...p, stage: priorStage } : p,
+                ),
+              },
+            });
+          }
+          refreshQuiet();
+        }
         void handleWriteError(error, ticket);
       },
     );
@@ -238,13 +287,15 @@ export function PartnersScreen() {
 
   const handleImport = async (asked: ImportPartners) => {
     const ticket = guard.ticket();
-    if (!ticket || !list) return false;
+    if (!ticket) return false;
+    mutationGen.current++;
     try {
       const result = await partnersApi.importSpreadsheet(chapter.slug, member.id, asked);
-      if (!ticket.current()) return true;
+      const current = guard.snapshot();
+      if (!ticket.current() || current.kind !== 'ready') return true;
       ticket.update({
         memberId: result.memberId,
-        data: { ...list, partners: result.partners },
+        data: { ...current.data, partners: result.partners },
       });
       showToast({ message: words.toasts.imported });
       return true;

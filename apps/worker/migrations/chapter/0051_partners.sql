@@ -14,11 +14,12 @@ CREATE TABLE `partner_contacts` (
 CREATE INDEX `partner_contacts_by_partner` ON `partner_contacts` (`partner_id`,`created_at`);--> statement-breakpoint
 CREATE TABLE `partner_requests` (
 	`actor_id` text NOT NULL,
-	`request_id` text NOT NULL,
 	`kind` text NOT NULL,
+	`request_id` text NOT NULL,
+	`partner_id` text,
 	`result_id` text NOT NULL,
 	`created_at` integer NOT NULL,
-	PRIMARY KEY(`actor_id`, `request_id`),
+	PRIMARY KEY(`actor_id`, `kind`, `request_id`),
 	FOREIGN KEY (`actor_id`) REFERENCES `members`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

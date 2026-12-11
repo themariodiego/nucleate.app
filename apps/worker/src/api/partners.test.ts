@@ -282,3 +282,132 @@ it('imports spreadsheets idempotently, flags contacts stale at 24 months, and un
   expect(afterRemove.partner.owner).toBeNull();
   expect(afterRemove.partner.contacts).toHaveLength(2);
 });
+
+it('rejects bad input with 400, oversized imports with 413, ineligible owners with 409 noOwner, and scopes idempotency keys cleanly', async () => {
+  const [asta, agnes, alma] = await Promise.all([
+    signedIn('alpha.lead'),
+    signedIn('alpha.member3'),
+    signedIn('alpha.member1'),
+  ]);
+
+  // 400 on formula-leading payloads, bad email, empty patch, and empty import rows.
+  expect(
+    (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: '=CMD()',
+        ask: 'Venue',
+        ownerId: agnes.id,
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await agnes.importRows({
+        requestId: crypto.randomUUID(),
+        defaultSource: 'Imported from sponsors.csv',
+        rows: [{ organisation: '\tLeadingTab' }],
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await agnes.importRows({
+        requestId: crypto.randomUUID(),
+        defaultSource: 'Imported from sponsors.csv',
+        rows: [],
+      })
+    ).status,
+  ).toBe(400);
+
+  // 413 on oversized /import payload (> 500 KB).
+  const huge = await agnes.raw('POST', '/partners/import', {
+    requestId: crypto.randomUUID(),
+    defaultSource: 'Oversized file',
+    rows: [{ organisation: 'Oversized Org', ask: 'x'.repeat(510_000) }],
+  });
+  expect(huge.status).toBe(413);
+
+  // 409 noOwner when assigning an active member outside the Partnerships team (Alma).
+  const badOwnerCreate = await agnes.create({
+    requestId: crypto.randomUUID(),
+    name: 'No Owner Org',
+    ask: 'Venue',
+    ownerId: alma.id,
+  });
+  expect(badOwnerCreate.status).toBe(409);
+  expect(await badOwnerCreate.json()).toEqual({ refused: 'noOwner' });
+
+  // Create two partners cleanly; also verify empty patch returns 400 and bad owner patch returns 409 noOwner.
+  const sharedReqId = crypto.randomUUID();
+  const orgA = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: sharedReqId,
+        name: 'Org Alpha Example',
+        ask: 'Keynote',
+        ownerId: agnes.id,
+      })
+    ).json(),
+  );
+  const orgB = partnerDetailSchema.parse(
+    await (
+      await asta.create({
+        requestId: crypto.randomUUID(),
+        name: 'Org Beta Example',
+        ask: 'Grant',
+        ownerId: asta.id,
+      })
+    ).json(),
+  );
+  expect((await agnes.update(orgA.partner.id, {})).status).toBe(400);
+  const badOwnerPatch = await agnes.update(orgA.partner.id, { ownerId: alma.id });
+  expect(badOwnerPatch.status).toBe(409);
+  expect(await badOwnerPatch.json()).toEqual({ refused: 'noOwner' });
+
+  // Reusing the same requestId across different kinds (create vs contact) does not collide or crash.
+  const contactPayload = {
+    requestId: sharedReqId,
+    name: 'Klara Example',
+    role: 'Partnerships',
+    email: 'klara@example.org',
+    source: 'Nordic Summit',
+  };
+  const firstContact = await agnes.addContact(orgA.partner.id, contactPayload);
+  expect(firstContact.status).toBe(200);
+  expect(partnerDetailSchema.parse(await firstContact.json()).partner.contacts).toHaveLength(1);
+
+  // Replaying addPartnerContact on the same partner is idempotent (still 1 contact).
+  const replaySame = await agnes.addContact(orgA.partner.id, contactPayload);
+  expect(replaySame.status).toBe(200);
+  expect(partnerDetailSchema.parse(await replaySame.json()).partner.contacts).toHaveLength(1);
+
+  // Replaying the same contact requestId against a DIFFERENT partner is cleanly rejected (404).
+  const replayOther = await agnes.addContact(orgB.partner.id, contactPayload);
+  expect(replayOther.status).toBe(404);
+  const orgBDetail = partnerDetailSchema.parse(await (await asta.detail(orgB.partner.id)).json());
+  expect(orgBDetail.partner.contacts).toHaveLength(0);
+
+  // Backfilling ask on a subsequent row for a newly created org in the same import works cleanly.
+  const backfill = importPartnersResultSchema.parse(
+    await (
+      await agnes.importRows({
+        requestId: crypto.randomUUID(),
+        defaultSource: 'Imported from backfill.csv',
+        rows: [
+          { organisation: 'Backfill Bio Example', ask: '', contactName: 'First Contact' },
+          {
+            organisation: 'Backfill Bio Example',
+            ask: 'Backfilled annual sponsorship',
+            contactName: 'Second Contact',
+          },
+        ],
+      })
+    ).json(),
+  );
+  expect(backfill.organisationsAdded).toBe(1);
+  expect(backfill.organisationsUpdated).toBe(0);
+  const backfilledOrg = backfill.partners.find((p) => p.name === 'Backfill Bio Example');
+  expect(backfilledOrg?.ask).toBe('Backfilled annual sponsorship');
+  expect(backfilledOrg?.contactCount).toBe(2);
+});

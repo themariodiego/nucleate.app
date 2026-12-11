@@ -28,17 +28,21 @@ export const partnerLimits = {
   retentionMonths: 24,
 } as const;
 
+/** Rejects spreadsheet formula-injection prefixes (=, +, -, @, tab, CR) before trimming. */
+export const hasFormulaPrefix = (value: string) =>
+  /^[=+\-@\t\r]/.test(value) || /^[=+\-@\t\r]/.test(value.trimStart());
+
 const plain = (words: string) => words.trim().replace(/\s+/g, ' ');
-const optionalLine = (most: number) => z.string().transform(plain).pipe(z.string().max(most));
-const multiLine = (most: number) =>
-  z
-    .string()
+const safeString = () => z.string().refine((value) => !hasFormulaPrefix(value));
+const safeOneLine = (most: number) => safeString().pipe(oneLine(most));
+const safeOptionalLine = (most: number) => safeString().transform(plain).pipe(z.string().max(most));
+const safeMultiLine = (most: number) =>
+  safeString()
     .transform((words) => words.replace(/\r\n?/g, '\n').trim())
     .pipe(z.string().max(most));
 
 /** Optional business email: empty string or a valid lowercase email address. */
-export const optionalBusinessEmailSchema = z
-  .string()
+export const optionalBusinessEmailSchema = safeString()
   .trim()
   .transform((value) => value.toLowerCase())
   .pipe(z.union([z.literal(''), emailSchema()]));
@@ -73,10 +77,10 @@ export function isContactStale(
 
 /** A single business contact attached to a partner organisation; source provenance is required. */
 export const newPartnerContactSchema = z.strictObject({
-  name: oneLine(partnerLimits.contactName),
-  role: optionalLine(partnerLimits.contactRole).default(''),
+  name: safeOneLine(partnerLimits.contactName),
+  role: safeOptionalLine(partnerLimits.contactRole).default(''),
   email: optionalBusinessEmailSchema.default(''),
-  source: oneLine(partnerLimits.contactSource),
+  source: safeOneLine(partnerLimits.contactSource),
   lastContactedAt: z.iso.date().nullable().optional(),
 });
 export type NewPartnerContact = z.infer<typeof newPartnerContactSchema>;
@@ -84,8 +88,8 @@ export type NewPartnerContact = z.infer<typeof newPartnerContactSchema>;
 /** What a partnerships member or lead sends to add a new partner organisation. */
 export const newPartnerSchema = z.strictObject({
   requestId: z.uuid(),
-  name: oneLine(partnerLimits.name),
-  ask: multiLine(partnerLimits.ask).pipe(z.string().min(1)),
+  name: safeOneLine(partnerLimits.name),
+  ask: safeMultiLine(partnerLimits.ask).pipe(z.string().min(1)),
   ownerId: idInChapterSchema,
   stage: z.enum(partnerStages).default('lead'),
   contacts: z.array(newPartnerContactSchema).max(partnerLimits.contactsPerCreate).default([]),
@@ -95,8 +99,8 @@ export type NewPartner = z.infer<typeof newPartnerSchema>;
 /** What a partnerships member or lead sends to update a partner's stage, owner, name or ask. */
 export const partnerChangeSchema = z
   .strictObject({
-    name: oneLine(partnerLimits.name).optional(),
-    ask: multiLine(partnerLimits.ask).pipe(z.string().min(1)).optional(),
+    name: safeOneLine(partnerLimits.name).optional(),
+    ask: safeMultiLine(partnerLimits.ask).pipe(z.string().min(1)).optional(),
     ownerId: idInChapterSchema.nullable().optional(),
     stage: z.enum(partnerStages).optional(),
   })
@@ -111,14 +115,14 @@ export type AddPartnerContact = z.infer<typeof addPartnerContactSchema>;
 
 /** One validated row submitted as part of a spreadsheet import after preview confirmation. */
 export const importPartnerRowSchema = z.strictObject({
-  organisation: oneLine(partnerLimits.name),
-  ask: multiLine(partnerLimits.ask).default(''),
+  organisation: safeOneLine(partnerLimits.name),
+  ask: safeMultiLine(partnerLimits.ask).default(''),
   stage: z.enum(partnerStages).default('lead'),
   ownerId: idInChapterSchema.nullable().optional(),
-  contactName: optionalLine(partnerLimits.contactName).default(''),
-  contactRole: optionalLine(partnerLimits.contactRole).default(''),
+  contactName: safeOptionalLine(partnerLimits.contactName).default(''),
+  contactRole: safeOptionalLine(partnerLimits.contactRole).default(''),
   contactEmail: optionalBusinessEmailSchema.default(''),
-  contactSource: optionalLine(partnerLimits.contactSource).default(''),
+  contactSource: safeOptionalLine(partnerLimits.contactSource).default(''),
   lastContactedAt: z.iso.date().nullable().optional(),
 });
 export type ImportPartnerRow = z.infer<typeof importPartnerRowSchema>;
@@ -126,7 +130,7 @@ export type ImportPartnerRow = z.infer<typeof importPartnerRowSchema>;
 /** Confirmed spreadsheet import payload; defaultSource guarantees provenance for every contact. */
 export const importPartnersSchema = z.strictObject({
   requestId: z.uuid(),
-  defaultSource: oneLine(partnerLimits.contactSource),
+  defaultSource: safeOneLine(partnerLimits.contactSource),
   rows: z.array(importPartnerRowSchema).min(1).max(partnerLimits.importRows),
 });
 export type ImportPartners = z.infer<typeof importPartnersSchema>;

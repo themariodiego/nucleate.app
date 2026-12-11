@@ -1,5 +1,6 @@
 import {
   addPartnerContactSchema,
+  hasFormulaPrefix,
   optionalBusinessEmailSchema,
   partnerLimits,
   type AddPartnerContact,
@@ -40,8 +41,10 @@ export function PartnerContactSheet({
   const wasOpen = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const roleRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const sourceRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open && !wasOpen.current) {
@@ -65,25 +68,50 @@ export function PartnerContactSheet({
     wasOpen.current = open;
   }, [open]);
 
+  const clearError = (key: string) => {
+    setErrors((prev) => {
+      if (!(key in prev) && !('form' in prev)) return prev;
+      return Object.fromEntries(
+        Object.entries(prev).filter(([entry]) => entry !== key && entry !== 'form'),
+      );
+    });
+  };
+
+  const focusError = (next: Record<string, string>) => {
+    const target = next.name
+      ? nameRef.current
+      : next.role
+        ? roleRef.current
+        : next.email
+          ? emailRef.current
+          : next.source
+            ? sourceRef.current
+            : next.lastContactedAt
+              ? dateRef.current
+              : null;
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest' });
+  };
+
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (saving || savingRef.current) return;
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = words.contactNameMissing;
-    if (email.trim() && !optionalBusinessEmailSchema.safeParse(email).success) {
-      next.email = words.contactEmailWrong;
+    else if (hasFormulaPrefix(name)) next.name = words.formulaNotAllowed;
+    if (hasFormulaPrefix(role)) next.role = words.formulaNotAllowed;
+    if (email.trim()) {
+      if (hasFormulaPrefix(email)) next.email = words.formulaNotAllowed;
+      else if (!optionalBusinessEmailSchema.safeParse(email).success) {
+        next.email = words.contactEmailWrong;
+      }
     }
     if (!source.trim()) next.source = words.contactSourceMissing;
+    else if (hasFormulaPrefix(source)) next.source = words.formulaNotAllowed;
     if (Object.keys(next).length > 0) {
       setTries((n) => n + 1);
       setErrors(next);
-      const target = next.name
-        ? nameRef.current
-        : next.email
-          ? emailRef.current
-          : sourceRef.current;
-      target?.focus();
-      target?.scrollIntoView({ block: 'nearest' });
+      focusError(next);
       return;
     }
     const parsed = addPartnerContactSchema.safeParse({
@@ -94,7 +122,20 @@ export function PartnerContactSheet({
       source,
       lastContactedAt: lastContactedAt || null,
     });
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      const head = parsed.error.issues[0]?.path[0];
+      const fallback: Record<string, string> = {};
+      if (head === 'name') fallback.name = words.contactNameMissing;
+      else if (head === 'role') fallback.role = words.checkFields;
+      else if (head === 'email') fallback.email = words.contactEmailWrong;
+      else if (head === 'source') fallback.source = words.contactSourceMissing;
+      else if (head === 'lastContactedAt') fallback.lastContactedAt = words.lastContactedAtWrong;
+      else fallback.form = words.checkFields;
+      setTries((n) => n + 1);
+      setErrors(fallback);
+      focusError(fallback);
+      return;
+    }
     restOfGestureGoesNowhere();
     setErrors({});
     savingRef.current = true;
@@ -142,17 +183,21 @@ export function PartnerContactSheet({
             autoComplete="off"
             onChange={(event) => {
               setName(event.target.value);
-              setErrors((prev) => ({ ...prev, name: '' }));
+              clearError('name');
             }}
           />
           <Field
+            ref={roleRef}
             name="contactRole"
             label={words.contactRole}
             value={role}
             maxLength={partnerLimits.contactRole}
+            error={errors.role}
+            errorNumber={tries}
             autoComplete="off"
             onChange={(event) => {
               setRole(event.target.value);
+              clearError('role');
             }}
           />
           <Field
@@ -167,7 +212,7 @@ export function PartnerContactSheet({
             autoComplete="off"
             onChange={(event) => {
               setEmail(event.target.value);
-              setErrors((prev) => ({ ...prev, email: '' }));
+              clearError('email');
             }}
           />
           <Field
@@ -182,19 +227,28 @@ export function PartnerContactSheet({
             autoComplete="off"
             onChange={(event) => {
               setSource(event.target.value);
-              setErrors((prev) => ({ ...prev, source: '' }));
+              clearError('source');
             }}
           />
           <Field
+            ref={dateRef}
             name="lastContactedAt"
             type="date"
             label={words.lastContactedAt}
             value={lastContactedAt}
+            error={errors.lastContactedAt}
+            errorNumber={tries}
             onChange={(event) => {
               setLastContactedAt(event.target.value);
+              clearError('lastContactedAt');
             }}
           />
         </div>
+        {errors.form && (
+          <p key={`${errors.form} ${tries}`} role="alert" className="text-body-sm text-red-ink">
+            {errors.form}
+          </p>
+        )}
         <div className="grid shrink-0 grid-cols-1 gap-12">
           <Button type="submit" loading={saving} {...oncePerGesture()}>
             {detailWords.addContactSubmit}

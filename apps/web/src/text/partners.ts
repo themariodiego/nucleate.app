@@ -1,4 +1,5 @@
 import type { PartnerStage } from '@nucleate/shared/partners';
+import type { SpreadsheetRowError } from '@nucleate/shared/partners-csv';
 
 /** All wording for the chapter partners pipeline (story 10.4; lazy-loaded with the Partners screens). */
 export const partnerWords = {
@@ -65,6 +66,9 @@ export const partnerWords = {
     contactSourceHint: 'For example, Met at Nordic Biotech Summit.',
     contactSourceMissing: 'Say where we got this contact’s details.',
     lastContactedAt: 'Last contact date',
+    lastContactedAtWrong: 'Enter a valid date (YYYY-MM-DD).',
+    formulaNotAllowed: 'Cannot start with =, +, -, @, tab or carriage return.',
+    checkFields: 'Check the highlighted fields and try again.',
     addAnotherContact: 'Add another contact',
     removeContact: 'Remove',
     submit: 'Save organisation',
@@ -109,6 +113,36 @@ export const partnerWords = {
       `${errors} ${errors === 1 ? 'row has' : 'rows have'} errors and will be skipped.`,
     previewLabel: 'Import preview',
     rowLabel: (row: number) => `Row ${row}`,
+    moreRows: (count: number) =>
+      count === 1
+        ? '1 more valid row is ready to import and not shown in this preview.'
+        : `${count} more valid rows are ready to import and not shown in this preview.`,
+    rowError: (error: SpreadsheetRowError): string => {
+      switch (error.code) {
+        case 'formulaPrefix':
+          return 'Cells cannot start with =, +, -, @, tab or carriage return.';
+        case 'missingOrganisation':
+          return 'Missing organisation name.';
+        case 'organisationTooLong':
+          return `Organisation name exceeds ${error.max} characters.`;
+        case 'askTooLong':
+          return `Ask exceeds ${error.max} characters.`;
+        case 'unknownStage':
+          return `Unknown stage “${error.value}”.`;
+        case 'contactNameTooLong':
+          return `Contact name exceeds ${error.max} characters.`;
+        case 'contactRoleTooLong':
+          return `Contact role exceeds ${error.max} characters.`;
+        case 'contactSourceTooLong':
+          return `Contact source exceeds ${error.max} characters.`;
+        case 'invalidEmail':
+          return `Invalid email “${error.value}”.`;
+        case 'missingContactName':
+          return 'Contact details need a contact name.';
+        case 'invalidDate':
+          return `Invalid date “${error.value}” (use YYYY-MM-DD).`;
+      }
+    },
     fileErrors: {
       empty: 'This file has no data rows to import.',
       tooLarge: 'This file is too large. Keep spreadsheets under 500 KB.',

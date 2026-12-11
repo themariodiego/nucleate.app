@@ -53,7 +53,7 @@ export function eligibleOwners(tx: Transaction): ShownMember[] {
     .where(and(isActive, ne(members.name, '')))
     .orderBy(asc(members.name), asc(members.id))
     .all()
-    .filter((row) => row.role === 'lead' || onTeam.has(row.id));
+    .filter((row) => can(row, 'manage-partners', { onPartnershipsTeam: onTeam.has(row.id) }));
   const named = shownMembers(
     tx,
     rows.map(({ id }) => id),
@@ -169,10 +169,14 @@ export function createPartner(
     .select()
     .from(partnerRequests)
     .where(
-      and(eq(partnerRequests.actorId, actor.id), eq(partnerRequests.requestId, asked.requestId)),
+      and(
+        eq(partnerRequests.actorId, actor.id),
+        eq(partnerRequests.kind, 'create'),
+        eq(partnerRequests.requestId, asked.requestId),
+      ),
     )
     .get();
-  if (prior?.kind === 'create') {
+  if (prior) {
     return partnerDetailFor(tx, actor, prior.resultId, now);
   }
   const ownerIds = new Set(eligibleOwners(tx).map(({ id }) => id));
@@ -213,8 +217,9 @@ export function createPartner(
   tx.insert(partnerRequests)
     .values({
       actorId: actor.id,
-      requestId: asked.requestId,
       kind: 'create',
+      requestId: asked.requestId,
+      partnerId: id,
       resultId: id,
       createdAt: now,
     })
@@ -273,10 +278,17 @@ export function addPartnerContact(
     .select()
     .from(partnerRequests)
     .where(
-      and(eq(partnerRequests.actorId, actor.id), eq(partnerRequests.requestId, asked.requestId)),
+      and(
+        eq(partnerRequests.actorId, actor.id),
+        eq(partnerRequests.kind, 'contact'),
+        eq(partnerRequests.requestId, asked.requestId),
+      ),
     )
     .get();
-  if (prior?.kind === 'contact') return partnerDetailFor(tx, actor, row.id, now);
+  if (prior) {
+    if (prior.partnerId !== row.id) return undefined;
+    return partnerDetailFor(tx, actor, row.id, now);
+  }
   const contactId = crypto.randomUUID();
   tx.insert(partnerContacts)
     .values({
@@ -295,8 +307,9 @@ export function addPartnerContact(
   tx.insert(partnerRequests)
     .values({
       actorId: actor.id,
-      requestId: asked.requestId,
       kind: 'contact',
+      requestId: asked.requestId,
+      partnerId: row.id,
       resultId: contactId,
       createdAt: now,
     })

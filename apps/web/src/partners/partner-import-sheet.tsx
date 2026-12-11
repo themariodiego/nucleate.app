@@ -1,5 +1,5 @@
 import { dayWithYear, type ShownMember } from '@nucleate/shared';
-import { partnerLimits, type ImportPartners } from '@nucleate/shared/partners';
+import { hasFormulaPrefix, partnerLimits, type ImportPartners } from '@nucleate/shared/partners';
 import {
   parsePartnersSpreadsheet,
   type ParsedPartnersSpreadsheet,
@@ -108,6 +108,13 @@ export function PartnerImportSheet({
       sourceRef.current?.scrollIntoView({ block: 'nearest' });
       return;
     }
+    if (hasFormulaPrefix(defaultSource)) {
+      setTries((n) => n + 1);
+      setSourceError(partnerWords.form.formulaNotAllowed);
+      sourceRef.current?.focus();
+      sourceRef.current?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     const validRows = preview.rows
       .filter((row) => row.errors.length === 0)
       .map((row) => ({
@@ -207,37 +214,52 @@ export function PartnerImportSheet({
                   </p>
                 )}
               </div>
-              <ul
-                aria-label={words.previewLabel}
-                className="grid grid-cols-1 divide-y divide-line rounded-field border border-line px-12"
-              >
-                {preview.rows.slice(0, 50).map((row) => (
-                  <li key={row.rowNumber} className="grid grid-cols-1 gap-4 py-12">
-                    <div className="flex flex-wrap items-baseline justify-between gap-8">
-                      <span className="text-body-sm wrap-anywhere">
-                        {row.organisation || words.rowLabel(row.rowNumber)}
-                      </span>
-                      <span className="text-caption text-ink-soft">
-                        {partnerWords.stages[row.stage]}
-                      </span>
-                    </div>
-                    {row.contactName && (
-                      <p className="text-body-sm text-ink-soft wrap-anywhere">
-                        {row.contactName}
-                        {row.contactEmail ? ` · ${row.contactEmail}` : ''}
-                      </p>
+              {(() => {
+                const shownRows = preview.rows.filter(
+                  (row, index) => index < 50 || row.errors.length > 0,
+                );
+                const hiddenCount = preview.rows.length - shownRows.length;
+                return (
+                  <>
+                    <ul
+                      aria-label={words.previewLabel}
+                      className="grid grid-cols-1 divide-y divide-line rounded-field border border-line px-12"
+                    >
+                      {shownRows.map((row) => (
+                        <li key={row.rowNumber} className="grid grid-cols-1 gap-4 py-12">
+                          <div className="flex flex-wrap items-baseline justify-between gap-8">
+                            <span className="text-body-sm wrap-anywhere">
+                              {row.organisation || words.rowLabel(row.rowNumber)}
+                            </span>
+                            <span className="text-caption text-ink-soft">
+                              {partnerWords.stages[row.stage]}
+                            </span>
+                          </div>
+                          {row.contactName && (
+                            <p className="text-body-sm text-ink-soft wrap-anywhere">
+                              {row.contactName}
+                              {row.contactEmail ? ` · ${row.contactEmail}` : ''}
+                            </p>
+                          )}
+                          {row.contactName && (
+                            <p className="text-caption text-ink-soft wrap-anywhere">
+                              {partnerWords.detail.sourcePrefix(row.contactSource || defaultSource)}
+                            </p>
+                          )}
+                          {row.errors.length > 0 && (
+                            <p className="text-caption text-red-ink">
+                              {row.errors.map(words.rowError).join(' ')}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {hiddenCount > 0 && (
+                      <p className="text-body-sm text-ink-soft">{words.moreRows(hiddenCount)}</p>
                     )}
-                    {row.contactName && (
-                      <p className="text-caption text-ink-soft wrap-anywhere">
-                        {partnerWords.detail.sourcePrefix(row.contactSource || defaultSource)}
-                      </p>
-                    )}
-                    {row.errors.length > 0 && (
-                      <p className="text-caption text-red-ink">{row.errors.join(' ')}</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                  </>
+                );
+              })()}
             </>
           )}
         </div>

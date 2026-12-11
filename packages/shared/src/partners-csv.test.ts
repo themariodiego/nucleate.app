@@ -40,23 +40,35 @@ it('supports semicolon and tab-delimited spreadsheets with UTF-8 BOM', () => {
   ]);
 });
 
-it('flags formula-leading cells, bad emails, unknown stages and missing org names per row', () => {
+it('flags formula-leading cells before trimming, bad emails, unknown stages, orphan contact dates and missing org names per row', () => {
   const csv = [
-    'Organisation,Stage,Contact name,Email',
-    '=CMD|evil,Lead,Soren Example,soren@example.org',
-    'Valid Org,BadStage,Freja Example,not-an-email',
-    ',Lead,,',
-    'Good Org,Committed,Ida Example,ida@example.org',
+    'Organisation,Stage,Contact name,Email,Last contact',
+    '=CMD|evil,Lead,Soren Example,soren@example.org,',
+    '"-1+1",Lead,Soren Example,soren@example.org,',
+    '"\tLeadingTab",Lead,Soren Example,soren@example.org,',
+    '"\rLeadingCR",Lead,Soren Example,soren@example.org,',
+    'Valid Org,BadStage,Freja Example,not-an-email,',
+    ',Lead,,,',
+    'Orphan Date Org,Lead,,,2026-01-15',
+    'Good Org,Committed,Ida Example,ida@example.org,2026-02-01',
   ].join('\n');
   const parsed = parsePartnersSpreadsheet(csv);
   expect(parsed.ok).toBe(true);
   expect(parsed.validCount).toBe(1);
-  expect(parsed.errorCount).toBe(3);
-  expect(parsed.rows[0]?.errors).toContain('Cells cannot start with =, + or @.');
-  expect(parsed.rows[1]?.errors).toEqual(
-    expect.arrayContaining(['Unknown stage “BadStage”.', 'Invalid email “not-an-email”.']),
+  expect(parsed.errorCount).toBe(7);
+  expect(parsed.rows[0]?.errors).toContainEqual({ code: 'formulaPrefix' });
+  expect(parsed.rows[1]?.errors).toContainEqual({ code: 'formulaPrefix' });
+  expect(parsed.rows[2]?.errors).toContainEqual({ code: 'formulaPrefix' });
+  expect(parsed.rows[3]?.errors).toContainEqual({ code: 'formulaPrefix' });
+  expect(parsed.rows[4]?.errors).toEqual(
+    expect.arrayContaining([
+      { code: 'unknownStage', value: 'BadStage' },
+      { code: 'invalidEmail', value: 'not-an-email' },
+    ]),
   );
-  expect(parsed.rows[2]?.errors).toContain('Missing organisation name.');
+  expect(parsed.rows[5]?.errors).toContainEqual({ code: 'missingOrganisation' });
+  expect(parsed.rows[6]?.errors).toContainEqual({ code: 'missingContactName' });
+  expect(parsed.rows[7]?.errors).toEqual([]);
 });
 
 it('enforces file size, row count and required organisation column limits', () => {
