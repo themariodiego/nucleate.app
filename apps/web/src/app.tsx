@@ -584,9 +584,11 @@ const feedback = createRoute({
   component: () => {
     const { from } = getRouteApi('/$chapter/feedback').useSearch();
     return (
-      <Suspense fallback={<LoadingCard />}>
-        <FeedbackScreen from={from} />
-      </Suspense>
+      <NotificationDestination kind="feedback" id="feedback">
+        <Suspense fallback={<LoadingCard />}>
+          <FeedbackScreen from={from} />
+        </Suspense>
+      </NotificationDestination>
     );
   },
 });

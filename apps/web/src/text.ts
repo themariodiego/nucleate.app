@@ -421,6 +421,7 @@ export const text = {
       'see-shared-goals': 'see goals members share with leads',
       'post-opportunities': 'post opportunities',
       'send-feedback': 'send feedback',
+      'handle-feedback': 'handle feedback',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
@@ -767,6 +768,8 @@ export const text = {
     // Beside the time of a question that no longer stands: answered, or the task gone from the
     // holder's hands. It stays listed, and still leads to the task.
     over: 'No longer asked',
+    feedbackStatus: (by: string, status: 'new' | 'planned' | 'done' | 'not_now') =>
+      `${by} marked your feedback ${{ new: 'New', planned: 'Planned', done: 'Done', not_now: 'Not now' }[status]}:`,
   },
   // Chapter news and the reader's own awards on Home.
   feed: {

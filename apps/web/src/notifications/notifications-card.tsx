@@ -40,7 +40,9 @@ export function ToldDetails({ told, title, zone }: RowDetails) {
             ? text.feed.activityOn(told.cheers, told.comments)
             : told.kind === 'suggestion'
               ? text.playbooks.suggestedBy(told.by)
-              : words.told[told.kind](told.by)}{' '}
+              : told.kind === 'feedback-status'
+                ? words.feedbackStatus(told.by, told.status)
+                : words.told[told.kind](told.by)}{' '}
         “{title}”{'subject' in told ? '.' : words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
@@ -84,11 +86,20 @@ function Told({ told, zone }: { told: Notice; zone: string }) {
             : subject.kind === 'member'
               ? '/$chapter/people/$id'
               : '/$chapter/publications/$id';
-  const link = useLinkProps({
-    to,
-    params: { chapter: chapter.slug, id: subject.id },
-    state: { pressed: true, notification: told.id, notificationMember: member.id },
-  });
+  const link = useLinkProps(
+    subject.kind === 'feedback'
+      ? {
+          to: '/$chapter/feedback',
+          params: { chapter: chapter.slug },
+          search: { from: undefined },
+          state: { pressed: true, notification: told.id, notificationMember: member.id },
+        }
+      : {
+          to,
+          params: { chapter: chapter.slug, id: subject.id },
+          state: { pressed: true, notification: told.id, notificationMember: member.id },
+        },
+  );
   // The router carries state for an in-tab press. A browser opening or copying the address
   // only carries its href. Keep the binding in the fragment, outside HTTP requests and referrers.
   const binding = new URLSearchParams({ notice: told.id, recipient: member.id });

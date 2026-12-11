@@ -131,8 +131,14 @@ export default function OpenNotification({
   const sameRecord =
     children !== undefined &&
     target !== null &&
-    router.buildLocation({ to, params: { chapter: chapter.slug, id: target.id } }).pathname ===
-      openedAt;
+    (target.kind === 'feedback'
+      ? router.buildLocation({
+          to: '/$chapter/feedback',
+          params: { chapter: chapter.slug },
+          search: { from: undefined },
+        }).pathname === openedAt
+      : router.buildLocation({ to, params: { chapter: chapter.slug, id: target.id } }).pathname ===
+        openedAt);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (document.activeElement === document.body) heading.current?.focus();
@@ -152,17 +158,28 @@ export default function OpenNotification({
     if (!opened) window.dispatchEvent(new Event(notificationRead));
     // Replacing an already-correct record URL can overwrite the Home entry during native Back.
     if (sameRecord || !recipient || target.kind === 'publication') return;
+    const navState = {
+      notification: id,
+      notificationMember: recipient,
+      notificationTarget: { kind: target.kind, id: target.id },
+      ...(entry.readKey && { notificationEntry: entry.readKey }),
+      ...(document.activeElement === heading.current && { pressed: 'ifUnclaimed' as const }),
+    };
+    if (target.kind === 'feedback') {
+      void router.navigate({
+        to: '/$chapter/feedback',
+        params: { chapter: chapter.slug },
+        search: { from: undefined },
+        replace: true,
+        state: navState,
+      });
+      return;
+    }
     void router.navigate({
       to,
       params: { chapter: chapter.slug, id: target.id },
       replace: true,
-      state: {
-        notification: id,
-        notificationMember: recipient,
-        notificationTarget: { kind: target.kind, id: target.id },
-        ...(entry.readKey && { notificationEntry: entry.readKey }),
-        ...(document.activeElement === heading.current && { pressed: 'ifUnclaimed' }),
-      },
+      state: navState,
     });
   }, [
     target,
