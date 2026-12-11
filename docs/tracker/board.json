@@ -11218,13 +11218,38 @@
       "story": "9.2",
       "title": "Set goals",
       "parent": "NA-9",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-92-set-goals",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T13:06",
+      "updates": 4,
+      "comments": [
+        {
+          "at": "2026-12-11T13:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T13:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from bcf2132."
+        },
+        {
+          "at": "2026-12-11T13:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T13:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Integrated NA-61 (Story 9.2: Set goals) onto epic/9-growth (base bcf2132, merge commit 9ce6865) and applied R2 review fixes.\n\nChecks (all green, 1 round after resolving stray merge marker and Prettier format):\n- pnpm typecheck: PASS\n- NODE_OPTIONS=--max-old-space-size=4096 pnpm lint (eslint + prettier): PASS\n- pnpm check: PASS (db:check 47 tables / 49 migrations match schema; check:isolation 265/265; check:budgets shell 180.0 KB of 180 KB, goals-screen 4.1 KB, growth-screen 4.6 KB, zero growth/goals wording in shell)\n- vitest run (goals, permissions, api/goals, chapter-store, isolation, api/record): 6 files, 317/317 PASS\n- pnpm seed && pnpm e2e e2e/na-61.spec.ts e2e/na-60.spec.ts (verify + phone): 20/20 PASS\n\nKey changes in integration:\n- Replaced 0047_warm_maximus.sql with sequential 0048_goals.sql (+ meta/0048_snapshot.json, _journal.json, migrations.js), preserving NA-60's 0047_member_record.sql untouched.\n- Updated chapter-store.ts, schema.ts, migration-fixtures.ts, chapter-store.test.ts (49 migrations / 47 tables), isolation.test.ts, permissions.ts/test.ts, app.tsx, text.ts, packages/shared/package.json.\n- Restored apps/web/src/shell/places.tsx to epic/9-growth and added a quiet ToGoals card on apps/web/src/growth/growth-screen.tsx linking directly to /$chapter/growth/goals (Set your season goals).\n- R2 should-fixes: switched in-flight state in task-goal-link.tsx and goal-tasks.tsx to Set<string>; updated e2e/na-61.spec.ts (AC1 step 1 closeUp on empty state, AC1 step 6 awaits DELETE /goals/:id, AC3 step 4 split into two steps and awaits DELETE /goals/:id/tasks/:task).\n- Docs: documented Story 9.2 in docs/ARCHITECTURE.md and docs/SECURITY_PRIVACY.md, and added open product questions Q128-Q130 in docs/handoff/questions.md (no active season bucket, where leads see shared goals, which tasks can be linked).\n\nNote for reviewer/PO: shell bundle passes at 180.0 KB of 180 KB (0 bytes of growth/goals text in shell; lazy chunks carry all Story 9.1 and 9.2 code and copy)."
+        }
+      ]
     },
     {
       "key": "NA-62",
