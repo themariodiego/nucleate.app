@@ -23,3 +23,22 @@
 - `apps/web/src/growth/goal-tasks.tsx:52` and `goal-item.tsx:65` — Wrap `linkSelected`, `toggleShare`, and `confirmDelete` loading cleanup in `try/finally`.
 - `/alpha/growth/goals`, limit reached line — Prefer "three" and "Edit or delete one to make room." for one-word consistency.
 - `/alpha/growth/goals`, linked task row — Trim extra gap before quiet `Unlink`.
+
+---
+
+# Review 2 — NA-61 (Story 9.2: Set goals)
+
+- **Branch:** `story/na-61` (delta `8b1276a...fa14baa`)
+- **Date:** 2026-12-11
+- **Verdict:** approve (code reviewer: approve, 0 must-fix, 0 should-fix; design reviewer: approve, 0 must-fix)
+
+## Checks on reviewed head (`fa14baa`)
+- `tsc --noEmit`: pass · `eslint` & `prettier`: pass · `check:budgets`: pass (shell `179.8 KB / 180 KB`) · `e2e/na-61.spec.ts`: 10/10 pass (including 120-char goal 0px overflow assertions at 320/390/1440px).
+
+## Should-fix (for a later story)
+- `/alpha/task/<id>`, 120-char unbroken goal at 320×568 — Consider `rounded-field` on multi-line `wrapLabel` buttons so pill corner curves never graze characters (`test-results/design/na-61-r2/task-goals-320.png`).
+- `/alpha/growth/goals`, loading state — Shape skeleton closer to a goal row / form (`test-results/design/na-61-r2/goals-loading-390.png`).
+
+## Nits
+- `apps/web/src/growth/goal-item.tsx:205,211,227` — Avoid negative-margin collision at ~420px; suppress `cursor-pointer` while `toggling`; keep Eye icon consistent on visibility chip.
+- `apps/web/src/growth/goal-parts.tsx:214` & `goal-tasks.tsx:110` — Extract shared dense link class constant next to `titleLink`.
