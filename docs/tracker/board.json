@@ -11218,12 +11218,12 @@
       "story": "9.2",
       "title": "Set goals",
       "parent": "NA-9",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-92-set-goals",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T13:47",
-      "updates": 19,
+      "updated": "2026-12-11T13:53",
+      "updates": 24,
       "comments": [
         {
           "at": "2026-12-11T13:06",
@@ -11368,6 +11368,66 @@
           "author": "Claude",
           "role": "AI Review",
           "body": "Review 3 approved by fresh-eyes code reviewer (0 must-fix, 0 should-fix; test-only scroll fix). Moving to In QA for final evidence pass."
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Write up to three goals for the season: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Write up to three goals for the season",
+              "path": "evidence/NA-61/ac1.webm",
+              "bytes": 2248376
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Choose whether leads can see each goal: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Choose whether leads can see each goal",
+              "path": "evidence/NA-61/ac2.webm",
+              "bytes": 1593584
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Link a task to a goal and see linked tasks under it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Link a task to a goal and see linked tasks under it",
+              "path": "evidence/NA-61/ac3.webm",
+              "bytes": 1727806
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence Pass 2 recorded on fresh demo data (story/na-61, commit dc349b7). All 3 Playwright evidence tests passed (3/3) with 0 `no close-up` annotations, and visual frame inspection at full size and 390px wide confirmed every criterion is readable on a phone for 2+ seconds:\n\n- AC1 (PASS): Frames show Nora opening Season goals from Growth (empty state \"0 of 3 goals\"), adding her first goal (\"Lead a chapter workshop\"), reaching the 3-goal limit notice (\"You have set all 3 goals for this season. Edit or remove one to make room.\"), confirming deletion (\"Delete this goal?\"), and seeing \"Add goal\" return — all clear in close-up at 390px wide.\n- AC2 (PASS): Frames show Nora adding a private goal (\"Prepare for PhD applications\" — \"Only you can see this.\") and a shared goal (\"Lead the autumn summit\" — \"Leads can see this.\"), lead Greta seeing only the shared goal under Shared by members, coordinator Carl seeing neither, Nora toggling the shared goal back to private, and Greta then seeing \"No members have shared goals yet.\" — all clear at 390px wide.\n- AC3 (PASS): Frames show Nora creating \"Host the welcome meetup\" and linking \"Write a welcome post for new members\" (\"Open\" state tag and underlined task link clearly framed in close-up in step 2), linking \"Plan the first chapter meetup\" from its task page (step 3), both linked tasks standing under the goal in close-up (step 4), and unlinking a task cleanly while keeping focus (step 5) — all readable at 390px wide for 2+ seconds.\n\nEvidence videos are saved locally in `evidence/NA-61/` and `evidence/gallery/na-61/` (`ac1.mp4`–`ac3.mp4` and posters `ac1.jpg`–`ac3.jpg`). `pnpm evidence:publish` populated the local gallery files, then failed to upload to Cloudflare (`status 400: Authentication failed (9106)`) because no Cloudflare credentials are configured in this environment; videos still need publishing from an environment with Cloudflare credentials.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-61.spec.ts --grep \"AC[1-3]:\"`"
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ]
     },
