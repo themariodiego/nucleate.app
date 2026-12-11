@@ -330,6 +330,13 @@
       "when": 1796803486467,
       "tag": "0046_perks",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796988990069,
+      "tag": "0047_illegal_reavers",
+      "breakpoints": true
     }
   ]
 }

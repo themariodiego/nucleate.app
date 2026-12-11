@@ -120,6 +120,8 @@ import {
   rankChoices,
   perkRequests,
   perks,
+  opportunities,
+  opportunitySaves,
   seasons,
   xpLedger,
 } from './schema';
@@ -136,7 +138,15 @@ import {
 } from './feedback';
 import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
-import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
+import type {
+  CreateDraft,
+  Decision,
+  EditDraft,
+  EndFocus,
+  NewOpportunity,
+  OpportunityRefusal,
+  StartFocus,
+} from '@nucleate/shared';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
@@ -153,6 +163,7 @@ import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
 import { progressFor } from './progress';
 import { askForPerk, confirmPerk, listPerk, perksFor } from './perks';
+import { opportunitiesFor, postOpportunity, setOpportunitySaved } from './opportunities';
 import { chooseRank, rankFor } from './rank';
 import { endSeason, startSeason } from './seasons';
 import { setGoal, weekFor } from './week';
@@ -216,6 +227,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    opportunitySaves,
+    opportunities,
     perkRequests,
     perks,
     seasons,
@@ -841,8 +854,16 @@ export class ChapterStore extends DurableObject<Env> {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         // Their focus sessions go too, and their goal: a member's focus time is theirs alone
-        // (stories 7.1 and 7.4); and their choice about Rank (story 8.2).
-        const theirs = [photos, teamMembers, joinRequests, focusSessions, weeklyGoals, rankChoices];
+        // (stories 7.1 and 7.4); and their choice about Rank (story 8.2), and saved opportunities (story 9.4).
+        const theirs = [
+          photos,
+          teamMembers,
+          joinRequests,
+          focusSessions,
+          weeklyGoals,
+          rankChoices,
+          opportunitySaves,
+        ];
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
@@ -1637,6 +1658,45 @@ export class ChapterStore extends DurableObject<Env> {
   confirmPerk(userId: string, requestId: string, expected?: string) {
     return this.#perks(userId, expected, (tx, actor, now) =>
       confirmPerk(tx, actor, requestId, now),
+    );
+  }
+
+  #opportunities(
+    userId: string,
+    expected: string | undefined,
+    act?: (
+      tx: Transaction,
+      actor: typeof members.$inferSelect,
+      now: Date,
+    ) => boolean | OpportunityRefusal | 'not-allowed',
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const now = clock.now();
+      const answer = act?.(tx, actor, now) ?? true;
+      if (answer === false) return undefined;
+      if (answer === 'not-allowed') return answer;
+      return answer === true ? opportunitiesFor(tx, actor, now) : { refused: answer };
+    });
+  }
+
+  opportunitiesFor(userId: string, expected?: string) {
+    return this.#opportunities(userId, expected);
+  }
+
+  postOpportunity(userId: string, asked: NewOpportunity, expected?: string) {
+    return this.#opportunities(
+      userId,
+      expected,
+      (tx, actor, now) => postOpportunity(tx, actor, asked, now) ?? true,
+    );
+  }
+
+  setOpportunitySaved(userId: string, opportunityId: string, saved: boolean, expected?: string) {
+    return this.#opportunities(userId, expected, (tx, actor, now) =>
+      setOpportunitySaved(tx, actor, opportunityId, saved, now),
     );
   }
 

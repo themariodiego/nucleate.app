@@ -10,6 +10,7 @@ import {
   type GuidePublication,
   type MailMessage,
   notificationKinds,
+  opportunityKinds,
   roles,
   stepKinds,
   taskEventKinds,
@@ -789,4 +790,43 @@ export const perkRequests = sqliteTable(
     confirmedById: text().references(() => members.id),
   },
   (row) => [uniqueIndex('perk_requests_once').on(row.perkId, row.memberId)],
+);
+
+/**
+ * An opportunity shared in the chapter (story 9.4; R21): job, internship, grant or course, with
+ * its web address and closing date on the chapter's calendar. It stays listed through closingDate
+ * and leaves the list once the chapter's today is strictly after closingDate.
+ */
+export const opportunities = sqliteTable(
+  'opportunities',
+  {
+    id,
+    title: text().notNull(),
+    kind: text({ enum: opportunityKinds }).notNull(),
+    link: text().notNull(),
+    closingDate: text().notNull(),
+    postedById: text()
+      .notNull()
+      .references(() => members.id),
+    createdAt,
+  },
+  (row) => [index('opportunities_by_closing').on(row.closingDate, row.createdAt)],
+);
+
+/**
+ * Opportunities a member saved for themselves (story 9.4): private to the member, never shown
+ * to anybody else in the chapter, and removed when the member is removed.
+ */
+export const opportunitySaves = sqliteTable(
+  'opportunity_saves',
+  {
+    opportunityId: text()
+      .notNull()
+      .references(() => opportunities.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.opportunityId, row.memberId] })],
 );

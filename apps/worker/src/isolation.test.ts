@@ -208,6 +208,15 @@ const taken: Record<string, () => unknown> = {
     what: 'A guided tour of a partner’s lab.',
     rule: { by: 'role', role: 'member' },
   }),
+  // An opportunity (story 9.4), and saving one.
+  'POST /api/c/:chapter/opportunities': () => ({
+    id: crypto.randomUUID(),
+    title: 'Summer Biotech Intern',
+    kind: 'internship',
+    link: 'https://example.com/internship',
+    closingDate: addDays(dateIn(new Date(), 'UTC'), 14),
+  }),
+  'PUT /api/c/:chapter/opportunities/:id/save': () => ({ saved: true }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -369,6 +378,21 @@ beforeAll(async () => {
   const perkAsked = await asked(birk, 'PUT', `/api/c/beta/perks/${ofBeta.perks}/request`);
   const betasPerks = await (await asked(betasLead, 'GET', '/api/c/beta/perks')).json();
   ofBeta['perk-requests'] = perksSchema.parse(betasPerks).requests[0]?.id ?? '';
+  // Beta's member posts and saves an opportunity (story 9.4): both must stand.
+  ofBeta.opportunities = crypto.randomUUID();
+  const opportunity = await asked(birk, 'POST', '/api/c/beta/opportunities', {
+    id: ofBeta.opportunities,
+    title: 'Beta’s research grant',
+    kind: 'grant',
+    link: 'https://example.com/beta-grant',
+    closingDate: addDays(dateIn(new Date(), 'UTC'), 14),
+  });
+  const opportunitySaved = await asked(
+    birk,
+    'PUT',
+    `/api/c/beta/opportunities/${ofBeta.opportunities}/save`,
+    { saved: true },
+  );
   // Beta's lead corrects Birk's XP (story 8.1): an entry of his ledger that must stand.
   ofBeta['xp-corrections'] = crypto.randomUUID();
   const correction = await asked(
@@ -392,8 +416,10 @@ beforeAll(async () => {
       started,
       perk,
       perkAsked,
+      opportunity,
+      opportunitySaved,
     ].map(({ status }) => status),
-  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200]);
+  ).toEqual([200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200]);
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -609,6 +635,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/perks',
       'PUT /api/c/:chapter/perks/:id/request',
       'POST /api/c/:chapter/perk-requests/:id/confirm',
+      'GET /api/c/:chapter/opportunities',
+      'POST /api/c/:chapter/opportunities',
+      'PUT /api/c/:chapter/opportunities/:id/save',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',
