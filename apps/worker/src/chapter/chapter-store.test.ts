@@ -70,6 +70,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'one_on_one_action_items',
       'opportunities',
       'opportunity_saves',
+      'feedback',
     ]),
   );
   // Migration 0038 identifies each unfinished membership by its own redemption.
@@ -79,9 +80,10 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 8.4 Rank's seasons (0045), story 8.5 perks and the requests for them (0046),
   // story 9.1 Growth record edits, shares and chapter role history (0047),
   // story 9.2 season goals and task links (0048),
-  // story 9.3 1:1s and their action items (0049), and
-  // story 9.4 opportunities and private saves (0050).
-  expect(first.applied).toHaveLength(51);
+  // story 9.3 1:1s and their action items (0049),
+  // story 9.4 opportunities and private saves (0050), and
+  // story 10.1 app feedback (0051).
+  expect(first.applied).toHaveLength(52);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -224,7 +226,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 51 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 52 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 

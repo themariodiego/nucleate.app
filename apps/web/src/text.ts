@@ -6,6 +6,7 @@ export { noticeEntryWords } from './text/notification-entry';
 
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
+export { feedbackWords } from './text/feedback';
 export { focusWords } from './text/focus';
 export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
@@ -388,6 +389,7 @@ export const text = {
     places: 'Places',
     more: 'More',
     close: 'Close',
+    feedback: 'Feedback',
     // Under the member's name in the sheet: "Lead of Gamma".
     roleIn: (role: string, chapter: string) => `${role} of ${chapter}`,
     // An address inside a chapter that is none of its pages.
@@ -418,6 +420,7 @@ export const text = {
       'confirm-perks': 'confirm perks',
       'see-shared-goals': 'see goals members share with leads',
       'post-opportunities': 'post opportunities',
+      'send-feedback': 'send feedback',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and

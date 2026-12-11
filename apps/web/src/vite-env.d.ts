@@ -9,3 +9,6 @@ declare const __LOCAL_OR_PREVIEW__: boolean;
  * (apps/worker/src/auth/outbox.ts). Set in vite.config.ts.
  */
 declare const __SIGN_IN_LINKS__: boolean;
+
+/** The built app version, read from root package.json in vite.config.ts (story 10.1). */
+declare const __APP_VERSION__: string;

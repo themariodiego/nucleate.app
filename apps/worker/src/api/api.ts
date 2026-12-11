@@ -29,6 +29,7 @@ import { teams } from './teams';
 import { templates } from './templates';
 import { perks } from './perks';
 import { opportunities } from './opportunities';
+import { feedback } from './feedback';
 import { rank } from './rank';
 import { record } from './record';
 import { xp } from './xp';
@@ -128,6 +129,7 @@ const chapter = new Hono<InChapter>()
   .route('/', perks)
   .route('/', record)
   .route('/', opportunities)
+  .route('/', feedback)
   .route('/connector', consent)
   .route('/events', events)
   .route('/proposal-reviews', reviews)
