@@ -17,7 +17,7 @@ import { sendOnEnter, TextArea } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { PillChoice } from '../ui/pill-choice';
 import { Tag } from '../ui/tag';
-import { titleLink } from '../ui/title-link';
+import { inSentence } from '../ui/title-link';
 import { goalsApi, type LoadedGoals, useGoalChange } from './goals-api';
 
 /** Draft of a goal being written, kept above the form/limit swap so rollbacks never lose input. */
@@ -196,7 +196,7 @@ export function SharedGoalsCard({ sharedGoals }: { sharedGoals: SharedGoal[] }) 
                 <p className="text-body-sm wrap-anywhere">{goal.member.name}</p>
               </div>
               <div className="grid grid-cols-1 gap-4">
-                <h3 className="text-body wrap-anywhere">{goal.title}</h3>
+                <h3 className="text-title-sm wrap-anywhere">{goal.title}</h3>
                 {goal.note && (
                   <p className="text-body-sm leading-reading text-ink-soft wrap-anywhere whitespace-pre-line">
                     {goal.note}
@@ -211,7 +211,7 @@ export function SharedGoalsCard({ sharedGoals }: { sharedGoals: SharedGoal[] }) 
                         to="/$chapter/task/$id"
                         params={{ chapter: chapter.slug, id: task.id }}
                         state={{ pressed: true }}
-                        className={`${titleLink} wrap-anywhere`}
+                        className={`inline-flex min-h-control-dense w-fit max-w-full min-w-control-dense items-center py-8 text-body wrap-anywhere ${inSentence}`}
                       >
                         {task.title}
                       </Link>

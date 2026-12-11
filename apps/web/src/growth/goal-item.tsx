@@ -5,6 +5,7 @@ import { useMe } from '../shell/chapter';
 import { goalWords as words } from '../text';
 import { AskSheet } from '../ui/ask-sheet';
 import { Button } from '../ui/button';
+import { chipLook } from '../ui/chip';
 import { sendOnEnter, TextArea } from '../ui/field';
 import { Icon } from '../ui/icon';
 import { oncePerGesture } from '../ui/keyboard';
@@ -63,17 +64,20 @@ export function GoalItem({
   const toggleShare = async () => {
     const next = !goal.sharedWithLeads;
     setToggling(true);
-    await mutate({
-      send: () => goalsApi.update(chapter.slug, member.id, goal.id, { sharedWithLeads: next }),
-      done: next ? words.sharedToast : words.privateToast,
-      optimistic: (current: Goals) => ({
-        ...current,
-        goals: current.goals.map((one) =>
-          one.id === goal.id ? { ...one, sharedWithLeads: next } : one,
-        ),
-      }),
-    });
-    setToggling(false);
+    try {
+      await mutate({
+        send: () => goalsApi.update(chapter.slug, member.id, goal.id, { sharedWithLeads: next }),
+        done: next ? words.sharedToast : words.privateToast,
+        optimistic: (current: Goals) => ({
+          ...current,
+          goals: current.goals.map((one) =>
+            one.id === goal.id ? { ...one, sharedWithLeads: next } : one,
+          ),
+        }),
+      });
+    } finally {
+      setToggling(false);
+    }
   };
 
   const saveEdit = async (event: SubmitEvent) => {
@@ -115,15 +119,18 @@ export function GoalItem({
     setAskingDelete(false);
     setDeleting(true);
     onBeforeDelete(goal.id);
-    await mutate({
-      send: () => goalsApi.remove(chapter.slug, member.id, goal.id),
-      done: words.deleted,
-      optimistic: (current: Goals) => ({
-        ...current,
-        goals: current.goals.filter((one) => one.id !== goal.id),
-      }),
-    });
-    setDeleting(false);
+    try {
+      await mutate({
+        send: () => goalsApi.remove(chapter.slug, member.id, goal.id),
+        done: words.deleted,
+        optimistic: (current: Goals) => ({
+          ...current,
+          goals: current.goals.filter((one) => one.id !== goal.id),
+        }),
+      });
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -195,48 +202,53 @@ export function GoalItem({
               {goal.sharedWithLeads ? words.sharedStatus : words.privateStatus}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-8">
-            <Button
-              variant={goal.sharedWithLeads ? 'primary' : 'secondary'}
-              dense
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+            <button
+              type="button"
               aria-pressed={goal.sharedWithLeads}
-              loading={toggling}
-              {...oncePerGesture(() => void toggleShare())}
+              aria-busy={toggling || undefined}
+              aria-disabled={toggling || undefined}
+              className={`relative ${chipLook(goal.sharedWithLeads)} ${toggling ? 'cursor-progress' : ''}`}
+              {...oncePerGesture(() => {
+                if (!toggling) void toggleShare();
+              })}
             >
-              <Icon icon={goal.sharedWithLeads ? Eye : Lock} />
-              <span
-                className={
-                  goal.sharedWithLeads
-                    ? 'forced-colors:underline forced-colors:decoration-2'
-                    : undefined
-                }
-              >
+              <span className={`inline-flex items-center gap-8 ${toggling ? 'opacity-0' : ''}`}>
+                <Icon icon={goal.sharedWithLeads ? Eye : Lock} />
                 {words.shareToggle}
               </span>
-            </Button>
-            <Button
-              variant="quiet"
-              dense
-              onClick={() => {
-                setTitle(goal.title);
-                setNote(goal.note);
-                setError(undefined);
-                focusAfterEdit.current = 'edit';
-                setEditing(true);
-              }}
-            >
-              {words.edit}
-            </Button>
-            <Button
-              variant="quiet"
-              dense
-              loading={deleting}
-              onClick={() => {
-                setAskingDelete(true);
-              }}
-            >
-              {words.remove}
-            </Button>
+              {toggling && (
+                <span
+                  aria-hidden
+                  className="absolute inset-0 m-auto size-16 rounded-control border-2 border-current border-r-transparent motion-safe:animate-spin"
+                />
+              )}
+            </button>
+            <div className="-ml-16 flex items-center gap-4 sm:ml-0 sm:-mr-16 *:focus-visible:-outline-offset-2">
+              <Button
+                variant="quiet"
+                dense
+                onClick={() => {
+                  setTitle(goal.title);
+                  setNote(goal.note);
+                  setError(undefined);
+                  focusAfterEdit.current = 'edit';
+                  setEditing(true);
+                }}
+              >
+                {words.edit}
+              </Button>
+              <Button
+                variant="quiet"
+                dense
+                loading={deleting}
+                onClick={() => {
+                  setAskingDelete(true);
+                }}
+              >
+                {words.remove}
+              </Button>
+            </div>
           </div>
         </div>
       )}

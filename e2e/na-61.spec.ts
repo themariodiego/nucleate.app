@@ -388,7 +388,7 @@ test('Long goal titles wrap cleanly at 320, 390 and 1440, and error state keeps 
   page,
   gamma,
 }) => {
-  const longTitle = 'KonstantinopoulouLeadershipAndPartnershipsWorkshopGoal'.padEnd(90, 'x');
+  const longTitle = 'KonstantinopoulouLeadershipAndPartnershipsWorkshopGoal'.padEnd(120, 'x');
   await gamma.send('POST', `${gamma.at}/goals`, {
     id: randomUUID(),
     title: longTitle,
@@ -396,11 +396,19 @@ test('Long goal titles wrap cleanly at 320, 390 and 1440, and error state keeps 
     sharedWithLeads: false,
   });
 
+  const board = await gamma.kept();
+  const task = board.tasks[0];
+  if (!task) throw new Error('Missing starting task');
+
   for (const size of [narrowest, phone, desktop]) {
     await page.setViewportSize(size);
     await openGoals(page, gamma);
     await expect(goalItem(page, longTitle)).toBeVisible();
-    expect(await misfits(page), `${size.width} wide`).toEqual([]);
+    expect(await misfits(page), `${size.width} wide on goals`).toEqual([]);
+
+    await page.goto(`/${gamma.slug}/task/${task.id}`);
+    await expect(button(page, longTitle)).toBeVisible();
+    expect(await misfits(page), `${size.width} wide on task`).toEqual([]);
   }
 
   // Error state keeps the h1 landmark and recovers on Try again.

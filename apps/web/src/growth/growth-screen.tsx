@@ -226,11 +226,10 @@ export function GrowthScreen() {
                 members={data.sharedWithMe}
               />
             )}
+            <ToGoals />
           </>
         )}
       </VerifiedPanel>
-
-      <ToGoals />
     </>
   );
 }

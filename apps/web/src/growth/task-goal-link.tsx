@@ -80,7 +80,7 @@ export function TaskGoalLink({ taskId }: { taskId: string }) {
               {goalsData.goals.length > 0 ? words.taskLink.about : words.taskLink.empty}
             </p>
             {goalsData.goals.length > 0 && (
-              <div className="flex flex-wrap gap-8">
+              <div className="flex max-w-full min-w-0 flex-wrap gap-8">
                 {goalsData.goals.map((goal) => {
                   const linked = goal.tasks.some((t) => t.id === taskId);
                   return (
@@ -95,9 +95,9 @@ export function TaskGoalLink({ taskId }: { taskId: string }) {
                     >
                       <Icon icon={linked ? Check : Target} />
                       <span
-                        className={
-                          linked ? 'forced-colors:underline forced-colors:decoration-2' : undefined
-                        }
+                        className={`min-w-0 wrap-anywhere ${
+                          linked ? 'forced-colors:underline forced-colors:decoration-2' : ''
+                        }`}
                       >
                         {goal.title}
                       </span>

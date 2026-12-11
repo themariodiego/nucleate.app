@@ -8,7 +8,7 @@ import { oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { Select } from '../ui/select';
 import { Tag } from '../ui/tag';
-import { titleLink } from '../ui/title-link';
+import { inSentence } from '../ui/title-link';
 import { goalsApi, type LoadedGoals, useGoalChange } from './goals-api';
 
 interface GoalTasksProps {
@@ -50,18 +50,21 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
     // When linking the last unlinked task, the picker unmounts; move focus to its new Unlink button.
     if (unlinkedTasks.length === 1) focusAfterTaskChange.current = picked.id;
     setLinking(true);
-    const ok = await mutate({
-      send: () => goalsApi.linkTask(chapter.slug, member.id, goal.id, picked.id),
-      done: words.taskLinked,
-      optimistic: (current: Goals) => ({
-        ...current,
-        goals: current.goals.map((one) =>
-          one.id === goal.id ? { ...one, tasks: [...one.tasks, picked] } : one,
-        ),
-      }),
-    });
-    setLinking(false);
-    if (ok) setSelectedTask('');
+    try {
+      const ok = await mutate({
+        send: () => goalsApi.linkTask(chapter.slug, member.id, goal.id, picked.id),
+        done: words.taskLinked,
+        optimistic: (current: Goals) => ({
+          ...current,
+          goals: current.goals.map((one) =>
+            one.id === goal.id ? { ...one, tasks: [...one.tasks, picked] } : one,
+          ),
+        }),
+      });
+      if (ok) setSelectedTask('');
+    } finally {
+      setLinking(false);
+    }
   };
 
   const unlinkTask = async (task: GoalTask, index: number) => {
@@ -104,7 +107,7 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
                   to="/$chapter/task/$id"
                   params={{ chapter: chapter.slug, id: task.id }}
                   state={{ pressed: true }}
-                  className={`${titleLink} wrap-anywhere`}
+                  className={`inline-flex min-h-control-dense w-fit max-w-full min-w-control-dense items-center py-8 text-body wrap-anywhere ${inSentence}`}
                 >
                   {task.title}
                 </Link>
