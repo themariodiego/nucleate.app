@@ -79,6 +79,7 @@ const allowed = {
   'run-seasons': { roles: ['lead'] },
   'offer-perks': { roles: ['lead'] },
   'confirm-perks': { roles: ['lead'], member: true },
+  'post-opportunities': { roles: ['lead', 'coordinator', 'member'] },
 } as const satisfies Record<
   string,
   {

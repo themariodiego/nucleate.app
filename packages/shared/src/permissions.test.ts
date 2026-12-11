@@ -47,6 +47,7 @@ it('decides every action for every role, as the table says', () => {
     'run-seasons': [true, false, false],
     'offer-perks': [true, false, false],
     'confirm-perks': [true, false, false],
+    'post-opportunities': [true, true, true],
   });
 });
 
@@ -71,6 +72,13 @@ it('lets a lead confirm another member’s request for a perk, never their own, 
     expect(can({ role }, 'offer-perks'), role).toBe(false);
   }
   expect(whoMay('offer-perks')).toEqual(['lead']);
+});
+
+it('lets any active role in the chapter post opportunities (story 9.4)', () => {
+  for (const role of roles) {
+    expect(can({ role }, 'post-opportunities'), role).toBe(true);
+  }
+  expect(whoMay('post-opportunities')).toEqual(['lead', 'coordinator', 'member']);
 });
 
 it('lets a comment’s author alone edit it, whatever their role, and no lead another’s (story 3.6)', () => {

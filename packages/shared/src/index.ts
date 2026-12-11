@@ -373,3 +373,23 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
+export {
+  isOpportunityOpen,
+  isSafeOpportunityLink,
+  newOpportunitySchema,
+  opportunitiesSchema,
+  opportunityDraftSchema,
+  opportunityKinds,
+  opportunityLimits,
+  opportunityLinkSchema,
+  opportunityRefusedSchema,
+  opportunitySaveSchema,
+  opportunitySchema,
+  type NewOpportunity,
+  type Opportunities,
+  type Opportunity,
+  type OpportunityDraft,
+  type OpportunityKind,
+  type OpportunityRefusal,
+  type OpportunitySave,
+} from './opportunities';

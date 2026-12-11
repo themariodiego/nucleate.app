@@ -12,7 +12,8 @@
     "./xp-history": "./src/xp-history.ts",
     "./rank": "./src/rank.ts",
     "./progress": "./src/progress.ts",
-    "./perks": "./src/perks.ts"
+    "./perks": "./src/perks.ts",
+    "./opportunities": "./src/opportunities.ts"
   },
   "dependencies": {
     "zod": "4.6.7"
