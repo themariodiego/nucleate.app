@@ -88,6 +88,7 @@ import {
   invitations,
   joinRequests,
   members,
+  memberRoleHistory,
   notifications,
   mailQueue,
   mailOff,
@@ -120,6 +121,14 @@ import {
   rankChoices,
   perkRequests,
   perks,
+  goals,
+  goalTasks,
+  oneOnOneActionItems,
+  oneOnOnes,
+  opportunities,
+  opportunitySaves,
+  recordEntries,
+  recordShares,
   seasons,
   xpLedger,
 } from './schema';
@@ -137,9 +146,12 @@ import {
 import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
+import type { GoalRefusal, NewGoal, UpdateGoal } from '@nucleate/shared/goals';
+import type { NewOpportunity, OpportunityRefusal } from '@nucleate/shared/opportunities';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
+import type { RecordEntryChange } from '@nucleate/shared/record';
 import {
   planningList,
   reviewFor,
@@ -152,8 +164,38 @@ import {
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
 import { progressFor } from './progress';
+import type {
+  ActionItemToTask,
+  NewOneOnOne,
+  NewOneOnOneActionItem,
+  OneOnOneChange,
+} from '@nucleate/shared/one-on-ones';
+import {
+  addOneOnOneActionItem,
+  OneOnOneRollback,
+  removeOneOnOneActionItem,
+  turnActionItemIntoTask,
+} from './one-on-one-actions';
+import {
+  oneOnOneDetailFor,
+  oneOnOnesFor,
+  planOneOnOne,
+  removeOneOnOnesOfMember,
+  updateOneOnOne,
+} from './one-on-ones';
 import { askForPerk, confirmPerk, listPerk, perksFor } from './perks';
+import {
+  clearMemberGoals,
+  createGoal,
+  deleteGoal,
+  goalsFor,
+  linkGoalTask,
+  unlinkGoalTask,
+  updateGoal,
+} from './goals';
+import { opportunitiesFor, postOpportunity, setOpportunitySaved } from './opportunities';
 import { chooseRank, rankFor } from './rank';
+import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
 import { endSeason, startSeason } from './seasons';
 import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
@@ -216,6 +258,15 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    opportunitySaves,
+    opportunities,
+    oneOnOneActionItems,
+    oneOnOnes,
+    goalTasks,
+    goals,
+    recordShares,
+    recordEntries,
+    memberRoleHistory,
     perkRequests,
     perks,
     seasons,
@@ -827,6 +878,29 @@ export class ChapterStore extends DurableObject<Env> {
           })
           .run();
       }
+      // Record previous chapter role before updating so Growth's "roles I held" keeps history.
+      if ('role' in change && change.role !== member.role) {
+        const previous = tx
+          .select({ endedAt: memberRoleHistory.endedAt })
+          .from(memberRoleHistory)
+          .where(eq(memberRoleHistory.memberId, memberId))
+          .orderBy(desc(memberRoleHistory.endedAt))
+          .limit(1)
+          .get();
+        tx.insert(memberRoleHistory)
+          .values({
+            id: crypto.randomUUID(),
+            memberId,
+            role: member.role,
+            startedAt: previous?.endedAt ?? member.createdAt,
+            endedAt: now,
+          })
+          .run();
+        // A demoted lead loses existing record shares so re-promotion never silently re-grants access.
+        if (member.role === 'lead' && change.role !== 'lead') {
+          tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();
+        }
+      }
       // A member who is paused or removed leaves who is working now; resumed, they return (story 7.3).
       const { relisted } = relisting(tx, memberId, now, () =>
         tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run(),
@@ -841,15 +915,30 @@ export class ChapterStore extends DurableObject<Env> {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         // Their focus sessions go too, and their goal: a member's focus time is theirs alone
-        // (stories 7.1 and 7.4); and their choice about Rank (story 8.2).
-        const theirs = [photos, teamMembers, joinRequests, focusSessions, weeklyGoals, rankChoices];
+        // (stories 7.1 and 7.4); their choice about Rank (story 8.2); their private Growth
+        // record edits, shares and role history (story 9.1); and saved opportunities (story 9.4).
+        const theirs = [
+          photos,
+          teamMembers,
+          joinRequests,
+          focusSessions,
+          weeklyGoals,
+          rankChoices,
+          opportunitySaves,
+          recordEntries,
+          recordShares,
+          memberRoleHistory,
+        ];
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
+        clearMemberGoals(tx, memberId);
+        tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();
         tx.update(teams)
           .set({ coordinatorId: null })
           .where(eq(teams.coordinatorId, memberId))
           .run();
+        removeOneOnOnesOfMember(tx, memberId);
       }
       // The private removal receipt can include the unnamed row after its contact details were erased.
       const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
@@ -1638,6 +1727,229 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#perks(userId, expected, (tx, actor, now) =>
       confirmPerk(tx, actor, requestId, now),
     );
+  }
+
+  #opportunities(
+    userId: string,
+    expected: string | undefined,
+    act?: (
+      tx: Transaction,
+      actor: typeof members.$inferSelect,
+      now: Date,
+    ) => boolean | OpportunityRefusal | 'not-allowed',
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const now = clock.now();
+      const answer = act?.(tx, actor, now) ?? true;
+      if (answer === false) return undefined;
+      if (answer === 'not-allowed') return answer;
+      return answer === true ? opportunitiesFor(tx, actor, now) : { refused: answer };
+    });
+  }
+
+  opportunitiesFor(userId: string, expected?: string) {
+    return this.#opportunities(userId, expected);
+  }
+
+  postOpportunity(userId: string, asked: NewOpportunity, expected?: string) {
+    return this.#opportunities(
+      userId,
+      expected,
+      (tx, actor, now) => postOpportunity(tx, actor, asked, now) ?? true,
+    );
+  }
+
+  setOpportunitySaved(userId: string, opportunityId: string, saved: boolean, expected?: string) {
+    return this.#opportunities(userId, expected, (tx, actor, now) =>
+      setOpportunitySaved(tx, actor, opportunityId, saved, now),
+    );
+  }
+
+  /**
+   * The signed-in member's own Growth contribution record (story 9.1), bound to the member the
+   * tab opened as (`expected`, `'member-changed'` otherwise).
+   */
+  recordFor(userId: string, chapterName: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return ownRecordFor(tx, actor, chapterName);
+    });
+  }
+
+  /** Rewrites or hides one line in the member's own Growth record. */
+  updateRecordEntry(
+    userId: string,
+    chapterName: string,
+    change: RecordEntryChange,
+    expected?: string,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return updateRecordEntry(tx, actor, chapterName, change, clock.now());
+    });
+  }
+
+  /** Shares or stops sharing the member's own Growth record with a chapter lead. */
+  setRecordShare(
+    userId: string,
+    chapterName: string,
+    leadId: string,
+    shared: boolean,
+    expected?: string,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return setRecordShare(tx, actor, chapterName, leadId, shared, clock.now());
+    });
+  }
+
+  /**
+   * Season goals (story 9.2, `goals.ts`) for an active member of the tab that asks, by the
+   * server's clock, answered with the goals payload after the change, or why it was refused.
+   */
+  #goals(
+    userId: string,
+    expected: string | undefined,
+    act?: (tx: Transaction, actor: typeof members.$inferSelect, now: Date) => boolean | GoalRefusal,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const now = clock.now();
+      const answer = act?.(tx, actor, now) ?? true;
+      if (answer === false) return undefined;
+      return answer === true ? goalsFor(tx, actor, now) : { refused: answer };
+    });
+  }
+
+  goalsFor(userId: string, expected?: string) {
+    return this.#goals(userId, expected);
+  }
+
+  createGoal(userId: string, asked: NewGoal, expected?: string) {
+    return this.#goals(
+      userId,
+      expected,
+      (tx, actor, now) => createGoal(tx, actor, asked, now) ?? true,
+    );
+  }
+
+  updateGoal(userId: string, goalId: string, change: UpdateGoal, expected?: string) {
+    return this.#goals(userId, expected, (tx, actor, now) =>
+      updateGoal(tx, actor, goalId, change, now),
+    );
+  }
+
+  deleteGoal(userId: string, goalId: string, expected?: string) {
+    return this.#goals(userId, expected, (tx, actor) => deleteGoal(tx, actor, goalId));
+  }
+
+  linkGoalTask(userId: string, goalId: string, taskId: string, expected?: string) {
+    return this.#goals(userId, expected, (tx, actor, now) =>
+      linkGoalTask(tx, actor, goalId, taskId, now),
+    );
+  }
+
+  unlinkGoalTask(userId: string, goalId: string, taskId: string, expected?: string) {
+    return this.#goals(userId, expected, (tx, actor) => unlinkGoalTask(tx, actor, goalId, taskId));
+  }
+
+  /** Reads another member's shared record only when `can(..., 'view-record')` allows it. */
+  sharedRecordFor(userId: string, targetMemberId: string, chapterName: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return sharedRecordFor(tx, actor, targetMemberId, chapterName);
+    });
+  }
+
+  /**
+   * 1:1s (story 9.3, `one-on-ones.ts`): strictly private to the two participants alone. Every
+   * read and write verifies active membership and `expected` member binding (412 otherwise).
+   */
+  #oneOnOne<T>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, actor: typeof members.$inferSelect, now: Date) => T,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return act(tx, actor, clock.now());
+    });
+  }
+
+  oneOnOnesFor(userId: string, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor) => oneOnOnesFor(tx, actor));
+  }
+
+  oneOnOneFor(userId: string, id: string, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor) => oneOnOneDetailFor(tx, actor, id));
+  }
+
+  planOneOnOne(userId: string, asked: NewOneOnOne, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor, now) =>
+      planOneOnOne(tx, actor, asked, now),
+    );
+  }
+
+  updateOneOnOne(userId: string, id: string, change: OneOnOneChange, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor, now) =>
+      updateOneOnOne(tx, actor, id, change, now),
+    );
+  }
+
+  addOneOnOneActionItem(
+    userId: string,
+    id: string,
+    asked: NewOneOnOneActionItem,
+    expected?: string,
+  ) {
+    return this.#oneOnOne(userId, expected, (tx, actor, now) =>
+      addOneOnOneActionItem(tx, actor, id, asked, now),
+    );
+  }
+
+  removeOneOnOneActionItem(userId: string, id: string, itemId: string, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor, now) =>
+      removeOneOnOneActionItem(tx, actor, id, itemId, now),
+    );
+  }
+
+  async turnActionItemIntoTask(
+    userId: string,
+    id: string,
+    itemId: string,
+    asked: ActionItemToTask,
+    expected?: string,
+  ) {
+    const now = clock.now();
+    let answer;
+    try {
+      answer = await this.#write(userId, now, (tx, actor) =>
+        expected === undefined || expected === actor.id
+          ? turnActionItemIntoTask(tx, actor, id, itemId, asked, now)
+          : ('member-changed' as const),
+      );
+    } catch (error) {
+      if (error instanceof OneOnOneRollback) return { refused: error.refused };
+      throw error;
+    }
+    if (!answer || answer === 'member-changed' || 'refused' in answer) return answer;
+    if (answer.onBoard) this.broadcast(liveEvents.tasks);
+    return answer.detail;
   }
 
   /**

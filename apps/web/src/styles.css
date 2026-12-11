@@ -191,6 +191,11 @@
   scale: 0.98;
 }
 
+/* A form sheet stays within the window so its heading and actions stay in view while fields scroll. */
+@utility max-h-sheet {
+  max-height: calc(85dvh - 2 * var(--spacing-card));
+}
+
 /*
  * Room for two lines of the type it is set on. A sentence that takes one line or two then takes the
  * same room, and so does the skeleton that stands for it: nothing under it moves when it arrives.
@@ -201,6 +206,10 @@
 /* Room for one line of the type it is set on, kept while the line has nothing to say yet. */
 @utility min-h-line {
   min-height: 1lh;
+}
+/* Bounded vertical preview inside a modal sheet so its title and actions stay visible while scrolling. */
+@utility max-h-sheet-preview {
+  max-height: max(120px, calc(100dvh - 340px));
 }
 
 @layer base {
