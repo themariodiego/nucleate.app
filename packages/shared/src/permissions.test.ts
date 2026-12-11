@@ -22,7 +22,9 @@ const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[numb
               ? can({ id: 'm1', role }, action, { recordOwner: 'm2', sharedWithAsker: false })
               : action === 'open-one-on-one'
                 ? can({ id: 'm1', role }, action, { participants: ['m2', 'm3'] })
-                : can({ role }, action);
+                : action === 'see-partners' || action === 'manage-partners'
+                  ? can({ id: 'm1', role }, action, { onPartnershipsTeam: false })
+                  : can({ role }, action);
 
 it('decides every action for every role, as the table says', () => {
   const table = Object.fromEntries(
@@ -55,6 +57,8 @@ it('decides every action for every role, as the table says', () => {
     'see-shared-goals': [true, false, false],
     'open-one-on-one': [false, false, false],
     'post-opportunities': [true, true, true],
+    'see-partners': [true, false, false],
+    'manage-partners': [true, false, false],
   });
 });
 
@@ -224,4 +228,32 @@ it('limits a 1:1 strictly to its two participants, refusing other leads and empt
     false,
   );
   expect(whoMay('open-one-on-one')).toEqual([]);
+});
+
+it('limits partners to chapter leads and active members of the partnerships team (story 10.4)', () => {
+  for (const action of ['see-partners', 'manage-partners'] as const) {
+    expect(can({ role: 'lead' }, action, { onPartnershipsTeam: false }), `lead off ${action}`).toBe(
+      true,
+    );
+    expect(can({ role: 'lead' }, action, { onPartnershipsTeam: true }), `lead on ${action}`).toBe(
+      true,
+    );
+    expect(
+      can({ role: 'coordinator' }, action, { onPartnershipsTeam: true }),
+      `coordinator on ${action}`,
+    ).toBe(true);
+    expect(
+      can({ role: 'coordinator' }, action, { onPartnershipsTeam: false }),
+      `coordinator off ${action}`,
+    ).toBe(false);
+    expect(
+      can({ role: 'member' }, action, { onPartnershipsTeam: true }),
+      `member on ${action}`,
+    ).toBe(true);
+    expect(
+      can({ role: 'member' }, action, { onPartnershipsTeam: false }),
+      `member off ${action}`,
+    ).toBe(false);
+    expect(whoMay(action)).toEqual(['lead']);
+  }
 });

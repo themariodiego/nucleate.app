@@ -68,6 +68,8 @@ export {
   type MemberAction,
   type OneOnOneAction,
   type OneOnOneSubject,
+  type PartnersAction,
+  type PartnersSubject,
   type RecordAction,
   type RecordSubject,
   type ReviewAction,
@@ -383,3 +385,5 @@ export type { Crew, CrewChange } from './crew';
 export type * from './goals';
 export type * from './one-on-ones';
 export type * from './opportunities';
+export type * from './partners';
+export type * from './partners-csv';

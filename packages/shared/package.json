@@ -17,7 +17,9 @@
     "./record": "./src/record.ts",
     "./record-pdf": "./src/record-pdf.ts",
     "./one-on-ones": "./src/one-on-ones.ts",
-    "./opportunities": "./src/opportunities.ts"
+    "./opportunities": "./src/opportunities.ts",
+    "./partners": "./src/partners.ts",
+    "./partners-csv": "./src/partners-csv.ts"
   },
   "dependencies": {
     "zod": "4.6.7"
