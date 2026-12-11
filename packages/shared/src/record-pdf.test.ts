@@ -83,4 +83,31 @@ describe('buildRecordPdf', () => {
     expect(pdf).toContain('\\305');
     expect(pdf).toContain('\\227');
   });
+
+  it('wraps a long chapter subtitle across multiple lines without clipping', () => {
+    const longChapter =
+      'Greater Metropolitan Life Sciences and Bioentrepreneurship Regional Chapter';
+    const bytes = buildRecordPdf(
+      {
+        memberName: 'Carl Example',
+        chapterName: longChapter,
+        timeZone: 'Europe/Copenhagen',
+        entries: [
+          {
+            kind: 'role',
+            text: 'Coordinator',
+            at: '2026-12-11T12:00:00Z',
+            hidden: false,
+          },
+        ],
+      },
+      sections,
+      new Date('2026-12-11T12:00:00Z'),
+    );
+    const pdf = new TextDecoder('latin1').decode(bytes);
+    // Subtitle should be wrapped into at least two /F1 10.5 lines above the rule.
+    const subtitleLines = [...pdf.matchAll(/0\.36 g BT \/F1 10\.5 Tf .+ Tj ET/g)];
+    expect(subtitleLines.length).toBeGreaterThanOrEqual(2);
+    expect(pdf).toContain('Contribution record');
+  });
 });

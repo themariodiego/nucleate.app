@@ -1,7 +1,6 @@
 import { ownRecordSchema, sharedRecordSchema } from '@nucleate/shared/record';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { clock } from '../clock';
 import worker from '../index';
 
 // Growth contribution record (story 9.1): finished tasks with dates, events crewed, roles held
@@ -355,6 +354,4 @@ it('enforces X-Expected-Member binding (412) and cross-chapter isolation (404)',
     headers: betaLead.headers,
   });
   expect(crossChapter.status).toBe(404);
-  // Keep clock import exercised for deterministic checks if extended.
-  expect(clock.now()).toBeInstanceOf(Date);
 });

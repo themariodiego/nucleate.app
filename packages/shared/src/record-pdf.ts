@@ -144,15 +144,14 @@ export function buildRecordPdf(
     drawText(state, line, MARGIN_X, 'F2', 20, 0);
     state.y -= 24;
   }
-  drawText(
-    state,
+  for (const line of wrapText(
     `Nucleate ${record.chapterName} — Contribution record (${dayWithYear(generatedAt, zone)})`,
-    MARGIN_X,
-    'F1',
     10.5,
-    0.36,
-  );
-  state.y -= 14;
+    CONTENT_WIDTH,
+  )) {
+    drawText(state, line, MARGIN_X, 'F1', 10.5, 0.36);
+    state.y -= 14;
+  }
   drawRule(state);
   state.y -= 22;
 

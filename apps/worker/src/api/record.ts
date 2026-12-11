@@ -83,7 +83,7 @@ export const record = new Hono<InChapter>()
     }
     const bytes = buildRecordPdf(answer, pdfSectionNames, clock.now());
     const filename = recordFilename(answer.memberName, answer.chapterName, 'pdf');
-    return c.body(bytes.buffer as ArrayBuffer, 200, {
+    return c.body(bytes.slice().buffer, 200, {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,
     });
