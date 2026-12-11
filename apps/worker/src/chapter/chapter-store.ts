@@ -10,6 +10,7 @@ import {
   type Activity,
   type memberStatuses,
   type ChapterContents,
+  type ChapterHealth,
   type ChecklistChange,
   type CrewChange,
   type Feed,
@@ -193,6 +194,7 @@ import {
   unlinkGoalTask,
   updateGoal,
 } from './goals';
+import { chapterHealthFor } from './health';
 import { opportunitiesFor, postOpportunity, setOpportunitySaved } from './opportunities';
 import { chooseRank, rankFor } from './rank';
 import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
@@ -2505,6 +2507,22 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && suggestionsFor(tx, actor, id);
+    });
+  }
+
+  /** Aggregate chapter health numbers (story 10.3; R23), for leads alone. */
+  healthFor(
+    userId: string,
+    startedAs: string,
+    now: Date,
+    expected?: string,
+  ): ChapterHealth | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      if (!can(actor, 'see-chapter-health')) return undefined;
+      return chapterHealthFor(tx, actor.id, startedAs, now);
     });
   }
 
