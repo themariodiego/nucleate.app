@@ -72,3 +72,15 @@
 - `apps/worker/src/chapter/record.ts:87` — Treat `change.text === target.original` as reset (`null`) instead of marking `Edited`.
 - `apps/web/src/growth/use-growth-record.ts:184-186` — Restore focus to the rolled-back row or heading if hiding the only visible entry fails and rolls back.
 - `/alpha/growth`, Shared with you card — Add trailing full stop to `Shared on 11 Dec 2026.` to match neighbouring sentences.
+
+---
+
+# Review 3 — NA-60 (Story 9.1: Keep my record)
+
+- **Branch:** `story/na-60` (delta `cfcffd7...e222056`)
+- **Date:** 2026-12-11
+- **Verdict:** approve (code reviewer: approve, 0 must-fix, 0 should-fix; design reviewer: approve, 0 must-fix, 0 should-fix, 0 nits)
+
+## Nits
+- `apps/web/src/growth/cv-bullets-sheet.tsx:39` — Reset `notice` whenever `open !== prevOpen` so a late clipboard promise cannot leave a stale notice on next open.
+- `apps/web/src/growth/cv-bullets-sheet.tsx:107` — Keep the `role="status"` live region mounted alongside `role="alert"`.

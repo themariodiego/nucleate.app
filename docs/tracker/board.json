@@ -10961,12 +10961,12 @@
       "story": "9.1",
       "title": "Keep my record",
       "parent": "NA-9",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-91-keep-my-record",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T12:37",
-      "updates": 19,
+      "updated": "2026-12-11T12:41",
+      "updates": 21,
       "comments": [
         {
           "at": "2026-12-11T09:02",
@@ -11121,6 +11121,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Return 2 complete (`f6b3ac5`), fixing the single QA evidence finding on AC3:\n\n### Fix\n- **`apps/web/src/growth/cv-bullets-sheet.tsx`:** Replaced `useToast()` (which rendered in the document layer behind the native top-layer `<dialog>` of `<Sheet>` and clipped the top half of `CV bullet points copied.` / `CV bullet points downloaded.`) with an unobstructed in-sheet status region directly above the action buttons using design tokens only (`min-h-line text-body-sm`, `w-fit text-green-ink` with `role=\"status\"` for confirmations and `w-fit text-red-ink` with `role=\"alert\"` for clipboard errors). Clears the notice automatically whenever the sheet closes so reopening starts clean and avoids layout shift.\n- **`e2e/na-60.spec.ts`:** Updated AC3 steps 3 and 4 to assert and `closeUp(...)` the in-sheet `role=\"status\"` confirmation directly without `stopClock` toast workarounds, and added `test.setTimeout(90_000)` to multi-user AC4 (matching `e2e/na-57.spec.ts`) so its 7 user switches/navigations do not flake on the 30s default timeout under load.\n\n### Factory-loop rounds\n- Round 1: `tsc --noEmit` pass · `eslint` pass · `prettier --check` pass · `pnpm check:budgets` pass (shell 179.7 KB / 180 KB, `growth-screen` 4.5 KB / 60 KB) · `pnpm e2e e2e/na-60.spec.ts` 8/10 pass (AC4 hit 30s default timeout on last navigation after page loaded; gave AC4 90s timeout).\n- Round 2 (`f6b3ac5`): `tsc --noEmit` pass · `eslint` pass · `prettier --check` pass · `pnpm check:budgets` pass (shell 179.7 KB / 180 KB) · `pnpm seed && pnpm e2e e2e/na-60.spec.ts` 10/10 pass (desktop + phone) · `pnpm seed && pnpm e2e:evidence e2e/na-60.spec.ts --grep \"AC3:\"` pass, 0 `no close-up` notes; 390px ffmpeg frames inspected (`f_22.png`–`f_24.png` for `CV bullet points copied.`, `f_25.png`/`f_28.png`/`f_30.png` for `CV bullet points downloaded.`) confirming both confirmations are 100% unobstructed, crisp, and held 2+ seconds.\n\n### Decisions made without asking\n- Used `text-green-ink` (`#045456`, 8.7:1 on white) with `w-fit` inside a `min-h-line` wrapper so the confirmation line has high contrast, zero button shift on appearance, and tight close-up framing in evidence videos.\n- Added `test.setTimeout(90_000)` on AC4 to prevent 30s timeout flake across seven sign-in/navigation steps.\n\n### Files changed\n- `apps/web/src/growth/cv-bullets-sheet.tsx`\n- `e2e/na-60.spec.ts`"
+        },
+        {
+          "at": "2026-12-11T12:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T12:41",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 3 approved by fresh-eyes code and design reviewers (0 must-fix, 0 should-fix; see docs/reviews/na-60-review.md). Moving to In QA for final evidence pass."
         }
       ]
     },
