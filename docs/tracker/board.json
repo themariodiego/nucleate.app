@@ -11218,12 +11218,12 @@
       "story": "9.2",
       "title": "Set goals",
       "parent": "NA-9",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-92-set-goals",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T13:40",
-      "updates": 14,
+      "updated": "2026-12-11T13:45",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-12-11T13:06",
@@ -11338,6 +11338,24 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. AC3 failed QA video inspection: step \"Her linked task appears under the goal with its link and state\" logged a `no close-up` note (\"stayed on the whole screen: nothing it named is to be seen in the window\"). In the recorded video (frames w390_009-011 / full_010), the viewport remains scrolled down on the empty \"Add a goal\" form for the entire ~6s step while the goal and linked task are scrolled off-screen above the window. Fix e2e/na-61.spec.ts AC3 step 2 to scroll the linked task into view before `closeUp(link)` so the close-up frames the linked task and its state cleanly with 0 `no close-up` notes, then return to QA."
+        },
+        {
+          "at": "2026-12-11T13:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started return 2 from cf5af33."
+        },
+        {
+          "at": "2026-12-11T13:45",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T13:45",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fixed QA return 2 AC3 close-up visibility issue (commit 4b78e3b, 1 round):\n\nChanges:\n- e2e/na-61.spec.ts: Added scrollIntoViewIfNeeded() before closeUp(...) on the linked task link in AC3 step 2 (and steps 4 and 5 for safety; step 3 already scrolled its goal chip into view).\n\nChecks (Round 1, all green):\n- pnpm exec tsc --noEmit -p .: PASS\n- pnpm exec eslint e2e/na-61.spec.ts && pnpm exec prettier --check e2e/na-61.spec.ts: PASS\n- pnpm seed && pnpm e2e:evidence e2e/na-61.spec.ts --grep \"AC3:\": 1/1 PASS, 0 \"no close-up\" annotations in test-results/results.json; extracted 390px frames from video.mp4 confirm step 2 frames \"Write a welcome post for new members\" and its \"Open\" state tag clearly in close-up (and steps 4-5 frame linked tasks cleanly too)."
         }
       ]
     },
