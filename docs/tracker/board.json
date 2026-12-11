@@ -10961,12 +10961,12 @@
       "story": "9.1",
       "title": "Keep my record",
       "parent": "NA-9",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-91-keep-my-record",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T12:50",
-      "updates": 27,
+      "updated": "2026-12-11T21:43",
+      "updates": 28,
       "comments": [
         {
           "at": "2026-12-11T09:02",
@@ -11209,6 +11209,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-11T21:43",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 9."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-60/"
@@ -11219,12 +11225,12 @@
       "story": "9.2",
       "title": "Set goals",
       "parent": "NA-9",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-92-set-goals",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T13:53",
-      "updates": 24,
+      "updated": "2026-12-11T21:43",
+      "updates": 25,
       "comments": [
         {
           "at": "2026-12-11T13:06",
@@ -11429,6 +11435,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-11T21:43",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 9."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-61/"
@@ -11439,12 +11451,12 @@
       "story": "9.3",
       "title": "Hold 1:1s",
       "parent": "NA-9",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-93-hold-11s",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T14:29",
-      "updates": 15,
+      "updated": "2026-12-11T21:43",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-11T14:06",
@@ -11575,6 +11587,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-11T21:43",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 9."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-62/"
@@ -11585,12 +11603,12 @@
       "story": "9.4",
       "title": "Share opportunities",
       "parent": "NA-9",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-94-share-opportunities",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T14:57",
-      "updates": 11,
+      "updated": "2026-12-11T21:43",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-12-11T14:48",
@@ -11687,6 +11705,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-11T21:43",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 9."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-63/"
