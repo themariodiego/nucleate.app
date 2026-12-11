@@ -50,8 +50,10 @@ export function OneOnOneSharedCards({
   const [planDirty, setPlanDirty] = useState(false);
   const [notesDirty, setNotesDirty] = useState(false);
   const [dateError, setDateError] = useState<string | undefined>();
+  const [dateTries, setDateTries] = useState(0);
   const [savingPlan, setSavingPlan] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
+  const dateRef = useRef<HTMLInputElement>(null);
   const savingPlanRef = useRef(false);
   const savingNotesRef = useRef(false);
   const planEditRef = useRef(0);
@@ -75,7 +77,10 @@ export function OneOnOneSharedCards({
     event.preventDefault();
     if (savingPlan || savingPlanRef.current) return;
     if (!date) {
+      setDateTries((n) => n + 1);
       setDateError(words.dateMissing);
+      dateRef.current?.focus();
+      dateRef.current?.scrollIntoView({ block: 'nearest' });
       return;
     }
     setDateError(undefined);
@@ -126,12 +131,18 @@ export function OneOnOneSharedCards({
             {day} · {words.privateNotice(partner.name)}
           </p>
         </div>
-        <form onSubmit={(event) => void submitPlan(event)} className="grid grid-cols-1 gap-16">
+        <form
+          noValidate
+          onSubmit={(event) => void submitPlan(event)}
+          className="grid grid-cols-1 gap-16"
+        >
           <Field
+            ref={dateRef}
             label={words.dateLabel}
             type="date"
             value={date}
             error={dateError}
+            errorNumber={dateTries}
             onChange={(event) => {
               planEditRef.current += 1;
               setDate(event.target.value);
@@ -159,10 +170,13 @@ export function OneOnOneSharedCards({
       </Card>
 
       <Card className="grid grid-cols-1 gap-24">
+        <div className="grid grid-cols-1 gap-8">
+          <h2 className="text-title-sm">{words.notesLabel}</h2>
+          <p className="text-body-sm text-ink-soft">{words.notesHint(partner.name)}</p>
+        </div>
         <form onSubmit={(event) => void submitNotes(event)} className="grid grid-cols-1 gap-16">
           <TextArea
             label={words.notesLabel}
-            hint={words.notesHint(partner.name)}
             value={notes}
             maxLength={oneOnOneLimits.notes}
             onChange={(event) => {

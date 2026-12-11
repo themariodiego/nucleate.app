@@ -11,7 +11,7 @@ import { oneOnOneWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
-import { waitingLine } from '../ui/skeleton';
+import { waitingBlock, waitingButton, waitingLine } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { useTabMember } from '../use-tab-member';
@@ -22,13 +22,50 @@ import { oneOnOnesApi } from './one-on-ones-api';
 const titleType = 'text-title sm:text-title-lg wrap-anywhere';
 
 const waiting: ReactNode = (
-  <Card aria-busy="true" className="grid grid-cols-1 gap-16">
-    <div aria-hidden className="grid grid-cols-1 gap-12">
-      {waitingLine(words.withPerson(words.waitingPerson), 'text-title')}
-      {waitingLine(words.privateNotice(words.waitingPerson))}
-    </div>
+  <div aria-busy="true" className="grid grid-cols-1 gap-24">
+    <Card aria-hidden className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 gap-12">
+        {waitingLine(words.backToList)}
+        <div className="flex items-center gap-12">
+          {waitingBlock('size-32 shrink-0 rounded-control')}
+          {waitingLine(words.withPerson(words.waitingPerson), 'text-title sm:text-title-lg')}
+        </div>
+        {waitingLine(words.privateNotice(words.waitingPerson))}
+      </div>
+      <div className="grid grid-cols-1 gap-16">
+        <div className="grid gap-8">
+          {waitingLine(words.dateLabel)}
+          {waitingBlock('h-control rounded-field')}
+        </div>
+        <div className="grid gap-8">
+          {waitingLine(words.agendaLabel)}
+          {waitingBlock('min-h-96 rounded-field')}
+        </div>
+        <div className="grid justify-items-start">{waitingButton(words.savePlan)}</div>
+      </div>
+    </Card>
+    <Card aria-hidden className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 gap-8">
+        {waitingLine(words.notesLabel, 'text-title-sm')}
+        {waitingLine(words.notesHint(words.waitingPerson))}
+      </div>
+      <div className="grid grid-cols-1 gap-16">
+        {waitingBlock('min-h-96 rounded-field')}
+        <div className="grid justify-items-start">{waitingButton(words.saveNotes)}</div>
+      </div>
+    </Card>
+    <Card aria-hidden className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 gap-8">
+        {waitingLine(words.actionItemsSection, 'text-title-sm')}
+        {waitingLine(words.actionItemsHint)}
+      </div>
+      <div className="grid grid-cols-1 gap-12">
+        {waitingBlock('h-control rounded-field')}
+        <div className="grid justify-items-start">{waitingButton(words.addActionItem)}</div>
+      </div>
+    </Card>
     <span className="sr-only">{text.load.waiting}</span>
-  </Card>
+  </div>
 );
 
 export function OneOnOneDetailScreen({ id }: { id: string }) {

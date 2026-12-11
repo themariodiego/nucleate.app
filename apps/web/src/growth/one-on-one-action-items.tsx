@@ -9,7 +9,7 @@ import { useRef, useState, type SubmitEvent } from 'react';
 import { oneOnOneWords as words } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { Field } from '../ui/field';
+import { sendOnEnter, TextArea } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { Tag } from '../ui/tag';
 import { inSentence } from '../ui/title-link';
@@ -30,12 +30,13 @@ export function OneOnOneActionItems({
 }) {
   const [newText, setNewText] = useState('');
   const [error, setError] = useState<string | undefined>();
+  const [tries, setTries] = useState(0);
   const [adding, setAdding] = useState(false);
   const addingRef = useRef(false);
   const pendingAdd = useRef<{ id: string; text: string } | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [converting, setConverting] = useState<OneOnOneActionItem | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
   const sheetTrigger = useRef<HTMLElement | null>(null);
 
@@ -44,7 +45,9 @@ export function OneOnOneActionItems({
     if (adding || addingRef.current) return;
     const trimmed = newText.trim();
     if (!trimmed) {
+      setTries((n) => n + 1);
       setError(words.newActionItemMissing);
+      inputRef.current?.focus();
       return;
     }
     const itemId =
@@ -110,14 +113,22 @@ export function OneOnOneActionItems({
         <h2 className="text-title-sm">{words.actionItemsSection}</h2>
         <p className="text-body-sm text-ink-soft">{words.actionItemsHint}</p>
       </div>
-      <form onSubmit={(event) => void handleAdd(event)} className="grid grid-cols-1 gap-12">
-        <Field
+      <form
+        noValidate
+        onSubmit={(event) => void handleAdd(event)}
+        className="grid grid-cols-1 gap-12"
+      >
+        <TextArea
           ref={inputRef}
+          lines={1}
+          autoComplete="off"
+          onKeyDown={sendOnEnter}
           label={words.newActionItemLabel}
           hint={words.newActionItemHint(oneOnOneLimits.actionItem)}
           value={newText}
           maxLength={oneOnOneLimits.actionItem}
           error={error}
+          errorNumber={tries}
           onChange={(event) => {
             const value = event.target.value;
             setNewText(value);
@@ -145,7 +156,7 @@ export function OneOnOneActionItems({
               className="grid grid-cols-1 gap-12 py-16 first:pt-0 last:pb-0"
             >
               <p className="text-body-sm wrap-anywhere">{item.text}</p>
-              <div className="flex flex-wrap items-center gap-12">
+              <div className="flex flex-wrap items-center gap-x-16 gap-y-4">
                 {item.task ? (
                   <>
                     <Tag>{words.taskStateLabels[item.task.state]}</Tag>
@@ -170,14 +181,16 @@ export function OneOnOneActionItems({
                     {words.turnIntoTask}
                   </Button>
                 )}
-                <Button
-                  variant="quiet"
-                  dense
-                  loading={removingId === item.id}
-                  {...oncePerGesture(() => void handleRemove(item, index))}
-                >
-                  {words.removeActionItem}
-                </Button>
+                <div className="-ml-16 sm:ml-0">
+                  <Button
+                    variant="quiet"
+                    dense
+                    loading={removingId === item.id}
+                    {...oncePerGesture(() => void handleRemove(item, index))}
+                  >
+                    {words.removeActionItem}
+                  </Button>
+                </div>
               </div>
             </li>
           ))}

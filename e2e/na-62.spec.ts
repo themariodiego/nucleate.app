@@ -342,11 +342,13 @@ test('private tab-return covers 1:1 notes, failed writes roll back, and removal 
     await field(page, 'New action item').fill('Will roll back');
     await button(page, 'Add action item').click();
     await heldAdd.held;
-    await expect(page.getByText('Will roll back', { exact: true })).toBeVisible();
+    const actionItems = page.getByRole('list', { name: 'Action items', exact: true });
+    await expect(actionItems.getByText('Will roll back', { exact: true })).toBeVisible();
     heldAdd.release();
     await heldAdd.delivered;
     await expect(page.getByText('Not saved. Try again.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Will roll back', { exact: true })).toHaveCount(0);
+    await expect(actionItems).toHaveCount(0);
+    await expect(field(page, 'New action item')).toHaveValue('Will roll back');
   } finally {
     await heldAdd.remove();
     await page.clock.resume();

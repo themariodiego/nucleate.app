@@ -11,7 +11,7 @@ import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
-import { waitingLine } from '../ui/skeleton';
+import { waitingBlock, waitingButton, waitingLine } from '../ui/skeleton';
 import { inSentence, titleLink } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { VerifiedPanel } from '../ui/verified-panel';
@@ -74,9 +74,20 @@ function OneOnOneRow({
 
 const waiting: ReactNode = (
   <>
-    <div aria-hidden className="grid grid-cols-1 gap-12">
-      {waitingLine(words.withPerson(words.waitingPerson), 'text-title-sm')}
-      {waitingLine(words.empty)}
+    <div aria-hidden className="grid grid-cols-1 gap-24">
+      <div className="grid justify-items-start">{waitingButton(words.planButton)}</div>
+      <div className="grid grid-cols-1 divide-y divide-line">
+        {[0, 1].map((row) => (
+          <div key={row} className="grid grid-cols-1 gap-8 py-16 first:pt-0 last:pb-0">
+            <div className="flex items-center gap-12">
+              {waitingBlock('size-32 shrink-0 rounded-control')}
+              {waitingLine(words.withPerson(words.waitingPerson), 'text-body')}
+            </div>
+            {waitingLine(words.actionItemsCount(2))}
+            {waitingLine(words.agendaHint)}
+          </div>
+        ))}
+      </div>
     </div>
     <span className="sr-only">{text.load.waiting}</span>
   </>

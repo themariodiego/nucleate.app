@@ -91,6 +91,6 @@ export const oneOnOneWords = {
   notSaved: 'Not saved. Try again.',
   plannedBefore: 'Planned before your change.',
   alreadyTask: 'Already turned into a task.',
-  holdLimit: 'That member already holds the maximum tasks.',
-  notLead: 'A 1:1 must be between a lead and a member.',
+  holdLimit: 'They hold three tasks already.',
+  notLead: 'Needs a lead and a member.',
 } as const;
