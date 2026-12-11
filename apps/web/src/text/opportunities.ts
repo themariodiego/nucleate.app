@@ -15,7 +15,6 @@ export const opportunityWords = {
   filterByKind: 'Filter by kind',
   savedFilter: 'Saved',
   clearFilters: 'Clear filters',
-  all: 'All',
   kinds: {
     job: 'Job',
     internship: 'Internship',

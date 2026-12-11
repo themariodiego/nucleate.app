@@ -228,10 +228,10 @@ test('AC2: I can filter by kind and save the ones I like @phone', async ({
     await openOpportunities(page, gamma);
     const carlGrant = itemNamed(page, 'Nordic Life Science Grant');
     await expect(
-      closeUp(carlGrant.getByRole('button', { name: 'Save Nordic Life Science Grant' })),
+      carlGrant.getByRole('button', { name: 'Save Nordic Life Science Grant' }),
     ).toHaveAttribute('aria-pressed', 'false');
     await button(page, 'Saved').click();
-    await expect(page.getByText('No saved opportunities yet.')).toBeVisible();
+    await expect(closeUp(page.getByText('No saved opportunities yet.'))).toBeVisible();
   });
 });
 

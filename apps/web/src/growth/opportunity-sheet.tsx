@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { opportunityWords } from '../text';
 import { Button } from '../ui/button';
 import { Field, sendOnEnter, TextArea } from '../ui/field';
-import { oncePerGesture } from '../ui/keyboard';
+import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
 import { PillChoice } from '../ui/pill-choice';
 import { Sheet } from '../ui/sheet';
 import { useStoredDraft } from '../use-comment-draft';
@@ -98,14 +98,24 @@ export function OpportunitySheet({
       fields.closingDate.current?.focus();
       return;
     }
+    restOfGestureGoesNowhere();
+    setWrong(undefined);
     onPost(parsed.data, clearSent);
   }
 
   return (
-    <Sheet label={words.title} open={open} onClose={onClose}>
+    <Sheet
+      label={words.title}
+      open={open}
+      onClose={() => {
+        restOfGestureGoesNowhere();
+        setWrong(undefined);
+        onClose();
+      }}
+    >
       <form
         noValidate
-        className="grid max-h-dvh grid-cols-1 gap-16 overflow-y-auto"
+        className="grid grid-cols-1 gap-16"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
@@ -181,11 +191,12 @@ export function OpportunitySheet({
           </Button>
           <Button
             variant="secondary"
-            onClick={() => {
+            {...oncePerGesture(() => {
+              restOfGestureGoesNowhere();
               keep(undefined);
               setWrong(undefined);
               onClose();
-            }}
+            })}
           >
             {words.cancel}
           </Button>

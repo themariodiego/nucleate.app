@@ -159,6 +159,10 @@ it('keeps saved bookmarks private per member and cleans them up when a member is
     ['Alma’s Course', 'Alma Example', false],
     ['Nordic Grant', 'Asta Example', true],
   ]);
+  // Removed Alma cannot read, post, or save in the chapter anymore.
+  expect((await alma.read()).status).toBe(404);
+  expect((await alma.post(sample())).status).toBe(404);
+  expect((await alma.save(grant.id, true)).status).toBe(404);
 });
 
 it('keeps a post listed through its closing date in the chapter time zone and drops it after', async () => {

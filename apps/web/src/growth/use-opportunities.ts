@@ -1,6 +1,6 @@
 import type { NewOpportunity, Opportunities, Opportunity } from '@nucleate/shared';
 import { useCallback, useRef, useState } from 'react';
-import { memberChanged, responseStatus, wasAnswered } from '../api';
+import { memberChanged, requiresAccessCheck, responseStatus, wasAnswered } from '../api';
 import { opportunityWords as words } from '../text';
 import { useToast } from '../ui/toast';
 import { useTabMember } from '../use-tab-member';
@@ -12,10 +12,13 @@ interface Actor {
   photo: string | null;
 }
 
+export type OpportunityItem = Opportunity & { pending: boolean };
+
 /**
  * Loads open opportunities for the verified tab member and manages optimistic post/save/unsave
- * mutations with rollback. Object-scoped 403/404 refusals report through `ticket.report(error)`
- * and refresh rather than calling `guard.deny(error)`.
+ * mutations with rollback. Collection read 403/404 refusals go through `guard.deny(error)` like
+ * `useMemberRows`, while object-scoped write 403/404 refusals report through `ticket.report(error)`
+ * and refresh.
  */
 export function useOpportunities(chapter: string, member: Actor) {
   const showToast = useToast();
@@ -42,12 +45,29 @@ export function useOpportunities(chapter: string, member: Actor) {
         if (order === latestRefresh.current) ticket.update(answer);
       },
       (error: unknown) => {
-        if (order !== latestRefresh.current || !ticket.current()) return;
-        if (memberChanged(error) || responseStatus(error) === 401) guard.deny(error);
-        else if (responseStatus(error) === 403 || responseStatus(error) === 404)
-          ticket.report(error);
+        if (order === latestRefresh.current && ticket.current() && requiresAccessCheck(error)) {
+          guard.deny(error);
+        }
       },
     );
+  };
+
+  const applyAnswer = (
+    order: number,
+    ticket: NonNullable<ReturnType<typeof guard.ticket>>,
+    answer: Awaited<ReturnType<typeof opportunitiesApi.read>>,
+    message: string,
+  ) => {
+    if (order === latestRefresh.current) {
+      if (ticket.update(answer)) showToast({ message });
+      return;
+    }
+    // An earlier write resolved after a newer read or write started: never clobber newer state;
+    // refresh once to reconcile the combined server state.
+    if (ticket.current()) {
+      showToast({ message });
+      refresh();
+    }
   };
 
   const handleWriteError = (
@@ -67,20 +87,25 @@ export function useOpportunities(chapter: string, member: Actor) {
     return false;
   };
 
-  const merge = (data: Opportunities): Opportunity[] => {
-    const base =
-      optimisticPost && !data.opportunities.some((one) => one.id === optimisticPost.id)
-        ? [optimisticPost, ...data.opportunities]
-        : data.opportunities;
+  const merge = (data: Opportunities): OpportunityItem[] => {
+    const hasOptimistic =
+      optimisticPost !== undefined &&
+      !data.opportunities.some((one) => one.id === optimisticPost.id);
+    const base = hasOptimistic ? [optimisticPost, ...data.opportunities] : data.opportunities;
     return base.map((item) => {
       const override = optimisticSaves.get(item.id);
-      return override === undefined ? item : { ...item, saved: override };
+      const next = override === undefined ? item : { ...item, saved: override };
+      return {
+        ...next,
+        pending: pendingSaves.has(item.id) || optimisticPost?.id === item.id,
+      };
     });
   };
 
   async function post(asked: NewOpportunity, clearDraft: (id: string) => void) {
     const ticket = guard.ticket();
     if (!ticket || posting) return;
+    const order = ++latestRefresh.current;
     setPosting(true);
     setOptimisticPost({
       ...asked,
@@ -92,7 +117,7 @@ export function useOpportunities(chapter: string, member: Actor) {
       const answer = await opportunitiesApi.post(chapter, member.id, asked);
       clearDraft(asked.id);
       setOptimisticPost(undefined);
-      if (ticket.update(answer)) showToast({ message: words.posted });
+      applyAnswer(order, ticket, answer, words.posted);
     } catch (error) {
       setOptimisticPost(undefined);
       if (!ticket.current() || handleWriteError(error, ticket)) return;
@@ -103,6 +128,7 @@ export function useOpportunities(chapter: string, member: Actor) {
         refresh();
       } else if (refused === 'past') {
         showToast({ message: words.closingPast });
+        refresh();
       } else {
         const answered = wasAnswered(error);
         showToast({ message: answered ? words.notSaved : words.noAnswer });
@@ -113,9 +139,10 @@ export function useOpportunities(chapter: string, member: Actor) {
     }
   }
 
-  async function toggleSave(item: Opportunity) {
+  async function toggleSave(item: Opportunity, onRollback?: () => void) {
     const ticket = guard.ticket();
-    if (!ticket || pendingSaves.has(item.id)) return;
+    if (!ticket || pendingSaves.has(item.id) || optimisticPost?.id === item.id) return;
+    const order = ++latestRefresh.current;
     const nextSaved = !item.saved;
     setOptimisticSaves((prev) => new Map(prev).set(item.id, nextSaved));
     setPendingSaves((prev) => new Set(prev).add(item.id));
@@ -126,10 +153,9 @@ export function useOpportunities(chapter: string, member: Actor) {
         next.delete(item.id);
         return next;
       });
-      if (ticket.update(answer)) {
-        showToast({ message: nextSaved ? words.savedToast : words.unsavedToast });
-      }
+      applyAnswer(order, ticket, answer, nextSaved ? words.savedToast : words.unsavedToast);
     } catch (error) {
+      onRollback?.();
       setOptimisticSaves((prev) => {
         const next = new Map(prev);
         next.delete(item.id);
@@ -148,5 +174,5 @@ export function useOpportunities(chapter: string, member: Actor) {
     }
   }
 
-  return { state, guard, posting, pendingSaves, merge, post, toggleSave };
+  return { state, guard, posting, merge, post, toggleSave };
 }
