@@ -39,6 +39,7 @@ import {
   goalTasks,
   opportunities,
   opportunitySaves,
+  feedback,
   xpLedger,
 } from './schema';
 import { settingsForTasks } from './settings';
@@ -211,6 +212,10 @@ const aged: { table: SQLiteTable; moments: SQLiteColumn[]; days?: SQLiteColumn[]
   { table: goalTasks, moments: [goalTasks.createdAt] },
   { table: opportunities, moments: [opportunities.createdAt], days: [opportunities.closingDate] },
   { table: opportunitySaves, moments: [opportunitySaves.createdAt] },
+  {
+    table: feedback,
+    moments: [feedback.createdAt, feedback.repliedAt, feedback.passedToMaintainersAt],
+  },
   {
     table: focusSessions,
     moments: [focusSessions.startedAt, focusSessions.pausedAt, focusSessions.endedAt],

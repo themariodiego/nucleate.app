@@ -254,6 +254,15 @@ const taken: Record<string, () => unknown> = {
     closingDate: addDays(dateIn(new Date(), 'UTC'), 14),
   }),
   'PUT /api/c/:chapter/opportunities/:id/save': () => ({ saved: true }),
+  // App feedback (story 10.1).
+  'POST /api/c/:chapter/feedback': () => ({
+    clientId: crypto.randomUUID(),
+    kind: 'idea',
+    body: 'Isolation test feedback.',
+    page: '/beta/board',
+    appVersion: '0.1.0',
+    shareNameWithMaintainers: false,
+  }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -731,6 +740,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'GET /api/c/:chapter/opportunities',
       'POST /api/c/:chapter/opportunities',
       'PUT /api/c/:chapter/opportunities/:id/save',
+      'GET /api/c/:chapter/feedback',
+      'POST /api/c/:chapter/feedback',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',
