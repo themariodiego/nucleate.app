@@ -11855,12 +11855,12 @@
       "story": "10.3",
       "title": "See chapter health",
       "parent": "NA-10",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-103-see-chapter-health",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T22:46",
-      "updates": 2,
+      "updated": "2026-12-11T22:48",
+      "updates": 3,
       "comments": [
         {
           "at": "2026-12-11T22:46",
@@ -11873,6 +11873,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (7159423); shell 179.9/180 KB, 309 unit tests, 285 isolation tests, 43 E2E pass, 4/4 evidence videos with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-11T22:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review approved with 0 must-fix (docs/reviews/na-66-review.md). Moving to In QA."
         }
       ]
     },

@@ -108,7 +108,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | --- | --- | --- | --- |
 | NA-64 | 10.1 Send feedback about the app | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-64/) |
 | NA-65 | 10.2 Handle feedback | New |  |
-| NA-66 | 10.3 See chapter health | In Review |  |
+| NA-66 | 10.3 See chapter health | In QA |  |
 | NA-67 | 10.4 Track partners and sponsors | New |  |
 | NA-68 | 10.5 Keep promises to partners | New |  |
 
