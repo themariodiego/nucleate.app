@@ -1,6 +1,7 @@
 import { can, type Me } from '@nucleate/shared';
 import { Link, useLocation, useMatches, useParams, useRouter } from '@tanstack/react-router';
 import {
+  Activity,
   BookOpen,
   CalendarDays,
   Contact,
@@ -179,6 +180,7 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/profile' ||
   route === '/$chapter/invitations' ||
   route === '/$chapter/settings' ||
+  route === '/$chapter/health' ||
   route === '/$chapter/onboarding' ||
   route === '/$chapter/people/$id' ||
   route === '/$chapter/people/$id/xp';
@@ -270,7 +272,7 @@ function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: str
 type Go =
   | { to: '/$chapter/$place'; params: { chapter: string; place: Place } }
   | {
-      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings' | 'onboarding'}`;
+      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings' | 'health' | 'onboarding'}`;
       params: { chapter: string };
     };
 
@@ -339,6 +341,13 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
             <li className="grid">
               <Row icon={ListChecks} to="/$chapter/onboarding" params={params}>
                 {text.onboarding.manage}
+              </Row>
+            </li>
+          )}
+          {can(member, 'see-chapter-health') && (
+            <li className="grid">
+              <Row icon={Activity} to="/$chapter/health" params={params}>
+                {text.health.title}
               </Row>
             </li>
           )}

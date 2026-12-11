@@ -9,6 +9,7 @@ export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
 export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
+export { healthWords } from './text/health';
 export { oneOnOneWords } from './text/one-on-ones';
 export { perkWords } from './text/perks';
 export { opportunityWords } from './text/opportunities';
@@ -418,6 +419,7 @@ export const text = {
       'confirm-perks': 'confirm perks',
       'see-shared-goals': 'see goals members share with leads',
       'post-opportunities': 'post opportunities',
+      'see-chapter-health': 'see chapter health',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
@@ -888,6 +890,10 @@ export const text = {
   // A chapter's settings, for its leads, and the history of their changes.
   settings: {
     title: 'Settings',
+  },
+  // Chapter health (story 10.3; R23), for leads alone. Detailed wording lives in `text/health.ts`.
+  health: {
+    title: 'Chapter health',
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
