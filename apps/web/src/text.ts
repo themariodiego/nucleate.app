@@ -7,6 +7,7 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
+export { goalWords } from './text/goals';
 export { perkWords } from './text/perks';
 export { rankWords } from './text/rank';
 export { xpWords } from './text/xp';
@@ -413,6 +414,7 @@ export const text = {
       'run-seasons': 'start and end seasons',
       'offer-perks': 'list perks',
       'confirm-perks': 'confirm perks',
+      'see-shared-goals': 'see goals members share with leads',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and

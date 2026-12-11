@@ -5,13 +5,14 @@ import {
   type ReviewAction,
   type RoleAction,
 } from '@nucleate/shared';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
-import { text } from '../text';
+import { goalWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
+import { inSentence } from '../ui/title-link';
 import { useMe, useTitleTakesKeyboard } from './chapter';
 import type { Place } from './navigation';
 
@@ -79,6 +80,16 @@ export function PlaceScreen({ place, children }: { place: EmptyPlace; children?:
   return (
     <PlaceCard place={place} done={done(member)} onFirstStep={toProfile}>
       {children}
+      {place === 'growth' && (
+        <Link
+          to="/$chapter/growth/goals"
+          params={{ chapter: chapter.slug }}
+          state={{ pressed: true }}
+          className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+        >
+          {goalWords.fromGrowth}
+        </Link>
+      )}
     </PlaceCard>
   );
 }

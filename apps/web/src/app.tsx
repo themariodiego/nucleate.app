@@ -106,6 +106,9 @@ const XpHistoryScreen = lazy(async () => ({
 const XpCorrectionScreen = lazy(async () => ({
   default: (await import('./xp/correction-screen')).XpCorrectionScreen,
 }));
+const GoalsScreen = lazy(async () => ({
+  default: (await import('./growth/goals-screen')).GoalsScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -471,6 +474,16 @@ const newPerk = createRoute({
     </Suspense>
   ),
 });
+// Season goals (story 9.2), under Growth.
+const growthGoals = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/goals',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <GoalsScreen />
+    </Suspense>
+  ),
+});
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
   getParentRoute: () => chapter,
@@ -651,6 +664,7 @@ const routes = root.addChildren([
     newSeason,
     perks,
     newPerk,
+    growthGoals,
     teams,
     team,
     newTask,
