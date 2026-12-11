@@ -47,6 +47,7 @@ it('decides every action for every role, as the table says', () => {
     'run-seasons': [true, false, false],
     'offer-perks': [true, false, false],
     'confirm-perks': [true, false, false],
+    'see-shared-goals': [true, false, false],
   });
 });
 
@@ -158,4 +159,11 @@ it('reserves the event roster for the owner, in every role', () => {
     expect(can({ id: 'm1', role }, 'see-event-attendees', { owner: 'm1' })).toBe(true);
     expect(can({ id: 'm2', role }, 'see-event-attendees', { owner: 'm1' })).toBe(false);
   }
+});
+
+it('lets leads alone see goals that members chose to share (story 9.2)', () => {
+  expect(can({ role: 'lead' }, 'see-shared-goals')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'see-shared-goals')).toBe(false);
+  expect(can({ role: 'member' }, 'see-shared-goals')).toBe(false);
+  expect(whoMay('see-shared-goals')).toEqual(['lead']);
 });
