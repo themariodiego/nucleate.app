@@ -91,6 +91,7 @@ const allowed = {
   'offer-perks': { roles: ['lead'] },
   'confirm-perks': { roles: ['lead'], member: true },
   'view-record': { roles: [], recordOwner: true },
+  'see-shared-goals': { roles: ['lead'] },
 } as const satisfies Record<
   string,
   {

@@ -11218,13 +11218,218 @@
       "story": "9.2",
       "title": "Set goals",
       "parent": "NA-9",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-92-set-goals",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T13:53",
+      "updates": 24,
+      "comments": [
+        {
+          "at": "2026-12-11T13:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T13:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from bcf2132."
+        },
+        {
+          "at": "2026-12-11T13:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T13:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Integrated NA-61 (Story 9.2: Set goals) onto epic/9-growth (base bcf2132, merge commit 9ce6865) and applied R2 review fixes.\n\nChecks (all green, 1 round after resolving stray merge marker and Prettier format):\n- pnpm typecheck: PASS\n- NODE_OPTIONS=--max-old-space-size=4096 pnpm lint (eslint + prettier): PASS\n- pnpm check: PASS (db:check 47 tables / 49 migrations match schema; check:isolation 265/265; check:budgets shell 180.0 KB of 180 KB, goals-screen 4.1 KB, growth-screen 4.6 KB, zero growth/goals wording in shell)\n- vitest run (goals, permissions, api/goals, chapter-store, isolation, api/record): 6 files, 317/317 PASS\n- pnpm seed && pnpm e2e e2e/na-61.spec.ts e2e/na-60.spec.ts (verify + phone): 20/20 PASS\n\nKey changes in integration:\n- Replaced 0047_warm_maximus.sql with sequential 0048_goals.sql (+ meta/0048_snapshot.json, _journal.json, migrations.js), preserving NA-60's 0047_member_record.sql untouched.\n- Updated chapter-store.ts, schema.ts, migration-fixtures.ts, chapter-store.test.ts (49 migrations / 47 tables), isolation.test.ts, permissions.ts/test.ts, app.tsx, text.ts, packages/shared/package.json.\n- Restored apps/web/src/shell/places.tsx to epic/9-growth and added a quiet ToGoals card on apps/web/src/growth/growth-screen.tsx linking directly to /$chapter/growth/goals (Set your season goals).\n- R2 should-fixes: switched in-flight state in task-goal-link.tsx and goal-tasks.tsx to Set<string>; updated e2e/na-61.spec.ts (AC1 step 1 closeUp on empty state, AC1 step 6 awaits DELETE /goals/:id, AC3 step 4 split into two steps and awaits DELETE /goals/:id/tasks/:task).\n- Docs: documented Story 9.2 in docs/ARCHITECTURE.md and docs/SECURITY_PRIVACY.md, and added open product questions Q128-Q130 in docs/handoff/questions.md (no active season bucket, where leads see shared goals, which tasks can be linked).\n\nNote for reviewer/PO: shell bundle passes at 180.0 KB of 180 KB (0 bytes of growth/goals text in shell; lazy chunks carry all Story 9.1 and 9.2 code and copy)."
+        },
+        {
+          "at": "2026-12-11T13:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1 sent back (code approved, 1 design must-fix; see docs/reviews/na-61-review.md): /alpha/task/<id> TaskGoalLink goal buttons overflow horizontally past the card and viewport at 320/390/1440px because Button has shrink-0 without max-w-full/min-w-0 wrapping. Also worth taking: render ToGoals inside VerifiedPanel so Growth does not jump on load, and make goal headings larger than nested linked task links."
+        },
+        {
+          "at": "2026-12-11T13:24",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T13:24",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Addressed Review 1 design must-fix and visual should-fixes (commit b9a541a, 1 round):\n\nChanges:\n- apps/web/src/ui/button.tsx & apps/web/src/growth/task-goal-link.tsx: Moved shrink-0 to non-wrapping buttons, constrained wrapLabel buttons to max-w-full min-w-0 shrink with a min-w-0 max-w-full text-left label span, and added max-w-full min-w-0 on TaskGoalLink's container and goal title span so 120-char goals wrap cleanly with 0px overflow at 320, 390, and 1440px.\n- apps/web/src/growth/growth-screen.tsx: Rendered ToGoals inside VerifiedPanel's ready branch so Growth does not jump on load.\n- apps/web/src/growth/goal-parts.tsx & goal-tasks.tsx: Set SharedGoalsCard goal headings to text-title-sm and nested linked task links to text-body with min-h-control-dense for clear hierarchy.\n- apps/web/src/growth/goal-item.tsx: Switched 'Leads can see this' toggle to chipLook with loading spinner and aligned Edit/Delete cleanly on one desktop row and flush at narrow widths; wrapped toggleShare, confirmDelete, and goal-tasks.tsx linkSelected loading cleanup in try/finally.\n- e2e/na-61.spec.ts: Extended long-title wrapping test to 120 chars and asserted misfits(page) === [] on both //growth/goals and //task/ at 320, 390, and 1440px.\n\nChecks (Round 1, all green):\n- tsc --noEmit -p .: PASS\n- eslint + prettier --check (7 modified files): PASS\n- pnpm check:budgets: PASS (shell 179.8 KB of 180 KB; goals-screen 4.3 KB; growth-screen 4.6 KB; task-screen 10.3 KB)\n- pnpm seed && pnpm e2e e2e/na-61.spec.ts (verify + phone): 10/10 PASS"
+        },
+        {
+          "at": "2026-12-11T13:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T13:30",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 2 approved by fresh-eyes code and design reviewers (0 must-fix; see docs/reviews/na-61-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-11T13:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Write up to three goals for the season: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Write up to three goals for the season",
+              "path": "evidence/NA-61/ac1.webm",
+              "bytes": 2283831
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Choose whether leads can see each goal: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Choose whether leads can see each goal",
+              "path": "evidence/NA-61/ac2.webm",
+              "bytes": 1884965
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Link a task to a goal and see linked tasks under it: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "Link a task to a goal and see linked tasks under it",
+              "path": "evidence/NA-61/ac3.webm",
+              "bytes": 1550565
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on fresh demo data (story/na-61, commit b9a541a). All 3 Playwright evidence tests exited green, but visual frame inspection at full size and 390px wide found 1 failing criterion (AC3):\n\n- AC1 (PASS): Frames show Nora opening Season goals from Growth (empty state), adding her first goal (\"Lead a chapter workshop\"), reaching the 3-goal limit notice (\"You have set all 3 goals for this season. Edit or remove one to make room.\"), confirming deletion, and seeing \"Add goal\" return — all readable in close-up at 390px wide for 2+ seconds.\n- AC2 (PASS): Frames show Nora creating a private goal (\"Only you can see this.\") and a shared goal (\"Leads can see this.\"), lead Greta seeing only the shared goal under Shared by members, coordinator Carl seeing neither, Nora toggling the shared goal back to private, and Greta then seeing \"No members have shared goals yet.\" — all readable at 390px wide for 2+ seconds.\n- AC3 (FAIL): Step \"Her linked task appears under the goal with its link and state\" emitted a `no close-up` note (\"stayed on the whole screen: nothing it named is to be seen in the window\") and its frames (`evidence/NA-61/frames/ac3/w390_009.png`–`w390_011.png`, `full_010.png`) show only the empty \"Add a goal\" form at the bottom of the page for ~6 seconds while the goal and linked task are scrolled off-screen above the viewport (step 2 calls `closeUp(link)` without scrolling `link` into view first). Steps 3–5 do show linking from a task page, both tasks under the goal, and unlinking clearly at 390px.\n\nEvidence videos are saved locally in `evidence/NA-61/` and `evidence/gallery/na-61/` (`ac1.mp4`–`ac3.mp4` + posters `ac1.jpg`–`ac3.jpg`). `pnpm evidence:publish` populated the local gallery files but failed to upload to Cloudflare (status 400: Authentication failed, 9106) because no Cloudflare credentials are configured in this environment.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-61.spec.ts --grep \"AC[1-3]:\"`"
+        },
+        {
+          "at": "2026-12-11T13:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC3 failed QA video inspection: step \"Her linked task appears under the goal with its link and state\" logged a `no close-up` note (\"stayed on the whole screen: nothing it named is to be seen in the window\"). In the recorded video (frames w390_009-011 / full_010), the viewport remains scrolled down on the empty \"Add a goal\" form for the entire ~6s step while the goal and linked task are scrolled off-screen above the window. Fix e2e/na-61.spec.ts AC3 step 2 to scroll the linked task into view before `closeUp(link)` so the close-up frames the linked task and its state cleanly with 0 `no close-up` notes, then return to QA."
+        },
+        {
+          "at": "2026-12-11T13:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started return 2 from cf5af33."
+        },
+        {
+          "at": "2026-12-11T13:45",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T13:45",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fixed QA return 2 AC3 close-up visibility issue (commit 4b78e3b, 1 round):\n\nChanges:\n- e2e/na-61.spec.ts: Added scrollIntoViewIfNeeded() before closeUp(...) on the linked task link in AC3 step 2 (and steps 4 and 5 for safety; step 3 already scrolled its goal chip into view).\n\nChecks (Round 1, all green):\n- pnpm exec tsc --noEmit -p .: PASS\n- pnpm exec eslint e2e/na-61.spec.ts && pnpm exec prettier --check e2e/na-61.spec.ts: PASS\n- pnpm seed && pnpm e2e:evidence e2e/na-61.spec.ts --grep \"AC3:\": 1/1 PASS, 0 \"no close-up\" annotations in test-results/results.json; extracted 390px frames from video.mp4 confirm step 2 frames \"Write a welcome post for new members\" and its \"Open\" state tag clearly in close-up (and steps 4-5 frame linked tasks cleanly too)."
+        },
+        {
+          "at": "2026-12-11T13:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T13:47",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 3 approved by fresh-eyes code reviewer (0 must-fix, 0 should-fix; test-only scroll fix). Moving to In QA for final evidence pass."
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Write up to three goals for the season: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Write up to three goals for the season",
+              "path": "evidence/NA-61/ac1.webm",
+              "bytes": 2248376
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Choose whether leads can see each goal: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Choose whether leads can see each goal",
+              "path": "evidence/NA-61/ac2.webm",
+              "bytes": 1593584
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Link a task to a goal and see linked tasks under it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Link a task to a goal and see linked tasks under it",
+              "path": "evidence/NA-61/ac3.webm",
+              "bytes": 1727806
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence Pass 2 recorded on fresh demo data (story/na-61, commit dc349b7). All 3 Playwright evidence tests passed (3/3) with 0 `no close-up` annotations, and visual frame inspection at full size and 390px wide confirmed every criterion is readable on a phone for 2+ seconds:\n\n- AC1 (PASS): Frames show Nora opening Season goals from Growth (empty state \"0 of 3 goals\"), adding her first goal (\"Lead a chapter workshop\"), reaching the 3-goal limit notice (\"You have set all 3 goals for this season. Edit or remove one to make room.\"), confirming deletion (\"Delete this goal?\"), and seeing \"Add goal\" return — all clear in close-up at 390px wide.\n- AC2 (PASS): Frames show Nora adding a private goal (\"Prepare for PhD applications\" — \"Only you can see this.\") and a shared goal (\"Lead the autumn summit\" — \"Leads can see this.\"), lead Greta seeing only the shared goal under Shared by members, coordinator Carl seeing neither, Nora toggling the shared goal back to private, and Greta then seeing \"No members have shared goals yet.\" — all clear at 390px wide.\n- AC3 (PASS): Frames show Nora creating \"Host the welcome meetup\" and linking \"Write a welcome post for new members\" (\"Open\" state tag and underlined task link clearly framed in close-up in step 2), linking \"Plan the first chapter meetup\" from its task page (step 3), both linked tasks standing under the goal in close-up (step 4), and unlinking a task cleanly while keeping focus (step 5) — all readable at 390px wide for 2+ seconds.\n\nEvidence videos are saved locally in `evidence/NA-61/` and `evidence/gallery/na-61/` (`ac1.mp4`–`ac3.mp4` and posters `ac1.jpg`–`ac3.jpg`). `pnpm evidence:publish` populated the local gallery files, then failed to upload to Cloudflare (`status 400: Authentication failed (9106)`) because no Cloudflare credentials are configured in this environment; videos still need publishing from an environment with Cloudflare credentials.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-61.spec.ts --grep \"AC[1-3]:\"`"
+        },
+        {
+          "at": "2026-12-11T13:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ]
     },
     {
       "key": "NA-62",

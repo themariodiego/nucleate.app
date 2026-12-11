@@ -50,6 +50,7 @@ it('decides every action for every role, as the table says', () => {
     'offer-perks': [true, false, false],
     'confirm-perks': [true, false, false],
     'view-record': [false, false, false],
+    'see-shared-goals': [true, false, false],
   });
 });
 
@@ -192,4 +193,11 @@ it('keeps a member’s growth record private to themselves unless shared with an
     can({ id: '', role: 'lead' }, 'view-record', { recordOwner: '', sharedWithAsker: true }),
   ).toBe(false);
   expect(whoMay('view-record')).toEqual([]);
+});
+
+it('lets leads alone see goals that members chose to share (story 9.2)', () => {
+  expect(can({ role: 'lead' }, 'see-shared-goals')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'see-shared-goals')).toBe(false);
+  expect(can({ role: 'member' }, 'see-shared-goals')).toBe(false);
+  expect(whoMay('see-shared-goals')).toEqual(['lead']);
 });

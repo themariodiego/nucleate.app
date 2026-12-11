@@ -106,12 +106,15 @@ const XpHistoryScreen = lazy(async () => ({
 const XpCorrectionScreen = lazy(async () => ({
   default: (await import('./xp/correction-screen')).XpCorrectionScreen,
 }));
-// Growth and shared contribution records (story 9.1) load with their words when opened.
+// Growth, contribution records (story 9.1) and season goals (story 9.2) load with their words when opened.
 const GrowthScreen = lazy(async () => ({
   default: (await import('./growth/growth-screen')).GrowthScreen,
 }));
 const SharedRecordScreen = lazy(async () => ({
   default: (await import('./growth/shared-record-screen')).SharedRecordScreen,
+}));
+const GoalsScreen = lazy(async () => ({
+  default: (await import('./growth/goals-screen')).GoalsScreen,
 }));
 function LoadingCard() {
   return (
@@ -497,6 +500,16 @@ const sharedRecord = createRoute({
     );
   },
 });
+// Season goals (story 9.2), under Growth.
+const growthGoals = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/goals',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <GoalsScreen />
+    </Suspense>
+  ),
+});
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
   getParentRoute: () => chapter,
@@ -678,6 +691,7 @@ const routes = root.addChildren([
     perks,
     newPerk,
     sharedRecord,
+    growthGoals,
     teams,
     team,
     newTask,

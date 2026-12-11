@@ -376,3 +376,5 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
+// Season goals (story 9.2) load with their screens: values come from `@nucleate/shared/goals`.
+export type * from './goals';

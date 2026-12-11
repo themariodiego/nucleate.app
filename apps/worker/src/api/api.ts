@@ -13,6 +13,7 @@ import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { reviews, drafts } from './event-planning';
 import { events } from './events';
 import { focus } from './focus';
+import { goals } from './goals';
 import { proposals } from './proposals';
 import { feed } from './feed';
 import { invitations } from './invitations';
@@ -136,6 +137,7 @@ const chapter = new Hono<InChapter>()
   .route('/notifications', notifications)
   .route('/settings', settings)
   .route('/tasks', tasks)
+  .route('/goals', goals)
   .route('/teams', teams)
   .route('/templates', templates);
 

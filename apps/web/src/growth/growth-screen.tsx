@@ -1,13 +1,15 @@
 import { visibleRecordSections } from '@nucleate/shared/record';
+import { Link } from '@tanstack/react-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { growthWords as words, text } from '../text';
+import { goalWords, growthWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { oncePerGesture } from '../ui/keyboard';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingButton, waitingLine } from '../ui/skeleton';
+import { inSentence } from '../ui/title-link';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { CvBulletsSheet } from './cv-bullets-sheet';
 import { HiddenRow, RecordEntryRow } from './record-entry-row';
@@ -35,6 +37,25 @@ const waiting: ReactNode = (
     <span className="sr-only">{text.load.waiting}</span>
   </>
 );
+
+/** Quiet card leading from Growth to the member's season goals (story 9.2). */
+function ToGoals() {
+  const { chapter } = useMe();
+  return (
+    <Card className="grid grid-cols-1 gap-8">
+      <h2 className="text-title-sm">{goalWords.title}</h2>
+      <p className="text-body-sm text-ink-soft">{goalWords.forThisSeason}</p>
+      <Link
+        to="/$chapter/growth/goals"
+        params={{ chapter: chapter.slug }}
+        state={{ pressed: true }}
+        className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+      >
+        {goalWords.fromGrowth}
+      </Link>
+    </Card>
+  );
+}
 
 /**
  * `/<chapter>/growth`: a member's own contribution record (story 9.1), with optimistic inline
@@ -205,6 +226,7 @@ export function GrowthScreen() {
                 members={data.sharedWithMe}
               />
             )}
+            <ToGoals />
           </>
         )}
       </VerifiedPanel>

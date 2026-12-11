@@ -337,6 +337,13 @@
       "when": 1796980452962,
       "tag": "0047_member_record",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796993659621,
+      "tag": "0048_goals",
+      "breakpoints": true
     }
   ]
 }
