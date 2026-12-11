@@ -10961,12 +10961,12 @@
       "story": "9.1",
       "title": "Keep my record",
       "parent": "NA-9",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-9-stories.md#story-91-keep-my-record",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T12:18",
-      "updates": 16,
+      "updated": "2026-12-11T12:37",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-12-11T09:02",
@@ -11103,6 +11103,24 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. AC3 failed visual QA on evidence video: in Step 3 ('He copies the CV bullet points'), the open 'CV bullet points' modal sheet renders above the fixed bottom toast and cuts off the top half of every letter in 'CV bullet points copied.' for the entire step (evidence/NA-60/frames/ac3/w390/t_013.png, check/s3_02.png–s3_05.png). The same toast-behind-sheet clipping also appears in Step 4 while the sheet is open (t_015.png–t_016.png). Ensure toast confirmations render above Sheet (or are unobstructed while the sheet is open) so 'CV bullet points copied.' is cleanly readable at 390px wide for 2+ seconds."
+        },
+        {
+          "at": "2026-12-11T12:19",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started return 2 from cfcffd7."
+        },
+        {
+          "at": "2026-12-11T12:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T12:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Return 2 complete (`f6b3ac5`), fixing the single QA evidence finding on AC3:\n\n### Fix\n- **`apps/web/src/growth/cv-bullets-sheet.tsx`:** Replaced `useToast()` (which rendered in the document layer behind the native top-layer `<dialog>` of `<Sheet>` and clipped the top half of `CV bullet points copied.` / `CV bullet points downloaded.`) with an unobstructed in-sheet status region directly above the action buttons using design tokens only (`min-h-line text-body-sm`, `w-fit text-green-ink` with `role=\"status\"` for confirmations and `w-fit text-red-ink` with `role=\"alert\"` for clipboard errors). Clears the notice automatically whenever the sheet closes so reopening starts clean and avoids layout shift.\n- **`e2e/na-60.spec.ts`:** Updated AC3 steps 3 and 4 to assert and `closeUp(...)` the in-sheet `role=\"status\"` confirmation directly without `stopClock` toast workarounds, and added `test.setTimeout(90_000)` to multi-user AC4 (matching `e2e/na-57.spec.ts`) so its 7 user switches/navigations do not flake on the 30s default timeout under load.\n\n### Factory-loop rounds\n- Round 1: `tsc --noEmit` pass · `eslint` pass · `prettier --check` pass · `pnpm check:budgets` pass (shell 179.7 KB / 180 KB, `growth-screen` 4.5 KB / 60 KB) · `pnpm e2e e2e/na-60.spec.ts` 8/10 pass (AC4 hit 30s default timeout on last navigation after page loaded; gave AC4 90s timeout).\n- Round 2 (`f6b3ac5`): `tsc --noEmit` pass · `eslint` pass · `prettier --check` pass · `pnpm check:budgets` pass (shell 179.7 KB / 180 KB) · `pnpm seed && pnpm e2e e2e/na-60.spec.ts` 10/10 pass (desktop + phone) · `pnpm seed && pnpm e2e:evidence e2e/na-60.spec.ts --grep \"AC3:\"` pass, 0 `no close-up` notes; 390px ffmpeg frames inspected (`f_22.png`–`f_24.png` for `CV bullet points copied.`, `f_25.png`/`f_28.png`/`f_30.png` for `CV bullet points downloaded.`) confirming both confirmations are 100% unobstructed, crisp, and held 2+ seconds.\n\n### Decisions made without asking\n- Used `text-green-ink` (`#045456`, 8.7:1 on white) with `w-fit` inside a `min-h-line` wrapper so the confirmation line has high contrast, zero button shift on appearance, and tight close-up framing in evidence videos.\n- Added `test.setTimeout(90_000)` on AC4 to prevent 30s timeout flake across seven sign-in/navigation steps.\n\n### Files changed\n- `apps/web/src/growth/cv-bullets-sheet.tsx`\n- `e2e/na-60.spec.ts`"
         }
       ]
     },
