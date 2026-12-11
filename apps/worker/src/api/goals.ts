@@ -4,7 +4,7 @@ import {
   updateGoalSchema,
   type GoalRefusal,
   type Goals,
-} from '@nucleate/shared';
+} from '@nucleate/shared/goals';
 import { Hono, type Context } from 'hono';
 import { chapterStore } from '../chapter/doors';
 import type { InChapter } from './api';

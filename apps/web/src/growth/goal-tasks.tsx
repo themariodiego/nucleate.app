@@ -5,6 +5,7 @@ import { useMe } from '../shell/chapter';
 import { goalWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { oncePerGesture } from '../ui/keyboard';
+import { KeyboardPlace } from '../ui/keyboard-place';
 import { Select } from '../ui/select';
 import { Tag } from '../ui/tag';
 import { titleLink } from '../ui/title-link';
@@ -26,12 +27,12 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
   const [unlinking, setUnlinking] = useState<string | null>(null);
   const selectEl = useRef<HTMLSelectElement>(null);
   const unlinkRefs = useRef(new Map<string, HTMLButtonElement | null>());
-  const focusAfterUnlink = useRef<string | null | undefined>(undefined);
+  const focusAfterTaskChange = useRef<string | null | undefined>(undefined);
 
   useLayoutEffect(() => {
-    if (focusAfterUnlink.current === undefined) return;
-    const targetId = focusAfterUnlink.current;
-    focusAfterUnlink.current = undefined;
+    if (focusAfterTaskChange.current === undefined) return;
+    const targetId = focusAfterTaskChange.current;
+    focusAfterTaskChange.current = undefined;
     const nextBtn = targetId ? unlinkRefs.current.get(targetId) : null;
     (nextBtn ?? selectEl.current ?? fallbackFocus.current)?.focus();
   }, [goal.tasks, fallbackFocus]);
@@ -46,6 +47,8 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
   const linkSelected = async () => {
     const picked = unlinkedTasks.find((t) => t.id === selectedTask);
     if (!picked) return;
+    // When linking the last unlinked task, the picker unmounts; move focus to its new Unlink button.
+    if (unlinkedTasks.length === 1) focusAfterTaskChange.current = picked.id;
     setLinking(true);
     const ok = await mutate({
       send: () => goalsApi.linkTask(chapter.slug, member.id, goal.id, picked.id),
@@ -64,7 +67,7 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
   const unlinkTask = async (task: GoalTask, index: number) => {
     setUnlinking(task.id);
     const nextTask = goal.tasks[index + 1] ?? goal.tasks[index - 1];
-    focusAfterUnlink.current = nextTask?.id ?? null;
+    focusAfterTaskChange.current = nextTask?.id ?? null;
     await mutate({
       send: () => goalsApi.unlinkTask(chapter.slug, member.id, goal.id, task.id),
       done: words.taskUnlinked,
@@ -81,67 +84,69 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
   };
 
   return (
-    <div className="grid grid-cols-1 gap-12 border-t border-line pt-12">
-      <p className="text-body-sm text-ink-soft">{words.linkedTasks}</p>
-      {goal.tasks.length === 0 ? (
-        <p className="text-body-sm text-ink-soft">{words.noTasksLinked}</p>
-      ) : (
-        <ul aria-label={words.linkedTasksFor(goal.title)} className="grid grid-cols-1 gap-12">
-          {goal.tasks.map((task, index) => (
-            <li key={task.id} className="grid min-w-0 grid-cols-1 gap-4">
-              <Link
-                to="/$chapter/task/$id"
-                params={{ chapter: chapter.slug, id: task.id }}
-                state={{ pressed: true }}
-                className={`${titleLink} wrap-anywhere`}
-              >
-                {task.title}
-              </Link>
-              <div className="flex flex-wrap items-center gap-8">
-                <Tag>{text.tasks.columns[task.state]}</Tag>
-                <Button
-                  ref={(el) => {
-                    if (el) unlinkRefs.current.set(task.id, el);
-                    else unlinkRefs.current.delete(task.id);
-                  }}
-                  variant="quiet"
-                  dense
-                  aria-label={words.unlinkTask(task.title)}
-                  loading={unlinking === task.id}
-                  {...oncePerGesture(() => void unlinkTask(task, index))}
+    <KeyboardPlace elseTo={fallbackFocus}>
+      <div className="grid grid-cols-1 gap-12 border-t border-line pt-12">
+        <p className="text-body-sm text-ink-soft">{words.linkedTasks}</p>
+        {goal.tasks.length === 0 ? (
+          <p className="text-body-sm text-ink-soft">{words.noTasksLinked}</p>
+        ) : (
+          <ul aria-label={words.linkedTasksFor(goal.title)} className="grid grid-cols-1 gap-12">
+            {goal.tasks.map((task, index) => (
+              <li key={task.id} className="grid min-w-0 grid-cols-1 gap-4">
+                <Link
+                  to="/$chapter/task/$id"
+                  params={{ chapter: chapter.slug, id: task.id }}
+                  state={{ pressed: true }}
+                  className={`${titleLink} wrap-anywhere`}
                 >
-                  {words.unlink}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {unlinkedTasks.length > 0 && (
-        <div className="grid grid-cols-1 gap-8 sm:flex sm:items-center">
-          <div className="grid min-w-0 flex-1 grid-cols-1">
-            <Select
-              ref={selectEl}
-              label={words.linkTaskLabel(goal.title)}
-              name={`link-task-${goal.id}`}
-              value={selectedTask}
-              options={taskOptions}
-              onChange={(event) => {
-                setSelectedTask(event.target.value);
-              }}
-            />
+                  {task.title}
+                </Link>
+                <div className="flex flex-wrap items-center gap-8">
+                  <Tag>{text.tasks.columns[task.state]}</Tag>
+                  <Button
+                    ref={(el) => {
+                      if (el) unlinkRefs.current.set(task.id, el);
+                      else unlinkRefs.current.delete(task.id);
+                    }}
+                    variant="quiet"
+                    dense
+                    aria-label={words.unlinkTask(task.title)}
+                    loading={unlinking === task.id}
+                    {...oncePerGesture(() => void unlinkTask(task, index))}
+                  >
+                    {words.unlink}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {unlinkedTasks.length > 0 && (
+          <div className="grid grid-cols-1 gap-8 sm:flex sm:items-center">
+            <div className="grid min-w-0 flex-1 grid-cols-1">
+              <Select
+                ref={selectEl}
+                label={words.linkTaskLabel(goal.title)}
+                name={`link-task-${goal.id}`}
+                value={selectedTask}
+                options={taskOptions}
+                onChange={(event) => {
+                  setSelectedTask(event.target.value);
+                }}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              dense
+              aria-disabled={!selectedTask}
+              loading={linking}
+              {...oncePerGesture(() => void linkSelected())}
+            >
+              {words.linkTaskButton}
+            </Button>
           </div>
-          <Button
-            variant="secondary"
-            dense
-            aria-disabled={!selectedTask}
-            loading={linking}
-            {...oncePerGesture(() => void linkSelected())}
-          >
-            {words.linkTaskButton}
-          </Button>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </KeyboardPlace>
   );
 }

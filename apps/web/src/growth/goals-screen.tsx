@@ -1,18 +1,19 @@
 import { can } from '@nucleate/shared';
 import { canAddGoal, goalLimits } from '@nucleate/shared/goals';
 import { Link } from '@tanstack/react-router';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { goalWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
+import { KeyboardPlace } from '../ui/keyboard-place';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingLine } from '../ui/skeleton';
 import { inSentence } from '../ui/title-link';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { useMemberRows } from '../use-member-rows';
 import { GoalItem } from './goal-item';
-import { AddGoalForm, SharedGoalsCard } from './goal-parts';
+import { AddGoalForm, blankGoalDraft, SharedGoalsCard, type GoalDraft } from './goal-parts';
 import { goalsApi } from './goals-api';
 
 const titleType = 'text-title sm:text-title-lg';
@@ -54,10 +55,20 @@ export function GoalsScreen() {
   const panel = { ticket: loaded.guard.ticket, data };
   const maySeeShared = can(member, 'see-shared-goals');
 
+  const [draft, setDraft] = useState<GoalDraft>(blankGoalDraft);
+  const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
+
   const pageHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const addInputRef = useRef<HTMLTextAreaElement | null>(null);
   const goalHeadings = useRef(new Map<string, HTMLHeadingElement | null>());
   const focusAfterDelete = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    setDraft(blankGoalDraft);
+    setCreating(false);
+    creatingRef.current = false;
+  }, [chapter.slug, member.id]);
 
   useLayoutEffect(() => {
     if (focusAfterDelete.current === undefined) return;
@@ -126,13 +137,26 @@ export function GoalsScreen() {
                   </ul>
                 )}
 
-                {canAddGoal(goalsData.goals.length) ? (
-                  <AddGoalForm loaded={loaded} inputRef={addInputRef} />
-                ) : (
-                  <p className="border-t border-line pt-16 text-body-sm text-ink-soft">
-                    {words.limitReached}
-                  </p>
-                )}
+                <KeyboardPlace>
+                  {canAddGoal(goalsData.goals.length) ? (
+                    <AddGoalForm
+                      draft={draft}
+                      onDraftChange={setDraft}
+                      creating={creating}
+                      creatingRef={creatingRef}
+                      onCreatingChange={setCreating}
+                      loaded={loaded}
+                      inputRef={addInputRef}
+                    />
+                  ) : (
+                    <p
+                      tabIndex={-1}
+                      className="border-t border-line pt-16 text-body-sm text-ink-soft"
+                    >
+                      {words.limitReached}
+                    </p>
+                  )}
+                </KeyboardPlace>
               </div>
             )}
           </VerifiedPanel>

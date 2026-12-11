@@ -1,6 +1,6 @@
 import { goalLimits, type Goal, type Goals, type GoalTask } from '@nucleate/shared/goals';
 import { Eye, Lock } from 'lucide-react';
-import { useRef, useState, type SubmitEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { useMe } from '../shell/chapter';
 import { goalWords as words } from '../text';
 import { AskSheet } from '../ui/ask-sheet';
@@ -38,8 +38,27 @@ export function GoalItem({
   const [toggling, setToggling] = useState(false);
   const [askingDelete, setAskingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const savingRef = useRef(false);
   const editFieldRef = useRef<HTMLTextAreaElement>(null);
   const headingEl = useRef<HTMLHeadingElement | null>(null);
+  const focusAfterEdit = useRef<'edit' | 'view' | null>(null);
+
+  useLayoutEffect(() => {
+    const move = focusAfterEdit.current;
+    if (!move) return;
+    focusAfterEdit.current = null;
+    if (move === 'edit') editFieldRef.current?.focus();
+    else headingEl.current?.focus();
+  }, [editing]);
+
+  const cancelEdit = () => {
+    if (savingRef.current) return;
+    setTitle(goal.title);
+    setNote(goal.note);
+    setError(undefined);
+    focusAfterEdit.current = 'view';
+    setEditing(false);
+  };
 
   const toggleShare = async () => {
     const next = !goal.sharedWithLeads;
@@ -59,6 +78,7 @@ export function GoalItem({
 
   const saveEdit = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (savingRef.current) return;
     const cleaned = title.trim().replace(/\s+/g, ' ');
     if (!cleaned) {
       setError(words.goalMissing);
@@ -66,23 +86,28 @@ export function GoalItem({
       editFieldRef.current?.focus();
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     const cleanedNote = note.trim();
-    const ok = await mutate({
-      send: () =>
-        goalsApi.update(chapter.slug, member.id, goal.id, { title: cleaned, note: cleanedNote }),
-      done: words.updated,
-      optimistic: (current: Goals) => ({
-        ...current,
-        goals: current.goals.map((one) =>
-          one.id === goal.id ? { ...one, title: cleaned, note: cleanedNote } : one,
-        ),
-      }),
-    });
-    setSaving(false);
-    if (ok) {
-      setEditing(false);
-      queueMicrotask(() => headingEl.current?.focus());
+    try {
+      const ok = await mutate({
+        send: () =>
+          goalsApi.update(chapter.slug, member.id, goal.id, { title: cleaned, note: cleanedNote }),
+        done: words.updated,
+        optimistic: (current: Goals) => ({
+          ...current,
+          goals: current.goals.map((one) =>
+            one.id === goal.id ? { ...one, title: cleaned, note: cleanedNote } : one,
+          ),
+        }),
+      });
+      if (ok) {
+        focusAfterEdit.current = 'view';
+        setEditing(false);
+      }
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -106,6 +131,12 @@ export function GoalItem({
       {editing ? (
         <form
           onSubmit={(event) => void saveEdit(event)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              cancelEdit();
+            }
+          }}
           className="grid grid-cols-1 gap-16"
           noValidate
         >
@@ -134,20 +165,10 @@ export function GoalItem({
             }}
           />
           <div className="flex flex-wrap items-center gap-8">
-            <Button type="submit" variant="secondary" dense loading={saving}>
+            <Button type="submit" variant="secondary" dense loading={saving} {...oncePerGesture()}>
               {words.save}
             </Button>
-            <Button
-              variant="quiet"
-              dense
-              onClick={() => {
-                setTitle(goal.title);
-                setNote(goal.note);
-                setError(undefined);
-                setEditing(false);
-                queueMicrotask(() => headingEl.current?.focus());
-              }}
-            >
+            <Button variant="quiet" dense onClick={cancelEdit}>
               {words.cancel}
             </Button>
           </div>
@@ -176,14 +197,22 @@ export function GoalItem({
           </div>
           <div className="flex flex-wrap items-center gap-8">
             <Button
-              variant="secondary"
+              variant={goal.sharedWithLeads ? 'primary' : 'secondary'}
               dense
               aria-pressed={goal.sharedWithLeads}
               loading={toggling}
               {...oncePerGesture(() => void toggleShare())}
             >
               <Icon icon={goal.sharedWithLeads ? Eye : Lock} />
-              {words.shareToggle}
+              <span
+                className={
+                  goal.sharedWithLeads
+                    ? 'forced-colors:underline forced-colors:decoration-2'
+                    : undefined
+                }
+              >
+                {words.shareToggle}
+              </span>
             </Button>
             <Button
               variant="quiet"
@@ -192,8 +221,8 @@ export function GoalItem({
                 setTitle(goal.title);
                 setNote(goal.note);
                 setError(undefined);
+                focusAfterEdit.current = 'edit';
                 setEditing(true);
-                queueMicrotask(() => editFieldRef.current?.focus());
               }}
             >
               {words.edit}

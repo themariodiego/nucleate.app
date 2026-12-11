@@ -1,6 +1,7 @@
 import {
   goalRefusedSchema,
   goalsSchema,
+  type GoalRefusal,
   type Goals,
   type NewGoal,
   type UpdateGoal,
@@ -51,10 +52,29 @@ export const goalsApi = {
 
 export type LoadedGoals = ReturnType<typeof useMemberRows<Goals>>;
 
+interface MutationTrack {
+  seq: number;
+  inFlight: number;
+  overlapped: boolean;
+}
+
+const tracks = new WeakMap<LoadedGoals['guard'], MutationTrack>();
+
+function trackOf(guard: LoadedGoals['guard']): MutationTrack {
+  let track = tracks.get(guard);
+  if (!track) {
+    track = { seq: 0, inFlight: 0, overlapped: false };
+    tracks.set(guard, track);
+  }
+  return track;
+}
+
 /**
  * Sends a season-goal mutation with optimistic UI update and clean rollback on failure.
- * Keeps `guard.deny` strictly for 401/412; object-scoped 403/404 refusals call `ticket.report`
- * so a missing goal or role change never drops the chapter shell, then show `notSaved` and refresh.
+ * Keeps `guard.deny` strictly for 401/412 (checked before rolling back stale data); object-scoped
+ * 403/404 refusals call `ticket.report` so a missing goal or role change never drops the chapter
+ * shell, then show `notSaved` and refresh. Concurrent/out-of-order responses and rollbacks always
+ * refresh so overlapping toggles never leave stale UI.
  */
 export function useGoalChange(loaded: LoadedGoals) {
   const showToast = useToast();
@@ -62,13 +82,19 @@ export function useGoalChange(loaded: LoadedGoals) {
     send,
     done,
     optimistic,
+    onRefused,
   }: {
     send: () => Promise<Goals>;
     done: string;
     optimistic?: (current: Goals) => Goals;
+    onRefused?: (reason: GoalRefusal) => void;
   }): Promise<boolean> => {
     const ticket = loaded.guard.ticket();
     if (!ticket) return false;
+    const track = trackOf(loaded.guard);
+    if (track.inFlight > 0) track.overlapped = true;
+    track.inFlight += 1;
+    const order = ++track.seq;
     const before = loaded.state === 'ready' ? loaded.data : undefined;
     if (before && optimistic) {
       const preview = optimistic(before);
@@ -76,19 +102,26 @@ export function useGoalChange(loaded: LoadedGoals) {
     }
     try {
       const data = await send();
-      if (ticket.update({ memberId: data.memberId, data })) {
-        showToast({ message: done });
-        return true;
-      }
-      return false;
-    } catch (error) {
+      track.inFlight = Math.max(0, track.inFlight - 1);
       if (!ticket.current()) return false;
-      if (before && optimistic) {
-        ticket.update({ memberId: before.memberId, data: before });
+      const needRefresh = order !== track.seq || track.overlapped;
+      if (track.inFlight === 0) track.overlapped = false;
+      if (order === track.seq) {
+        if (!ticket.update({ memberId: data.memberId, data })) return false;
       }
+      showToast({ message: done });
+      if (needRefresh && track.inFlight === 0) loaded.refresh();
+      return true;
+    } catch (error) {
+      track.inFlight = Math.max(0, track.inFlight - 1);
+      if (track.inFlight === 0) track.overlapped = false;
+      if (!ticket.current()) return false;
       if (memberChanged(error) || responseStatus(error) === 401) {
         loaded.guard.deny(error);
         return false;
+      }
+      if (before && optimistic) {
+        ticket.update({ memberId: before.memberId, data: before });
       }
       const status = responseStatus(error);
       if (status === 403 || status === 404) {
@@ -99,18 +132,20 @@ export function useGoalChange(loaded: LoadedGoals) {
       }
       const refused = await goalsApi.refused(error);
       if (refused === 'limit') {
+        onRefused?.(refused);
         showToast({ message: words.limitToast });
         loaded.refresh();
         return false;
       }
       if (refused === 'changed') {
+        onRefused?.(refused);
         showToast({ message: words.changedToast });
         loaded.refresh();
         return false;
       }
       const answered = wasAnswered(error);
       showToast({ message: answered ? words.notSaved : words.noAnswer });
-      if (!answered) loaded.refresh();
+      loaded.refresh();
       return false;
     }
   };

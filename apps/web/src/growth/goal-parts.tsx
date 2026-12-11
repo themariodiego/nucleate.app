@@ -1,6 +1,12 @@
 import { goalLimits, type Goals, type SharedGoal } from '@nucleate/shared/goals';
 import { Link } from '@tanstack/react-router';
-import { useState, type RefObject, type SubmitEvent } from 'react';
+import {
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  type SubmitEvent,
+} from 'react';
 import { photoAt } from '../api';
 import { useMe } from '../shell/chapter';
 import { goalWords as words, text } from '../text';
@@ -8,77 +14,110 @@ import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { sendOnEnter, TextArea } from '../ui/field';
+import { oncePerGesture } from '../ui/keyboard';
 import { PillChoice } from '../ui/pill-choice';
 import { Tag } from '../ui/tag';
 import { titleLink } from '../ui/title-link';
 import { goalsApi, type LoadedGoals, useGoalChange } from './goals-api';
 
+/** Draft of a goal being written, kept above the form/limit swap so rollbacks never lose input. */
+export interface GoalDraft {
+  submissionId: string;
+  title: string;
+  note: string;
+  visibility: 'private' | 'leads';
+}
+
+export const blankGoalDraft: GoalDraft = {
+  submissionId: '',
+  title: '',
+  note: '',
+  visibility: 'private',
+};
+
 /** Form for adding a new season goal (up to three per season, private by default). */
 export function AddGoalForm({
+  draft,
+  onDraftChange,
+  creating,
+  creatingRef,
+  onCreatingChange,
   loaded,
   inputRef,
 }: {
+  draft: GoalDraft;
+  onDraftChange: Dispatch<SetStateAction<GoalDraft>>;
+  creating: boolean;
+  creatingRef: RefObject<boolean>;
+  onCreatingChange: (creating: boolean) => void;
   loaded: LoadedGoals;
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const { chapter, member } = useMe();
   const mutate = useGoalChange(loaded);
-  const [title, setTitle] = useState('');
-  const [note, setNote] = useState('');
-  const [visibility, setVisibility] = useState<'private' | 'leads'>('private');
   const [error, setError] = useState<string | undefined>();
   const [errorNumber, setErrorNumber] = useState(0);
-  const [creating, setCreating] = useState(false);
+
+  const editDraft = (more: Partial<GoalDraft>) => {
+    onDraftChange((current) => ({
+      ...current,
+      submissionId: current.submissionId || crypto.randomUUID(),
+      ...more,
+    }));
+  };
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const cleaned = title.trim().replace(/\s+/g, ' ');
+    if (creatingRef.current) return;
+    const cleaned = draft.title.trim().replace(/\s+/g, ' ');
     if (!cleaned) {
       setError(words.goalMissing);
       setErrorNumber((n) => n + 1);
       inputRef.current?.focus();
       return;
     }
-    setCreating(true);
-    const id = crypto.randomUUID();
-    const prevTitle = title;
-    const prevNote = note;
-    const prevVisibility = visibility;
-    const cleanedNote = note.trim();
-    const sharedWithLeads = visibility === 'leads';
-    setTitle('');
-    setNote('');
-    setVisibility('private');
+    const id = draft.submissionId || crypto.randomUUID();
+    if (id !== draft.submissionId) {
+      onDraftChange((current) => ({ ...current, submissionId: id }));
+    }
+    creatingRef.current = true;
+    onCreatingChange(true);
     setError(undefined);
-    const ok = await mutate({
-      send: () =>
-        goalsApi.create(chapter.slug, member.id, {
-          id,
-          title: cleaned,
-          note: cleanedNote,
-          sharedWithLeads,
-        }),
-      done: words.added,
-      optimistic: (current: Goals) => ({
-        ...current,
-        goals: [
-          ...current.goals,
-          {
+    const cleanedNote = draft.note.trim();
+    const sharedWithLeads = draft.visibility === 'leads';
+    try {
+      const ok = await mutate({
+        send: () =>
+          goalsApi.create(chapter.slug, member.id, {
             id,
             title: cleaned,
             note: cleanedNote,
             sharedWithLeads,
-            createdAt: new Date().toISOString(),
-            tasks: [],
-          },
-        ],
-      }),
-    });
-    setCreating(false);
-    if (!ok) {
-      setTitle(prevTitle);
-      setNote(prevNote);
-      setVisibility(prevVisibility);
+          }),
+        done: words.added,
+        optimistic: (current: Goals) => ({
+          ...current,
+          goals: [
+            ...current.goals,
+            {
+              id,
+              title: cleaned,
+              note: cleanedNote,
+              sharedWithLeads,
+              tasks: [],
+            },
+          ],
+        }),
+        onRefused: (reason) => {
+          if (reason === 'changed') {
+            onDraftChange((current) => ({ ...current, submissionId: '' }));
+          }
+        },
+      });
+      if (ok) onDraftChange(blankGoalDraft);
+    } finally {
+      creatingRef.current = false;
+      onCreatingChange(false);
     }
   };
 
@@ -97,10 +136,10 @@ export function AddGoalForm({
         error={error}
         errorNumber={errorNumber}
         maxLength={goalLimits.title}
-        value={title}
+        value={draft.title}
         onKeyDown={sendOnEnter}
         onChange={(event) => {
-          setTitle(event.target.value);
+          editDraft({ title: event.target.value });
           if (error) setError(undefined);
         }}
       />
@@ -108,21 +147,23 @@ export function AddGoalForm({
         label={words.noteLabel}
         hint={words.noteHint(goalLimits.note)}
         maxLength={goalLimits.note}
-        value={note}
+        value={draft.note}
         onChange={(event) => {
-          setNote(event.target.value);
+          editDraft({ note: event.target.value });
         }}
       />
       <PillChoice<'private' | 'leads'>
         label={words.visibilityLabel}
         hint={words.visibilityHint}
         name="goal-visibility"
-        value={visibility}
+        value={draft.visibility}
         options={words.visibilityOptions}
-        onChange={setVisibility}
+        onChange={(visibility) => {
+          editDraft({ visibility });
+        }}
       />
       <div className="grid justify-items-start">
-        <Button type="submit" loading={creating}>
+        <Button type="submit" loading={creating} {...oncePerGesture()}>
           {words.addButton}
         </Button>
       </div>

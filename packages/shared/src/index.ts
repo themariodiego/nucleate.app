@@ -373,25 +373,5 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
-export {
-  canAddGoal,
-  goalLimits,
-  goalRefusedSchema,
-  goalSchema,
-  goalSeasonSchema,
-  goalsSchema,
-  goalTaskSchema,
-  linkGoalTaskSchema,
-  newGoalSchema,
-  sharedGoalSchema,
-  updateGoalSchema,
-  type Goal,
-  type GoalRefusal,
-  type Goals,
-  type GoalSeason,
-  type GoalTask,
-  type LinkGoalTask,
-  type NewGoal,
-  type SharedGoal,
-  type UpdateGoal,
-} from './goals';
+// Season goals (story 9.2) load with their screens: values come from `@nucleate/shared/goals`.
+export type * from './goals';

@@ -189,6 +189,7 @@ export const text = {
       name: 'Growth',
       toCome: 'Your record, your goals and new opportunities will be here.',
       firstStep: ['Add skills to build', 'Change skills to build'],
+      goals: 'Set your season goals',
     },
   },
   crew: {

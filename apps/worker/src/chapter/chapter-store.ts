@@ -138,16 +138,8 @@ import {
 } from './feedback';
 import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
-import type {
-  CreateDraft,
-  Decision,
-  EditDraft,
-  EndFocus,
-  GoalRefusal,
-  NewGoal,
-  StartFocus,
-  UpdateGoal,
-} from '@nucleate/shared';
+import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
+import type { GoalRefusal, NewGoal, UpdateGoal } from '@nucleate/shared/goals';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';

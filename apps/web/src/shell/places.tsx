@@ -8,7 +8,7 @@ import {
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
-import { goalWords, text } from '../text';
+import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
@@ -87,7 +87,7 @@ export function PlaceScreen({ place, children }: { place: EmptyPlace; children?:
           state={{ pressed: true }}
           className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
         >
-          {goalWords.fromGrowth}
+          {text.places.growth.goals}
         </Link>
       )}
     </PlaceCard>

@@ -96,13 +96,16 @@ test('AC1: I can write up to three goals for the season @phone', async ({ page, 
     await expect(goalItem(page, 'Write two playbooks')).toBeVisible();
     await addGoalOnPage(page, 'Grow sponsor outreach');
     await expect(goalItem(page, 'Grow sponsor outreach')).toBeVisible();
-    await expect(closeUp(page.getByText('3 of 3 goals', { exact: true }))).toBeVisible();
-    await expect(
-      page.getByText('You have set all 3 goals for this season. Edit or remove one to make room.', {
-        exact: true,
-      }),
-    ).toBeVisible();
+    const limitLine = page.getByText(
+      'You have set all 3 goals for this season. Edit or remove one to make room.',
+      { exact: true },
+    );
+    await limitLine.scrollIntoViewIfNeeded();
+    await expect(closeUp(limitLine)).toBeVisible();
+    await expect(page.getByText('3 of 3 goals', { exact: true })).toBeVisible();
     await expect(button(page, 'Add goal')).toHaveCount(0);
+    // Focus must move cleanly to the limit notice when the form unmounts, never to document.body.
+    expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
     // Server also refuses a fourth goal for the same season with 409 limit.
     const fourth = await gamma.send(
       'POST',
@@ -114,33 +117,44 @@ test('AC1: I can write up to three goals for the season @phone', async ({ page, 
     await expectNoAccessibilityViolations(page);
   });
 
-  await test.step('Removing one goal asks first, frees a slot and keeps keyboard focus', async () => {
+  await test.step('Removing one goal asks for confirmation first', async () => {
     const second = goalItem(page, 'Write two playbooks');
     await second.scrollIntoViewIfNeeded();
     await button(second, 'Delete').click();
     const sheet = page.getByRole('dialog');
     await expect(closeUp(sheet.getByRole('heading', { name: 'Delete this goal?' }))).toBeVisible();
     await expect(button(sheet, 'Cancel')).toBeFocused();
+  });
+
+  await test.step('Confirming deletion frees a slot and keeps keyboard focus', async () => {
+    const sheet = page.getByRole('dialog');
     await button(sheet, 'Delete').click();
     await expect(goalItem(page, 'Write two playbooks')).toHaveCount(0);
     await expect(page.getByText('2 of 3 goals', { exact: true })).toBeVisible();
-    await expect(button(page, 'Add goal')).toBeVisible();
+    const addGoal = button(page, 'Add goal');
+    await addGoal.scrollIntoViewIfNeeded();
+    await expect(closeUp(addGoal)).toBeVisible();
     // Focus must move cleanly to a real element, never dropped onto document.body.
     expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
   });
 });
 
 test('AC2: For each goal I choose whether leads can see it @phone', async ({ page, gamma }) => {
-  await test.step('Nora sets one private goal and one goal shared with leads', async () => {
+  await test.step('Nora adds a private goal, visible only to her', async () => {
     await openGoals(page, gamma);
     await addGoalOnPage(page, 'Prepare for PhD applications', { shared: false });
-    await expect(
-      closeUp(goalItem(page, 'Prepare for PhD applications').getByText('Only you can see this.')),
-    ).toBeVisible();
+    const privateLine = goalItem(page, 'Prepare for PhD applications').getByText(
+      'Only you can see this.',
+    );
+    await privateLine.scrollIntoViewIfNeeded();
+    await expect(closeUp(privateLine)).toBeVisible();
+  });
+
+  await test.step('She adds a second goal and shares it with leads', async () => {
     await addGoalOnPage(page, 'Lead the autumn summit', { shared: true });
-    await expect(
-      goalItem(page, 'Lead the autumn summit').getByText('Leads can see this.'),
-    ).toBeVisible();
+    const sharedLine = goalItem(page, 'Lead the autumn summit').getByText('Leads can see this.');
+    await sharedLine.scrollIntoViewIfNeeded();
+    await expect(closeUp(sharedLine)).toBeVisible();
   });
 
   await test.step('Greta, a lead, sees only the shared goal and never the private one', async () => {
@@ -160,10 +174,10 @@ test('AC2: For each goal I choose whether leads can see it @phone', async ({ pag
     await expect(page.getByRole('heading', { name: 'Shared by members' })).toHaveCount(0);
     await expect(page.getByText('Lead the autumn summit')).toHaveCount(0);
     await expect(page.getByText('Prepare for PhD applications')).toHaveCount(0);
-    await expect(closeUp(title(page, 'Season goals'))).toBeVisible();
+    await expect(title(page, 'Season goals')).toBeVisible();
   });
 
-  await test.step('Nora switches her shared goal back to private, and Greta no longer sees it', async () => {
+  await test.step('Nora switches her shared goal back to private', async () => {
     await gamma.signInAs('nora');
     await openGoals(page, gamma);
     const shared = goalItem(page, 'Lead the autumn summit');
@@ -175,12 +189,18 @@ test('AC2: For each goal I choose whether leads can see it @phone', async ({ pag
     await toggle.click();
     await patched;
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await expect(closeUp(shared.getByText('Only you can see this.'))).toBeVisible();
+    const privateLine = shared.getByText('Only you can see this.');
+    await privateLine.scrollIntoViewIfNeeded();
+    await expect(closeUp(privateLine)).toBeVisible();
+  });
 
+  await test.step('Greta no longer sees Nora’s goal in Shared by members', async () => {
     await gamma.signInAs('greta');
     await openGoals(page, gamma);
     await expect(page.getByText('Lead the autumn summit')).toHaveCount(0);
-    await expect(page.getByText('No members have shared goals yet.')).toBeVisible();
+    const noneShared = page.getByText('No members have shared goals yet.');
+    await noneShared.scrollIntoViewIfNeeded();
+    await expect(closeUp(noneShared)).toBeVisible();
   });
 });
 
@@ -311,6 +331,42 @@ test('Optimistic visibility change rolls back on failure, and 404 write refusal 
   await expect(title(page, 'Season goals')).toBeVisible();
   await page.clock.resume();
   await missing.remove();
+
+  // Inline edit Escape and Save both restore focus cleanly to the goal heading.
+  const goalRow = page
+    .getByRole('list', { name: 'Your goals', exact: true })
+    .getByRole('listitem')
+    .first();
+  await button(goalRow, 'Edit').click();
+  await expect(field(goalRow, 'Goal')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(goalRow.getByRole('heading', { name: 'Build founder network' })).toBeFocused();
+  await button(goalRow, 'Edit').click();
+  await field(goalRow, 'Goal').fill('Build founder network fast');
+  const savedEdit = page.waitForResponse(
+    (res) => res.request().method() === 'PATCH' && res.url().includes('/goals/') && res.ok(),
+  );
+  await button(goalRow, 'Save').click();
+  await savedEdit;
+  await expect(goalItem(page, 'Build founder network fast').getByRole('heading')).toBeFocused();
+
+  // Failing 3rd-goal submit rolls back without losing typed draft text or dropping focus.
+  await addGoalOnPage(page, 'Second season goal');
+  await field(page, 'Goal').fill('Third draft goal');
+  await field(page, 'Notes (optional)').fill('Keep these words on failure.');
+  const thirdFail = await holdMemberResponse(page, `**/api/c/${gamma.slug}/goals`, 'POST', {
+    refuseBeforeCommit: 500,
+  });
+  await stopClock(page);
+  await button(page, 'Add goal').click();
+  await thirdFail.held;
+  thirdFail.release();
+  await expect(page.getByText('Not saved. Try again.', { exact: true })).toBeVisible();
+  await expect(field(page, 'Goal')).toHaveValue('Third draft goal');
+  await expect(field(page, 'Notes (optional)')).toHaveValue('Keep these words on failure.');
+  expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  await page.clock.resume();
+  await thirdFail.remove();
 });
 
 test('Long goal titles wrap cleanly at 320, 390 and 1440, and error state keeps h1 and Try again @phone', async ({

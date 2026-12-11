@@ -56,7 +56,6 @@ export const goalSchema = z.object({
   title: z.string(),
   note: z.string(),
   sharedWithLeads: z.boolean(),
-  createdAt: z.iso.datetime(),
   tasks: z.array(goalTaskSchema),
 });
 export type Goal = z.infer<typeof goalSchema>;
@@ -67,7 +66,6 @@ export const sharedGoalSchema = z.object({
   member: shownMemberSchema,
   title: z.string(),
   note: z.string(),
-  createdAt: z.iso.datetime(),
   tasks: z.array(goalTaskSchema),
 });
 export type SharedGoal = z.infer<typeof sharedGoalSchema>;
@@ -86,7 +84,6 @@ export type GoalSeason = z.infer<typeof goalSeasonSchema>;
 /** The Season goals screen payload, bound to the asking member. */
 export const goalsSchema = z.object({
   memberId: z.string().min(1),
-  timeZone: z.string().min(1),
   season: goalSeasonSchema,
   goals: z.array(goalSchema),
   availableTasks: z.array(goalTaskSchema),

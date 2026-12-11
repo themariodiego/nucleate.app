@@ -1,4 +1,4 @@
-import { goalsSchema } from '@nucleate/shared';
+import { goalsSchema } from '@nucleate/shared/goals';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { clock } from '../clock';

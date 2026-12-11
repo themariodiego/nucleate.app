@@ -1,22 +1,18 @@
+import { can, isOnBoard, offBoardStates, type Role } from '@nucleate/shared';
 import {
-  can,
   canAddGoal,
-  isOnBoard,
-  offBoardStates,
   type Goal,
   type GoalRefusal,
   type Goals,
   type GoalTask,
   type NewGoal,
-  type Role,
   type SharedGoal,
   type UpdateGoal,
-} from '@nucleate/shared';
+} from '@nucleate/shared/goals';
 import { and, asc, eq, gt, inArray, isNull, lte, ne, notInArray } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { isActive, shownMembers } from './members';
 import { goals, goalTasks, members, seasons, tasks } from './schema';
-import { settingsForWeek } from './settings';
 
 interface Actor {
   id: string;
@@ -116,7 +112,6 @@ export function goalsFor(tx: Transaction, actor: Actor, now: Date): Goals {
     title: row.title,
     note: row.note,
     sharedWithLeads: row.sharedWithLeads,
-    createdAt: row.createdAt.toISOString(),
     tasks: links.get(row.id) ?? [],
   }));
 
@@ -125,13 +120,11 @@ export function goalsFor(tx: Transaction, actor: Actor, now: Date): Goals {
     member: named.get(goal.memberId) ?? { id: goal.memberId, name: '', photo: null },
     title: goal.title,
     note: goal.note,
-    createdAt: goal.createdAt.toISOString(),
     tasks: links.get(goal.id) ?? [],
   }));
 
   return {
     memberId: actor.id,
-    timeZone: settingsForWeek(tx).timeZone,
     season: season
       ? { id: season.id, name: season.name, firstDay: season.firstDay, lastDay: season.lastDay }
       : null,
