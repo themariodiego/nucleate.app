@@ -481,6 +481,16 @@ beforeAll(async () => {
   const linkedGoalTask = await asked(birk, 'POST', `/api/c/beta/goals/${ofBeta.goals}/tasks`, {
     taskId: 'demo-beta-task-1',
   });
+  // Birk sends app feedback in Beta (story 10.1): it must stand private to Birk and Beta.
+  ofBeta.feedback = crypto.randomUUID();
+  const feedbackSent = await asked(birk, 'POST', '/api/c/beta/feedback', {
+    clientId: ofBeta.feedback,
+    kind: 'idea',
+    body: 'Beta’s private feedback note.',
+    page: '/beta/board',
+    appVersion: '0.1.0',
+    shareNameWithMaintainers: false,
+  });
   expect(
     [
       photo,
@@ -504,10 +514,11 @@ beforeAll(async () => {
       recordShare,
       seasonGoal,
       linkedGoalTask,
+      feedbackSent,
     ].map(({ status }) => status),
   ).toEqual([
     200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200,
-    200, 200,
+    200, 200, 200,
   ]);
   ofBeta.steps = crypto.randomUUID();
   expect(

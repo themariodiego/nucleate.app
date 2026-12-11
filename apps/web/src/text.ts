@@ -6,6 +6,7 @@ export { noticeEntryWords } from './text/notification-entry';
 
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
+export { feedbackWords } from './text/feedback';
 export { focusWords } from './text/focus';
 export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';

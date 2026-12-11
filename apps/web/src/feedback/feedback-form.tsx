@@ -6,10 +6,10 @@ import {
   type NewFeedback,
 } from '@nucleate/shared/feedback';
 import { useId, useRef, useState } from 'react';
-import { feedbackWords as words } from '../text/feedback';
+import { feedbackWords as words } from '../text';
 import { Button } from '../ui/button';
 import { TextArea } from '../ui/field';
-import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
+import { oncePerGesture } from '../ui/keyboard';
 import { PillChoice } from '../ui/pill-choice';
 import { useStoredDraft } from '../use-comment-draft';
 
@@ -24,7 +24,7 @@ const blank: FeedbackDraft = {
  * Feedback composer: choose problem, idea or praise, write a message, see the attached page and
  * app version, and optionally allow sharing name with maintainers. Persists drafts in browser
  * storage per member and chapter so reloads never lose what was typed, reusing the same
- * `clientId` until the submission commits.
+ * `clientId` until the submission commits while preserving any edits typed while sending.
  */
 export function FeedbackForm({
   chapter,
@@ -39,19 +39,25 @@ export function FeedbackForm({
   attachedPage: string;
   appVersion: string;
   sending: boolean;
-  onSend: (item: NewFeedback, clearDraft: (clientId: string) => void) => void;
+  onSend: (item: NewFeedback, clearDraft: () => void) => void;
 }) {
-  const [draft, keep, clearSent] = useStoredDraft<FeedbackDraft>(
+  const [draft, keep, , clearRevision] = useStoredDraft<FeedbackDraft>(
     `feedback:${chapter}:${memberId}`,
     feedbackDraftSchema,
   );
   const [wrong, setWrong] = useState<{ message: string; count: number }>();
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const inFlightId = useRef<string | undefined>(undefined);
+  const attachedHeadingId = useId();
   const shareHintId = useId();
   const said = draft ?? blank;
 
   const say = (more: Partial<FeedbackDraft>) => {
-    keep({ ...said, submissionId: said.submissionId || crypto.randomUUID(), ...more });
+    const submissionId =
+      sending && (!said.submissionId || said.submissionId === inFlightId.current)
+        ? crypto.randomUUID()
+        : said.submissionId || crypto.randomUUID();
+    keep({ ...said, ...more, submissionId });
     setWrong(undefined);
   };
 
@@ -59,7 +65,6 @@ export function FeedbackForm({
     if (sending) return;
     const count = (wrong?.count ?? 0) + 1;
     const clientId = said.submissionId || crypto.randomUUID();
-    keep({ ...said, submissionId: clientId });
     const parsed = newFeedbackSchema.safeParse({
       clientId,
       kind: said.kind,
@@ -73,9 +78,13 @@ export function FeedbackForm({
       messageRef.current?.focus();
       return;
     }
-    restOfGestureGoesNowhere();
+    const sentDraft: FeedbackDraft = { ...said, submissionId: clientId };
+    inFlightId.current = clientId;
+    keep(sentDraft);
     setWrong(undefined);
-    onSend(parsed.data, clearSent);
+    onSend(parsed.data, () => {
+      clearRevision(sentDraft);
+    });
   }
 
   return (
@@ -111,11 +120,13 @@ export function FeedbackForm({
           say({ body: event.target.value });
         }}
       />
-      <div
-        data-testid="feedback-attached"
+      <section
+        aria-labelledby={attachedHeadingId}
         className="grid w-fit max-w-full grid-cols-1 gap-4 rounded-field bg-canvas px-16 py-12 text-body-sm"
       >
-        <p className="text-caption text-ink-soft">{words.attachedTitle}</p>
+        <p id={attachedHeadingId} className="text-caption text-ink-soft">
+          {words.attachedTitle}
+        </p>
         <dl className="flex flex-wrap gap-x-16 gap-y-4">
           <div className="flex flex-wrap items-baseline gap-4">
             <dt className="text-ink-soft">{words.pageLabel}</dt>
@@ -126,7 +137,7 @@ export function FeedbackForm({
             <dd className="text-ink">{appVersion}</dd>
           </div>
         </dl>
-      </div>
+      </section>
       <div className="grid grid-cols-1">
         <label className="flex min-h-control w-fit items-center gap-12 text-body-sm">
           <input

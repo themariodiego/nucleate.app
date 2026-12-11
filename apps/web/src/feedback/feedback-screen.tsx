@@ -1,45 +1,41 @@
 import { can, dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
-import { normalizeFeedbackPage } from '@nucleate/shared/feedback';
+import { normalizeFeedbackPage, type OwnFeedbackItem } from '@nucleate/shared/feedback';
 import { useLocation } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { refusalOf } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
-import { feedbackWords as words } from '../text/feedback';
+import { feedbackWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
+import { keyboardIsOnPage } from '../ui/keyboard';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingBlock, waitingButton, waitingLine } from '../ui/skeleton';
 import { Tag } from '../ui/tag';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { FeedbackForm } from './feedback-form';
-import { useFeedback, type FeedbackRow } from './use-feedback';
+import { useFeedback } from './use-feedback';
 
 const titleType = 'w-fit max-w-full text-title sm:text-title-lg';
 
 const waiting: ReactNode = (
-  <div aria-busy="true" className="grid grid-cols-1 gap-16">
-    <Card aria-hidden className="grid grid-cols-1 gap-24">
-      <div className="grid grid-cols-1 gap-8">
-        {waitingLine(words.title, 'text-title sm:text-title-lg')}
-        {waitingLine(words.whatFor)}
-      </div>
+  <>
+    <div aria-hidden className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-16">
         {waitingBlock('h-control-dense rounded-control')}
         {waitingBlock('min-h-96 rounded-field')}
         <div className="grid justify-items-start">{waitingButton(words.form.submit)}</div>
       </div>
-    </Card>
-    <Card aria-hidden className="grid grid-cols-1 gap-16">
-      {waitingLine(words.historyTitle, 'text-title-sm')}
-      {waitingLine(words.none)}
-    </Card>
+      <div className="grid grid-cols-1 gap-16 border-t border-line pt-24">
+        {waitingLine(words.historyTitle, 'text-title-sm')}
+        {waitingLine(words.none)}
+      </div>
+    </div>
     <span className="sr-only">{text.load.waiting}</span>
-  </div>
+  </>
 );
 
-function FeedbackHistoryItem({ item, timeZone }: { item: FeedbackRow; timeZone: string }) {
+function FeedbackHistoryItem({ item, timeZone }: { item: OwnFeedbackItem; timeZone: string }) {
   const at = new Date(item.createdAt);
   const when = text.when(dayOf(at, timeZone), timeOfDay(at, timeZone));
   return (
@@ -76,55 +72,75 @@ function FeedbackHistoryItem({ item, timeZone }: { item: FeedbackRow; timeZone: 
 export function FeedbackScreen({ from }: { from?: string | undefined }) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
+  const headingNode = useRef<HTMLHeadingElement | null>(null);
+  const pendingRetry = useRef(false);
+  const historyHeadingId = useId();
   const pathname = useLocation({ select: (location) => location.pathname });
   const attachedPage = normalizeFeedbackPage(from, pathname);
   const { state, guard, sending, merge, send } = useFeedback(chapter.slug, member.id);
   const readyData = state.kind === 'ready' ? state.data : undefined;
   const refusal = state.kind === 'refused' ? refusalOf(state.error) : undefined;
+  const recovery = state.kind === 'changed' || state.kind === 'refused';
+
+  const headingRef = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      headingNode.current = node;
+      heading.ref(node);
+    },
+    [heading],
+  );
+
+  useLayoutEffect(() => {
+    if (recovery && pendingRetry.current) pendingRetry.current = false;
+  }, [recovery]);
+
+  const retry = useCallback(() => {
+    pendingRetry.current = true;
+    guard.check();
+  }, [guard]);
+
+  const onAttach = useCallback(() => {
+    if (!pendingRetry.current) return;
+    pendingRetry.current = false;
+    if (keyboardIsOnPage() && !document.hidden) {
+      headingNode.current?.focus({ preventScroll: true });
+    }
+  }, []);
 
   const fallback =
     state.kind === 'checking' ? (
       waiting
     ) : state.kind === 'changed' ? (
-      <Card className="grid grid-cols-1 gap-16">
-        <h1 {...heading} className={titleType}>
-          {words.title}
-        </h1>
-        <MemberChanged />
-      </Card>
+      <MemberChanged />
     ) : state.kind === 'refused' ? (
-      <Card className="grid grid-cols-1 gap-16">
-        <h1 {...heading} className={titleType}>
-          {words.title}
-        </h1>
-        {refusal === 'signed-out' ? (
-          <MemberChanged error={state.error} />
-        ) : (
-          <NotLoaded says={words.failed} retry={guard.check} announce />
-        )}
-      </Card>
+      refusal === 'signed-out' ? (
+        <MemberChanged error={state.error} />
+      ) : (
+        <NotLoaded says={words.failed} retry={retry} announce />
+      )
     ) : null;
 
   return (
-    <VerifiedPanel
-      key={member.id}
-      ticket={guard.ticket}
-      data={readyData}
-      recovery={state.kind === 'changed' || state.kind === 'refused'}
-      fallback={fallback}
-    >
-      {(data) => {
-        const items = merge(data);
-        const zone = timeZoneOrDevice(member.timeZone ?? data.timeZone);
-        return (
-          <div className="grid grid-cols-1 gap-16">
-            <Card className="grid grid-cols-1 gap-24">
-              <div className="grid grid-cols-1 gap-8">
-                <h1 {...heading} className={titleType}>
-                  {words.title}
-                </h1>
-                <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
-              </div>
+    <Card aria-busy={state.kind === 'checking' || undefined} className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 gap-8">
+        <h1 ref={headingRef} tabIndex={heading.tabIndex ?? -1} className={titleType}>
+          {words.title}
+        </h1>
+        <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
+      </div>
+      <VerifiedPanel
+        key={member.id}
+        ticket={guard.ticket}
+        data={readyData}
+        recovery={recovery}
+        onAttach={onAttach}
+        fallback={fallback}
+      >
+        {(data) => {
+          const items = merge(data);
+          const zone = timeZoneOrDevice(member.timeZone ?? data.timeZone);
+          return (
+            <div className="grid grid-cols-1 gap-24">
               {can(member, 'send-feedback') && (
                 <FeedbackForm
                   chapter={chapter.slug}
@@ -137,25 +153,30 @@ export function FeedbackScreen({ from }: { from?: string | undefined }) {
                   }}
                 />
               )}
-            </Card>
-            <Card className="grid grid-cols-1 gap-16">
-              <h2 className="text-title-sm">{words.historyTitle}</h2>
-              {items.length === 0 ? (
-                <EmptyState>{words.none}</EmptyState>
-              ) : (
-                <ul
-                  aria-label={words.historyList}
-                  className="grid grid-cols-1 divide-y divide-line"
-                >
-                  {items.map((item) => (
-                    <FeedbackHistoryItem key={item.id} item={item} timeZone={zone} />
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-        );
-      }}
-    </VerifiedPanel>
+              <section
+                aria-labelledby={historyHeadingId}
+                className="grid grid-cols-1 gap-16 border-t border-line pt-24"
+              >
+                <h2 id={historyHeadingId} className="text-title-sm">
+                  {words.historyTitle}
+                </h2>
+                {items.length === 0 ? (
+                  <EmptyState>{words.none}</EmptyState>
+                ) : (
+                  <ul
+                    aria-label={words.historyList}
+                    className="grid grid-cols-1 divide-y divide-line"
+                  >
+                    {items.map((item) => (
+                      <FeedbackHistoryItem key={item.id} item={item} timeZone={zone} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          );
+        }}
+      </VerifiedPanel>
+    </Card>
   );
 }

@@ -1,12 +1,10 @@
 import type { NewFeedback, OwnFeedbackItem, OwnFeedbackList } from '@nucleate/shared/feedback';
 import { useCallback, useRef, useState } from 'react';
 import { memberChanged, requiresAccessCheck, responseStatus, wasAnswered } from '../api';
-import { feedbackWords as words } from '../text/feedback';
+import { feedbackWords as words } from '../text';
 import { useToast } from '../ui/toast';
 import { useTabMember } from '../use-tab-member';
 import { feedbackApi } from './feedback-api';
-
-export type FeedbackRow = OwnFeedbackItem & { pending: boolean };
 
 /**
  * Loads the verified tab member's own past feedback and manages optimistic submission with
@@ -44,12 +42,10 @@ export function useFeedback(chapter: string, memberId: string) {
     );
   };
 
-  const merge = (data: OwnFeedbackList): FeedbackRow[] => {
-    const base = optimistic ? [optimistic, ...data.items] : data.items;
-    return base.map((item) => ({ ...item, pending: optimistic?.id === item.id }));
-  };
+  const merge = (data: OwnFeedbackList): OwnFeedbackItem[] =>
+    optimistic ? [optimistic, ...data.items] : data.items;
 
-  async function send(asked: NewFeedback, clearDraft: (clientId: string) => void) {
+  async function send(asked: NewFeedback, clearDraft: () => void) {
     const ticket = guard.ticket();
     if (!ticket || sendingRef.current) return;
     sendingRef.current = true;
@@ -69,7 +65,7 @@ export function useFeedback(chapter: string, memberId: string) {
     });
     try {
       const answer = await feedbackApi.send(chapter, memberId, asked);
-      clearDraft(asked.clientId);
+      clearDraft();
       setOptimistic(undefined);
       if (order === latestRefresh.current) {
         if (ticket.update(answer)) showToast({ message: words.sent });
@@ -92,7 +88,7 @@ export function useFeedback(chapter: string, memberId: string) {
       }
       const refused = await feedbackApi.refused(error);
       if (refused === 'changed') {
-        clearDraft(asked.clientId);
+        clearDraft();
         showToast({ message: words.sentBefore });
         refresh();
       } else {
