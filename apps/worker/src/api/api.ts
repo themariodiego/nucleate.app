@@ -19,6 +19,7 @@ import { feed } from './feed';
 import { invitations } from './invitations';
 import { live } from './live';
 import { notifications } from './notifications';
+import { oneOnOnes } from './one-on-ones';
 import { people } from './people';
 import { playbooks } from './playbooks';
 import { profiles } from './profiles';
@@ -135,6 +136,7 @@ const chapter = new Hono<InChapter>()
   .route('/invitations', invitations)
   .route('/live', live)
   .route('/notifications', notifications)
+  .route('/one-on-ones', oneOnOnes)
   .route('/settings', settings)
   .route('/tasks', tasks)
   .route('/goals', goals)

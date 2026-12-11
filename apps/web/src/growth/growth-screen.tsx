@@ -2,7 +2,7 @@ import { visibleRecordSections } from '@nucleate/shared/record';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { goalWords, growthWords as words, text } from '../text';
+import { goalWords, growthWords as words, oneOnOneWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
@@ -52,6 +52,25 @@ function ToGoals() {
         className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
       >
         {goalWords.fromGrowth}
+      </Link>
+    </Card>
+  );
+}
+
+/** Quiet card leading from Growth to the member's private 1:1s (story 9.3). */
+function ToOneOnOnes() {
+  const { chapter } = useMe();
+  return (
+    <Card className="grid grid-cols-1 gap-8">
+      <h2 className="text-title-sm">{oneOnOneWords.title}</h2>
+      <p className="text-body-sm text-ink-soft">{oneOnOneWords.subtitle}</p>
+      <Link
+        to="/$chapter/growth/one-on-ones"
+        params={{ chapter: chapter.slug }}
+        state={{ pressed: true }}
+        className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+      >
+        {oneOnOneWords.fromGrowth}
       </Link>
     </Card>
   );
@@ -227,6 +246,7 @@ export function GrowthScreen() {
               />
             )}
             <ToGoals />
+            <ToOneOnOnes />
           </>
         )}
       </VerifiedPanel>

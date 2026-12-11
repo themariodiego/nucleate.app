@@ -9,6 +9,7 @@ export { planningWords } from './text/event-planning';
 export { focusWords } from './text/focus';
 export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
+export { oneOnOneWords } from './text/one-on-ones';
 export { perkWords } from './text/perks';
 export { rankWords } from './text/rank';
 export { xpWords } from './text/xp';

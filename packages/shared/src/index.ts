@@ -66,6 +66,8 @@ export {
   type AuthorAction,
   type CommentSubject,
   type MemberAction,
+  type OneOnOneAction,
+  type OneOnOneSubject,
   type RecordAction,
   type RecordSubject,
   type ReviewAction,
@@ -376,5 +378,6 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
-// Season goals (story 9.2) load with their screens: values come from `@nucleate/shared/goals`.
+// Season goals (story 9.2) and 1:1s (story 9.3) load with their screens: values come from `@nucleate/shared/goals` and `@nucleate/shared/one-on-ones`.
 export type * from './goals';
+export type * from './one-on-ones';

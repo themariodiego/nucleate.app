@@ -20,7 +20,6 @@ import {
   type ReactNode,
 } from 'react';
 import { api, useAnswer } from './api';
-import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, CouldNotLoadNotice, HomeScreen, Notice, SignOut } from './home-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
@@ -106,7 +105,11 @@ const XpHistoryScreen = lazy(async () => ({
 const XpCorrectionScreen = lazy(async () => ({
   default: (await import('./xp/correction-screen')).XpCorrectionScreen,
 }));
-// Growth, contribution records (story 9.1) and season goals (story 9.2) load with their words when opened.
+// Connector consent loads when opened at `/authorize` so the shell bundle stays small.
+const ConsentScreen = lazy(async () => ({
+  default: (await import('./connector/consent-screen')).ConsentScreen,
+}));
+// Growth, contribution records (story 9.1), season goals (story 9.2), and 1:1s (story 9.3) load with their words when opened.
 const GrowthScreen = lazy(async () => ({
   default: (await import('./growth/growth-screen')).GrowthScreen,
 }));
@@ -115,6 +118,12 @@ const SharedRecordScreen = lazy(async () => ({
 }));
 const GoalsScreen = lazy(async () => ({
   default: (await import('./growth/goals-screen')).GoalsScreen,
+}));
+const OneOnOnesScreen = lazy(async () => ({
+  default: (await import('./growth/one-on-ones-screen')).OneOnOnesScreen,
+}));
+const OneOnOneDetailScreen = lazy(async () => ({
+  default: (await import('./growth/one-on-one-detail-screen')).OneOnOneDetailScreen,
 }));
 function LoadingCard() {
   return (
@@ -329,7 +338,11 @@ const start = createRoute({ getParentRoute: () => root, path: '/', component: St
 const consent = createRoute({
   getParentRoute: () => root,
   path: 'authorize',
-  component: ConsentScreen,
+  component: () => (
+    <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
+      <ConsentScreen />
+    </Suspense>
+  ),
 });
 const unsubscribe = createRoute({
   getParentRoute: () => root,
@@ -509,6 +522,29 @@ const growthGoals = createRoute({
       <GoalsScreen />
     </Suspense>
   ),
+});
+// 1:1s (story 9.3), under Growth.
+const oneOnOnesRoute = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/one-on-ones',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <OneOnOnesScreen />
+    </Suspense>
+  ),
+});
+const oneOnOneDetailRoute = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/one-on-ones/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/growth/one-on-ones/$id').useParams();
+    const { member } = useMe();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <OneOnOneDetailScreen key={member.id + ':' + id} id={id} />
+      </Suspense>
+    );
+  },
 });
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
@@ -692,6 +728,8 @@ const routes = root.addChildren([
     newPerk,
     sharedRecord,
     growthGoals,
+    oneOnOnesRoute,
+    oneOnOneDetailRoute,
     teams,
     team,
     newTask,

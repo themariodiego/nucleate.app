@@ -123,6 +123,8 @@ import {
   perks,
   goals,
   goalTasks,
+  oneOnOneActionItems,
+  oneOnOnes,
   recordEntries,
   recordShares,
   seasons,
@@ -159,6 +161,25 @@ import {
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { endFocus, focusFor, moveFocus, sessionMinutesPass, startFocus } from './focus';
 import { progressFor } from './progress';
+import type {
+  ActionItemToTask,
+  NewOneOnOne,
+  NewOneOnOneActionItem,
+  OneOnOneChange,
+} from '@nucleate/shared/one-on-ones';
+import {
+  addOneOnOneActionItem,
+  OneOnOneRollback,
+  removeOneOnOneActionItem,
+  turnActionItemIntoTask,
+} from './one-on-one-actions';
+import {
+  oneOnOneDetailFor,
+  oneOnOnesFor,
+  planOneOnOne,
+  removeOneOnOnesOfMember,
+  updateOneOnOne,
+} from './one-on-ones';
 import { askForPerk, confirmPerk, listPerk, perksFor } from './perks';
 import {
   clearMemberGoals,
@@ -233,6 +254,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    oneOnOneActionItems,
+    oneOnOnes,
     goalTasks,
     goals,
     recordShares,
@@ -908,6 +931,7 @@ export class ChapterStore extends DurableObject<Env> {
           .set({ coordinatorId: null })
           .where(eq(teams.coordinatorId, memberId))
           .run();
+        removeOneOnOnesOfMember(tx, memberId);
       }
       // The private removal receipt can include the unnamed row after its contact details were erased.
       const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
@@ -1802,6 +1826,84 @@ export class ChapterStore extends DurableObject<Env> {
       if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
       return sharedRecordFor(tx, actor, targetMemberId, chapterName);
     });
+  }
+
+  /**
+   * 1:1s (story 9.3, `one-on-ones.ts`): strictly private to the two participants alone. Every
+   * read and write verifies active membership and `expected` member binding (412 otherwise).
+   */
+  #oneOnOne<T>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, actor: typeof members.$inferSelect, now: Date) => T,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return act(tx, actor, clock.now());
+    });
+  }
+
+  oneOnOnesFor(userId: string, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor) => oneOnOnesFor(tx, actor));
+  }
+
+  oneOnOneFor(userId: string, id: string, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor) => oneOnOneDetailFor(tx, actor, id));
+  }
+
+  planOneOnOne(userId: string, asked: NewOneOnOne, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor, now) =>
+      planOneOnOne(tx, actor, asked, now),
+    );
+  }
+
+  updateOneOnOne(userId: string, id: string, change: OneOnOneChange, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor, now) =>
+      updateOneOnOne(tx, actor, id, change, now),
+    );
+  }
+
+  addOneOnOneActionItem(
+    userId: string,
+    id: string,
+    asked: NewOneOnOneActionItem,
+    expected?: string,
+  ) {
+    return this.#oneOnOne(userId, expected, (tx, actor, now) =>
+      addOneOnOneActionItem(tx, actor, id, asked, now),
+    );
+  }
+
+  removeOneOnOneActionItem(userId: string, id: string, itemId: string, expected?: string) {
+    return this.#oneOnOne(userId, expected, (tx, actor, now) =>
+      removeOneOnOneActionItem(tx, actor, id, itemId, now),
+    );
+  }
+
+  async turnActionItemIntoTask(
+    userId: string,
+    id: string,
+    itemId: string,
+    asked: ActionItemToTask,
+    expected?: string,
+  ) {
+    const now = clock.now();
+    let answer;
+    try {
+      answer = await this.#write(userId, now, (tx, actor) =>
+        expected === undefined || expected === actor.id
+          ? turnActionItemIntoTask(tx, actor, id, itemId, asked, now)
+          : ('member-changed' as const),
+      );
+    } catch (error) {
+      if (error instanceof OneOnOneRollback) return { refused: error.refused };
+      throw error;
+    }
+    if (!answer || answer === 'member-changed' || 'refused' in answer) return answer;
+    if (answer.onBoard) this.broadcast(liveEvents.tasks);
+    return answer.detail;
   }
 
   /**

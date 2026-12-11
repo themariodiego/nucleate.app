@@ -20,7 +20,9 @@ const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[numb
             ? can({ id: 'm1', role }, action, { member: 'm2' })
             : action === 'view-record'
               ? can({ id: 'm1', role }, action, { recordOwner: 'm2', sharedWithAsker: false })
-              : can({ role }, action);
+              : action === 'open-one-on-one'
+                ? can({ id: 'm1', role }, action, { participants: ['m2', 'm3'] })
+                : can({ role }, action);
 
 it('decides every action for every role, as the table says', () => {
   const table = Object.fromEntries(
@@ -51,6 +53,7 @@ it('decides every action for every role, as the table says', () => {
     'confirm-perks': [true, false, false],
     'view-record': [false, false, false],
     'see-shared-goals': [true, false, false],
+    'open-one-on-one': [false, false, false],
   });
 });
 
@@ -200,4 +203,17 @@ it('lets leads alone see goals that members chose to share (story 9.2)', () => {
   expect(can({ role: 'coordinator' }, 'see-shared-goals')).toBe(false);
   expect(can({ role: 'member' }, 'see-shared-goals')).toBe(false);
   expect(whoMay('see-shared-goals')).toEqual(['lead']);
+});
+
+it('limits a 1:1 strictly to its two participants, refusing other leads and empty ids (story 9.3)', () => {
+  const pair = { participants: ['greta', 'nora'] as const };
+  for (const role of roles) {
+    expect(can({ id: 'greta', role }, 'open-one-on-one', pair), `greta ${role}`).toBe(true);
+    expect(can({ id: 'nora', role }, 'open-one-on-one', pair), `nora ${role}`).toBe(true);
+    expect(can({ id: 'carl', role }, 'open-one-on-one', pair), `carl ${role}`).toBe(false);
+  }
+  expect(can({ id: '', role: 'lead' }, 'open-one-on-one', { participants: ['', 'nora'] })).toBe(
+    false,
+  );
+  expect(whoMay('open-one-on-one')).toEqual([]);
 });
