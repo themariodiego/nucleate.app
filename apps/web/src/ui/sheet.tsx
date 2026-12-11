@@ -54,7 +54,7 @@ export function Sheet({
         if (event.key !== 'Tab') return;
         const stops = [
           ...event.currentTarget.querySelectorAll<HTMLElement>(
-            'a[href], button:enabled, input:enabled, select:enabled, textarea:enabled',
+            'a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex="0"]',
           ),
         ].filter((stop) => stop.getClientRects().length > 0);
         const [first, last] = [stops[0], stops.at(-1)];

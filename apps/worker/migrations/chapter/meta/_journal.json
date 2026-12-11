@@ -330,6 +330,13 @@
       "when": 1796803486467,
       "tag": "0046_perks",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796980452962,
+      "tag": "0047_member_record",
+      "breakpoints": true
     }
   ]
 }
