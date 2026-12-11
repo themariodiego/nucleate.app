@@ -82,7 +82,8 @@ function PlaceLink({
     (place === 'home' && route === '/$chapter/xp') ||
     (place === 'focus' && route === '/$chapter/week') ||
     (place === 'rank' && route === '/$chapter/seasons/new') ||
-    (place === 'rank' && (route?.startsWith('/$chapter/perks') ?? false));
+    (place === 'rank' && (route?.startsWith('/$chapter/perks') ?? false)) ||
+    (place === 'growth' && (route?.startsWith('/$chapter/growth/') ?? false));
   return (
     <Link
       to="/$chapter/$place"
@@ -140,7 +141,9 @@ export function useWhere() {
         ? 'playbooks'
         : route?.startsWith('/$chapter/events/')
           ? 'events'
-          : place,
+          : route?.startsWith('/$chapter/growth/')
+            ? 'growth'
+            : place,
     route,
   };
 }

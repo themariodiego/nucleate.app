@@ -100,6 +100,9 @@ const PerksScreen = lazy(async () => ({
 const PerkScreen = lazy(async () => ({
   default: (await import('./perks/perk-form')).PerkScreen,
 }));
+const OpportunitiesScreen = lazy(async () => ({
+  default: (await import('./growth/opportunities-screen')).OpportunitiesScreen,
+}));
 const XpHistoryScreen = lazy(async () => ({
   default: (await import('./xp/history-screen')).XpHistoryScreen,
 }));
@@ -471,6 +474,16 @@ const newPerk = createRoute({
     </Suspense>
   ),
 });
+// Opportunities shared in the chapter (story 9.4), under Growth.
+const opportunities = createRoute({
+  getParentRoute: () => chapter,
+  path: 'growth/opportunities',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <OpportunitiesScreen />
+    </Suspense>
+  ),
+});
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
   getParentRoute: () => chapter,
@@ -651,6 +664,7 @@ const routes = root.addChildren([
     newSeason,
     perks,
     newPerk,
+    opportunities,
     teams,
     team,
     newTask,
