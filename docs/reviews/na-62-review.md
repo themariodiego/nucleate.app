@@ -16,3 +16,14 @@
 ## Nits (worth taking in the same pass)
 - `packages/shared/src/one-on-ones.ts:17,27,40,50` — Use `z.strictObject` matching sibling Epic 9 schemas.
 - `docs/handoff/questions.md:29` — Correct `eligiblePartnersFor` to `partnersFor`.
+
+---
+
+# Review 2 — NA-62 (Story 9.3: Hold 1:1s)
+
+- **Branch:** `story/na-62` (delta `0ebfb21...31373ec`)
+- **Date:** 2026-12-11
+- **Verdict:** approve (code reviewer: approve, 0 must-fix, 0 should-fix, 0 nits; design reviewer: pre-merge R2 approved with 0 must-fix, 0 should-fix)
+
+## Checks on reviewed head (`31373ec`)
+- `tsc --noEmit`: pass · `eslint` & `prettier`: pass · `vitest` (one-on-ones): 11/11 pass · `e2e/na-62.spec.ts`: 9/9 pass · `e2e:evidence` AC1–AC4: 4/4 pass with 0 `no close-up` annotations.
