@@ -36,7 +36,7 @@ export const feedbackWords = {
       praise: { name: 'Praise' },
     },
     message: 'Message',
-    messageHint: (letters: number) => `Up to ${letters} characters.`,
+    messageHint: (letters: number) => `Up to ${letters} letters.`,
     messageMissing: 'Write a short message before sending.',
     shareName: 'Share my name if a lead passes this to the app’s maintainers',
     shareNameHint: 'Your chapter’s leads always see who sent feedback.',

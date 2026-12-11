@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  feedbackDraftSchema,
   feedbackKinds,
   feedbackLimits,
   feedbackPageSchema,
@@ -85,5 +86,16 @@ describe('feedback schemas (story 10.1)', () => {
     }
     expect(normalizeFeedbackPage('/alpha/growth', '/alpha/feedback')).toBe('/alpha/growth');
     expect(normalizeFeedbackPage(undefined, '/alpha/feedback')).toBe('/alpha/feedback');
+  });
+
+  it('constrains feedbackDraftSchema.submissionId to empty string or a valid UUID', () => {
+    const base = { kind: 'idea' as const, body: 'Draft text', shareNameWithMaintainers: false };
+    expect(feedbackDraftSchema.safeParse({ ...base, submissionId: '' }).success).toBe(true);
+    expect(feedbackDraftSchema.safeParse({ ...base, submissionId: sample.clientId }).success).toBe(
+      true,
+    );
+    expect(feedbackDraftSchema.safeParse({ ...base, submissionId: 'not-a-uuid' }).success).toBe(
+      false,
+    );
   });
 });

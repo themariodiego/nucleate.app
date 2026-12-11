@@ -482,9 +482,8 @@ beforeAll(async () => {
     taskId: 'demo-beta-task-1',
   });
   // Birk sends app feedback in Beta (story 10.1): it must stand private to Birk and Beta.
-  ofBeta.feedback = crypto.randomUUID();
   const feedbackSent = await asked(birk, 'POST', '/api/c/beta/feedback', {
-    clientId: ofBeta.feedback,
+    clientId: crypto.randomUUID(),
     kind: 'idea',
     body: 'Beta’s private feedback note.',
     page: '/beta/board',
@@ -544,6 +543,7 @@ beforeAll(async () => {
   ofBeta.tasks = (await draft.json<{ id: string }>()).id;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
+  ofBeta.feedback = (await feedbackSent.json<{ items: { id: string }[] }>()).items[0]?.id ?? '';
   await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
   await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();

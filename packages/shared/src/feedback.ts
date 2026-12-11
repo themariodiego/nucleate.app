@@ -91,7 +91,7 @@ export type FeedbackRefusal = z.infer<typeof feedbackRefusedSchema>['refused'];
 
 /** Draft kept in browser storage while a member writes feedback, surviving reloads. */
 export const feedbackDraftSchema = z.object({
-  submissionId: z.string(),
+  submissionId: z.union([z.literal(''), z.uuid()]),
   kind: z.enum(feedbackKinds),
   body: z.string(),
   shareNameWithMaintainers: z.boolean(),

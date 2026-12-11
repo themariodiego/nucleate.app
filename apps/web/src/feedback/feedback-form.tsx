@@ -122,7 +122,7 @@ export function FeedbackForm({
       />
       <section
         aria-labelledby={attachedHeadingId}
-        className="grid w-fit max-w-full grid-cols-1 gap-4 rounded-field bg-canvas px-16 py-12 text-body-sm"
+        className="grid w-fit max-w-full grid-cols-1 gap-4 rounded-field border border-line bg-canvas px-16 py-12 text-body-sm"
       >
         <p id={attachedHeadingId} className="text-caption text-ink-soft">
           {words.attachedTitle}

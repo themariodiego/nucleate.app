@@ -101,16 +101,16 @@ test('AC1: on every screen I can open Feedback, choose problem, idea or praise, 
   });
   await page.clock.resume();
 
-  await test.step('She can also send a problem and praise, and all three stay saved after reload', async () => {
-    const isFeedbackPost = (response: {
-      url(): string;
-      request(): { method(): string };
-      status(): number;
-    }) =>
-      response.url().includes(`/api/c/${gamma.slug}/feedback`) &&
-      response.request().method() === 'POST' &&
-      response.status() === 200;
+  const isFeedbackPost = (response: {
+    url(): string;
+    request(): { method(): string };
+    status(): number;
+  }) =>
+    response.url().includes(`/api/c/${gamma.slug}/feedback`) &&
+    response.request().method() === 'POST' &&
+    response.status() === 200;
 
+  await test.step('She sends a problem report too', async () => {
     await page.getByRole('radio', { name: 'Problem' }).check();
     await messageField(page).fill('Date picker closes before selecting a day.');
     await Promise.all([
@@ -118,8 +118,12 @@ test('AC1: on every screen I can open Feedback, choose problem, idea or praise, 
       button(page, 'Send feedback').click(),
     ]);
     await expect(messageField(page)).toHaveValue('');
-    await expect(historyItem(page, 'Date picker closes')).toContainText('Problem');
+    const problemRow = historyItem(page, 'Date picker closes');
+    await problemRow.scrollIntoViewIfNeeded();
+    await expect(closeUp(problemRow)).toContainText('Problem');
+  });
 
+  await test.step('She sends praise too, and all three stay saved after reload', async () => {
     await page.getByRole('radio', { name: 'Praise' }).check();
     await messageField(page).fill('The calm layout makes tasks easy to scan.');
     await Promise.all([
@@ -133,10 +137,9 @@ test('AC1: on every screen I can open Feedback, choose problem, idea or praise, 
     await expect(title(page, 'Feedback')).toBeVisible();
     await expect(historyItem(page, 'Add a keyboard shortcut')).toContainText('Idea');
     await expect(historyItem(page, 'Date picker closes')).toContainText('Problem');
-    await expect(historyItem(page, 'The calm layout')).toContainText('Praise');
-    const list = historyList(page);
-    await list.scrollIntoViewIfNeeded();
-    await expect(closeUp(list)).toBeVisible();
+    const praiseRow = historyItem(page, 'The calm layout');
+    await praiseRow.scrollIntoViewIfNeeded();
+    await expect(closeUp(praiseRow)).toContainText('Praise');
     await expectNoAccessibilityViolations(page);
   });
 });
@@ -239,7 +242,12 @@ test('Form validates empty message, keeps draft on reload and while sending, han
   gamma,
 }) => {
   await gamma.signInAs('nora');
-  await page.goto(`/${gamma.slug}/feedback?from=${encodeURIComponent(`/${gamma.slug}/home`)}`);
+  // Arrive via the footer Feedback link so TitleTakesKeyboard is active and tested across re-renders.
+  await page.goto(`/${gamma.slug}/home`);
+  await expect(title(page, 'Home')).toBeVisible();
+  const link = feedbackLink(page);
+  await link.scrollIntoViewIfNeeded();
+  await link.click();
   await expect(title(page, 'Feedback')).toBeVisible();
 
   // Empty submit shows inline error and focuses message field without writing an empty draft.
@@ -301,10 +309,12 @@ test('Form validates empty message, keeps draft on reload and while sending, han
   await submitBtn.press('Enter');
   await heldOk.held;
   await messageField(page).fill('Follow-up typed while first note is sending.');
+  await expect(messageField(page)).toBeFocused();
   heldOk.release();
   await expect(page.getByText('Feedback sent.', { exact: true })).toBeVisible();
   await expect(historyItem(page, 'Draft feedback that survives reload.')).toBeVisible();
   await expect(messageField(page)).toHaveValue('Follow-up typed while first note is sending.');
+  await expect(messageField(page)).toBeFocused();
   await heldOk.remove();
   await page.clock.resume();
 
@@ -401,5 +411,26 @@ test('Long feedback wraps cleanly at 320, 390 and 1440 wide, and failed loads ke
   heldRecover.answer(true);
   await expect(historyItem(page, longWord)).toBeVisible();
   await expectFocusThenTab(title(page, 'Feedback'), page.getByRole('radio', { name: 'Problem' }));
+  await page.unroute(url);
+
+  // If the reader moves focus away before a held retry answers, focus stays where they moved it.
+  const heldFailAgain = await holdAnswers(page, url);
+  await page.goto('about:blank');
+  await page.goto(`/${gamma.slug}/feedback`);
+  await heldFailAgain.requested;
+  heldFailAgain.answer(false);
+  const retryAgain = button(page, 'Try again');
+  await expect(retryAgain).toBeFocused();
+
+  await page.unroute(url);
+  const heldRecoverAway = await holdAnswers(page, url);
+  await retryAgain.press('Enter');
+  await heldRecoverAway.requested;
+  const elsewhere = feedbackLink(page);
+  await elsewhere.focus();
+  await expect(elsewhere).toBeFocused();
+  heldRecoverAway.answer(true);
+  await expect(historyItem(page, longWord)).toBeVisible();
+  await expect(elsewhere).toBeFocused();
   await page.unroute(url);
 });

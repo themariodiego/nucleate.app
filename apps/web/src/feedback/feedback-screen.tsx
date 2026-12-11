@@ -1,5 +1,9 @@
 import { can, dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
-import { normalizeFeedbackPage, type OwnFeedbackItem } from '@nucleate/shared/feedback';
+import {
+  feedbackLimits,
+  normalizeFeedbackPage,
+  type OwnFeedbackItem,
+} from '@nucleate/shared/feedback';
 import { useLocation } from '@tanstack/react-router';
 import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { refusalOf } from '../api';
@@ -18,13 +22,38 @@ import { useFeedback } from './use-feedback';
 
 const titleType = 'w-fit max-w-full text-title sm:text-title-lg';
 
+const waitingPill = (said: string) => (
+  <span className="inline-flex h-control-dense items-center rounded-control bg-line px-16 text-body-sm">
+    <span className="invisible">{said}</span>
+  </span>
+);
+
 const waiting: ReactNode = (
   <>
     <div aria-hidden className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-16">
-        {waitingBlock('h-control-dense rounded-control')}
-        {waitingBlock('min-h-96 rounded-field')}
-        <div className="grid justify-items-start">{waitingButton(words.form.submit)}</div>
+        <div className="grid grid-cols-1 gap-8">
+          {waitingLine(words.form.kind, 'text-body-sm')}
+          <div className="flex flex-wrap gap-8">
+            {waitingPill(words.form.kinds.problem.name)}
+            {waitingPill(words.form.kinds.idea.name)}
+            {waitingPill(words.form.kinds.praise.name)}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-8">
+          {waitingLine(words.form.message, 'text-body-sm')}
+          {waitingBlock('min-h-96 rounded-field')}
+          {waitingLine(words.form.messageHint(feedbackLimits.body), 'text-body-sm')}
+        </div>
+        <div className="grid w-fit max-w-full grid-cols-1 gap-4 rounded-field border border-line bg-canvas px-16 py-12 text-body-sm">
+          {waitingLine(words.attachedTitle, 'text-caption')}
+          {waitingLine(`${words.pageLabel} /chapter/feedback  ${words.versionLabel} 0.1.0`)}
+        </div>
+        <div className="grid grid-cols-1 gap-4">
+          {waitingLine(words.form.shareName)}
+          {waitingLine(words.form.shareNameHint)}
+        </div>
+        <div className="grid justify-items-start pt-4">{waitingButton(words.form.submit)}</div>
       </div>
       <div className="grid grid-cols-1 gap-16 border-t border-line pt-24">
         {waitingLine(words.historyTitle, 'text-title-sm')}
@@ -54,7 +83,7 @@ function FeedbackHistoryItem({ item, timeZone }: { item: OwnFeedbackItem; timeZo
         {words.itemMeta(item.page, item.appVersion)}
       </p>
       {item.reply && (
-        <div className="grid grid-cols-1 gap-4 rounded-field bg-canvas px-16 py-12">
+        <div className="grid grid-cols-1 gap-4 rounded-field border border-line bg-canvas px-16 py-12">
           <p className="text-caption text-ink-soft">{words.replyLabel}</p>
           <p className="w-fit max-w-full whitespace-pre-wrap wrap-anywhere text-body-sm leading-reading">
             {item.reply}
@@ -71,7 +100,7 @@ function FeedbackHistoryItem({ item, timeZone }: { item: OwnFeedbackItem; timeZo
  */
 export function FeedbackScreen({ from }: { from?: string | undefined }) {
   const { chapter, member } = useMe();
-  const heading = useTitleTakesKeyboard();
+  const { ref: titleRef, tabIndex: titleTabIndex } = useTitleTakesKeyboard();
   const headingNode = useRef<HTMLHeadingElement | null>(null);
   const pendingRetry = useRef(false);
   const historyHeadingId = useId();
@@ -85,9 +114,9 @@ export function FeedbackScreen({ from }: { from?: string | undefined }) {
   const headingRef = useCallback(
     (node: HTMLHeadingElement | null) => {
       headingNode.current = node;
-      heading.ref(node);
+      titleRef(node);
     },
-    [heading],
+    [titleRef],
   );
 
   useLayoutEffect(() => {
@@ -123,7 +152,7 @@ export function FeedbackScreen({ from }: { from?: string | undefined }) {
   return (
     <Card aria-busy={state.kind === 'checking' || undefined} className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-8">
-        <h1 ref={headingRef} tabIndex={heading.tabIndex ?? -1} className={titleType}>
+        <h1 ref={headingRef} tabIndex={titleTabIndex ?? -1} className={titleType}>
           {words.title}
         </h1>
         <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
