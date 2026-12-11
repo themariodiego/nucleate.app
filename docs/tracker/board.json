@@ -11711,12 +11711,12 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T21:42",
-      "updates": 4,
+      "updated": "2026-12-11T21:50",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-12-11T21:42",
@@ -11741,6 +11741,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Hand-over for NA-64 (Story 10.1: Send feedback about the app) at b660bf9. Built in parallel worktree + addressed all pre-merge code review findings: feedback table (0051_feedback.sql) with per-member (member_id, client_id) idempotency, sender-only GET/POST /api/c/:chapter/feedback, quiet footer Feedback link on every standard chapter screen carrying ?from=<pathname> + app version, lazy-loaded Feedback screen (3.8 KB, shell 179.7/180 KB). Checks: typecheck pass, lint pass, db:check pass (52 tables), 286/286 isolation+API tests pass, e2e/na-64.spec.ts 10/10 pass."
+        },
+        {
+          "at": "2026-12-11T21:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1 sent back (design approved with 0 must-fix; 1 code must-fix — see docs/reviews/na-64-review.md): apps/web/src/feedback/feedback-screen.tsx:85-91 headingRef depends on unstable [heading] object from useTitleTakesKeyboard(), stealing focus on every re-render after arriving via the Feedback link. Also take the AC1 step 4 closeUp split (so e2e:evidence gets 0 no close-up annotations) and the keyboard/draft/inset-border should-fixes."
         }
       ]
     },

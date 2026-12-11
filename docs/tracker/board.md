@@ -104,7 +104,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-64 | 10.1 Send feedback about the app | In Review |  |
+| NA-64 | 10.1 Send feedback about the app | In Progress |  |
 | NA-65 | 10.2 Handle feedback | New |  |
 | NA-66 | 10.3 See chapter health | New |  |
 | NA-67 | 10.4 Track partners and sponsors | New |  |
