@@ -56,7 +56,15 @@ it('decides every action for every role, as the table says', () => {
     'open-one-on-one': [false, false, false],
     'post-opportunities': [true, true, true],
     'send-feedback': [true, true, true],
+    'see-chapter-health': [true, false, false],
   });
+});
+
+it('lets only leads see chapter health (story 10.3)', () => {
+  expect(can({ role: 'lead' }, 'see-chapter-health')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'see-chapter-health')).toBe(false);
+  expect(can({ role: 'member' }, 'see-chapter-health')).toBe(false);
+  expect(whoMay('see-chapter-health')).toEqual(['lead']);
 });
 
 it('lets a lead correct another member’s XP, never their own, and nobody else any (story 8.1)', () => {

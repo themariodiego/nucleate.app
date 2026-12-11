@@ -753,6 +753,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'PUT /api/c/:chapter/opportunities/:id/save',
       'GET /api/c/:chapter/feedback',
       'POST /api/c/:chapter/feedback',
+      'GET /api/c/:chapter/health',
+      'GET /api/c/:chapter/health/export',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

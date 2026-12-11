@@ -11855,13 +11855,109 @@
       "story": "10.3",
       "title": "See chapter health",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-103-see-chapter-health",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T23:01",
+      "updates": 9,
+      "comments": [
+        {
+          "at": "2026-12-11T22:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.3 Chapter health (520944b -> 7159423)."
+        },
+        {
+          "at": "2026-12-11T22:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (7159423); shell 179.9/180 KB, 309 unit tests, 285 isolation tests, 43 E2E pass, 4/4 evidence videos with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-11T22:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review approved with 0 must-fix (docs/reviews/na-66-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — As a lead, I see active members in the last 14 days, tasks opened and done per week, time from Open to claimed, time in review, onboarding completion and event sign-ups against attendance: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "As a lead, I see active members in the last 14 days, tasks opened and done per week, time from Open to claimed, time in review, onboarding completion and event sign-ups against attendance",
+              "path": "evidence/NA-66/ac1.webm",
+              "bytes": 6531958
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Each number says how it is counted: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Each number says how it is counted",
+              "path": "evidence/NA-66/ac2.webm",
+              "bytes": 4986660
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can export the numbers as a file: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can export the numbers as a file",
+              "path": "evidence/NA-66/ac3.webm",
+              "bytes": 1994118
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — The page ranks no one and shows no one's focus time: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "The page ranks no one and shows no one's focus time",
+              "path": "evidence/NA-66/ac4.webm",
+              "bytes": 1292860
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T23:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (4/4 passed, 0 no close-up annotations; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show lead Greta opening Chapter health from More and viewing all six numbers cleanly with readable close-ups: Active members (last 14 days) 3 of 3, Onboarding completion 33% (1 of 3 active members), Time from Open to claimed 24 hours, Time in review 2 days, Tasks opened and done per week (2 opened · 1 done), and Event sign-ups against attendance 100% (1 attended of 1 sign-up, Chapter workshop Wrap-up).\n- AC2 (pass): Frames show plain-English counting definitions below all six metrics in readable 390px close-ups, covering activity criteria (excluding focus sessions), enabled onboarding steps, medians excluding example tasks, chapter-week grouping, and wrap-up/door check-in attendance.\n- AC3 (pass): Frames show Greta exporting the CSV on Chapter health with the 'Health numbers exported.' confirmation toast (all 6 metrics and definitions, no member names) and a clear 'Export failed. Try again.' toast on simulated failure.\n- AC4 (pass): Frames show Active members (last 14 days) at 0 of 3 after 16 quiet days despite Nora's 25-minute private focus session and weekly goal, with zero member names, rankings, or focus time and the clear header statement 'No member rankings and no focus time.'\nGallery: https://nucleate-app-evidence.pages.dev/na-66/ (HTTP 200; ac1–ac4.mp4 verified Range HTTP 206 and clean H.264 1280×720 decode)\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-66.spec.ts --grep \"AC[1-4]:\""
+        },
+        {
+          "at": "2026-12-11T23:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 4 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-66/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-66/"
     },
     {
       "key": "NA-67",

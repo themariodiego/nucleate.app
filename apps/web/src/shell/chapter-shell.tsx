@@ -118,6 +118,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           route === '/$chapter/week' ||
           route === '/$chapter/xp' ||
           route === '/$chapter/growth/one-on-ones/$id' ||
+          route === '/$chapter/health' ||
           place === 'playbooks'
         ? 'max-w-reading'
         : 'max-w-form';
