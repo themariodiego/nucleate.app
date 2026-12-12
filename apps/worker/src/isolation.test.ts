@@ -302,6 +302,40 @@ const taken: Record<string, () => unknown> = {
     reply: 'Planned in isolation test.',
   }),
   'POST /api/c/:chapter/feedback/:id/pass': () => ({}),
+  // Slack updates (story 11.4).
+  'PUT /api/c/:chapter/slack': () => ({
+    webhookUrl: 'https://hooks.slack.com/services/T0ISOLATION/B0ISOLATION/IsolationSecret1234',
+  }),
+  'POST /api/c/:chapter/slack/test': () => ({}),
+  // File links attached to tasks, playbooks and events (story 11.6).
+  'POST /api/c/:chapter/tasks/:id/links': () => ({
+    clientId: crypto.randomUUID(),
+    url: 'https://docs.google.com/document/d/isolation-task/edit',
+    title: 'Isolation task doc',
+  }),
+  'POST /api/c/:chapter/playbooks/:id/links': () => ({
+    clientId: crypto.randomUUID(),
+    url: 'https://docs.google.com/presentation/d/isolation-playbook/edit',
+    title: 'Isolation playbook slides',
+  }),
+  'POST /api/c/:chapter/events/:id/links': () => ({
+    clientId: crypto.randomUUID(),
+    url: 'https://drive.google.com/drive/folders/isolation-event',
+    title: 'Isolation event folder',
+  }),
+  'PATCH /api/c/:chapter/links/:id': () => ({ title: 'Renamed in isolation test' }),
+  // Chapter data imports (story 11.5; N4).
+  'POST /api/c/:chapter/imports/members/preview': () => ({
+    people: [{ email: 'import.guest@nucleate.test', role: 'member' }],
+  }),
+  'POST /api/c/:chapter/imports/members': () => ({
+    requestId: crypto.randomUUID(),
+    people: [{ email: 'import.guest@nucleate.test', role: 'member' }],
+  }),
+  'POST /api/c/:chapter/imports/events': () => ({
+    requestId: crypto.randomUUID(),
+    events: [{ title: 'Past Beta Mixer', date: '2025-10-10', attendance: 25 }],
+  }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -545,6 +579,12 @@ beforeAll(async () => {
     appVersion: '0.1.0',
     shareNameWithMaintainers: false,
   });
+  // Birk attaches a Google Doc link to a task in Beta (story 11.6): it must stand private to Beta.
+  const betaFileLink = await asked(birk, 'POST', '/api/c/beta/tasks/demo-beta-task-1/links', {
+    clientId: crypto.randomUUID(),
+    url: 'https://docs.google.com/document/d/beta-only-doc/edit',
+    title: 'Beta planning notes',
+  });
   expect(
     [
       photo,
@@ -570,11 +610,14 @@ beforeAll(async () => {
       linkedGoalTask,
       betaPartner,
       feedbackSent,
+      betaFileLink,
     ].map(({ status }) => status),
   ).toEqual([
     200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200,
-    200, 200, 200, 200,
+    200, 200, 200, 200, 200,
   ]);
+  const betaFileLinkBody = await betaFileLink.json<{ links: { id: string }[] }>();
+  ofBeta.links = betaFileLinkBody.links[0]?.id ?? '';
   const betaPartnerBody = await betaPartner.json<{
     partner: { id: string; contacts: { id: string }[] };
   }>();
@@ -605,6 +648,15 @@ beforeAll(async () => {
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
   ofBeta.feedback = (await feedbackSent.json<{ items: { id: string }[] }>()).items[0]?.id ?? '';
+  // Beta's lead configures Slack updates and sends a test post (story 11.4).
+  expect(
+    (
+      await asked(betasLead, 'PUT', '/api/c/beta/slack', {
+        webhookUrl: 'https://hooks.slack.com/services/T0BETA001/B0BETA001/BetaSecretToken9999',
+      })
+    ).status,
+  ).toBe(200);
+  expect((await asked(betasLead, 'POST', '/api/c/beta/slack/test', {})).status).toBe(200);
   await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
   await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();
@@ -695,18 +747,29 @@ const connectorSays = async (...asked: Parameters<typeof connectorAnswers>) =>
 
 interface Tool {
   name: string;
-  inputSchema: { properties?: Record<string, unknown> };
+  inputSchema: { properties?: Record<string, { type?: string; enum?: unknown[] }> };
 }
 /** Every tool the connector lists, as its server lists them to a client. */
 const { tools } = (await connectorSays(
   { userId: alphasLead, chapterId: alpha.id },
   'tools/list',
 )) as { tools: Tool[] };
-/** A call that names Beta in every word the tool takes, and in a few it does not. */
+/** A call that names Beta in every free-text word the tool takes (and valid typed defaults), plus chapter fields. */
 const forBeta = ({ name, inputSchema }: Tool) => ({
   name,
   arguments: {
-    ...Object.fromEntries(Object.keys(inputSchema.properties ?? {}).map((word) => [word, beta.id])),
+    ...Object.fromEntries(
+      Object.entries(inputSchema.properties ?? {}).map(([word, schema]) => [
+        word,
+        Array.isArray(schema.enum) && schema.enum.length > 0
+          ? schema.enum[0]
+          : schema.type === 'boolean'
+            ? false
+            : schema.type === 'array'
+              ? ['https://example.com/proof']
+              : beta.id,
+      ]),
+    ),
     chapter: beta.slug,
     chapterId: beta.id,
   },
@@ -819,6 +882,10 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/feedback/:id/pass',
       'GET /api/c/:chapter/health',
       'GET /api/c/:chapter/health/export',
+      'GET /api/c/:chapter/imports',
+      'POST /api/c/:chapter/imports/members/preview',
+      'POST /api/c/:chapter/imports/members',
+      'POST /api/c/:chapter/imports/events',
       'GET /api/c/:chapter/partners',
       'POST /api/c/:chapter/partners',
       'POST /api/c/:chapter/partners/import',
@@ -827,6 +894,14 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/partners/:id/contacts',
       'DELETE /api/c/:chapter/partners/:id/contacts/:contactId',
       'POST /api/c/:chapter/partners/:id/contact-logs',
+      'GET /api/c/:chapter/tasks/:id/links',
+      'POST /api/c/:chapter/tasks/:id/links',
+      'GET /api/c/:chapter/playbooks/:id/links',
+      'POST /api/c/:chapter/playbooks/:id/links',
+      'GET /api/c/:chapter/events/:id/links',
+      'POST /api/c/:chapter/events/:id/links',
+      'PATCH /api/c/:chapter/links/:id',
+      'DELETE /api/c/:chapter/links/:id',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',
@@ -840,7 +915,19 @@ it('asks the routes of every story so far, and a tool', () => {
       expect.arrayContaining([`${way} /mcp`, `${way} /api/c/:chapter/*`, `${way} /oauth/*`]),
     );
   }
-  expect(tools.map(({ name }) => name)).toContain('who_am_i');
+  expect(tools.map(({ name }) => name)).toEqual(
+    expect.arrayContaining([
+      'who_am_i',
+      'list_my_tasks',
+      'list_open_tasks',
+      'get_task',
+      'find_playbook',
+      'list_upcoming_events',
+      'claim_task',
+      'comment_on_task',
+      'submit_task',
+    ]),
+  );
 });
 
 describe('Alpha’s lead, at Beta’s address, is answered as at an address of no chapter, and no store is reached', () => {
@@ -986,6 +1073,61 @@ describe('Alpha’s lead, through the connector', () => {
       expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
     },
   );
+
+  it('get_task refuses Beta’s published and draft task IDs, reaching only Alpha’s store', async () => {
+    const approval = { userId: alphasLead, chapterId: alpha.id };
+    for (const taskId of ['demo-beta-task-1', ofBeta.tasks]) {
+      const said = await connectorSays(approval, 'tools/call', {
+        name: 'get_task',
+        arguments: { taskId, chapter: beta.slug, chapterId: beta.id },
+      });
+      expect(said).toMatchObject({ isError: true });
+      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
+    }
+    expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+  });
+
+  it('write tools refuse Beta’s task IDs in both preview and confirmed modes, reaching only Alpha’s store', async () => {
+    const approval = { userId: alphasLead, chapterId: alpha.id };
+    for (const taskId of ['demo-beta-task-1', ofBeta.tasks]) {
+      for (const confirmed of [false, true]) {
+        for (const call of [
+          {
+            name: 'claim_task',
+            arguments: { taskId, confirmed, chapter: beta.slug, chapterId: beta.id },
+          },
+          {
+            name: 'comment_on_task',
+            arguments: {
+              taskId,
+              body: 'Cross-chapter probe',
+              confirmed,
+              chapter: beta.slug,
+              chapterId: beta.id,
+            },
+          },
+          {
+            name: 'submit_task',
+            arguments: {
+              taskId,
+              note: 'Cross-chapter probe',
+              links: ['https://example.com/probe'],
+              confirmed,
+              chapter: beta.slug,
+              chapterId: beta.id,
+            },
+          },
+        ]) {
+          const said = await connectorSays(approval, 'tools/call', call);
+          expect(said, `${call.name} confirmed=${String(confirmed)}`).toMatchObject({
+            isError: true,
+          });
+          expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
+        }
+      }
+    }
+    expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+  });
 });
 
 it('is refused at Beta’s address with a session that an email link started, as with any other', async () => {

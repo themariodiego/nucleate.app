@@ -386,6 +386,34 @@
       "when": 1797037903005,
       "tag": "0054_partner_promises",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1797063518126,
+      "tag": "0055_slack_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1797066652744,
+      "tag": "0056_file_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1797069417577,
+      "tag": "0057_chapter_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1797071884151,
+      "tag": "0058_connector_attribution",
+      "breakpoints": true
     }
   ]
 }

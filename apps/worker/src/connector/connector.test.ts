@@ -1,10 +1,23 @@
 import {
+  activitySchema,
   consentSchema,
   liveEvents,
   onboardingReport,
   onboardingSchema,
+  tasksSchema,
   whoAmISchema,
 } from '@nucleate/shared';
+import {
+  claimTaskOutputSchema,
+  commentOnTaskOutputSchema,
+  connectorStatusSchema,
+  findPlaybookOutputSchema,
+  myTasksOutputSchema,
+  openTasksOutputSchema,
+  submitTaskOutputSchema,
+  taskDetailOutputSchema,
+  upcomingEventsOutputSchema,
+} from '@nucleate/shared/connector';
 import {
   createExecutionContext,
   runInDurableObject,
@@ -13,6 +26,7 @@ import {
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ChapterStore } from '../chapter/chapter-store';
+import { clock } from '../clock';
 import { demoChapters } from '../demo/demo-data';
 import worker from '../index';
 
@@ -1371,4 +1385,1065 @@ it('the lead-first report updates open member Homes once, after commit, only for
   } finally {
     for (const tab of tabs) tab.socket.close();
   }
+});
+
+/** Calls a named connector tool with `arguments` and parses its MCP result envelope. */
+async function callTool(token: string, name: string, args: Record<string, unknown> = {}) {
+  const response = await call(
+    token,
+    connector,
+    {},
+    {
+      method: 'tools/call',
+      params: { name, arguments: args },
+    },
+  );
+  expect(response.status, name).toBe(200);
+  return resultOf(response);
+}
+
+it('lists all six read-only tools with plain-English descriptions and read-only annotations', async () => {
+  const { tokens } = await approvedBy('alpha.member1');
+  const listed = await call(
+    tokens.access_token,
+    connector,
+    {},
+    { method: 'tools/list', params: {} },
+  );
+  expect(listed.status).toBe(200);
+  const { tools } = (await resultOf(listed)) as {
+    tools: {
+      name: string;
+      title?: string;
+      description?: string;
+      outputSchema?: unknown;
+      annotations?: Record<string, unknown>;
+    }[];
+  };
+
+  const readOnlyNames = [
+    'who_am_i',
+    'list_my_tasks',
+    'list_open_tasks',
+    'get_task',
+    'find_playbook',
+    'list_upcoming_events',
+  ];
+  expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(readOnlyNames));
+  for (const tool of tools) {
+    expect(tool.title?.trim().length ?? 0, tool.name).toBeGreaterThan(2);
+    expect(tool.description ?? '', tool.name).toMatch(/use it/i);
+    expect(tool.description ?? '', tool.name).not.toMatch(
+      /Durable Object|SQLite|D1|JSON-RPC|HTTP|endpoint|API/i,
+    );
+    expect(tool.outputSchema, tool.name).toBeDefined();
+    if (readOnlyNames.includes(tool.name)) {
+      expect(tool.description ?? '', tool.name).toMatch(/changes nothing|only reads/i);
+      expect(tool.annotations, tool.name).toMatchObject({
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+    }
+  }
+});
+
+it('list_my_tasks returns in-progress, submitted, and review-queue tasks matching each member’s role', async () => {
+  const alma = await approvedBy('alpha.member1');
+  const aksel = await approvedBy('alpha.coordinator');
+  const asta = await approvedBy('alpha.lead');
+  const anton = await approvedBy('alpha.member2');
+
+  // Alma claims demo-alpha-task-1 (Events team, coordinated by Aksel) and submits it for review,
+  // and claims demo-task-1 so she has one task in progress and one in review.
+  const almaHeaders = { ...ownPage, ...json, Cookie: alma.session };
+  expect(
+    (
+      await ask('/api/c/alpha/tasks/demo-alpha-task-1/claim', {
+        method: 'POST',
+        headers: almaHeaders,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/tasks/demo-alpha-task-1/submit', {
+        method: 'POST',
+        headers: almaHeaders,
+        body: JSON.stringify({ note: 'Booked room 4.', links: ['https://example.com/booking'] }),
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await ask('/api/c/alpha/tasks/demo-task-1/claim', { method: 'POST', headers: almaHeaders }))
+      .status,
+  ).toBe(200);
+
+  const almaTasks = myTasksOutputSchema.parse(
+    (await callTool(alma.tokens.access_token, 'list_my_tasks'))?.structuredContent,
+  );
+  expect(almaTasks.chapter).toBe('Alpha');
+  expect(almaTasks.inProgress.map((t) => t.id)).toEqual(['demo-task-1']);
+  expect(almaTasks.inReview.map((t) => t.id)).toEqual(['demo-alpha-task-1']);
+  expect(almaTasks.toReview).toEqual([]);
+
+  // Aksel (Events coordinator = named reviewer) and Asta (lead) both see Alma's submitted task in toReview.
+  for (const reviewer of [aksel, asta]) {
+    const mine = myTasksOutputSchema.parse(
+      (await callTool(reviewer.tokens.access_token, 'list_my_tasks'))?.structuredContent,
+    );
+    expect(mine.toReview.map((t) => t.id)).toEqual(['demo-alpha-task-1']);
+  }
+
+  // Anton (regular member, not lead or named reviewer) sees nothing in toReview.
+  const antonTasks = myTasksOutputSchema.parse(
+    (await callTool(anton.tokens.access_token, 'list_my_tasks'))?.structuredContent,
+  );
+  expect(antonTasks.toReview).toEqual([]);
+});
+
+it('list_open_tasks returns only open board tasks, filters by team and size, and never shows drafts or suggestions', async () => {
+  const lead = await approvedBy('alpha.lead');
+  const member = await approvedBy('alpha.member1');
+  const leadHeaders = { ...ownPage, ...json, Cookie: lead.session };
+  const memberHeaders = { ...ownPage, ...json, Cookie: member.session };
+
+  // Create a draft (lead) and a suggestion (member) that must never appear in list_open_tasks.
+  expect(
+    (
+      await ask('/api/c/alpha/tasks', {
+        method: 'POST',
+        headers: leadHeaders,
+        body: JSON.stringify({
+          title: 'Hidden lead draft',
+          why: 'Internal',
+          done: 'Internal',
+          size: 'medium',
+          state: 'draft',
+          teamId: 'demo-alpha-team-1',
+          due: null,
+          playbookId: null,
+        }),
+      })
+    ).status,
+  ).toBe(201);
+  expect(
+    (
+      await ask('/api/c/alpha/tasks', {
+        method: 'POST',
+        headers: memberHeaders,
+        body: JSON.stringify({
+          title: 'Unpublished suggestion',
+          why: 'Idea',
+          done: 'Idea',
+          size: 'medium',
+          state: 'suggested',
+          teamId: 'demo-alpha-team-1',
+          due: null,
+          playbookId: null,
+        }),
+      })
+    ).status,
+  ).toBe(201);
+
+  const allOpen = openTasksOutputSchema.parse(
+    (await callTool(member.tokens.access_token, 'list_open_tasks'))?.structuredContent,
+  );
+  expect(allOpen.chapter).toBe('Alpha');
+  expect(allOpen.tasks.every((t) => t.state === 'open')).toBe(true);
+  expect(allOpen.tasks.map((t) => t.title)).not.toContain('Hidden lead draft');
+  expect(allOpen.tasks.map((t) => t.title)).not.toContain('Unpublished suggestion');
+  expect(allOpen.tasks.map((t) => t.id)).toContain('demo-alpha-task-1');
+
+  const filtered = openTasksOutputSchema.parse(
+    (
+      await callTool(member.tokens.access_token, 'list_open_tasks', {
+        team: 'events',
+        size: 'medium',
+      })
+    )?.structuredContent,
+  );
+  expect(filtered.tasks.map((t) => t.id)).toEqual(['demo-alpha-task-1']);
+  expect(filtered.tasks[0]?.team).toBe('Events');
+
+  // An unmatched team filter returns empty without echoing the filter value.
+  const unmatched = await callTool(member.tokens.access_token, 'list_open_tasks', {
+    team: 'NoSuchTeamSecret',
+  });
+  expect(openTasksOutputSchema.parse(unmatched?.structuredContent).tasks).toEqual([]);
+  expect(JSON.stringify(unmatched)).not.toContain('NoSuchTeamSecret');
+});
+
+it('get_task returns details and formatted comments while enforcing exact draft and suggestion visibility', async () => {
+  const lead = await approvedBy('alpha.lead');
+  const alma = await approvedBy('alpha.member1');
+  const anton = await approvedBy('alpha.member2');
+
+  const leadHeaders = { ...ownPage, ...json, Cookie: lead.session };
+  const almaHeaders = { ...ownPage, ...json, Cookie: alma.session };
+
+  const draftRes = await ask('/api/c/alpha/tasks', {
+    method: 'POST',
+    headers: leadHeaders,
+    body: JSON.stringify({
+      title: 'Lead-only draft task',
+      why: 'Draft why',
+      done: 'Draft done',
+      size: 'small',
+      state: 'draft',
+      teamId: null,
+      due: null,
+      playbookId: null,
+    }),
+  });
+  expect(draftRes.status).toBe(201);
+  const { id: draftId } = await draftRes.json<{ id: string }>();
+
+  const suggestionRes = await ask('/api/c/alpha/tasks', {
+    method: 'POST',
+    headers: almaHeaders,
+    body: JSON.stringify({
+      title: 'Alma own suggestion',
+      why: 'Member idea',
+      done: 'Done idea',
+      size: 'small',
+      state: 'suggested',
+      teamId: null,
+      due: null,
+      playbookId: null,
+    }),
+  });
+  expect(suggestionRes.status).toBe(201);
+  const { id: suggestionId } = await suggestionRes.json<{ id: string }>();
+
+  expect(
+    (
+      await ask('/api/c/alpha/tasks/demo-alpha-task-1/comments', {
+        method: 'POST',
+        headers: leadHeaders,
+        body: JSON.stringify({ body: 'Looping in @[member-demo-alpha.member1] on room booking.' }),
+      })
+    ).status,
+  ).toBe(201);
+
+  // On-board task detail includes comments with resolved @Name mentions (not raw internal IDs).
+  const onBoard = taskDetailOutputSchema.parse(
+    (await callTool(anton.tokens.access_token, 'get_task', { taskId: 'demo-alpha-task-1' }))
+      ?.structuredContent,
+  );
+  expect(onBoard).toMatchObject({
+    id: 'demo-alpha-task-1',
+    chapter: 'Alpha',
+    title: 'Book a room for the winter meetup',
+    team: 'Events',
+  });
+  expect(onBoard.comments).toEqual([
+    expect.objectContaining({
+      author: 'Asta Example',
+      body: 'Looping in @Alma Example on room booking.',
+    }),
+  ]);
+
+  // Claiming and submitting the task surfaces a Submission section (note and links) in the text output.
+  expect(
+    (
+      await ask('/api/c/alpha/tasks/demo-alpha-task-1/claim', {
+        method: 'POST',
+        headers: almaHeaders,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/tasks/demo-alpha-task-1/submit', {
+        method: 'POST',
+        headers: almaHeaders,
+        body: JSON.stringify({
+          note: 'Booked room 204 for the winter meetup.',
+          links: ['https://example.org/room-204'],
+        }),
+      })
+    ).status,
+  ).toBe(200);
+  const submitted = await callTool(lead.tokens.access_token, 'get_task', {
+    taskId: 'demo-alpha-task-1',
+  });
+  expect(taskDetailOutputSchema.parse(submitted?.structuredContent).submission).toMatchObject({
+    note: 'Booked room 204 for the winter meetup.',
+    links: ['https://example.org/room-204'],
+  });
+  const submittedText = (submitted?.content as { type: string; text: string }[] | undefined)?.[0]
+    ?.text;
+  expect(submittedText).toContain('Submission:');
+  expect(submittedText).toContain('Booked room 204 for the winter meetup.');
+  expect(submittedText).toContain('https://example.org/room-204');
+
+  // Alma sees her own suggestion, but Anton (another regular member) does not.
+  const ownSuggestion = taskDetailOutputSchema.parse(
+    (await callTool(alma.tokens.access_token, 'get_task', { taskId: suggestionId }))
+      ?.structuredContent,
+  );
+  expect(ownSuggestion.title).toBe('Alma own suggestion');
+
+  const refusedSuggestion = await callTool(anton.tokens.access_token, 'get_task', {
+    taskId: suggestionId,
+  });
+  expect(refusedSuggestion).toMatchObject({ isError: true });
+  expect(JSON.stringify(refusedSuggestion)).not.toContain('Alma own suggestion');
+  expect(JSON.stringify(refusedSuggestion)).not.toContain(suggestionId);
+
+  // Regular members cannot read drafts, while leads can.
+  const refusedDraft = await callTool(alma.tokens.access_token, 'get_task', { taskId: draftId });
+  expect(refusedDraft).toMatchObject({ isError: true });
+  expect(JSON.stringify(refusedDraft)).not.toContain('Lead-only draft task');
+
+  const leadDraft = taskDetailOutputSchema.parse(
+    (await callTool(lead.tokens.access_token, 'get_task', { taskId: draftId }))?.structuredContent,
+  );
+  expect(leadDraft).toMatchObject({ id: draftId, title: 'Lead-only draft task', state: 'draft' });
+
+  // Cross-chapter task ID is refused without leaking Beta.
+  const betaTask = await callTool(lead.tokens.access_token, 'get_task', {
+    taskId: 'demo-beta-task-1',
+  });
+  expect(betaTask).toMatchObject({ isError: true });
+  expect(JSON.stringify(betaTask)).not.toMatch(/demo-beta|Beta|Bodil/);
+});
+
+it('find_playbook searches published chapter playbooks only and never exposes private suggestions or other chapters', async () => {
+  const member = await approvedBy('alpha.member1');
+  const memberHeaders = { ...ownPage, ...json, Cookie: member.session };
+
+  // A private suggestion on a playbook must not surface through find_playbook.
+  expect(
+    (
+      await ask('/api/c/alpha/playbooks/demo-alpha-meetup/suggestions', {
+        method: 'PUT',
+        headers: memberHeaders,
+        body: JSON.stringify({
+          id: crypto.randomUUID(),
+          body: 'PrivateSuggestionSecretKeyword add microphones.',
+        }),
+      })
+    ).status,
+  ).toBe(204);
+
+  const found = findPlaybookOutputSchema.parse(
+    (await callTool(member.tokens.access_token, 'find_playbook', { topic: 'projector' }))
+      ?.structuredContent,
+  );
+  expect(found.chapter).toBe('Alpha');
+  expect(found.playbooks.map((p) => p.id)).toEqual(['demo-alpha-meetup']);
+  expect(found.playbooks[0]?.body).toContain('Connect the projector');
+
+  const secretSearch = await callTool(member.tokens.access_token, 'find_playbook', {
+    topic: 'PrivateSuggestionSecretKeyword',
+  });
+  expect(findPlaybookOutputSchema.parse(secretSearch?.structuredContent).playbooks).toEqual([]);
+  expect(JSON.stringify(secretSearch)).not.toContain('PrivateSuggestionSecretKeyword');
+});
+
+it('list_upcoming_events returns upcoming published events only and scopes attendees strictly to the event owner', async () => {
+  const lead = await approvedBy('alpha.lead');
+  const alma = await approvedBy('alpha.member1');
+  const anton = await approvedBy('alpha.member2');
+
+  // Alpha demo schedule has 2 upcoming published events (alpha-welcome owned by lead with coordinator signed up;
+  // alpha-poster owned by member1), 1 past event (alpha-social), and 1 unpublished draft (alpha-draft).
+  const leadEvents = upcomingEventsOutputSchema.parse(
+    (await callTool(lead.tokens.access_token, 'list_upcoming_events'))?.structuredContent,
+  );
+  expect(leadEvents.chapter).toBe('Alpha');
+  expect(leadEvents.events.map((e) => e.id)).toEqual(['alpha-welcome', 'alpha-poster']);
+  expect(leadEvents.events.find((e) => e.id === 'alpha-welcome')?.attendees).toEqual([
+    'Aksel Example',
+  ]);
+  // Lead does NOT own alpha-poster, so attendees must be omitted.
+  expect(leadEvents.events.find((e) => e.id === 'alpha-poster')?.attendees).toBeUndefined();
+
+  // Alma owns alpha-poster (attendees: []), does NOT own alpha-welcome (attendees omitted).
+  const almaEvents = upcomingEventsOutputSchema.parse(
+    (await callTool(alma.tokens.access_token, 'list_upcoming_events'))?.structuredContent,
+  );
+  expect(almaEvents.events.find((e) => e.id === 'alpha-welcome')?.attendees).toBeUndefined();
+  expect(almaEvents.events.find((e) => e.id === 'alpha-poster')?.attendees).toEqual([]);
+
+  // Anton owns neither event: attendees omitted on all events, and draft/past events excluded.
+  const antonEvents = upcomingEventsOutputSchema.parse(
+    (await callTool(anton.tokens.access_token, 'list_upcoming_events'))?.structuredContent,
+  );
+  expect(antonEvents.events.every((e) => e.attendees === undefined)).toBe(true);
+  expect(JSON.stringify(antonEvents)).not.toMatch(
+    /Team coffee morning|Draft event proposal|Aksel Example/,
+  );
+});
+
+it('refuses every new tool with isError when a member is paused in the store even if D1 membership still exists', async () => {
+  const alma = await approvedBy('alpha.member1');
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) => {
+    storage.sql.exec(
+      "UPDATE members SET status = 'paused' WHERE user_id = ?",
+      'demo-alpha.member1',
+    );
+  });
+
+  for (const [name, args] of [
+    ['who_am_i', {}],
+    ['list_my_tasks', {}],
+    ['list_open_tasks', {}],
+    ['get_task', { taskId: 'demo-alpha-task-1' }],
+    ['find_playbook', { topic: 'meetup' }],
+    ['list_upcoming_events', {}],
+  ] as const) {
+    const result = await callTool(alma.tokens.access_token, name, { ...args });
+    expect(result, name).toMatchObject({ isError: true });
+    expect(JSON.stringify(result), name).not.toMatch(/Book a room|Prepare a meetup|Winter welcome/);
+  }
+});
+
+it('never leaks 1:1s, private goals, focus sessions, partner contacts, private feedback, or private emails through any tool', async () => {
+  const lead = await approvedBy('alpha.lead');
+  const alma = await approvedBy('alpha.member1');
+  const leadHeaders = { ...ownPage, ...json, Cookie: lead.session };
+  const almaHeaders = { ...ownPage, ...json, Cookie: alma.session };
+
+  // Seed private records inside Alpha.
+  expect(
+    (
+      await ask('/api/c/alpha/one-on-ones', {
+        method: 'POST',
+        headers: leadHeaders,
+        body: JSON.stringify({
+          id: crypto.randomUUID(),
+          partnerId: 'member-demo-alpha.member2',
+          date: '2027-04-01',
+          agenda: 'PrivateOneOnOneSecret',
+        }),
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/goals', {
+        method: 'POST',
+        headers: leadHeaders,
+        body: JSON.stringify({
+          id: crypto.randomUUID(),
+          title: 'PrivateGoalSecret',
+          note: 'Secret goal note',
+          sharedWithLeads: false,
+        }),
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/sessions', {
+        method: 'POST',
+        headers: leadHeaders,
+        body: JSON.stringify({
+          id: crypto.randomUUID(),
+          label: 'PrivateFocusSecret',
+          taskId: null,
+          minutes: 25,
+        }),
+      })
+    ).status,
+  ).toBe(201);
+  expect(
+    (
+      await ask('/api/c/alpha/partners', {
+        method: 'POST',
+        headers: leadHeaders,
+        body: JSON.stringify({
+          requestId: crypto.randomUUID(),
+          name: 'PrivatePartnerOrgSecret',
+          ask: 'Venue sponsorship',
+          ownerId: 'member-demo-alpha.lead',
+          stage: 'lead',
+          contacts: [
+            {
+              name: 'Secret Contact',
+              role: 'Director',
+              email: 'partner-secret@example.org',
+              source: 'Summit',
+            },
+          ],
+        }),
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/feedback', {
+        method: 'POST',
+        headers: leadHeaders,
+        body: JSON.stringify({
+          clientId: crypto.randomUUID(),
+          kind: 'problem',
+          body: 'PrivateFeedbackSecret',
+          page: '/alpha/board',
+          appVersion: '0.1.0',
+          shareNameWithMaintainers: false,
+        }),
+      })
+    ).status,
+  ).toBe(200);
+  // Ensure Alma keeps her own email private too; other members' emails are private by default.
+  expect(
+    (
+      await ask('/api/c/alpha/me', {
+        method: 'PUT',
+        headers: almaHeaders,
+        body: JSON.stringify({
+          name: 'Alma Example',
+          line: '',
+          work: '',
+          skills: [],
+          wants: [],
+          timeZone: null,
+          showEmail: false,
+        }),
+      })
+    ).status,
+  ).toBe(200);
+
+  const answers = await Promise.all([
+    callTool(alma.tokens.access_token, 'who_am_i'),
+    callTool(alma.tokens.access_token, 'list_my_tasks'),
+    callTool(alma.tokens.access_token, 'list_open_tasks'),
+    callTool(alma.tokens.access_token, 'get_task', { taskId: 'demo-alpha-task-1' }),
+    callTool(alma.tokens.access_token, 'find_playbook', { topic: 'Secret' }),
+    callTool(alma.tokens.access_token, 'list_upcoming_events'),
+  ]);
+  const combined = JSON.stringify(answers);
+  for (const secret of [
+    'PrivateOneOnOneSecret',
+    'PrivateGoalSecret',
+    'PrivateFocusSecret',
+    'PrivatePartnerOrgSecret',
+    'partner-secret@example.org',
+    'PrivateFeedbackSecret',
+    'alpha.lead@nucleate.test',
+    'alpha.member2@nucleate.test',
+  ]) {
+    expect(combined, `must not leak ${secret}`).not.toContain(secret);
+  }
+});
+
+// --- Story 11.2 (NA-70): Write tools (preview + confirm), viaClaude attribution, status & durable disconnect ---
+
+it('lists claim_task, comment_on_task, and submit_task with write annotations and preview-then-confirm descriptions', async () => {
+  const { tokens } = await approvedBy('alpha.member1');
+  const listed = await call(
+    tokens.access_token,
+    connector,
+    {},
+    { method: 'tools/list', params: {} },
+  );
+  expect(listed.status).toBe(200);
+  const { tools } = (await resultOf(listed)) as {
+    tools: {
+      name: string;
+      title?: string;
+      description?: string;
+      annotations?: Record<string, unknown>;
+      outputSchema?: unknown;
+    }[];
+  };
+  const writeTools = tools.filter((tool) =>
+    ['claim_task', 'comment_on_task', 'submit_task'].includes(tool.name),
+  );
+  expect(writeTools.map((tool) => tool.name)).toEqual([
+    'claim_task',
+    'comment_on_task',
+    'submit_task',
+  ]);
+  for (const tool of writeTools) {
+    expect(tool.title?.trim().length ?? 0, tool.name).toBeGreaterThan(2);
+    expect(tool.description ?? '', tool.name).toMatch(/confirmed/i);
+    expect(tool.description ?? '', tool.name).toMatch(/agrees/i);
+    expect(tool.description ?? '', tool.name).toMatch(/use it/i);
+    expect(tool.annotations, tool.name).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
+    expect(tool.outputSchema, tool.name).toBeDefined();
+  }
+});
+
+it('previews claim_task, comment_on_task, and submit_task without mutating, and acts with viaClaude: true only when confirmed', async () => {
+  const alma = await approvedBy('alpha.member1');
+  const almaHeaders = { ...ownPage, ...json, Cookie: alma.session };
+  const taskId = 'demo-alpha-task-1';
+
+  const readTask = async () => {
+    const parsed = tasksSchema.parse(
+      await (await ask('/api/c/alpha/tasks', { headers: { Cookie: alma.session } })).json(),
+    );
+    return parsed.tasks.find((task) => task.id === taskId);
+  };
+  const readActivity = async () =>
+    activitySchema.parse(
+      await (
+        await ask(`/api/c/alpha/tasks/${taskId}/activity`, { headers: { Cookie: alma.session } })
+      ).json(),
+    ).activity;
+
+  // 1. claim_task preview does NOT mutate
+  const claimPreview = await callTool(alma.tokens.access_token, 'claim_task', { taskId });
+  expect(claimPreview?.isError).toBeFalsy();
+  const claimPreviewData = claimTaskOutputSchema.parse(claimPreview?.structuredContent);
+  expect(claimPreviewData).toMatchObject({
+    status: 'preview',
+    chapter: 'Alpha',
+    taskId,
+    member: 'Alma Example',
+  });
+  expect((await readTask())?.state).toBe('open');
+  expect((await readTask())?.holder).toBeNull();
+
+  // 2. claim_task with confirmed: true claims the task and records viaClaude: true
+  const claimDone = await callTool(alma.tokens.access_token, 'claim_task', {
+    taskId,
+    confirmed: true,
+  });
+  expect(claimDone?.isError).toBeFalsy();
+  expect(claimTaskOutputSchema.parse(claimDone?.structuredContent).status).toBe('done');
+  expect((await readTask())?.state).toBe('in progress');
+  expect((await readTask())?.holder?.name).toBe('Alma Example');
+
+  // 3. comment_on_task preview does NOT post a comment
+  const commentPreview = await callTool(alma.tokens.access_token, 'comment_on_task', {
+    taskId,
+    body: 'Booked room 204 for Tuesday.',
+    confirmed: false,
+  });
+  expect(commentPreview?.isError).toBeFalsy();
+  const commentPreviewData = commentOnTaskOutputSchema.parse(commentPreview?.structuredContent);
+  expect(commentPreviewData).toMatchObject({
+    status: 'preview',
+    taskId,
+    body: 'Booked room 204 for Tuesday.',
+    commentId: null,
+  });
+  expect((await readActivity()).filter((entry) => entry.kind === 'comment')).toHaveLength(0);
+
+  // 4. comment_on_task with confirmed: true posts with viaClaude: true
+  const commentDone = await callTool(alma.tokens.access_token, 'comment_on_task', {
+    taskId,
+    body: 'Booked room 204 for Tuesday.',
+    confirmed: true,
+  });
+  expect(commentDone?.isError).toBeFalsy();
+  const commentDoneData = commentOnTaskOutputSchema.parse(commentDone?.structuredContent);
+  expect(commentDoneData.status).toBe('done');
+  expect(commentDoneData.commentId).toBeTruthy();
+
+  // Also post one direct app comment and verify it does NOT get viaClaude: true
+  expect(
+    (
+      await ask(`/api/c/alpha/tasks/${taskId}/comments`, {
+        method: 'POST',
+        headers: almaHeaders,
+        body: JSON.stringify({ body: 'Direct app comment.' }),
+      })
+    ).status,
+  ).toBe(201);
+
+  // 5. submit_task preview does NOT submit
+  const submitPreview = await callTool(alma.tokens.access_token, 'submit_task', {
+    taskId,
+    note: 'Room booked and agenda posted.',
+    links: ['https://example.com/room-204'],
+  });
+  expect(submitPreview?.isError).toBeFalsy();
+  expect(submitTaskOutputSchema.parse(submitPreview?.structuredContent)).toMatchObject({
+    status: 'preview',
+    taskId,
+    note: 'Room booked and agenda posted.',
+    links: ['https://example.com/room-204'],
+  });
+  expect((await readTask())?.state).toBe('in progress');
+  expect((await readTask())?.submission).toBeNull();
+
+  // 6. submit_task with confirmed: true submits with viaClaude: true
+  const submitDone = await callTool(alma.tokens.access_token, 'submit_task', {
+    taskId,
+    note: 'Room booked and agenda posted.',
+    links: ['https://example.com/room-204'],
+    confirmed: true,
+  });
+  expect(submitDone?.isError).toBeFalsy();
+  expect(submitTaskOutputSchema.parse(submitDone?.structuredContent).status).toBe('done');
+
+  const finalTask = await readTask();
+  expect(finalTask?.state).toBe('in review');
+  expect(finalTask?.submission).toMatchObject({
+    note: 'Room booked and agenda posted.',
+    links: ['https://example.com/room-204'],
+    viaClaude: true,
+  });
+
+  const activity = await readActivity();
+  const claimedEvent = activity.find((entry) => entry.kind === 'claimed');
+  const submittedEvent = activity.find((entry) => entry.kind === 'submitted');
+  const claudeComment = activity.find(
+    (entry) => entry.kind === 'comment' && entry.body === 'Booked room 204 for Tuesday.',
+  );
+  const directComment = activity.find(
+    (entry) => entry.kind === 'comment' && entry.body === 'Direct app comment.',
+  );
+  expect(claimedEvent?.viaClaude).toBe(true);
+  expect(submittedEvent?.viaClaude).toBe(true);
+  expect(claudeComment?.viaClaude).toBe(true);
+  expect(directComment?.viaClaude).toBeUndefined();
+});
+
+it('forbids browser API callers from forging viaClaude: true on claim, comment, or submit', async () => {
+  const session = await signIn('alpha.member2');
+  const headers = { ...ownPage, ...json, Cookie: session };
+  const taskId = 'demo-alpha-task-1';
+
+  // Claim rejects unexpected body keys such as viaClaude
+  const forgedClaim = await ask(`/api/c/alpha/tasks/${taskId}/claim`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ viaClaude: true }),
+  });
+  expect(forgedClaim.status).toBe(400);
+
+  // Normal claim works and leaves viaClaude unset
+  expect(
+    (await ask(`/api/c/alpha/tasks/${taskId}/claim`, { method: 'POST', headers })).status,
+  ).toBe(200);
+
+  // Comment rejects viaClaude: true (z.strictObject)
+  const forgedComment = await ask(`/api/c/alpha/tasks/${taskId}/comments`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ body: 'Trying to spoof Claude', viaClaude: true }),
+  });
+  expect(forgedComment.status).toBe(400);
+
+  // Submit rejects viaClaude: true (z.strictObject)
+  const forgedSubmit = await ask(`/api/c/alpha/tasks/${taskId}/submit`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      note: 'Trying to spoof Claude',
+      links: ['https://example.com/spoof'],
+      viaClaude: true,
+    }),
+  });
+  expect(forgedSubmit.status).toBe(400);
+
+  const activity = activitySchema.parse(
+    await (
+      await ask(`/api/c/alpha/tasks/${taskId}/activity`, { headers: { Cookie: session } })
+    ).json(),
+  ).activity;
+  expect(activity.some((entry) => entry.viaClaude)).toBe(false);
+});
+
+it('enforces existing task permissions and state rules on write tools in both preview and confirmed modes', async () => {
+  const lead = await approvedBy('alpha.lead');
+  const alma = await approvedBy('alpha.member1');
+  const anton = await approvedBy('alpha.member2');
+  const leadHeaders = { ...ownPage, ...json, Cookie: lead.session };
+
+  // Create a draft task that regular members cannot see or act on
+  const draftRes = await ask('/api/c/alpha/tasks', {
+    method: 'POST',
+    headers: leadHeaders,
+    body: JSON.stringify({
+      title: 'Lead draft only',
+      why: '',
+      done: '',
+      teamId: null,
+      size: 'small',
+      due: null,
+      playbookId: null,
+      state: 'draft',
+    }),
+  });
+  expect(draftRes.status).toBe(201);
+  const { id: draftId } = await draftRes.json<{ id: string }>();
+
+  // Cannot claim or comment on a draft task
+  for (const confirmed of [false, true]) {
+    expect(
+      await callTool(alma.tokens.access_token, 'claim_task', { taskId: draftId, confirmed }),
+    ).toMatchObject({ isError: true });
+    expect(
+      await callTool(alma.tokens.access_token, 'comment_on_task', {
+        taskId: draftId,
+        body: 'Should fail',
+        confirmed,
+      }),
+    ).toMatchObject({ isError: true });
+  }
+
+  // Alma claims demo-alpha-task-1; Anton cannot claim it or submit it
+  expect(
+    (
+      await callTool(alma.tokens.access_token, 'claim_task', {
+        taskId: 'demo-alpha-task-1',
+        confirmed: true,
+      })
+    )?.isError,
+  ).toBeFalsy();
+
+  for (const confirmed of [false, true]) {
+    expect(
+      await callTool(anton.tokens.access_token, 'claim_task', {
+        taskId: 'demo-alpha-task-1',
+        confirmed,
+      }),
+    ).toMatchObject({ isError: true });
+    expect(
+      await callTool(anton.tokens.access_token, 'submit_task', {
+        taskId: 'demo-alpha-task-1',
+        note: 'Not my task',
+        links: ['https://example.com/not-mine'],
+        confirmed,
+      }),
+    ).toMatchObject({ isError: true });
+  }
+
+  // Commenting with an unknown member mention fails in preview and confirmed modes
+  for (const confirmed of [false, true]) {
+    expect(
+      await callTool(alma.tokens.access_token, 'comment_on_task', {
+        taskId: 'demo-alpha-task-1',
+        body: 'Ping @[member-does-not-exist]',
+        confirmed,
+      }),
+    ).toMatchObject({ isError: true });
+  }
+
+  // Holding 3 tasks prevents claiming a 4th in both preview and confirmed modes
+  const openTasks = openTasksOutputSchema.parse(
+    (await callTool(alma.tokens.access_token, 'list_open_tasks'))?.structuredContent,
+  ).tasks;
+  expect(openTasks.length).toBeGreaterThanOrEqual(3);
+  for (const extra of openTasks.slice(0, 2)) {
+    expect(
+      (
+        await callTool(alma.tokens.access_token, 'claim_task', {
+          taskId: extra.id,
+          confirmed: true,
+        })
+      )?.isError,
+    ).toBeFalsy();
+  }
+  const fourth = openTasks[2];
+  if (!fourth) throw new Error('Expected a third open task.');
+  for (const confirmed of [false, true]) {
+    const refused = await callTool(alma.tokens.access_token, 'claim_task', {
+      taskId: fourth.id,
+      confirmed,
+    });
+    expect(refused).toMatchObject({ isError: true });
+    expect(JSON.stringify(refused)).toContain('already hold 3 tasks');
+  }
+});
+
+it('tracks connector status & lastUsedAt, enforces X-Expected-Member 412, and durably revokes tokens and refreshes on disconnect', async () => {
+  const session = await signIn('alpha.member1');
+  const memberId = 'member-demo-alpha.member1';
+  const wrongMember = 'member-demo-alpha.member2';
+
+  // Before connecting: connected is false
+  const initialRes = await ask('/api/c/alpha/connector/approvals', {
+    headers: { Cookie: session, 'X-Expected-Member': memberId },
+  });
+  expect(initialRes.status).toBe(200);
+  expect(connectorStatusSchema.parse(await initialRes.json())).toEqual({
+    connected: false,
+    approvalCount: 0,
+    lastUsedAt: null,
+  });
+
+  // X-Expected-Member mismatch returns 412 on both GET and DELETE
+  expect(
+    (
+      await ask('/api/c/alpha/connector/approvals', {
+        headers: { Cookie: session, 'X-Expected-Member': wrongMember },
+      })
+    ).status,
+  ).toBe(412);
+  expect(
+    (
+      await ask('/api/c/alpha/connector/approvals', {
+        method: 'DELETE',
+        headers: { ...ownPage, Cookie: session, 'X-Expected-Member': wrongMember },
+      })
+    ).status,
+  ).toBe(412);
+
+  // Connect and call a tool: connected becomes true and lastUsedAt is populated
+  const first = await approvedBy('alpha.member1');
+  const beforeUse = connectorStatusSchema.parse(
+    await (
+      await ask('/api/c/alpha/connector/approvals', {
+        headers: { Cookie: first.session, 'X-Expected-Member': memberId },
+      })
+    ).json(),
+  );
+  expect(beforeUse).toEqual({ connected: true, approvalCount: 1, lastUsedAt: null });
+
+  expect((await call(first.tokens.access_token)).status).toBe(200);
+  const afterUse = connectorStatusSchema.parse(
+    await (
+      await ask('/api/c/alpha/connector/approvals', {
+        headers: { Cookie: first.session, 'X-Expected-Member': memberId },
+      })
+    ).json(),
+  );
+  expect(afterUse.connected).toBe(true);
+  expect(afterUse.approvalCount).toBe(1);
+  expect(afterUse.lastUsedAt).not.toBeNull();
+
+  // Snapshot the grant & token rows before disconnect so we can also prove the durable revocation
+  // watermark still blocks them even if a racing renewal or partial cleanup left rows behind.
+  const snapshotBefore = (
+    await env.DIRECTORY.prepare(
+      "SELECT key, value, metadata, expires_at FROM connector_records WHERE key LIKE 'grant:demo-alpha.member1:%' OR key LIKE 'token:demo-alpha.member1:%'",
+    ).all<{ key: string; value: string; metadata: string | null; expires_at: number | null }>()
+  ).results;
+  expect(snapshotBefore.length).toBeGreaterThanOrEqual(2);
+
+  // Disconnect through settings route
+  const disconnected = await ask('/api/c/alpha/connector/approvals', {
+    method: 'DELETE',
+    headers: { ...ownPage, Cookie: first.session, 'X-Expected-Member': memberId },
+  });
+  expect(disconnected.status).toBe(204);
+
+  // Status immediately reports disconnected with null lastUsedAt
+  expect(
+    connectorStatusSchema.parse(
+      await (
+        await ask('/api/c/alpha/connector/approvals', {
+          headers: { Cookie: first.session, 'X-Expected-Member': memberId },
+        })
+      ).json(),
+    ),
+  ).toEqual({ connected: false, approvalCount: 0, lastUsedAt: null });
+
+  // Existing access token and refresh token both fail immediately
+  expect((await call(first.tokens.access_token)).status).toBe(401);
+  expect(await (await renewed(first.tokens.refresh_token, first.clientId)).json()).toMatchObject({
+    error: 'invalid_grant',
+  });
+
+  // Simulate an in-flight renewal / partial cleanup restoring old grant & token rows:
+  // the durable revocation watermark still rejects BOTH the access token and refresh token!
+  for (const row of snapshotBefore) {
+    await env.DIRECTORY.prepare(
+      'INSERT OR REPLACE INTO connector_records (key, value, metadata, expires_at) VALUES (?, ?, ?, ?)',
+    )
+      .bind(row.key, row.value, row.metadata, row.expires_at)
+      .run();
+  }
+  expect((await call(first.tokens.access_token)).status).toBe(401);
+  expect(await (await renewed(first.tokens.refresh_token, first.clientId)).json()).toMatchObject({
+    error: 'invalid_grant',
+  });
+  // Status still honestly reports disconnected despite stale pre-revocation grant rows
+  expect(
+    connectorStatusSchema.parse(
+      await (
+        await ask('/api/c/alpha/connector/approvals', {
+          headers: { Cookie: first.session, 'X-Expected-Member': memberId },
+        })
+      ).json(),
+    ),
+  ).toEqual({ connected: false, approvalCount: 0, lastUsedAt: null });
+
+  // Reconnecting after disconnect works cleanly while the old token remains permanently dead
+  const reconnected = await approvedBy('alpha.member1');
+  expect((await call(reconnected.tokens.access_token)).status).toBe(200);
+  expect((await call(first.tokens.access_token)).status).toBe(401);
+  expect(
+    connectorStatusSchema.parse(
+      await (
+        await ask('/api/c/alpha/connector/approvals', {
+          headers: { Cookie: reconnected.session, 'X-Expected-Member': memberId },
+        })
+      ).json(),
+    ).connected,
+  ).toBe(true);
+});
+
+it('strictly advances revokedAt across disconnect, reconnect, and disconnect at the exact same timestamp', async () => {
+  const fixedNow = new Date();
+  vi.spyOn(clock, 'now').mockReturnValue(fixedNow);
+  const memberId = 'member-demo-alpha.member1';
+
+  // 1. Initial connection and disconnect at timestamp T (revokedAt = T)
+  const first = await approvedBy('alpha.member1');
+  expect((await call(first.tokens.access_token)).status).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/connector/approvals', {
+        method: 'DELETE',
+        headers: { ...ownPage, Cookie: first.session, 'X-Expected-Member': memberId },
+      })
+    ).status,
+  ).toBe(204);
+
+  // 2. Reconnect at the exact same timestamp T (approvedAt = T + 1)
+  const second = await approvedBy('alpha.member1');
+  expect((await call(second.tokens.access_token)).status).toBe(200);
+
+  // Snapshot the reconnected grant & token rows before the second disconnect
+  const snapshotSecond = (
+    await env.DIRECTORY.prepare(
+      "SELECT key, value, metadata, expires_at FROM connector_records WHERE key LIKE 'grant:demo-alpha.member1:%' OR key LIKE 'token:demo-alpha.member1:%'",
+    ).all<{ key: string; value: string; metadata: string | null; expires_at: number | null }>()
+  ).results;
+  expect(snapshotSecond.length).toBeGreaterThanOrEqual(2);
+
+  // 3. Disconnect again at the exact same timestamp T (revokedAt must advance to T + 1)
+  expect(
+    (
+      await ask('/api/c/alpha/connector/approvals', {
+        method: 'DELETE',
+        headers: { ...ownPage, Cookie: second.session, 'X-Expected-Member': memberId },
+      })
+    ).status,
+  ).toBe(204);
+
+  // 4. Restore the reconnected grant & token rows to simulate a racing renewal or partial cleanup:
+  // the strictly advanced watermark (T + 1) must still reject both access and refresh tokens.
+  for (const row of snapshotSecond) {
+    await env.DIRECTORY.prepare(
+      'INSERT OR REPLACE INTO connector_records (key, value, metadata, expires_at) VALUES (?, ?, ?, ?)',
+    )
+      .bind(row.key, row.value, row.metadata, row.expires_at)
+      .run();
+  }
+  expect((await call(second.tokens.access_token)).status).toBe(401);
+  expect(await (await renewed(second.tokens.refresh_token, second.clientId)).json()).toMatchObject({
+    error: 'invalid_grant',
+  });
+  expect(
+    connectorStatusSchema.parse(
+      await (
+        await ask('/api/c/alpha/connector/approvals', {
+          headers: { Cookie: second.session, 'X-Expected-Member': memberId },
+        })
+      ).json(),
+    ),
+  ).toEqual({ connected: false, approvalCount: 0, lastUsedAt: null });
+
+  // 5. A third reconnect at the same timestamp T (approvedAt = T + 2) still works
+  const third = await approvedBy('alpha.member1');
+  expect((await call(third.tokens.access_token)).status).toBe(200);
+  expect((await call(second.tokens.access_token)).status).toBe(401);
 });

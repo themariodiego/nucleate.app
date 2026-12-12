@@ -14,6 +14,7 @@ import { Tag } from '../ui/tag';
 import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
 import { ProgressCard } from './progress-card';
+import { ClaudeCard } from './claude-card';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { VerifiedPanel } from '../ui/verified-panel';
@@ -173,6 +174,8 @@ export function ProfileScreen() {
           </FormCard>
           {/* The member's own progress, under what others see of them: told to them alone. */}
           <ProgressCard />
+          {/* The member's own Claude connector status and immediate disconnect (story 11.2). */}
+          <ClaudeCard />
         </>
       )}
     </ProfileAccess>

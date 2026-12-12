@@ -1,8 +1,41 @@
-import { whoAmISchema, type WhoAmI } from '@nucleate/shared';
 import { McpServer } from '@modelcontextprotocol/server';
+import { whoAmISchema, type WhoAmI } from '@nucleate/shared';
 import { chapterStore } from '../chapter/doors';
 import { chaptersOf } from '../directory/memberships';
 import type { Approval } from './connector';
+import { registerReadTools } from './read-tools';
+import { registerWriteTools } from './write-tools';
+
+export const readOnlyAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
+export const notInChapter = {
+  isError: true as const,
+  content: [
+    {
+      type: 'text' as const,
+      text: 'This person is not in the chapter that nucleate.app was connected for.',
+    },
+  ],
+};
+
+/**
+ * Resolves the chapter and active member strictly from the token's approval: first through the
+ * directory's membership check, then inside that single chapter's store. Client input never
+ * chooses a chapter.
+ */
+export async function openChapter(env: Env, { userId, chapterId }: Approval) {
+  const chapter = (await chaptersOf(env, userId)).find(({ id }) => id === chapterId);
+  if (!chapter) return undefined;
+  const store = chapterStore(env, chapter);
+  const member = await store.profileOf(userId);
+  if (!member) return undefined;
+  return { chapter, store, member };
+}
 
 /**
  * Who the member of an approval is in its chapter, as the web app would be told at
@@ -19,7 +52,7 @@ async function whoIs(env: Env, { userId, chapterId }: Approval): Promise<WhoAmI 
 /**
  * The connector's MCP server for one request, acting as the member whose approval the request's
  * token came from. Its tools are few and written for what a person wants, and each says of itself
- * whether it only reads (docs/ARCHITECTURE.md, section 8). So far there is one.
+ * whether it only reads (docs/ARCHITECTURE.md, section 8).
  *
  * It tells its client where the app is and what its icon is, both at `origin`, the address the
  * connector itself was asked at: the protocol asks a client to take an icon from its server's own
@@ -33,6 +66,7 @@ export function connectorServer(env: Env, origin: string, approval: Approval): M
     websiteUrl: origin,
     icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['512x512'] }],
   });
+
   server.registerTool(
     'who_am_i',
     {
@@ -42,22 +76,18 @@ export function connectorServer(env: Env, origin: string, approval: Approval): M
         'name of the Nucleate chapter they belong to. It takes nothing and changes nothing. ' +
         'Use it to address the person by name, or to check that nucleate.app is connected.',
       outputSchema: whoAmISchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
+      annotations: readOnlyAnnotations,
     },
     async () => {
       const me = await whoIs(env, approval);
-      if (!me) {
-        const text = 'This person is not in the chapter that nucleate.app was connected for.';
-        return { isError: true, content: [{ type: 'text', text }] };
-      }
+      if (!me) return notInChapter;
       const text = `This is ${me.name}, of the chapter ${me.chapter}.`;
       return { content: [{ type: 'text', text }], structuredContent: me };
     },
   );
+
+  registerReadTools(server, env, approval);
+  registerWriteTools(server, env, approval);
+
   return server;
 }

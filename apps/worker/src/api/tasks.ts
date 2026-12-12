@@ -19,6 +19,23 @@ import { clock } from '../clock';
 import type { InChapter } from './api';
 import { bodyOf, idIn } from './body';
 
+/** Ensures browser claim requests cannot smuggle unexpected fields such as `viaClaude`. */
+async function hasOnlyEmptyBody(c: Context<InChapter>): Promise<boolean> {
+  const raw = await c.req.text();
+  if (raw.trim() === '') return true;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      !Array.isArray(parsed) &&
+      Object.keys(parsed).length === 0
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Answers as the chapter's store did: the task as it is now (`made` is 201 for a new one); 403
  * for a member who may not; 404 for a task that is not there; 409 with the reason for anything
@@ -78,7 +95,7 @@ export const tasks = new Hono<InChapter>()
   })
   .post('/:id/claim', async (c) => {
     const id = idIn(c);
-    if (!id) return c.body(null, 400);
+    if (!id || !(await hasOnlyEmptyBody(c))) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
     return answered(
       c,

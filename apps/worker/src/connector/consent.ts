@@ -1,9 +1,11 @@
 import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-provider';
 import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
+import type { ConnectorStatus } from '@nucleate/shared/connector';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
 import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/doors';
+import { clock } from '../clock';
 import { servedIn } from '../environment';
 import {
   claudeCallback,
@@ -12,7 +14,7 @@ import {
   scope,
   type Approval,
 } from './connector';
-import { connectorRecords } from './records';
+import { connectorRecords, lastUsedAtOf, recordRevocation, revokedAtOf } from './records';
 
 /** A request to connect that cannot be used: the library says why, and the screen says so. */
 const unusable = (error: unknown) => {
@@ -65,19 +67,27 @@ function shownTo(c: Context<InChapter>, handle: string) {
 async function* chapterGrants(
   oauth: ReturnType<typeof connectorHelpers>,
   { userId, chapterId }: Approval,
+  revokedAt?: number | null,
 ) {
   let cursor: string | undefined;
   do {
     const page = await oauth.listUserGrants(userId, { ...(cursor && { cursor }) });
     for (const { id, metadata } of page.items) {
-      const kept = metadata as Partial<Pick<Approval, 'chapterId'>>;
-      if (kept.chapterId === chapterId) yield id;
+      const kept = metadata as Partial<Pick<Approval, 'chapterId' | 'approvedAt'>> | undefined;
+      if (kept?.chapterId !== chapterId) continue;
+      if (revokedAt !== undefined && revokedAt !== null && (kept.approvedAt ?? 0) <= revokedAt) {
+        continue;
+      }
+      yield id;
     }
     cursor = page.cursor;
   } while (cursor);
 }
 
 export async function endApprovals(env: Env, origin: string, approval: Approval) {
+  // Record an irreversible disconnect watermark first so every existing access token and in-flight
+  // refresh stops working immediately even if grant cleanup hits a transient error.
+  await recordRevocation(env, approval.userId, approval.chapterId);
   const oauth = connectorHelpers(env, origin);
   for await (const id of chapterGrants(oauth, approval))
     await oauth.revokeGrant(id, approval.userId);
@@ -150,20 +160,56 @@ export const consent = new Hono<InChapter>()
       .catch(unusable);
     if (approved instanceof AuthorizationError) return c.body(null, 400);
     keepCookies(c, approved.headers);
-    const approval: Approval = { userId: c.var.userId, chapterId: c.var.chapter.id };
+    const previouslyRevoked = await revokedAtOf(c.env, c.var.userId, c.var.chapter.id);
+    const approvedAt = Math.max(clock.now().getTime(), (previouslyRevoked ?? 0) + 1);
+    const approval: Approval = {
+      userId: c.var.userId,
+      chapterId: c.var.chapter.id,
+      approvedAt,
+    };
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId: approval.userId,
-      // Readable beside the approval, to find it by when it is withdrawn. An id, and nothing else.
-      metadata: { chapterId: approval.chapterId },
+      // Readable beside the approval, to find it by when it is listed or withdrawn. Ids and time only.
+      metadata: { chapterId: approval.chapterId, approvedAt },
       scope: [scope],
       props: approval,
     });
     return c.json<ConsentAnswer>({ continueAt: redirectTo });
   })
+  // Reports whether the signed-in member has an active Claude connection in this chapter and when it last worked.
+  .get('/approvals', async (c) => {
+    const member = await chapterStore(c.env, c.var.chapter).profileOf(c.var.userId);
+    if (!member) return c.notFound();
+    const expected = c.req.header('X-Expected-Member');
+    if (expected !== undefined && member.id !== expected) return c.body(null, 412);
+    const { origin } = new URL(c.req.url);
+    const oauth = connectorHelpers(c.env, origin);
+    const revokedAt = await revokedAtOf(c.env, c.var.userId, c.var.chapter.id);
+    const activeGrants: string[] = [];
+    for await (const id of chapterGrants(
+      oauth,
+      { userId: c.var.userId, chapterId: c.var.chapter.id },
+      revokedAt,
+    )) {
+      activeGrants.push(id);
+    }
+    const approvalCount = activeGrants.length;
+    const lastUsedAt =
+      approvalCount > 0 ? await lastUsedAtOf(c.env, c.var.userId, c.var.chapter.id) : null;
+    return c.json<ConnectorStatus>({
+      connected: approvalCount > 0,
+      approvalCount,
+      lastUsedAt,
+    });
+  })
   // Withdraws what the member approved for this chapter: every client they let in is refused from
-  // the next request on. No screen leads here yet; the one that will is Epic 11's.
+  // the next request on, for both active access tokens and refresh-token renewals.
   .delete('/approvals', async (c) => {
+    const member = await chapterStore(c.env, c.var.chapter).profileOf(c.var.userId);
+    if (!member) return c.notFound();
+    const expected = c.req.header('X-Expected-Member');
+    if (expected !== undefined && member.id !== expected) return c.body(null, 412);
     const { origin } = new URL(c.req.url);
     await endApprovals(c.env, origin, { userId: c.var.userId, chapterId: c.var.chapter.id });
     return c.body(null, 204);

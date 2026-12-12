@@ -143,6 +143,7 @@ export function turnActionItemIntoTask(
       state: mayPublish ? 'open' : 'suggested',
     },
     now,
+    { fromOneOnOne: true },
   );
   if (!created || 'refused' in created) return { refused: 'changed' };
   if (mayPublish && asked.assigneeId) {
