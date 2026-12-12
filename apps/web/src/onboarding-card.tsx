@@ -10,7 +10,7 @@ import { Card } from './ui/card';
 import { Icon } from './ui/icon';
 import { KeyboardPlace } from './ui/keyboard-place';
 import { NotLoaded } from './ui/not-loaded';
-import { Bar } from './ui/skeleton';
+import { WaitingForOnboarding } from './shell/home-waiting';
 
 const words = text.onboarding;
 const layout = 'grid grid-cols-1 gap-16';
@@ -81,32 +81,6 @@ function Step({ step, tick }: { step: Onboarding[number]; tick: () => void }) {
     >
       {title}
     </Link>
-  );
-}
-
-/** The shell borrows the shape while it loads membership. Only the live card is busy. */
-export function WaitingForOnboarding({ busy }: { busy?: boolean }) {
-  return (
-    <Card aria-busy={busy} className={layout}>
-      <div aria-hidden className={header}>
-        <p className="text-title-sm">
-          <Bar>{words.title}</Bar>
-        </p>
-        <p className="text-body-sm">
-          <Bar>{words.progress(0, 5)}</Bar>
-        </p>
-      </div>
-      <div aria-hidden className="divide-y divide-line">
-        {Array.from({ length: 5 }, (_, i) => (
-          <div key={i}>
-            <div className="flex min-h-control-dense items-center">
-              <span className="h-16 w-2/3 rounded-field bg-line" />
-            </div>
-          </div>
-        ))}
-      </div>
-      {busy && <p className="sr-only">{text.load.waiting}</p>}
-    </Card>
   );
 }
 

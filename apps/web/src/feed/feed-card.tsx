@@ -13,7 +13,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { NotLoaded } from '../ui/not-loaded';
-import { Bar } from '../ui/skeleton';
+import { waitingNews, waitingXp } from '../shell/home-waiting';
 import { inSentence } from '../ui/title-link';
 import { AwardLine, TaskLink } from '../xp/award-line';
 
@@ -81,31 +81,6 @@ function Finished({ item, zone }: { item: FeedItem; zone: string }) {
     </li>
   );
 }
-
-// The line of the member's XP is as high as the link beside it, a target of 44 pixels.
-const waitingXp = (
-  <div aria-hidden className="border-b border-line pb-16 text-body-sm">
-    <p className="flex min-h-control-dense items-center">
-      <Bar>{words.yourXp(0)}</Bar>
-    </p>
-  </div>
-);
-const waitingNews = (
-  <p aria-hidden className="text-body-sm">
-    <Bar>{words.none}</Bar>
-  </p>
-);
-
-/** The chapter shell reserves the feed's room while it checks the membership. */
-export const feedWaitingShape = (
-  <Card className="grid grid-cols-1 gap-16">
-    {waitingXp}
-    <p aria-hidden className="text-title-sm">
-      <Bar>{words.title}</Bar>
-    </p>
-    {waitingNews}
-  </Card>
-);
 
 function FeedList({
   first,

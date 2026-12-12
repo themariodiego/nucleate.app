@@ -21,13 +21,10 @@ import {
 } from 'react';
 import { api, useAnswer } from './api';
 import { requestKept } from './connector/pending';
-import { CouldNotLoad, CouldNotLoadNotice, HomeScreen, Notice, SignOut } from './home-screen';
+import { CouldNotLoad, CouldNotLoadNotice, invitedTo, Notice, SignOut } from './home-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
-import { SignInScreen } from './sign-in-screen';
-import { InvitationScreen, invitedTo } from './invitation-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
-import { EventScreen, EventsScreen } from './events/events-screen';
 import { ReadingLayout, useReadingLayout } from './ui/reading-card';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
@@ -139,8 +136,23 @@ const PartnersScreen = lazy(async () => ({
 const PartnerDetailScreen = lazy(async () => ({
   default: (await import('./partners/partner-detail-screen')).PartnerDetailScreen,
 }));
+const SignInScreen = lazy(async () => ({
+  default: (await import('./sign-in-screen')).SignInScreen,
+}));
 const SignInLinkScreen = lazy(async () => ({
   default: (await import('./sign-in-link-screen')).SignInLinkScreen,
+}));
+const HomeScreen = lazy(async () => ({
+  default: (await import('./home-page')).HomeScreen,
+}));
+const InvitationScreen = lazy(async () => ({
+  default: (await import('./invitation-screen')).InvitationScreen,
+}));
+const EventsScreen = lazy(async () => ({
+  default: (await import('./events/events-screen')).EventsScreen,
+}));
+const EventScreen = lazy(async () => ({
+  default: (await import('./events/events-screen')).EventScreen,
 }));
 const PublicationScreen = lazy(async () => ({
   default: (await import('./feed/publication-screen')).PublicationScreen,
@@ -215,7 +227,17 @@ function Start() {
   }
   // Signed out, the sign-in screen. While the answer is on its way, and on the way to the chapter,
   // it waits: the logo and an empty card.
-  return <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />;
+  return (
+    <Suspense
+      fallback={
+        <Centred>
+          <p className="sr-only">{text.load.waiting}</p>
+        </Centred>
+      }
+    >
+      <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />
+    </Suspense>
+  );
 }
 
 const home = ({ slug }: { slug: string }) => ({ chapter: slug, place: 'home' });
@@ -254,7 +276,12 @@ function Place(): ReactNode {
   // Read here, where the shell reads its address already, so that Rank's own code reads none.
   const onSeason = useLocation({ select: ({ state }) => state.season ?? false });
   if (!isPlace(name)) return <NoPageHere />;
-  if (name === 'events') return <EventsScreen />;
+  if (name === 'events')
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <EventsScreen />
+      </Suspense>
+    );
   if (name === 'playbooks') return <PlaybookScreen />;
   if (name === 'board')
     return (
@@ -280,7 +307,11 @@ function Place(): ReactNode {
         <GrowthScreen />
       </Suspense>
     );
-  return <HomeScreen />;
+  return (
+    <Suspense fallback={<LoadingCard />}>
+      <HomeScreen />
+    </Suspense>
+  );
 }
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
@@ -386,7 +417,11 @@ const signIn = createRoute({
 const invitation = createRoute({
   getParentRoute: () => root,
   path: 'invitation',
-  component: InvitationScreen,
+  component: () => (
+    <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
+      <InvitationScreen />
+    </Suspense>
+  ),
 });
 const chapterHome = createRoute({
   getParentRoute: () => chapter,
@@ -729,7 +764,9 @@ const event = createRoute({
     const { id } = getRouteApi('/$chapter/events/$id').useParams();
     return (
       <NotificationDestination kind="scheduled-event" id={id}>
-        <EventScreen key={id} id={id} />
+        <Suspense fallback={<LoadingCard />}>
+          <EventScreen key={id} id={id} />
+        </Suspense>
       </NotificationDestination>
     );
   },
