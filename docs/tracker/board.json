@@ -11735,12 +11735,12 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T04:10",
-      "updates": 17,
+      "updated": "2026-12-12T04:18",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-12-11T21:42",
@@ -11873,6 +11873,66 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Fresh-eyes delta Code and Design reviews of 5c73693 approved (0 must-fix, 0 should-fix on code; 0 must-fix on design). Moving to In QA to refresh NA-64 videos showing the top-bar Feedback link."
+        },
+        {
+          "at": "2026-12-12T04:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — On every screen I can open Feedback, choose problem, idea or praise, and write: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "On every screen I can open Feedback, choose problem, idea or praise, and write",
+              "path": "evidence/NA-64/ac1.webm",
+              "bytes": 2767223
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T04:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The page I was on and the app version are attached for me: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The page I was on and the app version are attached for me",
+              "path": "evidence/NA-64/ac2.webm",
+              "bytes": 1592370
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T04:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can see my past feedback and its status: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can see my past feedback and its status",
+              "path": "evidence/NA-64/ac3.webm",
+              "bytes": 848542
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T04:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence refreshed on demo data after 5c73693 (3/3 passed, 0 no close-up notes; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show the top utility bar Feedback link across Home, Events, Growth, and Board (clear close-up with no cut logotype), opening Feedback to choose Problem, Idea, or Praise, sending all three with the 'Feedback sent.' confirmation, and keeping them saved after reload.\n- AC2 (pass): Frames show opening Feedback from Events attaches the Events page path and app version 0.1.0 in the 'Attached automatically' inset, preserves them on the submitted item after reload, and attaches the Growth page path when opened from Growth.\n- AC3 (pass): Frames show 'Your past feedback' listing Nora's items newest first with their New status, while another member sees only 'You have not sent any feedback yet.' and never Nora's items.\nGallery: https://nucleate-app-evidence.pages.dev/na-64/\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-64.spec.ts --grep \"AC[1-3]:\""
+        },
+        {
+          "at": "2026-12-12T04:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-64/"

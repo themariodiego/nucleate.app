@@ -100,11 +100,11 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 10: Leading the chapter (0/5 done)
 
-**Waiting for you: NA-65 ([watch](https://nucleate-app-evidence.pages.dev/na-65/)), NA-66 ([watch](https://nucleate-app-evidence.pages.dev/na-66/)), NA-67 ([watch](https://nucleate-app-evidence.pages.dev/na-67/)) and NA-68 ([watch](https://nucleate-app-evidence.pages.dev/na-68/)).** Merge this epic’s pull request to accept them, or comment `send back NA-65: your reason` on it to return one.
+**Waiting for you: NA-64 ([watch](https://nucleate-app-evidence.pages.dev/na-64/)), NA-65 ([watch](https://nucleate-app-evidence.pages.dev/na-65/)), NA-66 ([watch](https://nucleate-app-evidence.pages.dev/na-66/)), NA-67 ([watch](https://nucleate-app-evidence.pages.dev/na-67/)) and NA-68 ([watch](https://nucleate-app-evidence.pages.dev/na-68/)).** Merge this epic’s pull request to accept them, or comment `send back NA-64: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-64 | 10.1 Send feedback about the app | In QA | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-64/) |
+| NA-64 | 10.1 Send feedback about the app | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-64/) |
 | NA-65 | 10.2 Handle feedback | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-65/) |
 | NA-66 | 10.3 See chapter health | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-66/) |
 | NA-67 | 10.4 Track partners and sponsors | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-67/) |
