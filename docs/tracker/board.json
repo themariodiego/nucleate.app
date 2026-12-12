@@ -12515,13 +12515,32 @@
       "story": "11.2",
       "title": "Act on tasks from Claude",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-112-act-on-tasks-from-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T11:06",
+      "updates": 3,
+      "comments": [
+        {
+          "at": "2026-12-12T11:03",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-12T11:03",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T11:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        }
+      ]
     },
     {
       "key": "NA-71",
