@@ -193,7 +193,18 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
         )}
         {task.submission && (
           <>
-            <Part title={words.whatWasDone}>{task.submission.note}</Part>
+            <Part title={words.whatWasDone}>
+              <div className="grid grid-cols-1 gap-8">
+                <p className="text-body leading-reading wrap-anywhere whitespace-pre-line">
+                  {task.submission.note}
+                </p>
+                {task.submission.viaClaude && (
+                  <p className="w-fit max-w-form text-body-sm text-ink-soft">
+                    {words.submittedViaClaude}
+                  </p>
+                )}
+              </div>
+            </Part>
             <Part title={words.proof}>
               <ul
                 aria-label={words.proof}
