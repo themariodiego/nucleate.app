@@ -4,6 +4,7 @@ import { chapterStore } from '../chapter/doors';
 import { chaptersOf } from '../directory/memberships';
 import type { Approval } from './connector';
 import { registerReadTools } from './read-tools';
+import { registerWriteTools } from './write-tools';
 
 export const readOnlyAnnotations = {
   readOnlyHint: true,
@@ -86,6 +87,7 @@ export function connectorServer(env: Env, origin: string, approval: Approval): M
   );
 
   registerReadTools(server, env, approval);
+  registerWriteTools(server, env, approval);
 
   return server;
 }
