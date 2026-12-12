@@ -5,8 +5,8 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-11 by the orchestrator
 **Phase:** 3. Epics 1–8 have been accepted. Epic 8, XP, ranks and perks, was merged into main in [#22](https://github.com/themariodiego/nucleate.app/pull/22) and its board change in [#28](https://github.com/themariodiego/nucleate.app/pull/28).
 **Current epic:** 10, Leading the chapter, on `epic/10-leading-the-chapter` (PR [#31](https://github.com/themariodiego/nucleate.app/pull/31); Epic 9 merged in [#29](https://github.com/themariodiego/nucleate.app/pull/29), accept PR [#32](https://github.com/themariodiego/nucleate.app/pull/32) open).
-**Current stories:** Integrating NA-67 (10.4) onto Epic 10; Wave 2 builders running for NA-65 (10.2) and NA-68 (10.5).
-**Waiting for acceptance:** Epic 10 `NA-64` (10.1, https://nucleate-app-evidence.pages.dev/na-64/) and `NA-66` (10.3, https://nucleate-app-evidence.pages.dev/na-66/).
+**Current stories:** Integrating NA-65 (10.2) onto Epic 10; NA-68 (10.5) Code R2 approved and finishing Design Review in wt-na-68.
+**Waiting for acceptance:** Epic 10 `NA-64` (10.1, https://nucleate-app-evidence.pages.dev/na-64/), `NA-66` (10.3, https://nucleate-app-evidence.pages.dev/na-66/), and `NA-67` (10.4, https://nucleate-app-evidence.pages.dev/na-67/).
 
 ## Needs a human
 
