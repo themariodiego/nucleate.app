@@ -6,6 +6,7 @@ import {
   rememberLastPlace,
   safeChapterPath,
   shouldResumeLastPlace,
+  verifyLastPlace,
 } from './last-place';
 
 function createMemoryStorage(): Storage {
@@ -96,9 +97,13 @@ describe('last-place storage lifecycle', () => {
     vi.unstubAllGlobals();
   });
 
-  it('remembers a verified chapter path and resumes when still in that chapter', () => {
+  it('remembers a verified chapter path and returns chapter, memberId and path when allowed', () => {
     rememberLastPlace('alpha', 'member-1', '/alpha/board');
-    expect(readLastPlaceFor(['alpha', 'beta'])).toBe('/alpha/board');
+    expect(readLastPlaceFor(['alpha', 'beta'])).toEqual({
+      chapter: 'alpha',
+      memberId: 'member-1',
+      path: '/alpha/board',
+    });
   });
 
   it('ignores mismatched chapter paths and never stores auth/demo paths', () => {
@@ -133,6 +138,51 @@ describe('last-place storage lifecycle', () => {
     );
     expect(readLastPlaceFor(['alpha'])).toBeNull();
     expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
+  });
+
+  it('resumes only when server verification confirms the same member in that chapter', async () => {
+    rememberLastPlace('alpha', 'member-a', '/alpha/task/t-42');
+    const saved = readLastPlaceFor(['alpha']);
+    expect(saved).not.toBeNull();
+    if (!saved) return;
+
+    const checkMember = vi.fn(() => Promise.resolve({ member: { id: 'member-a' } }));
+    expect(await verifyLastPlace(saved, checkMember)).toBe('/alpha/task/t-42');
+    expect(checkMember).toHaveBeenCalledWith('alpha', 'member-a');
+    expect(localStorage.getItem(LAST_PLACE_KEY)).not.toBeNull();
+  });
+
+  it('clears and refuses resume when another member in the same chapter signs in (412 or mismatch)', async () => {
+    rememberLastPlace('alpha', 'member-a', '/alpha/task/private-42');
+    const savedFor412 = readLastPlaceFor(['alpha']);
+    expect(savedFor412).not.toBeNull();
+    if (!savedFor412) return;
+    const reject412 = vi.fn(() => Promise.reject(new Error('412')));
+    expect(await verifyLastPlace(savedFor412, reject412)).toBeNull();
+    expect(reject412).toHaveBeenCalledWith('alpha', 'member-a');
+    expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
+
+    rememberLastPlace('alpha', 'member-a', '/alpha/growth/one-on-ones/ooo-9');
+    const savedForMismatch = readLastPlaceFor(['alpha']);
+    expect(savedForMismatch).not.toBeNull();
+    if (!savedForMismatch) return;
+    const differentMember = vi.fn(() => Promise.resolve({ member: { id: 'member-b' } }));
+    expect(await verifyLastPlace(savedForMismatch, differentMember)).toBeNull();
+    expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
+  });
+
+  it('does not navigate or clear storage if verification is cancelled before resolving', async () => {
+    rememberLastPlace('alpha', 'member-a', '/alpha/task/t-99');
+    const saved = readLastPlaceFor(['alpha']);
+    expect(saved).not.toBeNull();
+    if (!saved) return;
+    let cancelled = false;
+    const checkMember = vi.fn(() => {
+      cancelled = true;
+      return Promise.reject(new Error('412'));
+    });
+    expect(await verifyLastPlace(saved, checkMember, () => cancelled)).toBeNull();
+    expect(localStorage.getItem(LAST_PLACE_KEY)).not.toBeNull();
   });
 
   it('never throws when localStorage is blocked', () => {

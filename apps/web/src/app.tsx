@@ -22,7 +22,12 @@ import {
 import { api, useAnswer } from './api';
 import { requestKept } from './connector/pending';
 import { isStandalone } from './pwa/boot';
-import { clearLastPlace, readLastPlaceFor, shouldResumeLastPlace } from './pwa/last-place';
+import {
+  clearLastPlace,
+  readLastPlaceFor,
+  shouldResumeLastPlace,
+  verifyLastPlace,
+} from './pwa/last-place';
 import { CouldNotLoad, CouldNotLoadNotice, invitedTo, Notice, SignOut } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
 import { SignInLinkScreen } from './sign-in-link-screen';
@@ -230,15 +235,25 @@ function Start() {
       location.replace(kept);
       return;
     }
+    const goHome = () => {
+      void navigate({ to: '/$chapter/$place', params: home(invited ?? first), replace: true });
+    };
     if (!invited && shouldResumeLastPlace(location.search, isStandalone())) {
       const saved = readLastPlaceFor(list.map(({ slug }) => slug));
       if (saved) {
-        void router.navigate({ href: saved, replace: true });
-        return;
+        let cancelled = false;
+        void verifyLastPlace(saved, api.me, () => cancelled).then((path) => {
+          if (cancelled) return;
+          if (path) void router.navigate({ href: path, replace: true });
+          else goHome();
+        });
+        return () => {
+          cancelled = true;
+        };
       }
     }
     // In the page, without loading it anew: the chapter's shell takes the waiting card's place.
-    void navigate({ to: '/$chapter/$place', params: home(invited ?? first), replace: true });
+    goHome();
   }, [chapters, navigate, signedOut]);
 
   if (session.state === 'refused' && session.refusal === 'failed') {

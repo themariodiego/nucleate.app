@@ -38,26 +38,30 @@ export function subscribeInstallState(listener: () => void): () => void {
   };
 }
 
+let prompting = false;
+
 /** Triggers the deferred browser install prompt if one was captured. */
 export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
   const ev = pwaState.prompt;
-  if (!ev) return 'unavailable';
-  pwaState.prompt = null;
-  window.dispatchEvent(new Event(PWA_EVENT));
+  if (!ev || prompting) return 'unavailable';
+  prompting = true;
   try {
     await ev.prompt();
     const { outcome } = await ev.userChoice;
     if (outcome === 'accepted') pwaState.installed = true;
-    window.dispatchEvent(new Event(PWA_EVENT));
     return outcome;
   } catch {
-    window.dispatchEvent(new Event(PWA_EVENT));
     return 'dismissed';
+  } finally {
+    prompting = false;
+    if (pwaState.prompt === ev) pwaState.prompt = null;
+    window.dispatchEvent(new Event(PWA_EVENT));
   }
 }
 
 /** Resets module state between unit tests. */
 export function resetPwaForTest(): void {
   resetPwaBootForTest();
+  prompting = false;
   snap = { canPrompt: false, installed: false };
 }

@@ -67,8 +67,14 @@ export function clearLastPlace(): void {
   }
 }
 
+export interface LastPlace {
+  chapter: string;
+  memberId: string;
+  path: string;
+}
+
 /** Reads the stored last place only if it is valid and still in `allowedChapters`. */
-export function readLastPlaceFor(allowedChapters: readonly string[]): string | null {
+export function readLastPlaceFor(allowedChapters: readonly string[]): LastPlace | null {
   if (allowedChapters.length === 0) {
     clearLastPlace();
     return null;
@@ -90,10 +96,32 @@ export function readLastPlaceFor(allowedChapters: readonly string[]): string | n
       allowedChapters.includes(entry.chapter)
     ) {
       const safe = safeChapterPath(entry.path);
-      if (safe?.chapter === entry.chapter) return safe.path;
+      if (safe?.chapter === entry.chapter) {
+        return { chapter: entry.chapter, memberId: entry.memberId, path: safe.path };
+      }
     }
   } catch {
     // Corrupt JSON cleared below.
+  }
+  clearLastPlace();
+  return null;
+}
+
+/**
+ * Verifies a stored last place against the server's active member for that chapter before resuming.
+ * Clears stored state and returns `null` on `412`, refusal, or member mismatch.
+ */
+export async function verifyLastPlace(
+  saved: LastPlace,
+  checkMember: (chapter: string, expectedMemberId: string) => Promise<{ member: { id: string } }>,
+  isCancelled: () => boolean = () => false,
+): Promise<string | null> {
+  try {
+    const confirmed = await checkMember(saved.chapter, saved.memberId);
+    if (isCancelled()) return null;
+    if (confirmed.member.id === saved.memberId) return saved.path;
+  } catch {
+    if (isCancelled()) return null;
   }
   clearLastPlace();
   return null;

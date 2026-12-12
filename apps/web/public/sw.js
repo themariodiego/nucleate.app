@@ -19,7 +19,7 @@
 const sw = /** @type {SwGlobal} */ (/** @type {unknown} */ (self));
 
 /** Routes the service worker must never intercept or cache. */
-const bypassPrefixes = ['/api/', '/oauth/', '/.well-known/'];
+const bypassPrefixes = ['/api/', '/oauth/', '/mcp/', '/.well-known/'];
 
 sw.addEventListener('install', (event) => {
   const installEvent = /** @type {SwExtendableEvent} */ (event);

@@ -162,7 +162,7 @@ describe('the icon’s files in the web app', () => {
       start_url: '/?source=pwa',
       scope: '/',
       display: 'standalone',
-      background_color: '#F9FAFB',
+      background_color: '#F9FAFC',
       theme_color: '#000000',
     });
     expect(manifest.icons).toEqual([

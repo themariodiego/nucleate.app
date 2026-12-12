@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Frame } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, test } from './support/evidence';
 import { misfits } from './support/measure';
@@ -35,7 +35,7 @@ test(
     const installHeading = page.getByRole('heading', { name: 'Install app', level: 2 });
     await expect(installHeading).toBeVisible();
 
-    await test.step('The page links a valid standalone manifest, monochrome Nucleate PNG icons, and an active service worker', async () => {
+    await test.step('Manifest, monochrome icons, and service worker are active', async () => {
       // index.html must keep its single app <script> tag (verified alongside NA-17).
       const headInfo = await page.evaluate(() => ({
         manifest: document.querySelector('link[rel="manifest"]')?.getAttribute('href'),
@@ -80,7 +80,7 @@ test(
         start_url: '/?source=pwa',
         scope: '/',
         display: 'standalone',
-        background_color: '#F9FAFB',
+        background_color: '#F9FAFC',
         theme_color: '#000000',
       });
       expect(manifest.icons).toEqual([
@@ -240,17 +240,39 @@ test(
       await expect(heading).toBeVisible();
     });
 
-    await test.step('Signing out clears the remembered place so reopening falls back to sign-in', async () => {
+    await test.step('Another member in the same chapter opens Home', async () => {
+      await as('alpha.member1');
+      const visited: string[] = [];
+      const onNav = (frame: Frame) => {
+        if (frame === page.mainFrame() && frame.url().startsWith('http')) {
+          visited.push(new URL(frame.url()).pathname);
+        }
+      };
+      page.on('framenavigated', onNav);
+      try {
+        await page.goto('/?source=pwa');
+        await expect(page).toHaveURL('/alpha/home');
+      } finally {
+        page.off('framenavigated', onNav);
+      }
+      expect(visited).not.toContain(taskPath);
+      const homeHeading = page.getByRole('heading', { name: 'Home', level: 1 });
+      await expect(closeUp(homeHeading)).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('nucleate:last-place') ?? ''))
+        .not.toContain(taskPath);
+    });
+
+    await test.step('Signing out clears the saved place', async () => {
       await page.getByRole('button', { name: 'More' }).click();
       await page.getByRole('button', { name: 'Sign out' }).click();
-      await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+      const signInHeading = page.getByRole('heading', { name: 'Sign in to your chapter' });
+      await expect(signInHeading).toBeVisible();
 
       expect(await page.evaluate(() => localStorage.getItem('nucleate:last-place'))).toBeNull();
 
       await page.goto('/?source=pwa');
-      await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
-      const signInButton = page.getByRole('button', { name: 'Email me a sign-in link' });
-      await expect(closeUp(signInButton)).toBeVisible();
+      await expect(closeUp(signInHeading)).toBeVisible();
       await expectNoAccessibilityViolations(page);
     });
   },

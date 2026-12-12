@@ -17,6 +17,7 @@ export const pwaState: { prompt: BeforeInstallPromptEvent | null; installed: boo
 };
 
 let started = false;
+let stopListeners: (() => void) | undefined;
 
 /** Whether the app is currently running as an installed standalone app (no browser chrome). */
 export function isStandalone(): boolean {
@@ -42,21 +43,30 @@ export function registerServiceWorker(): void {
 export function initPwa(): void {
   if (typeof window === 'undefined' || started) return;
   started = true;
-  window.addEventListener('beforeinstallprompt', (event) => {
+  const onBeforeInstallPrompt = (event: Event) => {
     event.preventDefault();
     pwaState.prompt = event as BeforeInstallPromptEvent;
     window.dispatchEvent(new Event(PWA_EVENT));
-  });
-  window.addEventListener('appinstalled', () => {
+  };
+  const onAppInstalled = () => {
     pwaState.prompt = null;
     pwaState.installed = true;
     window.dispatchEvent(new Event(PWA_EVENT));
-  });
+  };
+  const target = window;
+  target.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+  target.addEventListener('appinstalled', onAppInstalled);
+  stopListeners = () => {
+    target.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    target.removeEventListener('appinstalled', onAppInstalled);
+  };
   registerServiceWorker();
 }
 
-/** Resets startup state between unit tests. */
+/** Resets startup state and detaches window listeners between unit tests. */
 export function resetPwaBootForTest(): void {
+  stopListeners?.();
+  stopListeners = undefined;
   pwaState.prompt = null;
   pwaState.installed = false;
   started = false;

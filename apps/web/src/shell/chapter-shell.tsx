@@ -160,6 +160,23 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     }
   }, [signedOut]);
 
+  const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
+  const chapterNow = me.state === 'ready' ? { ...me.data.chapter, ...keptOfChapter } : undefined;
+  const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
+  const navigation = withheld || !member?.name ? undefined : ready;
+  const navChapter = navigation?.chapter.slug;
+  const navMember = navigation?.member.id;
+  const accessLost =
+    Boolean(withheld) ||
+    (me.state === 'refused' &&
+      (me.refusal === 'not-found' ||
+        me.refusal === 'not-allowed' ||
+        requiresAccessCheck(me.error)));
+  useEffect(() => {
+    if (accessLost) clearLastPlace();
+    else if (navChapter && navMember) rememberLastPlace(navChapter, navMember, pathname);
+  }, [accessLost, navChapter, navMember, pathname]);
+
   const recovering = expected.current && me.state === 'refused' && !signedOut;
   const recovery = recovering ? (
     <Card className="grid grid-cols-1 gap-16" ref={focusRecovery}>
@@ -183,7 +200,6 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       <NothingHere />
     );
   }
-  const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
   if (me.state === 'ready' && !member?.name) {
     const onSaved = (profile: OwnProfile) => {
       keep(profile);
@@ -201,14 +217,6 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       </ChapterLive>
     );
   }
-  const chapterNow = me.state === 'ready' && { ...me.data.chapter, ...keptOfChapter };
-  const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
-  const navigation = withheld ? undefined : ready;
-  const navChapter = navigation?.chapter.slug;
-  const navMember = navigation?.member.id;
-  useEffect(() => {
-    if (navChapter && navMember) rememberLastPlace(navChapter, navMember, pathname);
-  }, [navChapter, navMember, pathname]);
   const mainClass = `grid w-full ${width} grid-cols-1 gap-16`;
   const shell = (
     <div data-accent={ready?.chapter.accent} className="contents">
