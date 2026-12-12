@@ -89,16 +89,14 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-58 | 8.4 Run a season | Done | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-58/) |
 | NA-59 | 8.5 Offer perks | Done | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-59/) |
 
-## Epic 9: Growth (0/4 done)
-
-**Waiting for you: NA-60 ([watch](https://nucleate-app-evidence.pages.dev/na-60/)), NA-61 ([watch](https://nucleate-app-evidence.pages.dev/na-61/)), NA-62 ([watch](https://nucleate-app-evidence.pages.dev/na-62/)) and NA-63 ([watch](https://nucleate-app-evidence.pages.dev/na-63/)).** Merge this epic’s pull request to accept them, or comment `send back NA-60: your reason` on it to return one.
+## Epic 9: Growth (4/4 done)
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-60 | 9.1 Keep my record | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-60/) |
-| NA-61 | 9.2 Set goals | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-61/) |
-| NA-62 | 9.3 Hold 1:1s | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-62/) |
-| NA-63 | 9.4 Share opportunities | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-63/) |
+| NA-60 | 9.1 Keep my record | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-60/) |
+| NA-61 | 9.2 Set goals | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-61/) |
+| NA-62 | 9.3 Hold 1:1s | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-62/) |
+| NA-63 | 9.4 Share opportunities | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-63/) |
 
 ## Epic 10: Leading the chapter (0/5 done)
 
