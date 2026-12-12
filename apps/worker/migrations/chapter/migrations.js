@@ -58,6 +58,7 @@ import m0055 from './0055_slack_updates.sql';
 import m0056 from './0056_file_links.sql';
 import m0057 from './0057_chapter_imports.sql';
 import m0058 from './0058_connector_attribution.sql';
+import m0059 from './0059_release_notes.sql';
 
   export default {
     journal,
@@ -120,7 +121,8 @@ m0054,
 m0055,
 m0056,
 m0057,
-m0058
+m0058,
+m0059
     }
   }
   

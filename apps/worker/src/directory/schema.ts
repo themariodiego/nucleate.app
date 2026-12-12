@@ -92,6 +92,13 @@ export type OutboxMessage =
       kind: 'maintainer-feedback';
       summary: string;
       sections: { heading: string; lines: string[] }[];
+    }
+  | {
+      kind: 'release-notes';
+      version: string;
+      subject: string;
+      summary: string;
+      sections: { heading: string; lines: string[] }[];
     };
 
 export const outbox = sqliteTable('outbox', {

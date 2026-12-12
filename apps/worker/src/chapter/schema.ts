@@ -523,7 +523,8 @@ export type AuditDetail =
   | { correctionId: string }
   | { slackAction: SlackAuditAction; updates: SlackUpdateKind[] }
   | { importKind: 'members' | 'events'; count: number }
-  | { accountDeleted: true };
+  | { accountDeleted: true }
+  | { version: string; recipientCount: number };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
@@ -546,6 +547,7 @@ export const auditLog = sqliteTable('audit_log', {
       'members-imported',
       'events-imported',
       'account-deleted',
+      'release-notes-sent',
     ],
   }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
@@ -1285,3 +1287,26 @@ export const importRequests = sqliteTable(
   },
   (row) => [primaryKey({ columns: [row.actorId, row.kind, row.requestId] })],
 );
+
+/**
+ * Opt-in subscription for chapter release notes emails (story 12.3; R27).
+ * Row presence means the member opted in; default for all existing and new members is OFF.
+ * Cleared on member removal so removed members never retain an opt-in row.
+ */
+export const releaseNoteOptIns = sqliteTable('release_note_opt_ins', {
+  memberId: text()
+    .primaryKey()
+    .references(() => members.id, { onDelete: 'cascade' }),
+  updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
+
+/**
+ * Record of release notes emails sent in this chapter (story 12.3; R27).
+ * Keyed by `version` so each release can be sent at most once per chapter.
+ */
+export const releaseNoteSends = sqliteTable('release_note_sends', {
+  version: text().primaryKey(),
+  sentByMemberId: text().references(() => members.id, { onDelete: 'set null' }),
+  recipientCount: integer().notNull(),
+  sentAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
