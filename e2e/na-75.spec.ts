@@ -198,7 +198,9 @@ test(
       await firstTask.click();
 
       const heading = page.getByRole('heading', { name: taskTitle, level: 1 });
-      await expect(closeUp(heading)).toBeVisible();
+      await expect(heading).toBeVisible();
+      const taskSummary = page.getByRole('group', { name: 'About this task' }).getByText(/\d+ XP/);
+      await expect(closeUp(taskSummary)).toBeVisible();
       taskPath = new URL(page.url()).pathname;
       expect(taskPath).toMatch(/^\/alpha\/task\//);
 
@@ -232,7 +234,9 @@ test(
         await page.evaluate(() => window.matchMedia('(display-mode: standalone)').matches),
       ).toBe(true);
       const heading = page.getByRole('heading', { name: taskTitle, level: 1 });
-      await expect(closeUp(heading)).toBeVisible();
+      await expect(heading).toBeVisible();
+      const taskSummary = page.getByRole('group', { name: 'About this task' }).getByText(/\d+ XP/);
+      await expect(closeUp(taskSummary)).toBeVisible();
 
       // Launching `/` directly in standalone display mode (e.g. iOS Home Screen) also resumes.
       await page.goto('/');
