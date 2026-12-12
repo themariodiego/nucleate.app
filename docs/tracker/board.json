@@ -13081,13 +13081,32 @@
       "story": "12.1",
       "title": "Install the app",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-121-install-the-app",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T23:22",
+      "updates": 3,
+      "comments": [
+        {
+          "at": "2026-12-12T23:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built manifest, monochrome PNG icons, service worker, standalone last-place resume, and Profile Install app card (f6dbebf)."
+        },
+        {
+          "at": "2026-12-12T23:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 approved (0 must-fix, 0 should-fix) and Design R2 approved (0 must-fix, 0 should-fix, 16/16 axe scans clean); 4/4 na-75 E2E + 2/2 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-12T23:22",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-75-review.md). Ready for QA evidence recording and publishing."
+        }
+      ]
     },
     {
       "key": "NA-76",

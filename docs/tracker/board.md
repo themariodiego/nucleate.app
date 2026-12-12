@@ -129,7 +129,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-75 | 12.1 Install the app | New |  |
+| NA-75 | 12.1 Install the app | In QA |  |
 | NA-76 | 12.2 Keep working on a weak connection | New |  |
 | NA-77 | 12.3 See what is new | New |  |
 | NA-78 | 12.4 Take my data with me or delete it | New |  |
