@@ -12612,12 +12612,12 @@
       "story": "11.3",
       "title": "Connect Claude from the app",
       "parent": "NA-11",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-113-connect-claude-from-the-app",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T12:04",
-      "updates": 9,
+      "updated": "2026-12-12T12:11",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-12-12T11:37",
@@ -12692,8 +12692,55 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T12:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Connect Claude page with steps and live last-worked connection check: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Connect Claude page with steps and live last-worked connection check",
+              "path": "evidence/NA-71/ac1.webm",
+              "bytes": 1914721,
+              "url": "https://nucleate-app-evidence.pages.dev/na-71/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T12:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Work on this with Claude button opens Claude with prompt naming task: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Work on this with Claude button opens Claude with prompt naming task",
+              "path": "evidence/NA-71/ac2.webm",
+              "bytes": 1466395,
+              "url": "https://nucleate-app-evidence.pages.dev/na-71/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T12:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA Pass 2 on `story/na-71` (Playwright evidence run: 2/2 passed, 0 `no close-up` annotations; published and verified at https://nucleate-app-evidence.pages.dev/na-71/):\n\n- **AC1 (PASS):** [ac1.mp4](https://nucleate-app-evidence.pages.dev/na-71/ac1.mp4) (`evidence/NA-71/ac1.webm`, 31.9 s, H.264 1280×720) cleanly shows Carl navigating from Profile to Connect Claude with all 3 setup steps, the `http://localhost:5173/mcp` address close-up, the initial `Not connected yet.` check, and after connecting and calling a tool, `Connected.` with `Last worked Sat 12 Dec, 12:05.` held >=2 s and crisp at 390px wide (demo data only).\n- **AC2 (PASS):** [ac2.mp4](https://nucleate-app-evidence.pages.dev/na-71/ac2.mp4) (`evidence/NA-71/ac2.webm`, 28.0 s, H.264 1280×720) cleanly shows Carl opening `Prepare sponsor deck` with a crisp close-up of `Work on this with Claude`, Step 2 showing the opened Claude tab card (`New tab`, `https://claude.ai/new?q=...`, `Claude`, full prompt naming `\"Prepare sponsor deck\"` and `Gamma`) held >=3 s and crisp at 390px wide, and Step 3 revealing the untouched task tab underneath (demo data only).\n\nGallery: https://nucleate-app-evidence.pages.dev/na-71/ (HTTP 200; both MP4s verified HTTP 206 for Range 0-1023, H.264 1280×720, and clean full decode).\n\nRecord again with: `pnpm seed && pnpm e2e:evidence e2e/na-71.spec.ts --grep \"AC[1-2]:\"`"
+        },
+        {
+          "at": "2026-12-12T12:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-71/"
     },
     {
       "key": "NA-72",
