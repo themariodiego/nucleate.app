@@ -11841,13 +11841,26 @@
       "story": "10.2",
       "title": "Handle feedback",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-102-handle-feedback",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T00:57",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-12T00:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.2 Handle feedback (fc749ec -> f37229b)."
+        },
+        {
+          "at": "2026-12-12T00:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (f37229b); 0053_feedback_notifications.sql clean, shell 171.0/180 KB, 335 unit/worker + 301 isolation + 54/54 E2E pass, 3/3 evidence videos with 0 no close-up annotations."
+        }
+      ]
     },
     {
       "key": "NA-66",
