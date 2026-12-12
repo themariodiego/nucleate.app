@@ -133,6 +133,9 @@ function toldEntry(
   if ('slackAction' in detail) {
     return { ...told, kind: 'slack-changed', action: detail.slackAction, updates: detail.updates };
   }
+  if ('accountDeleted' in detail || kind === 'account-deleted') {
+    return { ...told, kind: 'account-deleted' };
+  }
   if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
   return { ...told, kind: 'comment-deleted', author: nameOf(tx, detail.authorId), task };

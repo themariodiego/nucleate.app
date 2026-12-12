@@ -68,6 +68,7 @@ it('decides every action for every role, as the table says', () => {
     'attach-file-links': [true, true, true],
     'manage-file-links': [true, true, false],
     'import-data': [true, false, false],
+    'export-chapter': [true, false, false],
   });
 });
 
@@ -315,4 +316,11 @@ it('lets any active role attach file links, and lets leads, coordinators or the 
   expect(can({ id: '', role: 'member' }, 'manage-file-links', { author: '' })).toBe(false);
   expect(whoMay('attach-file-links')).toEqual(['lead', 'coordinator', 'member']);
   expect(whoMay('manage-file-links')).toEqual(['lead', 'coordinator']);
+});
+
+it('lets leads alone export chapter content (story 12.4)', () => {
+  expect(can({ role: 'lead' }, 'export-chapter')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'export-chapter')).toBe(false);
+  expect(can({ role: 'member' }, 'export-chapter')).toBe(false);
+  expect(whoMay('export-chapter')).toEqual(['lead']);
 });
