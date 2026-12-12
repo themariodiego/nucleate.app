@@ -26,6 +26,7 @@ import {
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ChapterStore } from '../chapter/chapter-store';
+import { clock } from '../clock';
 import { demoChapters } from '../demo/demo-data';
 import worker from '../index';
 
@@ -2377,4 +2378,72 @@ it('tracks connector status & lastUsedAt, enforces X-Expected-Member 412, and du
       ).json(),
     ).connected,
   ).toBe(true);
+});
+
+it('strictly advances revokedAt across disconnect, reconnect, and disconnect at the exact same timestamp', async () => {
+  const fixedNow = new Date();
+  vi.spyOn(clock, 'now').mockReturnValue(fixedNow);
+  const memberId = 'member-demo-alpha.member1';
+
+  // 1. Initial connection and disconnect at timestamp T (revokedAt = T)
+  const first = await approvedBy('alpha.member1');
+  expect((await call(first.tokens.access_token)).status).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/connector/approvals', {
+        method: 'DELETE',
+        headers: { ...ownPage, Cookie: first.session, 'X-Expected-Member': memberId },
+      })
+    ).status,
+  ).toBe(204);
+
+  // 2. Reconnect at the exact same timestamp T (approvedAt = T + 1)
+  const second = await approvedBy('alpha.member1');
+  expect((await call(second.tokens.access_token)).status).toBe(200);
+
+  // Snapshot the reconnected grant & token rows before the second disconnect
+  const snapshotSecond = (
+    await env.DIRECTORY.prepare(
+      "SELECT key, value, metadata, expires_at FROM connector_records WHERE key LIKE 'grant:demo-alpha.member1:%' OR key LIKE 'token:demo-alpha.member1:%'",
+    ).all<{ key: string; value: string; metadata: string | null; expires_at: number | null }>()
+  ).results;
+  expect(snapshotSecond.length).toBeGreaterThanOrEqual(2);
+
+  // 3. Disconnect again at the exact same timestamp T (revokedAt must advance to T + 1)
+  expect(
+    (
+      await ask('/api/c/alpha/connector/approvals', {
+        method: 'DELETE',
+        headers: { ...ownPage, Cookie: second.session, 'X-Expected-Member': memberId },
+      })
+    ).status,
+  ).toBe(204);
+
+  // 4. Restore the reconnected grant & token rows to simulate a racing renewal or partial cleanup:
+  // the strictly advanced watermark (T + 1) must still reject both access and refresh tokens.
+  for (const row of snapshotSecond) {
+    await env.DIRECTORY.prepare(
+      'INSERT OR REPLACE INTO connector_records (key, value, metadata, expires_at) VALUES (?, ?, ?, ?)',
+    )
+      .bind(row.key, row.value, row.metadata, row.expires_at)
+      .run();
+  }
+  expect((await call(second.tokens.access_token)).status).toBe(401);
+  expect(await (await renewed(second.tokens.refresh_token, second.clientId)).json()).toMatchObject({
+    error: 'invalid_grant',
+  });
+  expect(
+    connectorStatusSchema.parse(
+      await (
+        await ask('/api/c/alpha/connector/approvals', {
+          headers: { Cookie: second.session, 'X-Expected-Member': memberId },
+        })
+      ).json(),
+    ),
+  ).toEqual({ connected: false, approvalCount: 0, lastUsedAt: null });
+
+  // 5. A third reconnect at the same timestamp T (approvedAt = T + 2) still works
+  const third = await approvedBy('alpha.member1');
+  expect((await call(third.tokens.access_token)).status).toBe(200);
+  expect((await call(second.tokens.access_token)).status).toBe(401);
 });

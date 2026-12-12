@@ -73,8 +73,8 @@ async function* chapterGrants(
   do {
     const page = await oauth.listUserGrants(userId, { ...(cursor && { cursor }) });
     for (const { id, metadata } of page.items) {
-      const kept = metadata as Partial<Pick<Approval, 'chapterId' | 'approvedAt'>>;
-      if (kept.chapterId !== chapterId) continue;
+      const kept = metadata as Partial<Pick<Approval, 'chapterId' | 'approvedAt'>> | undefined;
+      if (kept?.chapterId !== chapterId) continue;
       if (revokedAt !== undefined && revokedAt !== null && (kept.approvedAt ?? 0) <= revokedAt) {
         continue;
       }

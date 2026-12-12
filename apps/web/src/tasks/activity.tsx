@@ -91,7 +91,12 @@ export function ActivityRow({
         <p className="w-fit max-w-form text-body-sm wrap-anywhere">
           {entry.by.name}
           {entry.kind !== 'comment' && <span className="text-ink-soft"> {didOf(entry)}</span>}
-          {entry.viaClaude && <span className="text-ink-soft"> · {words.viaClaude}</span>}
+          {entry.viaClaude && (
+            <>
+              {' '}
+              <span className="whitespace-nowrap text-ink-soft">· {words.viaClaude}</span>
+            </>
+          )}
         </p>
         {children ??
           (entry.kind === 'comment' ? (

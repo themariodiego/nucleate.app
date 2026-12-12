@@ -12421,13 +12421,93 @@
       "story": "11.1",
       "title": "Use my chapter's context in Claude",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-111-use-my-chapters-context-in-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T08:31",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-12T08:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 11.1 Claude context tools (b400780 -> 95ccd87)."
+        },
+        {
+          "at": "2026-12-12T08:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated and polished on story/na-69 (95ccd87); 0 DB migrations, shell 172.6/180 KB, 370/370 Vitest, 314/314 isolation, 19/19 E2E (na-69 + na-18), 3/3 evidence with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T08:23",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R1 + Delta) approved with 0 must-fix, 0 should-fix (docs/reviews/na-69-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-12T08:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — With the connector added, I can ask Claude for my tasks, the open tasks, a playbook on a topic and upcoming events, and it answers from my chapter: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "With the connector added, I can ask Claude for my tasks, the open tasks, a playbook on a topic and upcoming events, and it answers from my chapter",
+              "path": "evidence/NA-69/ac1.webm",
+              "bytes": 1223448
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T08:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Claude can see only what I can see in the app: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Claude can see only what I can see in the app",
+              "path": "evidence/NA-69/ac2.webm",
+              "bytes": 1005172
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T08:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Each tool says in plain words what it does and when to use it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Each tool says in plain words what it does and when to use it",
+              "path": "evidence/NA-69/ac3.webm",
+              "bytes": 1634849
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T08:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on demo data (3/3 passed, 0 no close-up annotations; all proving frames inspected at full size and 390px wide and readable for 2+ seconds with no clipped descriptions or non-demo data):\n- AC1 (pass): Frames show Carl Example connecting Claude to Gamma and each tool returning Gamma context clearly on screen for 2+ seconds: list_my_tasks (Reserve meetup room, Draft speaker shortlist), list_open_tasks filtered to Events/medium (Book catering for meetup), get_task details and comment, find_playbook (Sponsor outreach guide — Partnerships), and list_upcoming_events (Autumn chapter mixer with confirmed sign-up, 29 places left, and Door welcome crew role).\n- AC2 (pass): Frames show member Carl Example refused on drafts, others' suggestions, Beta chapter tasks, and event attendees/private data; lead and event owner Greta Example seeing her draft and own event attendees while unpublished events and Beta remain hidden; and Carl's connected client receiving 401 Unauthorized immediately after being paused.\n- AC3 (pass): Frames show Alma Example connecting Claude to Alpha, all 6 read-only tools registered, and each tool's full plain-English description explaining what it reads (changing nothing) and when to use it without clipping.\nGallery: https://nucleate-app-evidence.pages.dev/na-69/\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-69.spec.ts --grep \"AC[1-3]:\""
+        },
+        {
+          "at": "2026-12-12T08:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 3 acceptance criteria passed and published to https://nucleate-app-evidence.pages.dev/na-69/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-69/"
     },
     {
       "key": "NA-70",
@@ -12435,13 +12515,96 @@
       "story": "11.2",
       "title": "Act on tasks from Claude",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-112-act-on-tasks-from-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T11:12",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-12T11:03",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-12T11:03",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T11:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Claude previews claim, comment and submit before acting only on agreement: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Claude previews claim, comment and submit before acting only on agreement",
+              "path": "evidence/NA-70/ac1.webm",
+              "bytes": 1020391,
+              "url": "https://nucleate-app-evidence.pages.dev/na-70/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Actions through Claude appear under the member's name marked through Claude: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Actions through Claude appear under the member's name marked through Claude",
+              "path": "evidence/NA-70/ac2.webm",
+              "bytes": 1882432,
+              "url": "https://nucleate-app-evidence.pages.dev/na-70/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Disconnect Claude in settings revokes access immediately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Disconnect Claude in settings revokes access immediately",
+              "path": "evidence/NA-70/ac3.webm",
+              "bytes": 1401403,
+              "url": "https://nucleate-app-evidence.pages.dev/na-70/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence complete for NA-70 (3/3 passed, 0 `no close-up` annotations; all frames visually verified at full 1280×720 and 390px phone width, demo data only):\n\n- **AC1 (PASS):** Shows all 3 write tools (`claim_task`, `comment_on_task`, `submit_task`) registered with preview-first rules and two-step `preview → confirmed` execution where nothing changes until confirmed. Video: https://nucleate-app-evidence.pages.dev/na-70/ac1.mp4\n- **AC2 (PASS):** Shows task \"Prepare lab posters\" with `Submitted through Claude` close-up under \"What was done\" and Activity close-ups marking Carl Example's claim, comment, and submission `· through Claude` (while the direct app comment stays unmarked). Video: https://nucleate-app-evidence.pages.dev/na-70/ac2.mp4\n- **AC3 (PASS):** Shows Carl's settings Claude card (`Connected.` with last-worked time), confirming disconnect to `Not connected.` with `Claude disconnected.` toast, and immediate `401 Unauthorized` / `UnauthorizedError` refusal on subsequent MCP calls. Video: https://nucleate-app-evidence.pages.dev/na-70/ac3.mp4\n\nGallery: https://nucleate-app-evidence.pages.dev/na-70/\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-70.spec.ts --grep \"AC[1-3]:\"`"
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-70/"
     },
     {
       "key": "NA-71",
@@ -12463,13 +12626,77 @@
       "story": "11.4",
       "title": "Post chapter updates to Slack",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-114-post-chapter-updates-to-slack",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T09:07",
+      "updates": 7,
+      "comments": [
+        {
+          "at": "2026-12-12T08:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 11.4 Slack updates (9cd9c99 -> 49c784b -> fd90228)."
+        },
+        {
+          "at": "2026-12-12T08:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/11-claude-and-integrations (fd90228); 0055_slack_updates.sql clean, shell 172.7/180 KB, 317/317 isolation, 26/26 E2E, 2/2 evidence with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T08:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review (R2) approved with 0 must-fix, 0 should-fix (docs/reviews/na-72-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-12T09:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — As a lead, I can paste a Slack webhook address, choose which updates to post and send a test: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "As a lead, I can paste a Slack webhook address, choose which updates to post and send a test",
+              "path": "evidence/NA-72/ac1.webm",
+              "bytes": 2490816
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T09:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Posts never include 1:1s, goals, partners or feedback: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Posts never include 1:1s, goals, partners or feedback",
+              "path": "evidence/NA-72/ac2.webm",
+              "bytes": 1040017
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T09:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on demo data (2/2 passed, 0 no close-up annotations; all proving frames inspected at full size and 390px wide and readable for 2+ seconds with no clipped UI, broken layouts, cut logotypes, raw webhook secrets, or non-demo data):\n- AC1 (pass): Frames show lead Greta Example refused on an invalid webhook with a plain-English error, pasting a Slack webhook address and unchecking \"Tasks completed\", seeing \"Connected\" and only the masked hint \"https://hooks.slack.com/services/T0.../B0.../...4567\" after reload, sending a test that posts \"Test message from Gamma on nucleate.app — Slack updates are connected.\" to Recent Slack posts, and disconnecting Slack with audit history logged.\n- AC2 (pass): Frames show public task (\"Book demo hall for autumn kickoff\") and playbook (\"Autumn speaker checklist\") updates appearing in Recent Slack posts, while after creating 1:1s (with notes and converted action-item tasks), private/shared season goals, partner orgs/contacts/logs, feedback, and focus sessions and flushing the alarm, Recent Slack posts still contains only those 2 public posts alongside the \"Never includes 1:1s, season goals, partners, feedback or member emails.\" notice.\nGallery: https://nucleate-app-evidence.pages.dev/na-72/\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-72.spec.ts --grep \"AC[1-2]:\""
+        },
+        {
+          "at": "2026-12-12T09:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 2 acceptance criteria passed and published to https://nucleate-app-evidence.pages.dev/na-72/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-72/"
     },
     {
       "key": "NA-73",
@@ -12477,13 +12704,79 @@
       "story": "11.5",
       "title": "Bring in members and past events",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-115-bring-in-members-and-past-events",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T10:35",
+      "updates": 7,
+      "comments": [
+        {
+          "at": "2026-12-12T10:27",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-12T10:27",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T10:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T10:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Upload members CSV, preview with problems marked, and confirm: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Upload members CSV, preview with problems marked, and confirm",
+              "path": "evidence/NA-73/ac1.webm",
+              "bytes": 2425654,
+              "url": "https://nucleate-app-evidence.pages.dev/na-73/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T10:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Upload past events with dates and attendance: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Upload past events with dates and attendance",
+              "path": "evidence/NA-73/ac2.webm",
+              "bytes": 2173343,
+              "url": "https://nucleate-app-evidence.pages.dev/na-73/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T10:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified (2/2 criteria passed, 0 `no close-up` annotations).\n\n- **AC1 (pass):** Frames show Greta opening Import from Settings, uploading `chapter-members.csv` with a crisp preview marking 2 ready rows and 3 problem rows (invalid email, unknown role \"director\", already invited), confirming to send invitations (`Invitations sent.` / `Invited 2 members.`), seeing `astrid.example@nucleate.test` on Pending invitations, and Nora blocked with `This page is for leads`; all close-ups are readable at 390px wide. Video: https://nucleate-app-evidence.pages.dev/na-73/ac1.mp4\n- **AC2 (pass):** Frames show uploading `past-events.csv` with a preview marking 2 valid past events and 2 problem rows (future date, negative attendance), confirming (`Past events imported.` / `Imported 2 past events.`), viewing both events with dates and attendance on Past events, inspecting `Autumn Bio Founders Mixer` detail (`Tue 14 Oct 2025`, `48 attended · 60 signed up`), and verifying 320px/1440px fit without overflow; all close-ups are readable at 390px wide. Video: https://nucleate-app-evidence.pages.dev/na-73/ac2.mp4\n\nGallery: https://nucleate-app-evidence.pages.dev/na-73/ (HTTP 200; both MP4s verified HTTP 206 Range, H.264 1280×720, full ffmpeg decode OK).\nRe-record: `pnpm seed && pnpm e2e:evidence e2e/na-73.spec.ts --grep \"AC[1-2]:\"`"
+        },
+        {
+          "at": "2026-12-12T10:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-73/"
     },
     {
       "key": "NA-74",
@@ -12491,13 +12784,79 @@
       "story": "11.6",
       "title": "Attach files by link",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-116-attach-files-by-link",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T09:51",
+      "updates": 7,
+      "comments": [
+        {
+          "at": "2026-12-12T09:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-12T09:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T09:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T09:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Paste links on tasks, playbooks and events with Google icons and editable titles: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Paste links on tasks, playbooks and events with Google icons and editable titles",
+              "path": "evidence/NA-74/ac1.webm",
+              "bytes": 2308431,
+              "url": "https://nucleate-app-evidence.pages.dev/na-74/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T09:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Links open in a new tab without asking for Google Drive access: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Links open in a new tab without asking for Google Drive access",
+              "path": "evidence/NA-74/ac2.webm",
+              "bytes": 848871,
+              "url": "https://nucleate-app-evidence.pages.dev/na-74/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T09:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded and visually inspected (full 1280x720 and 390px phone scale, 0 `no close-up` annotations, demo data only):\n\n- **AC1 (PASS):** Frames confirm Nora Example attaches Google Docs, Sheets, Slides, and Drive links across a task, a playbook, and an event with distinct color-coded Google badges/icons, live link-kind preview, editable titles (created and edited in place, persisted after reload), and crisp 390px phone readability on every close-up (`https://nucleate-app-evidence.pages.dev/na-74/ac1.mp4`).\n- **AC2 (PASS):** Frames confirm the attached Google Doc link (\"Chapter brief\") renders with external-link indicator (`target=\"_blank\"`, `rel=\"noopener noreferrer\"`), opens the destination in a new tab (`Demo Google Doc` verified in popup recording) while keeping the app open on the task page, and never requests Google Drive access or shows any OAuth prompt (`https://nucleate-app-evidence.pages.dev/na-74/ac2.mp4`).\n\nGallery: https://nucleate-app-evidence.pages.dev/na-74/\nRe-record command: `pnpm seed && pnpm e2e:evidence e2e/na-74.spec.ts --grep \"AC[1-2]:\"`"
+        },
+        {
+          "at": "2026-12-12T09:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-74/"
     },
     {
       "key": "NA-12",

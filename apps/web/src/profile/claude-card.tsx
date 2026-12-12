@@ -19,7 +19,7 @@ import { useMemberRows } from '../use-member-rows';
 
 const waiting = (
   <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
-    <div className="grid grid-cols-1 gap-4">
+    <div className="grid w-fit max-w-form grid-cols-1 gap-4">
       {waitingLine(words.connected, 'text-body')}
       {waitingLine(words.notConnectedHint)}
     </div>

@@ -1,4 +1,5 @@
 import { can, type ChapterSettings, type Me } from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useMemberFocus } from '../ui/member-focus';
 import { refusalOf } from '../api';
@@ -7,10 +8,11 @@ import { titleLink } from '../ui/title-link';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { settingsWords as words, text } from '../text';
+import { importWords, settingsWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { History } from './history';
 import { SettingsForm } from './settings-form';
+import { SlackCard } from './slack-card';
 import { useSettings } from './use-settings';
 import { formWaiting, HistoryWaiting } from './waiting';
 
@@ -23,7 +25,7 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
   const scope = useRef<HTMLDivElement>(null);
   const historyTitle = useRef<HTMLHeadingElement>(null);
   const { remember, restore } = useMemberFocus(scope);
-  const { state, guard, change, notALead } = useSettings(chapter.slug, member, remember);
+  const { state, guard, change, refresh, notALead } = useSettings(chapter.slug, member, remember);
   const ready = state.kind === 'ready' ? state.data : undefined;
   const [last, setLast] = useState<ChapterSettings>();
   if (ready && ready !== last) setLast(ready);
@@ -36,6 +38,7 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
   }, [state, restore]);
   const title = useTitleTakesKeyboard();
   const headingId = useId();
+  const importHeadingId = useId();
   if (notALead) return <NotForYourRole action="change-settings" saidByTheServer />;
   const waiting = state.kind === 'checking';
   const kept = ready ?? last;
@@ -87,6 +90,29 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
             {waiting && <HistoryWaiting />}
           </Card>
         </section>
+      )}
+      {ready && (
+        <section aria-labelledby={importHeadingId}>
+          <Card className="grid grid-cols-1 justify-items-start gap-12">
+            <h2 id={importHeadingId} className="text-title-sm">
+              {importWords.settingsCardTitle}
+            </h2>
+            <p className="w-fit max-w-form text-body-sm text-ink-soft">
+              {importWords.settingsCardWhatFor}
+            </p>
+            <Link
+              to="/$chapter/settings/import"
+              params={{ chapter: chapter.slug }}
+              state={{ pressed: 'ifUnclaimed' }}
+              className={titleLink}
+            >
+              {importWords.settingsCardLink}
+            </Link>
+          </Card>
+        </section>
+      )}
+      {kept && (
+        <SlackCard chapter={chapter.slug} member={member} hidden={!ready} onSaved={refresh} />
       )}
     </div>
   );

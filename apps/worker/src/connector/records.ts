@@ -165,7 +165,7 @@ export async function recordRevocation(
 ): Promise<number> {
   const store = connectorRecords(env);
   const previous = await revokedAtOf(env, userId, chapterId);
-  const at = Math.max(clock.now().getTime(), previous ?? 0);
+  const at = Math.max(clock.now().getTime(), previous === null ? 0 : previous + 1);
   await store.put(revokedKey(userId, chapterId), String(at));
   await store.delete(lastUsedKey(userId, chapterId));
   return at;

@@ -24,7 +24,7 @@ export const eventAttendanceRowSchema = z.object({
   date: z.iso.date(),
   signups: z.number().int().min(0),
   attended: z.number().int().min(0),
-  source: z.enum(['wrap-up', 'check-in']),
+  source: z.enum(['wrap-up', 'check-in', 'imported']),
 });
 export type EventAttendanceRow = z.infer<typeof eventAttendanceRowSchema>;
 
