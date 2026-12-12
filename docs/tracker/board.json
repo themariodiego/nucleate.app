@@ -13081,12 +13081,12 @@
       "story": "12.1",
       "title": "Install the app",
       "parent": "NA-12",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-121-install-the-app",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T23:22",
-      "updates": 3,
+      "updated": "2026-12-12T23:29",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-12-12T23:22",
@@ -13105,8 +13105,55 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review passed (docs/reviews/na-75-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-12T23:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Install from browser on Windows, Mac, Android and iPhone with Nucleate symbol icon: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Install from browser on Windows, Mac, Android and iPhone with Nucleate symbol icon",
+              "path": "evidence/NA-75/ac1.webm",
+              "bytes": 1581721,
+              "url": "https://nucleate-app-evidence.pages.dev/na-75/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T23:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Opens without browser bars and resumes where I left off: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Opens without browser bars and resumes where I left off",
+              "path": "evidence/NA-75/ac2.webm",
+              "bytes": 1450283,
+              "url": "https://nucleate-app-evidence.pages.dev/na-75/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T23:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on fresh demo data (`pnpm seed && pnpm e2e:evidence e2e/na-75.spec.ts`): 2/2 passed, 0 `no close-up` annotations, frames visually inspected at 1280x720 and 390px phone width, and published live to https://nucleate-app-evidence.pages.dev/na-75/ (gallery HTTP 200; both MP4s HTTP 206 Range, H.264 `avc1`, 1280x720, clean ffmpeg decode, SHA-256 verified).\n\n- **AC1 (pass):** Frames show crisp Nucleate title card, manifest/monochrome PNG icons/service worker active, Profile Install app card with calm steps for Windows, Mac, Android and iPhone, captured `Install nucleate.app` button, and `Installed on this device.` confirmation readable for >=2s at 390px (`https://nucleate-app-evidence.pages.dev/na-75/ac1.mp4`).\n- **AC2 (pass):** Frames show opening an Alpha chapter task (`Write a welcome post for new members`), reopening in standalone mode directly at that task, another member in the same chapter opening Home cleanly, and signing out clearing the saved place to return to `Sign in to your chapter` with intact Nucleate logotype (`https://nucleate-app-evidence.pages.dev/na-75/ac2.mp4`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-75.spec.ts`"
+        },
+        {
+          "at": "2026-12-12T23:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 2 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, monochrome icons intact) and published live at https://nucleate-app-evidence.pages.dev/na-75/."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-75/"
     },
     {
       "key": "NA-76",
