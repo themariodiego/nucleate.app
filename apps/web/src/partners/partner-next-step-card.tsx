@@ -6,12 +6,13 @@ import {
   type PartnerChange,
   type PartnerDetail,
 } from '@nucleate/shared/partners';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { partnerWords } from '../text';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
 import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
 import { Sheet } from '../ui/sheet';
+import { scrollFieldErrorIntoView } from './field-error-scroll';
 
 const words = partnerWords.nextStep;
 const formWords = partnerWords.form;
@@ -44,6 +45,7 @@ export function PartnerNextStepCard({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const stepRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
+  const pendingErrorRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open && !wasOpen.current) {
@@ -51,10 +53,18 @@ export function PartnerNextStepCard({
       setDate(partner.nextStepDate ?? '');
       setErrors({});
       setTries(0);
+      pendingErrorRef.current = null;
       stepRef.current?.focus({ preventScroll: true });
     }
     wasOpen.current = open;
   }, [open, partner.nextStep, partner.nextStepDate]);
+
+  useLayoutEffect(() => {
+    const target = pendingErrorRef.current;
+    if (!target) return;
+    pendingErrorRef.current = null;
+    scrollFieldErrorIntoView(target);
+  }, [tries]);
 
   const hasNextStep = Boolean(partner.nextStep && partner.nextStepDate);
 
@@ -73,6 +83,11 @@ export function PartnerNextStepCard({
     requestAnimationFrame(() => triggerRef.current?.focus());
   };
 
+  const focusError = (target: HTMLElement | null) => {
+    target?.focus({ preventScroll: true });
+    pendingErrorRef.current = target;
+  };
+
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busyRef.current) return;
@@ -84,14 +99,14 @@ export function PartnerNextStepCard({
     if (Object.keys(next).length > 0) {
       setErrors(next);
       setTries((n) => n + 1);
-      (next.step ? stepRef.current : dateRef.current)?.focus();
+      focusError(next.step ? stepRef.current : dateRef.current);
       return;
     }
     const parsed = partnerChangeSchema.safeParse({ nextStep: step, nextStepDate: date.trim() });
     if (!parsed.success) {
       setErrors({ date: words.dateWrong });
       setTries((n) => n + 1);
-      dateRef.current?.focus();
+      focusError(dateRef.current);
       return;
     }
 
@@ -168,13 +183,13 @@ export function PartnerNextStepCard({
         <form
           noValidate
           onSubmit={(event) => void submit(event)}
-          className="flex max-h-sheet flex-col gap-16"
+          className="flex max-h-sheet flex-col gap-16 short:gap-8"
         >
-          <div className="grid shrink-0 grid-cols-1 gap-8">
+          <div className="grid shrink-0 grid-cols-1 gap-8 short:gap-4">
             <h2 className="text-title-sm">{words.sheetTitle}</h2>
             <p className="text-body-sm text-ink-soft">{words.sheetHint}</p>
           </div>
-          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-4 py-4">
+          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-4 py-4 short:gap-12">
             <Field
               ref={stepRef}
               data-sheet-start
@@ -210,21 +225,22 @@ export function PartnerNextStepCard({
               {errors.form}
             </p>
           )}
-          <div className="grid shrink-0 grid-cols-1 gap-12">
-            <Button type="submit" loading={saving} {...oncePerGesture()}>
+          <div className="grid shrink-0 grid-cols-1 gap-12 border-t border-line pt-12 short:gap-8">
+            <Button type="submit" dense="short" loading={saving} {...oncePerGesture()}>
               {words.saveButton}
             </Button>
             {hasNextStep && (
               <Button
                 type="button"
                 variant="quiet"
+                dense="short"
                 loading={clearing}
                 {...oncePerGesture(() => void handleClear())}
               >
                 {words.clearButton}
               </Button>
             )}
-            <Button type="button" variant="secondary" {...oncePerGesture(close)}>
+            <Button type="button" variant="secondary" dense="short" {...oncePerGesture(close)}>
               {formWords.cancel}
             </Button>
           </div>

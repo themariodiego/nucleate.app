@@ -6,12 +6,13 @@ import {
   type AddPartnerContactLog,
   type PartnerContactLog,
 } from '@nucleate/shared/partners';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { partnerWords } from '../text';
 import { Button } from '../ui/button';
 import { Field, TextArea } from '../ui/field';
 import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
 import { Sheet } from '../ui/sheet';
+import { scrollFieldErrorIntoView } from './field-error-scroll';
 
 const words = partnerWords.contactLog;
 const formWords = partnerWords.form;
@@ -45,6 +46,7 @@ export function PartnerContactLogSection({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const summaryRef = useRef<HTMLTextAreaElement>(null);
+  const pendingErrorRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open && !wasOpen.current) {
@@ -53,10 +55,18 @@ export function PartnerContactLogSection({
       setSummary('');
       setErrors({});
       setTries(0);
+      pendingErrorRef.current = null;
       dateRef.current?.focus({ preventScroll: true });
     }
     wasOpen.current = open;
   }, [open, today]);
+
+  useLayoutEffect(() => {
+    const target = pendingErrorRef.current;
+    if (!target) return;
+    pendingErrorRef.current = null;
+    scrollFieldErrorIntoView(target);
+  }, [tries]);
 
   const clearError = (key: string) => {
     setErrors((prev) => {
@@ -73,6 +83,11 @@ export function PartnerContactLogSection({
     requestAnimationFrame(() => triggerRef.current?.focus());
   };
 
+  const focusError = (target: HTMLElement | null) => {
+    target?.focus({ preventScroll: true });
+    pendingErrorRef.current = target;
+  };
+
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (saving || savingRef.current) return;
@@ -84,7 +99,7 @@ export function PartnerContactLogSection({
     if (Object.keys(next).length > 0) {
       setErrors(next);
       setTries((n) => n + 1);
-      (next.contactDate ? dateRef.current : summaryRef.current)?.focus();
+      focusError(next.contactDate ? dateRef.current : summaryRef.current);
       return;
     }
 
@@ -96,7 +111,7 @@ export function PartnerContactLogSection({
     if (!parsed.success) {
       setErrors({ contactDate: words.dateWrong });
       setTries((n) => n + 1);
-      dateRef.current?.focus();
+      focusError(dateRef.current);
       return;
     }
 
@@ -158,13 +173,13 @@ export function PartnerContactLogSection({
         <form
           noValidate
           onSubmit={(event) => void submit(event)}
-          className="flex max-h-sheet flex-col gap-16"
+          className="flex max-h-sheet flex-col gap-16 short:gap-8"
         >
-          <div className="grid shrink-0 grid-cols-1 gap-8">
+          <div className="grid shrink-0 grid-cols-1 gap-8 short:gap-4">
             <h2 className="text-title-sm">{words.sheetTitle}</h2>
             <p className="text-body-sm text-ink-soft">{words.sheetHint}</p>
           </div>
-          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-4 py-4">
+          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-4 py-4 short:gap-12">
             <Field
               ref={dateRef}
               data-sheet-start
@@ -199,11 +214,11 @@ export function PartnerContactLogSection({
               {errors.form}
             </p>
           )}
-          <div className="grid shrink-0 grid-cols-1 gap-12">
-            <Button type="submit" loading={saving} {...oncePerGesture()}>
+          <div className="grid shrink-0 grid-cols-1 gap-12 border-t border-line pt-12 short:gap-8">
+            <Button type="submit" dense="short" loading={saving} {...oncePerGesture()}>
               {words.saveButton}
             </Button>
-            <Button type="button" variant="secondary" {...oncePerGesture(close)}>
+            <Button type="button" variant="secondary" dense="short" {...oncePerGesture(close)}>
               {formWords.cancel}
             </Button>
           </div>

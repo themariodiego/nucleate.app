@@ -108,6 +108,7 @@ export const partnerWords = {
     inKindLabel: 'In-kind support',
     inKindHint: 'For example, event venue, catering or lab space.',
     inKindMissing: 'Describe the in-kind support.',
+    inKindHeading: 'In-kind support',
     promisesLabel: 'What we promised',
     promisesHint: 'For example, logo on event banners, speaking slots or newsletter mention.',
     promisesHeading: 'What we promised',

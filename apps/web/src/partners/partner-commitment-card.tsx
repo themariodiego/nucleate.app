@@ -10,13 +10,14 @@ import {
   type PartnerDetail,
   type PartnerSupportKind,
 } from '@nucleate/shared/partners';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { partnerWords } from '../text';
 import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
 import { Field, TextArea } from '../ui/field';
 import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
 import { Sheet } from '../ui/sheet';
+import { scrollFieldErrorIntoView } from './field-error-scroll';
 
 const words = partnerWords.commitment;
 const formWords = partnerWords.form;
@@ -59,6 +60,7 @@ export function PartnerCommitmentCard({
   const inKindRef = useRef<HTMLTextAreaElement>(null);
   const promisesRef = useRef<HTMLTextAreaElement>(null);
   const renewalRef = useRef<HTMLInputElement>(null);
+  const pendingErrorRef = useRef<HTMLElement | null>(null);
 
   const activeCurrency = partner.supportCurrency ?? currency;
 
@@ -76,6 +78,7 @@ export function PartnerCommitmentCard({
       setRenewalDate(partner.renewalDate ?? '');
       setErrors({});
       setTries(0);
+      pendingErrorRef.current = null;
       const resetScroll = () => {
         if (scrollRef.current) scrollRef.current.scrollTop = 0;
         const dialog = scrollRef.current?.closest('dialog');
@@ -87,6 +90,13 @@ export function PartnerCommitmentCard({
     }
     wasOpen.current = open;
   }, [open, partner, activeCurrency]);
+
+  useLayoutEffect(() => {
+    const target = pendingErrorRef.current;
+    if (!target) return;
+    pendingErrorRef.current = null;
+    scrollFieldErrorIntoView(target);
+  }, [tries]);
 
   if (partner.stage !== 'committed') return null;
 
@@ -119,8 +129,8 @@ export function PartnerCommitmentCard({
             : next.renewalDate
               ? renewalRef.current
               : null;
-    target?.focus();
-    target?.scrollIntoView({ block: 'nearest' });
+    target?.focus({ preventScroll: true });
+    pendingErrorRef.current = target;
   };
 
   const close = () => {
@@ -231,9 +241,12 @@ export function PartnerCommitmentCard({
             </p>
           )}
           {partner.supportInKind && (
-            <p className="w-fit max-w-full text-body-sm leading-reading text-ink-soft wrap-anywhere whitespace-pre-wrap">
-              {partner.supportInKind}
-            </p>
+            <div className="grid grid-cols-1 gap-4">
+              <h3 className="text-body-sm text-ink">{words.inKindHeading}</h3>
+              <p className="w-fit max-w-full text-body-sm leading-reading text-ink-soft wrap-anywhere whitespace-pre-wrap">
+                {partner.supportInKind}
+              </p>
+            </div>
           )}
           {partner.promises && (
             <div className="grid grid-cols-1 gap-4">
@@ -257,15 +270,15 @@ export function PartnerCommitmentCard({
         <form
           noValidate
           onSubmit={(event) => void submit(event)}
-          className="flex max-h-sheet flex-col gap-16"
+          className="flex max-h-sheet flex-col gap-16 short:gap-8"
         >
-          <div className="grid shrink-0 grid-cols-1 gap-8">
+          <div className="grid shrink-0 grid-cols-1 gap-8 short:gap-4">
             <h2 className="text-title-sm">{words.sheetTitle}</h2>
             <p className="text-body-sm text-ink-soft">{words.sheetHint}</p>
           </div>
           <div
             ref={scrollRef}
-            className="-mx-4 flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto bg-surface px-4 py-4"
+            className="-mx-4 flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto bg-surface px-4 py-4 short:gap-12"
           >
             <Field
               ref={tierRef}
@@ -360,11 +373,11 @@ export function PartnerCommitmentCard({
               {errors.form}
             </p>
           )}
-          <div className="grid shrink-0 grid-cols-1 gap-12">
-            <Button type="submit" loading={saving} {...oncePerGesture()}>
+          <div className="grid shrink-0 grid-cols-1 gap-12 border-t border-line pt-12 short:gap-8">
+            <Button type="submit" dense="short" loading={saving} {...oncePerGesture()}>
               {words.saveButton}
             </Button>
-            <Button type="button" variant="secondary" {...oncePerGesture(close)}>
+            <Button type="button" variant="secondary" dense="short" {...oncePerGesture(close)}>
               {formWords.cancel}
             </Button>
           </div>
