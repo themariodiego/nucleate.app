@@ -98,17 +98,15 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-62 | 9.3 Hold 1:1s | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-62/) |
 | NA-63 | 9.4 Share opportunities | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-63/) |
 
-## Epic 10: Leading the chapter (0/5 done)
-
-**Waiting for you: NA-64 ([watch](https://nucleate-app-evidence.pages.dev/na-64/)), NA-65 ([watch](https://nucleate-app-evidence.pages.dev/na-65/)), NA-66 ([watch](https://nucleate-app-evidence.pages.dev/na-66/)), NA-67 ([watch](https://nucleate-app-evidence.pages.dev/na-67/)) and NA-68 ([watch](https://nucleate-app-evidence.pages.dev/na-68/)).** Merge this epic’s pull request to accept them, or comment `send back NA-64: your reason` on it to return one.
+## Epic 10: Leading the chapter (5/5 done)
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-64 | 10.1 Send feedback about the app | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-64/) |
-| NA-65 | 10.2 Handle feedback | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-65/) |
-| NA-66 | 10.3 See chapter health | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-66/) |
-| NA-67 | 10.4 Track partners and sponsors | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-67/) |
-| NA-68 | 10.5 Keep promises to partners | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-68/) |
+| NA-64 | 10.1 Send feedback about the app | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-64/) |
+| NA-65 | 10.2 Handle feedback | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-65/) |
+| NA-66 | 10.3 See chapter health | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-66/) |
+| NA-67 | 10.4 Track partners and sponsors | Done | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-67/) |
+| NA-68 | 10.5 Keep promises to partners | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-68/) |
 
 ## Epic 11: Claude and integrations (0/6 done)
 

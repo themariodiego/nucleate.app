@@ -11735,12 +11735,12 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T04:18",
-      "updates": 22,
+      "updated": "2026-12-12T07:20",
+      "updates": 23,
       "comments": [
         {
           "at": "2026-12-11T21:42",
@@ -11933,6 +11933,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-12T07:20",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 10."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-64/"
@@ -11943,12 +11949,12 @@
       "story": "10.2",
       "title": "Handle feedback",
       "parent": "NA-10",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-102-handle-feedback",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T01:08",
-      "updates": 8,
+      "updated": "2026-12-12T07:20",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-12T00:57",
@@ -12027,6 +12033,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. In QA -> In Acceptance. All 3 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-65/."
+        },
+        {
+          "at": "2026-12-12T07:20",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 10."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-65/"
@@ -12037,12 +12049,12 @@
       "story": "10.3",
       "title": "See chapter health",
       "parent": "NA-10",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-103-see-chapter-health",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T23:01",
-      "updates": 9,
+      "updated": "2026-12-12T07:20",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-11T22:46",
@@ -12137,6 +12149,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 4 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-66/."
+        },
+        {
+          "at": "2026-12-12T07:20",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 10."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-66/"
@@ -12147,12 +12165,12 @@
       "story": "10.4",
       "title": "Track partners and sponsors",
       "parent": "NA-10",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-104-track-partners-and-sponsors",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T04:10",
-      "updates": 14,
+      "updated": "2026-12-12T07:20",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-12-12T00:06",
@@ -12287,6 +12305,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. Confirmed NA-67 UI and all 5 published videos (https://nucleate-app-evidence.pages.dev/na-67/) unchanged; 125/125 affected and regression E2E pass (5c73693)."
+        },
+        {
+          "at": "2026-12-12T07:20",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 10."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-67/"
@@ -12297,12 +12321,12 @@
       "story": "10.5",
       "title": "Keep promises to partners",
       "parent": "NA-10",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-105-keep-promises-to-partners",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T01:44",
-      "updates": 9,
+      "updated": "2026-12-12T07:20",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-12T01:34",
@@ -12397,6 +12421,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 4 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-68/."
+        },
+        {
+          "at": "2026-12-12T07:20",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 10."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-68/"
