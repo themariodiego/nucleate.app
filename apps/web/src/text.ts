@@ -1061,10 +1061,18 @@ export const text = {
   connector: {
     chooseChapter: 'Choose a chapter to connect',
     title: 'An app asks to see who you are',
+    chapterTitle: 'An app asks to connect to your chapter',
     willSee: 'It will be able to see',
-    yourName: 'Your name',
+    willDo: 'It will be able to do',
+    yourName: 'Your name and role',
     yourChapter: 'Your chapter',
+    chapterContext: 'Chapter tasks, playbooks, and upcoming events',
+    taskActions:
+      'Claim tasks, comment on tasks, and submit your work — always showing you what it will do first',
     nothingElse: 'It cannot see anything else, and it cannot change anything.',
+    readOnlyNote: 'It cannot change anything.',
+    neverSee:
+      'It can never see 1:1s, season goals, partners, feedback, or focus time. You can disconnect it any time in your profile.',
     // Where the access is sent is what is known of the app, and the last thing read before the
     // answer. In words a member knows: no address of their own device, which would tell them nothing.
     sentTo: {

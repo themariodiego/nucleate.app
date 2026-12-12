@@ -6,7 +6,7 @@
 // changes a record and takes none that says nothing (`taken`): the suite fails, and says which,
 // until it has them. `pnpm check:isolation` runs it.
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { addDays, dateIn } from '@nucleate/shared';
+import { addDays, connectorScopes, dateIn } from '@nucleate/shared';
 import { perksSchema } from '@nucleate/shared/perks';
 import {
   createExecutionContext,
@@ -751,7 +751,7 @@ interface Tool {
 }
 /** Every tool the connector lists, as its server lists them to a client. */
 const { tools } = (await connectorSays(
-  { userId: alphasLead, chapterId: alpha.id },
+  { userId: alphasLead, chapterId: alpha.id, scopes: [...connectorScopes] },
   'tools/list',
 )) as { tools: Tool[] };
 /** A call that names Beta in every free-text word the tool takes (and valid typed defaults), plus chapter fields. */
@@ -1041,7 +1041,7 @@ it.each([
   'finds the connector offering nothing by %s: tools are all a client can ask it for',
   async (list, things) => {
     const { result, error } = await connectorAnswers(
-      { userId: alphasLead, chapterId: alpha.id },
+      { userId: alphasLead, chapterId: alpha.id, scopes: [...connectorScopes] },
       list,
     );
 
@@ -1054,7 +1054,7 @@ describe('Alpha’s lead, through the connector', () => {
   it.each(tools)(
     '$name, with an approval that names Beta, is refused, and no store is reached',
     async (tool) => {
-      const approval = { userId: alphasLead, chapterId: beta.id };
+      const approval = { userId: alphasLead, chapterId: beta.id, scopes: [...connectorScopes] };
       const said = await connectorSays(approval, 'tools/call', forBeta(tool));
 
       expect(said).toMatchObject({ isError: true });
@@ -1066,7 +1066,7 @@ describe('Alpha’s lead, through the connector', () => {
   it.each(tools)(
     '$name, asked for Beta in every word it takes, says nothing of Beta, and no store but Alpha’s is reached',
     async (tool) => {
-      const approval = { userId: alphasLead, chapterId: alpha.id };
+      const approval = { userId: alphasLead, chapterId: alpha.id, scopes: [...connectorScopes] };
       const said = await connectorSays(approval, 'tools/call', forBeta(tool));
 
       expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
@@ -1075,7 +1075,7 @@ describe('Alpha’s lead, through the connector', () => {
   );
 
   it('get_task refuses Beta’s published and draft task IDs, reaching only Alpha’s store', async () => {
-    const approval = { userId: alphasLead, chapterId: alpha.id };
+    const approval = { userId: alphasLead, chapterId: alpha.id, scopes: [...connectorScopes] };
     for (const taskId of ['demo-beta-task-1', ofBeta.tasks]) {
       const said = await connectorSays(approval, 'tools/call', {
         name: 'get_task',
@@ -1088,7 +1088,7 @@ describe('Alpha’s lead, through the connector', () => {
   });
 
   it('write tools refuse Beta’s task IDs in both preview and confirmed modes, reaching only Alpha’s store', async () => {
-    const approval = { userId: alphasLead, chapterId: alpha.id };
+    const approval = { userId: alphasLead, chapterId: alpha.id, scopes: [...connectorScopes] };
     for (const taskId of ['demo-beta-task-1', ofBeta.tasks]) {
       for (const confirmed of [false, true]) {
         for (const call of [

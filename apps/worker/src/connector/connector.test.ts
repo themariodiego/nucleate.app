@@ -1,5 +1,7 @@
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import {
   activitySchema,
+  connectorScopes,
   consentSchema,
   liveEvents,
   onboardingReport,
@@ -29,6 +31,9 @@ import { ChapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { demoChapters } from '../demo/demo-data';
 import worker from '../index';
+import { connectorHelpers } from './connector';
+import { registerReadTools } from './read-tools';
+import { registerWriteTools } from './write-tools';
 
 const origin = 'https://nucleate.test';
 const connector = `${origin}/mcp`;
@@ -74,7 +79,11 @@ const register = (redirectUri: string, name = 'Claude') =>
   });
 
 /** A registered client on its way to ask a member: what it keeps to itself, and what it sends the browser with. */
-async function clientAsking(redirectUri = onThisDevice, registered = register(redirectUri)) {
+async function clientAsking(
+  redirectUri = onThisDevice,
+  registered = register(redirectUri),
+  requestedScope: string | null = connectorScopes.join(' '),
+) {
   const { client_id: clientId } = await (await registered).json<{ client_id: string }>();
   const verifier = crypto.randomUUID() + crypto.randomUUID();
   const hashed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
@@ -86,7 +95,7 @@ async function clientAsking(redirectUri = onThisDevice, registered = register(re
     code_challenge_method: 'S256',
     state: 'the-state-the-client-set-out-with',
     resource: connector,
-    scope: 'identity',
+    ...(requestedScope !== null && { scope: requestedScope }),
   });
   /** Trades a code for tokens at the token endpoint, as the client that asked for it. */
   const trade = (code: string, sent: Record<string, string> = {}) =>
@@ -127,8 +136,9 @@ async function permissionFrom(
   person: string,
   redirectUri?: string,
   chapter = person.split('.')[0] ?? '',
+  requestedScope: string | null = connectorScopes.join(' '),
 ) {
-  const client = await clientAsking(redirectUri);
+  const client = await clientAsking(redirectUri, undefined, requestedScope);
   const session = await signIn(person);
   const { shown, cookies } = await consentScreen(session, chapter, client.request);
   if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
@@ -140,11 +150,15 @@ async function permissionFrom(
 }
 
 /** The whole way: a client asks, the member approves, the client has its tokens. */
-async function approvedBy(person: string, redirectUri?: string) {
-  const client = await permissionFrom(person, redirectUri);
+async function approvedBy(
+  person: string,
+  redirectUri?: string,
+  requestedScope: string | null = connectorScopes.join(' '),
+) {
+  const client = await permissionFrom(person, redirectUri, undefined, requestedScope);
   const tokens = await (
     await client.trade(client.code)
-  ).json<{ access_token: string; refresh_token: string }>();
+  ).json<{ access_token: string; refresh_token: string; scope?: string }>();
   return { ...client, tokens };
 }
 
@@ -195,16 +209,21 @@ it('refuses a client that has no token as the protocol says, and tells it where 
   expect(challenge).toContain(
     `resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
   );
-  expect(challenge).toContain('scope="identity"');
+  expect(challenge).toContain('scope="identity chapter:read tasks:write"');
 
   const resource = await (await ask('/.well-known/oauth-protected-resource/mcp')).json();
-  expect(resource).toMatchObject({ resource: connector, authorization_servers: [origin] });
+  expect(resource).toMatchObject({
+    resource: connector,
+    authorization_servers: [origin],
+    scopes_supported: ['identity', 'chapter:read', 'tasks:write'],
+  });
   const server = await (await ask('/.well-known/oauth-authorization-server')).json();
   expect(server).toMatchObject({
     issuer: origin,
     authorization_endpoint: `${origin}/authorize`,
     token_endpoint: `${origin}/oauth/token`,
     registration_endpoint: `${origin}/oauth/register`,
+    scopes_supported: ['identity', 'chapter:read', 'tasks:write'],
     code_challenge_methods_supported: ['S256'],
     authorization_response_iss_parameter_supported: true,
   });
@@ -318,6 +337,7 @@ it('shows a member what is asked and where the access goes, and nobody else', as
     client: { sendsTo: 'claude' },
     chapter: { slug: 'alpha', name: 'Alpha' },
     member: { name: 'Aksel Example', role: 'coordinator' },
+    scopes: ['identity', 'chapter:read', 'tasks:write'],
     handle: expect.any(String) as string,
   });
   expect(opened.headers.get('Set-Cookie')).toMatch(/^__Host-oauth-consent-.*HttpOnly/);
@@ -493,6 +513,7 @@ it('tells the consent screen nothing a client wrote when it registered but the a
     client: { sendsTo: 'claude' },
     chapter: { slug: 'alpha', name: 'Alpha' },
     member: { name: 'Alma Example', role: 'member' },
+    scopes: ['identity', 'chapter:read', 'tasks:write'],
     handle: expect.stringMatching(/^[\w-]{20,}$/) as string,
   });
   expect(told.received).not.toContain(nameless.clientId);
@@ -2446,4 +2467,275 @@ it('strictly advances revokedAt across disconnect, reconnect, and disconnect at 
   const third = await approvedBy('alpha.member1');
   expect((await call(third.tokens.access_token)).status).toBe(200);
   expect((await call(second.tokens.access_token)).status).toBe(401);
+});
+
+// --- Epic 11 Security Gate: Distinct OAuth scopes & fail-closed legacy grant enforcement ---
+
+/** Lists the tool names visible to `token` over `/mcp`. */
+async function listedToolNames(token: string) {
+  const response = await call(token, connector, {}, { method: 'tools/list', params: {} });
+  expect(response.status).toBe(200);
+  const { tools } = (await resultOf(response)) as { tools: { name: string }[] };
+  return tools.map((tool) => tool.name);
+}
+
+/** Sends a `tools/call` envelope and returns the raw parsed JSON-RPC body (result or error). */
+async function rawToolCall(token: string, name: string, args: Record<string, unknown> = {}) {
+  const response = await call(
+    token,
+    connector,
+    {},
+    { method: 'tools/call', params: { name, arguments: args } },
+  );
+  expect(response.status, name).toBe(200);
+  const body = await response.text();
+  const [, data = body] = /^data: (.*)$/m.exec(body) ?? [];
+  return JSON.parse(data) as {
+    result?: Record<string, unknown>;
+    error?: { code: number; message: string };
+  };
+}
+
+it('honors narrow scope=identity without escalating, blocks all read/write tools, and keeps refresh narrow', async () => {
+  const narrow = await approvedBy('alpha.member1', undefined, 'identity');
+  expect(narrow.tokens.scope).toBe('identity');
+
+  // Only who_am_i is listed and callable.
+  expect(await listedToolNames(narrow.tokens.access_token)).toEqual(['who_am_i']);
+  expect(await saidBy(await call(narrow.tokens.access_token))).toEqual({
+    name: 'Alma Example',
+    chapter: 'Alpha',
+  });
+
+  // None of the 5 read tools or 3 write tools may run or reach the chapter store.
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  for (const [name, args] of [
+    ['list_my_tasks', {}],
+    ['list_open_tasks', {}],
+    ['get_task', { taskId: 'demo-alpha-task-1' }],
+    ['find_playbook', { topic: 'meetup' }],
+    ['list_upcoming_events', {}],
+    ['claim_task', { taskId: 'demo-alpha-task-1', confirmed: true }],
+    ['comment_on_task', { taskId: 'demo-alpha-task-1', body: 'Escalation test', confirmed: true }],
+    [
+      'submit_task',
+      {
+        taskId: 'demo-alpha-task-1',
+        note: 'Escalation test',
+        links: ['https://example.com/escalation'],
+        confirmed: true,
+      },
+    ],
+  ] as const) {
+    const response = await rawToolCall(narrow.tokens.access_token, name, { ...args });
+    expect(response.result, `${name} must not return a result`).toBeUndefined();
+    expect(response.error?.code, `${name} must be refused`).toBe(-32602);
+    expect(JSON.stringify(response), `${name} must leak no chapter data`).not.toMatch(
+      /Book a room|Prepare a meetup|Winter welcome/,
+    );
+  }
+  expect(reached).not.toHaveBeenCalled();
+
+  // Refreshing preserves ['identity'] and cannot escalate even if the client asks for broader scopes.
+  const refreshSame = await renewed(narrow.tokens.refresh_token, narrow.clientId);
+  expect(refreshSame.status).toBe(200);
+  const rotated = await refreshSame.json<{
+    access_token: string;
+    refresh_token: string;
+    scope?: string;
+  }>();
+  expect(rotated.scope).toBe('identity');
+  expect(await listedToolNames(rotated.access_token)).toEqual(['who_am_i']);
+
+  const refreshEscalated = await ask('/oauth/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: rotated.refresh_token,
+      client_id: narrow.clientId,
+      scope: 'identity chapter:read tasks:write',
+    }),
+  });
+  expect(refreshEscalated.status).toBe(200);
+  const clamped = await refreshEscalated.json<{ access_token: string; scope?: string }>();
+  expect(clamped.scope).toBe('identity');
+  expect(await listedToolNames(clamped.access_token)).toEqual(['who_am_i']);
+});
+
+it('keeps pre-Epic-11 legacy identity-only grants (missing approval.scopes) restricted to who_am_i across use and refresh', async () => {
+  const client = await clientAsking(onThisDevice, register(onThisDevice), 'identity');
+  const oauth = connectorHelpers(env, origin);
+  const parsed = await oauth.parseAuthRequest(
+    new Request(`${origin}/authorize?${client.request.toString()}`),
+  );
+  // Complete an authorization exactly as Epic 1 did: scope ['identity'] and props WITHOUT `scopes`.
+  const { redirectTo } = await oauth.completeAuthorization({
+    request: parsed,
+    userId: 'demo-alpha.member1',
+    metadata: { chapterId: 'demo-alpha', approvedAt: Date.now() },
+    scope: ['identity'],
+    props: { userId: 'demo-alpha.member1', chapterId: 'demo-alpha', approvedAt: Date.now() },
+  });
+  const code = new URL(redirectTo).searchParams.get('code') ?? '';
+  const traded = await client.trade(code);
+  expect(traded.status).toBe(200);
+  const tokens = await traded.json<{
+    access_token: string;
+    refresh_token: string;
+    scope?: string;
+  }>();
+  expect(tokens.scope).toBe('identity');
+
+  expect(await listedToolNames(tokens.access_token)).toEqual(['who_am_i']);
+  expect(await saidBy(await call(tokens.access_token))).toEqual({
+    name: 'Alma Example',
+    chapter: 'Alpha',
+  });
+  const readAttempt = await rawToolCall(tokens.access_token, 'list_open_tasks');
+  expect(readAttempt.error?.code).toBe(-32602);
+  const writeAttempt = await rawToolCall(tokens.access_token, 'claim_task', {
+    taskId: 'demo-alpha-task-1',
+    confirmed: true,
+  });
+  expect(writeAttempt.error?.code).toBe(-32602);
+
+  // Refreshing the legacy grant never silently upgrades it to chapter:read or tasks:write.
+  const refreshed = await renewed(tokens.refresh_token, client.clientId);
+  expect(refreshed.status).toBe(200);
+  const renewedTokens = await refreshed.json<{ access_token: string; scope?: string }>();
+  expect(renewedTokens.scope).toBe('identity');
+  expect(await listedToolNames(renewedTokens.access_token)).toEqual(['who_am_i']);
+});
+
+it('grants read tools only for identity + chapter:read and refuses write tools', async () => {
+  const readOnly = await approvedBy('alpha.member1', undefined, 'identity chapter:read');
+  expect(readOnly.tokens.scope).toBe('identity chapter:read');
+
+  expect(await listedToolNames(readOnly.tokens.access_token)).toEqual([
+    'who_am_i',
+    'list_my_tasks',
+    'list_open_tasks',
+    'get_task',
+    'find_playbook',
+    'list_upcoming_events',
+  ]);
+
+  // Read tools work cleanly.
+  const openTasks = openTasksOutputSchema.parse(
+    (await callTool(readOnly.tokens.access_token, 'list_open_tasks'))?.structuredContent,
+  );
+  expect(openTasks.tasks.length).toBeGreaterThan(0);
+
+  // Write tools are not listed and are refused without touching the chapter store.
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  for (const [name, args] of [
+    ['claim_task', { taskId: 'demo-alpha-task-1', confirmed: false }],
+    ['claim_task', { taskId: 'demo-alpha-task-1', confirmed: true }],
+    ['comment_on_task', { taskId: 'demo-alpha-task-1', body: 'No write scope', confirmed: true }],
+    [
+      'submit_task',
+      {
+        taskId: 'demo-alpha-task-1',
+        note: 'No write scope',
+        links: ['https://example.com/nope'],
+        confirmed: true,
+      },
+    ],
+  ] as const) {
+    const refused = await rawToolCall(readOnly.tokens.access_token, name, { ...args });
+    expect(refused.result, name).toBeUndefined();
+    expect(refused.error?.code, name).toBe(-32602);
+  }
+  expect(reached).not.toHaveBeenCalled();
+});
+
+it('defaults omitted scope to all three scopes, allows refresh downscoping, and rejects unknown scopes with invalid_scope', async () => {
+  const session = await signIn('alpha.member1');
+
+  // Omitted scope defaults to all 3 supported scopes and grants all 9 tools.
+  const omitted = await approvedBy('alpha.member1', undefined, null);
+  expect(omitted.tokens.scope).toBe('identity chapter:read tasks:write');
+  expect(await listedToolNames(omitted.tokens.access_token)).toHaveLength(9);
+
+  // Downscoping on refresh narrows the issued access token to identity alone.
+  const downscoped = await ask('/oauth/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: omitted.tokens.refresh_token,
+      client_id: omitted.clientId,
+      scope: 'identity',
+    }),
+  });
+  expect(downscoped.status).toBe(200);
+  const narrowToken = await downscoped.json<{ access_token: string; scope?: string }>();
+  expect(narrowToken.scope).toBe('identity');
+  expect(await listedToolNames(narrowToken.access_token)).toEqual(['who_am_i']);
+
+  // Unknown scopes are rejected with invalid_scope back to the client without creating a consent transaction.
+  for (const badScope of ['admin', 'identity chapter:admin']) {
+    const badClient = await clientAsking(claude, register(claude), badScope);
+    const { shown } = await consentScreen(session, 'alpha', badClient.request);
+    expect(shown, badScope).not.toHaveProperty('handle');
+    const { continueAt = '' } = shown && 'continueAt' in shown ? shown : {};
+    const redirected = new URL(continueAt);
+    expect(`${redirected.origin}${redirected.pathname}`).toBe(claude);
+    expect(redirected.searchParams.get('error')).toBe('invalid_scope');
+  }
+  expect((await records()).filter(({ key }) => String(key).startsWith('transaction:'))).toEqual([]);
+});
+
+it('enforces per-tool scope checks inside read and write handlers as defense-in-depth without touching chapter storage', async () => {
+  const narrowApproval = {
+    userId: 'demo-alpha.member1',
+    chapterId: 'demo-alpha',
+    scopes: ['identity'] as const,
+  };
+  const server = new McpServer({ name: 'defense-in-depth', version: '1' });
+  registerReadTools(server, env, narrowApproval);
+  registerWriteTools(server, env, narrowApproval);
+  const handler = createMcpHandler(() => server);
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  for (const [name, args, expectedScopePhrase] of [
+    ['list_my_tasks', {}, 'grant chapter access'],
+    ['list_open_tasks', {}, 'grant chapter access'],
+    ['get_task', { taskId: 'demo-alpha-task-1' }, 'grant chapter access'],
+    ['find_playbook', { topic: 'meetup' }, 'grant chapter access'],
+    ['list_upcoming_events', {}, 'grant chapter access'],
+    ['claim_task', { taskId: 'demo-alpha-task-1', confirmed: true }, 'grant task access'],
+    [
+      'comment_on_task',
+      { taskId: 'demo-alpha-task-1', body: 'Blocked', confirmed: true },
+      'grant task access',
+    ],
+    [
+      'submit_task',
+      {
+        taskId: 'demo-alpha-task-1',
+        note: 'Blocked',
+        links: ['https://example.com/blocked'],
+        confirmed: true,
+      },
+      'grant task access',
+    ],
+  ] as const) {
+    const res = await handler.fetch(
+      new Request(connector, {
+        method: 'POST',
+        headers: { ...json, Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      }),
+    );
+    const parsed = await resultOf(res);
+    expect(parsed, name).toMatchObject({ isError: true });
+    expect(JSON.stringify(parsed), name).toContain(expectedScopePhrase);
+    expect(JSON.stringify(parsed), name).toContain('Reconnect Claude in your profile settings');
+  }
+  expect(reached).not.toHaveBeenCalled();
 });

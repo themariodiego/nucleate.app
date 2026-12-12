@@ -9,7 +9,13 @@ import {
   localhostAllowedOrigins,
   originValidationResponse,
 } from '@modelcontextprotocol/server';
-import { isAppName, longestAppName, plainPunctuation } from '@nucleate/shared';
+import {
+  connectorScopes,
+  isAppName,
+  longestAppName,
+  plainPunctuation,
+  type ConnectorScope,
+} from '@nucleate/shared';
 import { Hono } from 'hono';
 import { chapterStore } from '../chapter/doors';
 import { reportOf } from '../report';
@@ -20,12 +26,29 @@ import { connectorServer } from './tools';
 
 /**
  * What a member's approval is for: one member, in one chapter, with the instant it was approved
- * so a later disconnect invalidates every earlier token and refresh exchange at once. Ids only.
+ * so a later disconnect invalidates every earlier token and refresh exchange at once, and the
+ * scopes the member consented to. Absent `scopes` (legacy pre-Epic-11 approvals) defaults strictly
+ * to `['identity']` and never implicitly grants chapter read or task write access. Ids only.
  */
 export interface Approval {
   userId: string;
   chapterId: string;
   approvedAt?: number;
+  scopes?: readonly ConnectorScope[];
+}
+
+/**
+ * Computes the effective supported scopes for a token or grant. Legacy approvals without explicit
+ * `approvalScopes` default strictly to `['identity']` so existing connections are never silently
+ * upgraded without fresh consent.
+ */
+export function effectiveScopesOf(
+  tokenScopes: readonly string[],
+  approvalScopes?: readonly ConnectorScope[],
+): ConnectorScope[] {
+  const allowed = new Set<string>(approvalScopes ?? ['identity']);
+  const granted = new Set<string>(tokenScopes);
+  return connectorScopes.filter((entry) => allowed.has(entry) && granted.has(entry));
 }
 
 /** Whether a disconnect watermark in `connector_records` has already superseded this approval. */
@@ -33,9 +56,6 @@ async function isRevoked(env: Env, approval: Approval): Promise<boolean> {
   const revokedAt = await revokedAtOf(env, approval.userId, approval.chapterId);
   return revokedAt !== null && (approval.approvedAt ?? 0) <= revokedAt;
 }
-
-/** The one thing an approval allows so far: to be told who the member is. */
-export const scope = 'identity';
 
 /** Where the hosted Claude apps take the browser back to (claude.com/docs/connectors/building/authentication). */
 export const claudeCallback = 'https://claude.ai/api/mcp/auth_callback';
@@ -99,7 +119,7 @@ function connectorAt(env: Env, origin: string, exchanging?: (approval: Approval)
   const authorizationServer = new OAuthAuthorizationServer<Store>({
     issuer: origin,
     resources: [resource],
-    scopesSupported: [scope],
+    scopesSupported: [...connectorScopes],
     clientRegistrationEndpoint: registration,
     // What is refused here is answered with `invalid_client_metadata`, which is the protocol's
     // word for a registration whose particulars are wrong, and nothing of it is kept.
@@ -123,13 +143,28 @@ function connectorAt(env: Env, origin: string, exchanging?: (approval: Approval)
       return;
     },
     // The provider decrypts these props after verifying the client. Refuse any grant superseded by
-    // a disconnect watermark so an in-flight refresh can never keep a revoked client alive.
-    tokenExchangeCallback: async ({ props }) => {
+    // a disconnect watermark so an in-flight refresh can never keep a revoked client alive, and
+    // preserve exact granted scopes across refreshes without ever escalating legacy grants.
+    tokenExchangeCallback: async ({ props, scope: grantScope, requestedScope }) => {
       const approval = props as Approval;
       if (await isRevoked(env, approval)) {
         throw new OAuthError('invalid_grant', { description: 'Access was disconnected.' });
       }
-      exchanging?.(approval);
+      const grantScopes = effectiveScopesOf(grantScope, approval.scopes);
+      const tokenScopes = effectiveScopesOf(requestedScope, grantScopes);
+      if (tokenScopes.length === 0) {
+        throw new OAuthError('invalid_scope', {
+          description: 'None of the requested scopes were granted.',
+        });
+      }
+      const grantApproval: Approval = { ...approval, scopes: grantScopes };
+      const tokenApproval: Approval = { ...approval, scopes: tokenScopes };
+      exchanging?.(grantApproval);
+      return {
+        newProps: grantApproval,
+        accessTokenProps: tokenApproval,
+        scope: tokenScopes,
+      };
     },
     // Nothing of a refused request is written to a log: what it says can repeat what was sent.
     onError: () => undefined,
@@ -141,7 +176,7 @@ function connectorAt(env: Env, origin: string, exchanging?: (approval: Approval)
       authorization_servers: [origin],
       resource_name: 'nucleate.app',
     },
-    requiredScopes: [scope],
+    requiredScopes: [...connectorScopes],
     // A token is good while its approval stands, has not been superseded by a disconnect
     // watermark, and its member is still in the chapter: all checked for every request, so a
     // disconnect or removal stops it at once.
@@ -154,7 +189,9 @@ function connectorAt(env: Env, origin: string, exchanging?: (approval: Approval)
       if (!valid) return null;
       if (await isRevoked(currentEnv, valid.props)) return null;
       const mine = await chaptersOf(currentEnv, valid.props.userId);
-      return mine.some(({ id }) => id === valid.props.chapterId) ? valid : null;
+      if (!mine.some(({ id }) => id === valid.props.chapterId)) return null;
+      const scopes = effectiveScopesOf(valid.scope, valid.props.scopes);
+      return { ...valid, scope: scopes, props: { ...valid.props, scopes } };
     },
     handler: {
       async fetch(request, currentEnv, ctx) {
@@ -166,9 +203,10 @@ function connectorAt(env: Env, origin: string, exchanging?: (approval: Approval)
           ...localhostAllowedOrigins(),
         ]);
         if (strangerPage) return strangerPage;
-        if (!ctx.auth.scope.includes(scope)) return insufficientScope(ctx.auth, [scope]);
+        const scopes = effectiveScopesOf(ctx.auth.scope, ctx.props.scopes);
+        if (scopes.length === 0) return insufficientScope(ctx.auth, [...connectorScopes]);
         const response = await createMcpHandler(() =>
-          connectorServer(currentEnv, origin, ctx.props),
+          connectorServer(currentEnv, origin, { ...ctx.props, scopes }),
         ).fetch(request);
         if (response.ok && !(await isRevoked(currentEnv, ctx.props))) {
           await recordLastUsed(currentEnv, ctx.props.userId, ctx.props.chapterId).catch(

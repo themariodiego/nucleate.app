@@ -1,19 +1,18 @@
 import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-provider';
-import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
-import type { ConnectorStatus } from '@nucleate/shared/connector';
+import {
+  consentDecisionSchema,
+  type ConnectorScope,
+  type Consent,
+  type ConsentAnswer,
+} from '@nucleate/shared';
+import { normalizeConnectorScopes, type ConnectorStatus } from '@nucleate/shared/connector';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
 import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { servedIn } from '../environment';
-import {
-  claudeCallback,
-  connectorHelpers,
-  mayBeSentAccess,
-  scope,
-  type Approval,
-} from './connector';
+import { claudeCallback, connectorHelpers, mayBeSentAccess, type Approval } from './connector';
 import { connectorRecords, lastUsedAtOf, recordRevocation, revokedAtOf } from './records';
 
 /** A request to connect that cannot be used: the library says why, and the screen says so. */
@@ -32,6 +31,23 @@ const withCodeChallenge = (request: AuthRequest) => {
   const { redirectUri, issuer } = request;
   throw new AuthorizationError('invalid_request', {
     description: 'A code challenge is required.',
+    redirectUri,
+    ...(request.state && { state: request.state }),
+    ...(issuer && { issuer }),
+  });
+};
+
+/**
+ * Normalizes requested scopes: omitted/empty defaults to the full supported set; an explicit
+ * subset is honored as requested without escalating; unknown scopes are rejected with
+ * `invalid_scope` back to the client's validated callback.
+ */
+const withScopes = (request: AuthRequest): AuthRequest => {
+  const scopes = normalizeConnectorScopes(request.scope);
+  if (scopes) return { ...request, scope: scopes };
+  const { redirectUri, issuer } = request;
+  throw new AuthorizationError('invalid_scope', {
+    description: 'One or more requested scopes are not supported.',
     redirectUri,
     ...(request.state && { state: request.state }),
     ...(issuer && { issuer }),
@@ -109,7 +125,11 @@ export const consent = new Hono<InChapter>()
     const oauth = connectorHelpers(c.env, origin);
     // The request as the client sent the browser with it, at the address the client was told.
     const asked = new Request(`${origin}/authorize${search}`);
-    const request = await oauth.parseAuthRequest(asked).then(withCodeChallenge).catch(unusable);
+    const request = await oauth
+      .parseAuthRequest(asked)
+      .then(withCodeChallenge)
+      .then(withScopes)
+      .catch(unusable);
     if (request instanceof AuthorizationError) {
       // Where the client and its address are known to be right, the client is told. Otherwise
       // the browser is sent nowhere: the screen says that the request cannot be used.
@@ -126,9 +146,9 @@ export const consent = new Hono<InChapter>()
     keepCookies(c, headers);
     const { slug, name } = c.var.chapter;
     return c.json<Consent>({
-      // What the screen is told of the client is what was checked: where its access goes. Nothing
-      // the client says of itself when it registers is in this answer, its name least of all:
-      // anybody can register one, and nobody checks it.
+      // What the screen is told of the client is what was checked: where its access goes and which
+      // supported scopes were asked for. Nothing the client says of itself when it registers is in
+      // this answer, its name least of all: anybody can register one, and nobody checks it.
       client: {
         // Called Claude's only if it is Claude's own address, exactly. Nothing else gets this far
         // but the member's own device (`mayBeSentAccess`, above).
@@ -136,6 +156,7 @@ export const consent = new Hono<InChapter>()
       },
       chapter: { slug, name },
       member,
+      scopes: request.scope as ConnectorScope[],
       handle,
     });
   })
@@ -155,10 +176,14 @@ export const consent = new Hono<InChapter>()
       keepCookies(c, refused.headers);
       return c.json<ConsentAnswer>({ continueAt: refused.redirectTo });
     }
-    const approved = await oauth
-      .approveConsent(c.req.raw, handle, { scope: [scope] })
-      .catch(unusable);
+    const approved = await oauth.approveConsent(c.req.raw, handle).catch(unusable);
     if (approved instanceof AuthorizationError) return c.body(null, 400);
+    // An in-flight pre-multi-scope transaction with empty scope stays fail-closed at ['identity'].
+    const grantedScopes: ConnectorScope[] =
+      approved.request.scope.length === 0
+        ? ['identity']
+        : (normalizeConnectorScopes(approved.request.scope) ?? []);
+    if (grantedScopes.length === 0) return c.body(null, 400);
     keepCookies(c, approved.headers);
     const previouslyRevoked = await revokedAtOf(c.env, c.var.userId, c.var.chapter.id);
     const approvedAt = Math.max(clock.now().getTime(), (previouslyRevoked ?? 0) + 1);
@@ -166,13 +191,14 @@ export const consent = new Hono<InChapter>()
       userId: c.var.userId,
       chapterId: c.var.chapter.id,
       approvedAt,
+      scopes: grantedScopes,
     };
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId: approval.userId,
       // Readable beside the approval, to find it by when it is listed or withdrawn. Ids and time only.
       metadata: { chapterId: approval.chapterId, approvedAt },
-      scope: [scope],
+      scope: grantedScopes,
       props: approval,
     });
     return c.json<ConsentAnswer>({ continueAt: redirectTo });

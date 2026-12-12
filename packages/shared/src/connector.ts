@@ -1,3 +1,4 @@
+import { connectorScopes, type ConnectorScope } from './index';
 import type { Playbook } from './playbooks';
 import {
   httpsLinkSchema,
@@ -8,6 +9,23 @@ import {
   type TaskSize,
 } from './tasks';
 import { z } from './zod';
+
+const supportedScopeSet = new Set<string>(connectorScopes);
+
+/**
+ * Normalizes a requested OAuth scope list for the Claude connector:
+ * - Omitted/empty defaults to all supported scopes (`['identity', 'chapter:read', 'tasks:write']`).
+ * - Any unknown scope returns `null` so the authorization endpoint rejects it with `invalid_scope`.
+ * - Known subsets are deduplicated and returned in canonical `connectorScopes` order without
+ *   silently escalating narrower requests.
+ */
+export function normalizeConnectorScopes(requested: readonly string[]): ConnectorScope[] | null {
+  const cleaned = requested.map((entry) => entry.trim()).filter(Boolean);
+  if (cleaned.length === 0) return [...connectorScopes];
+  if (!cleaned.every((entry) => supportedScopeSet.has(entry))) return null;
+  const asked = new Set(cleaned);
+  return connectorScopes.filter((entry) => asked.has(entry));
+}
 
 /** Input schema for `list_open_tasks`: optional case-insensitive team name and task size filter. */
 export const listOpenTasksInputSchema = z.object({

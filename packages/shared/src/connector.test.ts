@@ -12,6 +12,7 @@ import {
   getTaskInputSchema,
   listOpenTasksInputSchema,
   matchPlaybooks,
+  normalizeConnectorScopes,
   submitTaskInputSchema,
 } from './connector';
 import type { Playbook } from './playbooks';
@@ -377,5 +378,35 @@ describe('claudeTaskPrompt and claudeTaskUrl', () => {
     };
     expect(() => claudeTaskUrl(onlySurrogates)).not.toThrow();
     expect(claudeTaskPrompt(onlySurrogates)).toContain('this task');
+  });
+});
+
+describe('normalizeConnectorScopes', () => {
+  it('defaults empty or blank scope lists to all three supported connector scopes', () => {
+    expect(normalizeConnectorScopes([])).toEqual(['identity', 'chapter:read', 'tasks:write']);
+    expect(normalizeConnectorScopes(['', '   '])).toEqual([
+      'identity',
+      'chapter:read',
+      'tasks:write',
+    ]);
+  });
+
+  it('honors narrow explicit subsets without escalating and deduplicates in canonical order', () => {
+    expect(normalizeConnectorScopes(['identity'])).toEqual(['identity']);
+    expect(normalizeConnectorScopes(['chapter:read'])).toEqual(['chapter:read']);
+    expect(normalizeConnectorScopes(['tasks:write', 'identity', 'tasks:write'])).toEqual([
+      'identity',
+      'tasks:write',
+    ]);
+    expect(normalizeConnectorScopes(['chapter:read', 'identity'])).toEqual([
+      'identity',
+      'chapter:read',
+    ]);
+  });
+
+  it('returns null whenever any unknown or unsupported scope is requested', () => {
+    expect(normalizeConnectorScopes(['admin'])).toBeNull();
+    expect(normalizeConnectorScopes(['identity', 'chapter:admin'])).toBeNull();
+    expect(normalizeConnectorScopes(['identity', 'offline_access'])).toBeNull();
   });
 });

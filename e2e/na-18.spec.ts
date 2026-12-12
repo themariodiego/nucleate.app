@@ -93,15 +93,32 @@ const sentTo = {
 } as const;
 
 /**
- * Everything the consent screen says, line by line from its top: the words of the catalogue
- * (apps/web/src/text.ts) around the member's own name, role and chapter. It says nothing else,
- * whatever the app that asks called itself when it registered: nobody has checked that name.
+ * Everything the consent screen says for the full connector scopes, line by line from its top:
+ * the words of the catalogue (apps/web/src/text.ts) around the member's own name, role and
+ * chapter. It says nothing else, whatever the app that asks called itself when it registered:
+ * nobody has checked that name.
  */
 const screenSays = (asWhom: string, to: keyof typeof sentTo) => [
+  'An app asks to connect to your chapter',
+  `You are signed in as ${asWhom}.`,
+  'It will be able to see',
+  'Your name and role',
+  'Your chapter',
+  'Chapter tasks, playbooks, and upcoming events',
+  'It will be able to do',
+  'Claim tasks, comment on tasks, and submit your work — always showing you what it will do first',
+  'It can never see 1:1s, season goals, partners, feedback, or focus time. You can disconnect it any time in your profile.',
+  sentTo[to],
+  'Allow access',
+  'Don’t allow',
+];
+
+/** Everything the consent screen says when a client asks for `scope=identity` alone. */
+const identityScreenSays = (asWhom: string, to: keyof typeof sentTo) => [
   'An app asks to see who you are',
   `You are signed in as ${asWhom}.`,
   'It will be able to see',
-  'Your name',
+  'Your name and role',
   'Your chapter',
   'It cannot see anything else, and it cannot change anything.',
   sentTo[to],
@@ -210,7 +227,7 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     await as('alpha.member1');
     await page.goto(consent.href);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'An app asks to see who you are',
+      'An app asks to connect to your chapter',
     );
     // Word for word, the whole screen: its own words, and none of the client's for itself.
     await expect
@@ -220,14 +237,24 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
       page.getByText('You are signed in as Alma Example, a member of Alpha.'),
     ).toBeVisible();
     const seen = page.getByRole('list', { name: 'It will be able to see' }).getByRole('listitem');
-    await expect(seen).toHaveText(['Your name', 'Your chapter']);
+    await expect(seen).toHaveText([
+      'Your name and role',
+      'Your chapter',
+      'Chapter tasks, playbooks, and upcoming events',
+    ]);
+    const actions = page.getByRole('list', { name: 'It will be able to do' }).getByRole('listitem');
+    await expect(actions).toHaveText([
+      'Claim tasks, comment on tasks, and submit your work — always showing you what it will do first',
+    ]);
     await expect(
-      page.getByText('It cannot see anything else, and it cannot change anything.'),
+      page.getByText(
+        'It can never see 1:1s, season goals, partners, feedback, or focus time. You can disconnect it any time in your profile.',
+      ),
     ).toBeVisible();
     // The screen from its top, with the logo: the caption moves out of its way.
     await caption(
       page,
-      'The app’s own screen: that an app asks, as whom I answer, what it will see',
+      'The app’s own screen: that an app asks, as whom I answer, what it will see and do',
       'bottom',
     );
   });
@@ -611,7 +638,7 @@ test(
 );
 
 test(
-  'On the smallest phone both answers are whole in the first screenful, for Claude and for an app on this device',
+  'On the smallest phone both answers stay clear and readable, and identity-only fits whole in the first screenful',
   { tag: '@phone' },
   async ({ page, as }) => {
     await as('alpha.coordinator');
@@ -620,10 +647,12 @@ test(
     for (const [where, redirectUri, to] of destinations) {
       const client = connectorClient('Claude', redirectUri ? { redirectUri } : {});
       const consent = await client.askToConnect();
+      const identityOnly = new URL(consent);
+      identityOnly.searchParams.set('scope', 'identity');
 
-      await test.step(`320 by 568, for ${where}: Allow access and Don’t allow are both whole, with nothing made smaller`, async () => {
+      await test.step(`320 by 568, identity-only for ${where}: Allow access and Don’t allow are both whole without scrolling`, async () => {
         await page.setViewportSize({ width: 320, height: 568 });
-        await page.goto(consent.href);
+        await page.goto(identityOnly.href);
         await expect(page.getByText(sentTo[to])).toBeVisible();
         // Without scrolling: the page is where it was opened.
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -640,7 +669,7 @@ test(
         await expect(page.getByText(sentTo[to])).toHaveCSS('font-size', '17px');
         // Nor in the words: the screen says all of them here, as in any window.
         expect(await linesOn(page)).toEqual(
-          screenSays('Aksel Example, a coordinator of Alpha', to),
+          identityScreenSays('Aksel Example, a coordinator of Alpha', to),
         );
         // It was found in the logo's block, which a window this short gives to the card.
         await expect(logo).toBeHidden();
@@ -649,8 +678,28 @@ test(
         await hold(page);
       });
 
-      await test.step(`390 by 664, a phone of today with its browser’s bars, for ${where}: both answers whole, under the logo`, async () => {
-        await page.setViewportSize({ width: 390, height: 664 });
+      await test.step(`320 by 568 and 390 by 844, full scopes for ${where}: clean layout, full type size, zero misfits`, async () => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.goto(consent.href);
+        await expect(page.getByText(sentTo[to])).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '24px');
+        await expect(page.getByText(/^You are signed in as /)).toHaveCSS('font-size', '17px');
+        await expect(page.getByText(sentTo[to])).toHaveCSS('font-size', '17px');
+        expect(await linesOn(page)).toEqual(
+          screenSays('Aksel Example, a coordinator of Alpha', to),
+        );
+        await expect(logo).toBeHidden();
+        expect(await misfits(page)).toEqual([]);
+        await expectNoAccessibilityViolations(page);
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(logo).toBeVisible();
+        await expect(allow(page)).toBeInViewport({ ratio: 1 });
+        await expect(refuse(page)).toBeInViewport({ ratio: 1 });
+        expect(await misfits(page)).toEqual([]);
+        await expectNoAccessibilityViolations(page);
+
+        await page.setViewportSize({ width: 1440, height: 900 });
         await expect(logo).toBeVisible();
         await expect(allow(page)).toBeInViewport({ ratio: 1 });
         await expect(refuse(page)).toBeInViewport({ ratio: 1 });
@@ -754,13 +803,17 @@ const readOut = (to: keyof typeof sentTo) =>
   [
     '- main:',
     '  - img "Nucleate"',
-    '  - heading "An app asks to see who you are" [level=1]',
+    '  - heading "An app asks to connect to your chapter" [level=1]',
     '  - paragraph: You are signed in as Bodil Sample, a lead of Beta.',
     '  - heading "It will be able to see" [level=2]',
     '  - list "It will be able to see":',
-    '    - listitem: Your name',
+    '    - listitem: Your name and role',
     '    - listitem: Your chapter',
-    '  - paragraph: It cannot see anything else, and it cannot change anything.',
+    '    - listitem: Chapter tasks, playbooks, and upcoming events',
+    '  - heading "It will be able to do" [level=2]',
+    '  - list "It will be able to do":',
+    '    - listitem: Claim tasks, comment on tasks, and submit your work — always showing you what it will do first',
+    '  - paragraph: It can never see 1:1s, season goals, partners, feedback, or focus time. You can disconnect it any time in your profile.',
     `  - paragraph: ${sentTo[to]}`,
     '  - button "Allow access"',
     '  - button "Don’t allow"',
@@ -807,6 +860,7 @@ test(
             client: { sendsTo: to },
             chapter: { slug: 'beta', name: 'Beta' },
             member: { name: 'Bodil Sample', role: 'lead' },
+            scopes: ['identity', 'chapter:read', 'tasks:write'],
             handle: expect.stringMatching(/^[\w-]{20,}$/),
           });
           for (const { url, whole } of answers) {

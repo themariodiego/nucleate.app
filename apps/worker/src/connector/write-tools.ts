@@ -13,7 +13,7 @@ import {
 } from '@nucleate/shared/connector';
 import { clock } from '../clock';
 import type { Approval } from './connector';
-import { notInChapter, openChapter } from './tools';
+import { hasScope, missingScope, notInChapter, openChapter } from './tools';
 
 const writeAnnotations = {
   readOnlyHint: false,
@@ -48,6 +48,7 @@ export function registerWriteTools(server: McpServer, env: Env, approval: Approv
       annotations: writeAnnotations,
     },
     async ({ taskId, confirmed = false }) => {
+      if (!hasScope(approval, 'tasks:write')) return missingScope('tasks:write');
       const context = await openChapter(env, approval);
       if (!context) return notInChapter;
       const board = await context.store.tasksFor(approval.userId);
@@ -132,6 +133,7 @@ export function registerWriteTools(server: McpServer, env: Env, approval: Approv
       annotations: writeAnnotations,
     },
     async ({ taskId, body, confirmed = false }) => {
+      if (!hasScope(approval, 'tasks:write')) return missingScope('tasks:write');
       const context = await openChapter(env, approval);
       if (!context) return notInChapter;
       const board = await context.store.tasksFor(approval.userId);
@@ -219,6 +221,7 @@ export function registerWriteTools(server: McpServer, env: Env, approval: Approv
       annotations: writeAnnotations,
     },
     async ({ taskId, note, links, confirmed = false }) => {
+      if (!hasScope(approval, 'tasks:write')) return missingScope('tasks:write');
       const context = await openChapter(env, approval);
       if (!context) return notInChapter;
       const board = await context.store.tasksFor(approval.userId);

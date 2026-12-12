@@ -27,7 +27,7 @@ import {
   formatTaskLine,
   summarizeTask,
 } from './format';
-import { notInChapter, openChapter, readOnlyAnnotations } from './tools';
+import { hasScope, missingScope, notInChapter, openChapter, readOnlyAnnotations } from './tools';
 
 /**
  * Registers the chapter-scoped read-only tools for tasks, playbooks, and upcoming events.
@@ -47,6 +47,7 @@ export function registerReadTools(server: McpServer, env: Env, approval: Approva
       annotations: readOnlyAnnotations,
     },
     async () => {
+      if (!hasScope(approval, 'chapter:read')) return missingScope('chapter:read');
       const context = await openChapter(env, approval);
       if (!context) return notInChapter;
       const board = await context.store.tasksFor(approval.userId);
@@ -96,6 +97,7 @@ export function registerReadTools(server: McpServer, env: Env, approval: Approva
       annotations: readOnlyAnnotations,
     },
     async ({ team, size }) => {
+      if (!hasScope(approval, 'chapter:read')) return missingScope('chapter:read');
       const context = await openChapter(env, approval);
       if (!context) return notInChapter;
       const board = await context.store.tasksFor(approval.userId);
@@ -127,6 +129,7 @@ export function registerReadTools(server: McpServer, env: Env, approval: Approva
       annotations: readOnlyAnnotations,
     },
     async ({ taskId }) => {
+      if (!hasScope(approval, 'chapter:read')) return missingScope('chapter:read');
       const context = await openChapter(env, approval);
       if (!context) return notInChapter;
       const board = await context.store.tasksFor(approval.userId);
@@ -194,6 +197,7 @@ export function registerReadTools(server: McpServer, env: Env, approval: Approva
       annotations: readOnlyAnnotations,
     },
     async ({ topic }) => {
+      if (!hasScope(approval, 'chapter:read')) return missingScope('chapter:read');
       const context = await openChapter(env, approval);
       if (!context) return notInChapter;
       const guides = await context.store.playbooksFor(approval.userId);
@@ -225,6 +229,7 @@ export function registerReadTools(server: McpServer, env: Env, approval: Approva
       annotations: readOnlyAnnotations,
     },
     async () => {
+      if (!hasScope(approval, 'chapter:read')) return missingScope('chapter:read');
       const context = await openChapter(env, approval);
       if (!context) return notInChapter;
       const listed = await context.store.eventsFor(approval.userId);
