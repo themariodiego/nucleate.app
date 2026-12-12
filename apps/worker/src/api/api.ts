@@ -26,6 +26,7 @@ import { people } from './people';
 import { playbooks } from './playbooks';
 import { profiles } from './profiles';
 import { settings } from './settings';
+import { slack } from './slack';
 import { tasks } from './tasks';
 import { teams } from './teams';
 import { templates } from './templates';
@@ -145,6 +146,7 @@ const chapter = new Hono<InChapter>()
   .route('/one-on-ones', oneOnOnes)
   .route('/partners', partners)
   .route('/settings', settings)
+  .route('/slack', slack)
   .route('/tasks', tasks)
   .route('/goals', goals)
   .route('/health', health)

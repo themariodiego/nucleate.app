@@ -302,6 +302,11 @@ const taken: Record<string, () => unknown> = {
     reply: 'Planned in isolation test.',
   }),
   'POST /api/c/:chapter/feedback/:id/pass': () => ({}),
+  // Slack updates (story 11.4).
+  'PUT /api/c/:chapter/slack': () => ({
+    webhookUrl: 'https://hooks.slack.com/services/T0ISOLATION/B0ISOLATION/IsolationSecret1234',
+  }),
+  'POST /api/c/:chapter/slack/test': () => ({}),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -605,6 +610,15 @@ beforeAll(async () => {
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
   ofBeta.feedback = (await feedbackSent.json<{ items: { id: string }[] }>()).items[0]?.id ?? '';
+  // Beta's lead configures Slack updates and sends a test post (story 11.4).
+  expect(
+    (
+      await asked(betasLead, 'PUT', '/api/c/beta/slack', {
+        webhookUrl: 'https://hooks.slack.com/services/T0BETA001/B0BETA001/BetaSecretToken9999',
+      })
+    ).status,
+  ).toBe(200);
+  expect((await asked(betasLead, 'POST', '/api/c/beta/slack/test', {})).status).toBe(200);
   await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
   await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();

@@ -10,10 +10,12 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { proposalFor } from './proposals';
 import { events, members, proposalComments, proposals, publications, settings } from './schema';
+import { enqueueSlackUpdate } from './slack';
 
 interface Actor {
   id: string;
   role: Role;
+  name?: string;
 }
 export type Desk = 'proposal-reviews' | 'event-drafts';
 const isLead = (actor: Actor) => can(actor, 'review-proposals');
@@ -237,6 +239,12 @@ export function editDraft(tx: Transaction, actor: Actor, id: string, input: Edit
       .values({ id, ...news })
       .onConflictDoUpdate({ target: publications.id, set: news })
       .run();
+    enqueueSlackUpdate(
+      tx,
+      'eventPublished',
+      `New chapter event: “${fields.title}” (${actor.name ?? 'A chapter lead'}).`,
+      now,
+    );
   }
   return 'saved';
 }

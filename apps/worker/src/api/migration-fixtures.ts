@@ -1,4 +1,6 @@
 export function removeWrap(sql: SqlStorage) {
+  sql.exec('DROP TABLE slack_posts');
+  sql.exec('DROP TABLE slack_config');
   sql.exec('DROP TABLE feedback_notifications');
   sql.exec('DROP TABLE partner_requests');
   sql.exec('DROP TABLE partner_reminders');

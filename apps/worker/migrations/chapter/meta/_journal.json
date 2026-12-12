@@ -386,6 +386,13 @@
       "when": 1797037903005,
       "tag": "0054_partner_promises",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1797061275748,
+      "tag": "0055_slack_updates",
+      "breakpoints": true
     }
   ]
 }

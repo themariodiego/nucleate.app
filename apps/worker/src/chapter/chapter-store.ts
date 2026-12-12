@@ -138,9 +138,28 @@ import {
   recordEntries,
   recordShares,
   seasons,
+  slackConfig,
+  slackPosts,
   xpLedger,
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
+import {
+  enqueueSlackTest,
+  enqueueSlackUpdate,
+  markSlackDelivered,
+  markSlackOutcomeFailed,
+  pendingSlackPost,
+  saveSlackConfig,
+  slackConfigFor,
+  slackPostById,
+} from './slack';
+import { slackAdapterFor } from '../slack/adapter';
+import type {
+  SlackConfigChange,
+  SlackConfigResponse,
+  SlackRefused,
+  SlackTestResponse,
+} from '@nucleate/shared/slack';
 import { startingRows } from './starting-content';
 import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
 import { awardsFor, correctXp, historyFor } from './xp';
@@ -307,6 +326,8 @@ function empty(tx: Transaction): void {
     partnerReminders,
     partnerContactLogs,
     partnerContacts,
+    slackPosts,
+    slackConfig,
     partners,
     feedback,
     opportunitySaves,
@@ -1065,7 +1086,18 @@ export class ChapterStore extends DurableObject<Env> {
    */
   async startTask(userId: string, asked: NewTask, now: Date): Promise<TaskAnswer> {
     return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => startTask(tx, actor, asked, now)),
+      await this.#write(userId, now, (tx, actor) => {
+        const created = startTask(tx, actor, asked, now);
+        if (asked.state === 'open' && created && !('refused' in created)) {
+          enqueueSlackUpdate(
+            tx,
+            'taskPublished',
+            `New task on the board: “${created.title}” (${actor.name || 'A chapter lead'}).`,
+            now,
+          );
+        }
+        return created;
+      }),
     );
   }
 
@@ -1163,14 +1195,38 @@ export class ChapterStore extends DurableObject<Env> {
 
   #nextWake(wake: Date | undefined, now: Date) {
     // NULL means a fresh job is eligible now; otherwise the first persisted deadline wins.
-    const queued = this.#db
+    const queuedMail = this.#db
       .select({ at: mailQueue.retryAt })
       .from(mailQueue)
       .orderBy(mailQueue.retryAt)
       .limit(1)
       .get();
-    const mail = queued ? (queued.at ?? now) : undefined;
-    return mail && (!wake || mail < wake) ? mail : wake;
+    const queuedSlack = this.#db
+      .select({ at: slackPosts.retryAt })
+      .from(slackPosts)
+      .where(eq(slackPosts.status, 'queued'))
+      .orderBy(slackPosts.retryAt)
+      .limit(1)
+      .get();
+    return earliest(
+      wake,
+      queuedMail ? (queuedMail.at ?? now) : undefined,
+      queuedSlack ? (queuedSlack.at ?? now) : undefined,
+    );
+  }
+
+  async #wakeForSlack(now: Date): Promise<void> {
+    const queued = this.#db
+      .select({ at: slackPosts.retryAt })
+      .from(slackPosts)
+      .where(eq(slackPosts.status, 'queued'))
+      .orderBy(slackPosts.retryAt)
+      .limit(1)
+      .get();
+    if (!queued) return;
+    const due = (queued.at ?? now).getTime();
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || due < current) await this.ctx.storage.setAlarm(due);
   }
 
   async #woken(
@@ -1204,39 +1260,74 @@ export class ChapterStore extends DurableObject<Env> {
     await this.#deliverAt(clock.now());
   }
 
+  async #flushSlack(): Promise<void> {
+    const adapter = slackAdapterFor(this.env);
+    for (let attempted = 0; attempted < 25; attempted++) {
+      const next = await this.ctx.blockConcurrencyWhile(async () => {
+        const queued = this.#db.transaction((tx) => pendingSlackPost(tx, clock.now()));
+        if (!queued) return 'empty' as const;
+        const { post, webhookUrl } = queued;
+        if (!webhookUrl) {
+          this.#db.transaction((tx) => {
+            markSlackOutcomeFailed(tx, post.id, post.attempts, false, clock.now());
+          });
+          return 'failed' as const;
+        }
+        const outcome = await adapter.send({ webhookUrl, text: post.text });
+        this.#db.transaction((tx) => {
+          if (outcome.ok) markSlackDelivered(tx, post.id, post.attempts, clock.now());
+          else markSlackOutcomeFailed(tx, post.id, post.attempts, outcome.retryable, clock.now());
+        });
+        return outcome.ok ? ('delivered' as const) : ('retry' as const);
+      });
+      if (next === 'empty') break;
+    }
+  }
+
   // Only the final membership check and handoff of one email need to be ordered with a
   // change of preferences or a removal. Take the next job afresh after releasing that gate.
   async #deliverAt(now: Date): Promise<void> {
     const pass = () => this.#withNotices(now, (tx) => this.#pass(tx, now, true, true));
     const state = pass();
-    if (!this.#db.select({ id: mailQueue.id }).from(mailQueue).get()) {
+    const hasMail = Boolean(this.#db.select({ id: mailQueue.id }).from(mailQueue).get());
+    const hasSlack = Boolean(
+      this.#db
+        .select({ id: slackPosts.id })
+        .from(slackPosts)
+        .where(eq(slackPosts.status, 'queued'))
+        .get(),
+    );
+    if (!hasMail && !hasSlack) {
       await this.#woken(state);
       return;
     }
     if (state.moved) this.broadcast(liveEvents.tasks);
-    for (let attempted = 0; attempted < 25; attempted++) {
-      const result = await this.ctx.blockConcurrencyWhile(async () => {
-        const row = this.#db.transaction((tx) => pendingMail(tx, clock.now()));
-        if (!row) return 'empty';
-        try {
-          const chapterId = this.ctx.id.name;
-          if (!chapterId) throw new Error('Missing chapter identity');
-          if ((await deliver(this.env, chapterId, row, clock.now())) === 'complete') {
-            this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
-            return 'complete';
+    if (hasMail) {
+      for (let attempted = 0; attempted < 25; attempted++) {
+        const result = await this.ctx.blockConcurrencyWhile(async () => {
+          const row = this.#db.transaction((tx) => pendingMail(tx, clock.now()));
+          if (!row) return 'empty';
+          try {
+            const chapterId = this.ctx.id.name;
+            if (!chapterId) throw new Error('Missing chapter identity');
+            if ((await deliver(this.env, chapterId, row, clock.now())) === 'complete') {
+              this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
+              return 'complete';
+            }
+          } catch {
+            // A failed handoff is deferred like a membership reconciliation, without blocking others.
           }
-        } catch {
-          // A failed handoff is deferred like a membership reconciliation, without blocking others.
-        }
-        this.#db
-          .update(mailQueue)
-          .set({ retryAt: new Date(clock.now().getTime() + 60_000) })
-          .where(eq(mailQueue.id, row.job.id))
-          .run();
-        return 'retry';
-      });
-      if (result === 'empty') break;
+          this.#db
+            .update(mailQueue)
+            .set({ retryAt: new Date(clock.now().getTime() + 60_000) })
+            .where(eq(mailQueue.id, row.job.id))
+            .run();
+          return 'retry';
+        });
+        if (result === 'empty') break;
+      }
     }
+    if (hasSlack) await this.#flushSlack();
     // A task or membership may have changed between handoffs; compute the current wake.
     await this.#woken(pass());
   }
@@ -1267,7 +1358,16 @@ export class ChapterStore extends DurableObject<Env> {
   async changeTask(userId: string, id: string, asked: TaskChange, now: Date): Promise<TaskAnswer> {
     const changed = await this.#write(userId, now, (tx, actor) => {
       const was = tx.select({ state: tasks.state }).from(tasks).where(eq(tasks.id, id)).get();
-      return [changeTask(tx, actor, id, asked, now), was?.state] as const;
+      const result = changeTask(tx, actor, id, asked, now);
+      if (asked.state === 'open' && was?.state !== 'open' && result && !('refused' in result)) {
+        enqueueSlackUpdate(
+          tx,
+          'taskPublished',
+          `New task on the board: “${result.title}” (${actor.name || 'A chapter lead'}).`,
+          now,
+        );
+      }
+      return [result, was?.state] as const;
     });
     return this.#boardChanged(changed?.[0], changed?.[1]);
   }
@@ -1414,7 +1514,19 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     expected?: string,
   ): Promise<TaskAnswer | 'member-changed'> {
-    return this.#moveTask(userId, now, expected, (tx, actor) => approveTask(tx, actor, id, now));
+    return this.#moveTask(userId, now, expected, (tx, actor) => {
+      const result = approveTask(tx, actor, id, now);
+      if (result && !('refused' in result) && result.state === 'done') {
+        const who = result.holder?.name ?? 'a member';
+        enqueueSlackUpdate(
+          tx,
+          'taskCompleted',
+          `Task completed: “${result.title}” (finished by ${who}).`,
+          now,
+        );
+      }
+      return result;
+    });
   }
 
   /**
@@ -2715,13 +2827,13 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  publishGuide(
+  async publishGuide(
     userId: string,
     id: string,
     write: { content: GuideContent; expectedMember?: string | undefined } | GuideChange,
     now: Date,
   ) {
-    return this.#db.transaction((tx) => {
+    const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (write.expectedMember !== undefined && actor.id !== write.expectedMember)
@@ -2731,6 +2843,8 @@ export class ChapterStore extends DurableObject<Env> {
         ? reviseGuide(tx, actor, id, write, now)
         : createGuide(tx, actor, id, write.content, now);
     });
+    if (result === 'saved') await this.#wakeForSlack(now);
+    return result;
   }
 
   suggestGuideChange(
@@ -2802,6 +2916,67 @@ export class ChapterStore extends DurableObject<Env> {
         .orderBy(tasks.createdAt, title)
         .all(),
     };
+  }
+
+  /** Reads the chapter's Slack settings and recent posts for an active lead (story 11.4). */
+  slackConfigFor(
+    userId: string,
+    expected?: string,
+  ): SlackConfigResponse | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return slackConfigFor(tx, actor);
+    });
+  }
+
+  /** Saves the chapter's Slack webhook address and/or update toggles for an active lead. */
+  saveSlackConfig(
+    userId: string,
+    input: Omit<SlackConfigChange, 'expectedMember'>,
+    now: Date,
+    expected?: string,
+  ): SlackConfigResponse | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return saveSlackConfig(tx, actor, input, now);
+    });
+  }
+
+  /**
+   * Enqueues a lead-triggered test Slack post. In local/preview outbox mode (no network I/O),
+   * flushes the outbox immediately so the lead sees the recorded post; in production webhook mode,
+   * wakes the DO alarm so no user request blocks on Slack.
+   */
+  async sendSlackTest(
+    userId: string,
+    chapterName: string,
+    now: Date,
+    expected?: string,
+  ): Promise<SlackTestResponse | SlackRefused | 'member-changed' | undefined> {
+    const queued = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return enqueueSlackTest(tx, actor, chapterName, now);
+    });
+    if (!queued || queued === 'member-changed' || 'refused' in queued) return queued;
+    if (slackAdapterFor(this.env).mode === 'outbox') {
+      await this.#flushSlack();
+    } else {
+      await this.#wakeForSlack(now);
+    }
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      const config = slackConfigFor(tx, actor);
+      if (!config) return undefined;
+      const post = slackPostById(tx, queued.post.id) ?? queued.post;
+      return { memberId: actor.id, post, config };
+    });
   }
 
   /**
