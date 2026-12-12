@@ -11,7 +11,7 @@
 // takes no drawing, the project's own browser draws it into bitmaps: a file of small pictures at
 // the address browsers ask for unasked, and a large one for a client of the connector, which the
 // protocol only requires to draw PNG.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brandFolder, drawingIn } from './brand-drawing.mjs';
 
 /** The brand's symbol: one outline, in the file's own black. Read, never written. */
@@ -21,6 +21,14 @@ export const served = new URL('../../apps/web/public/', import.meta.url);
 
 /** The sizes of the icon's bitmaps, in pixels: the one of `icon.png`, and those `favicon.ico` holds. */
 export const sizes = { png: 512, ico: [16, 32, 48] };
+
+/** The PWA installable PNG icons kept under `apps/web/public/icons/`. */
+export const pwaIcons = [
+  { file: 'icons/icon-192.png', size: 192, share: 0.74 },
+  { file: 'icons/icon-512.png', size: 512, share: 0.74 },
+  { file: 'icons/icon-maskable-512.png', size: 512, share: 0.58 },
+  { file: 'icons/apple-touch-icon-180.png', size: 180, share: 0.74 },
+];
 
 /** How much of the disc's width the symbol's file takes. */
 const share = 0.74;
@@ -44,6 +52,28 @@ export function iconFrom(symbol) {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(side)} ${String(side)}">`,
     `<circle cx="${half}" cy="${half}" r="${half}" fill="#FFFFFF"/>`,
+    `<g transform="translate(${String(across)} ${String(down)})"><path d="${outline}"/></g>`,
+    '</svg>\n',
+  ].join('\n');
+}
+
+/**
+ * The square monochrome app icon for OS home screens and maskable tiles: the brand's black symbol
+ * centred on a crisp white square. Use a smaller `widthShare` (such as 0.58) for maskable icons so
+ * the symbol stays inside the safe circle on Android.
+ * @param {string} symbol the brand's file, as text
+ * @param {number} [widthShare] fraction of the square width occupied by the symbol
+ */
+export function squareIconFrom(symbol, widthShare = share) {
+  const { width, height, outline, ink } = drawingIn(symbol, 'The symbol’s file');
+  if (ink !== 'black') {
+    throw new Error(`The symbol’s file draws in ${ink}, and the icon is made of the black one.`);
+  }
+  const side = 2 * Math.round(width / widthShare / 2);
+  const [across, down] = [(side - width) / 2, (side - height) / 2];
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(side)} ${String(side)}">`,
+    `<rect width="${String(side)}" height="${String(side)}" fill="#FFFFFF"/>`,
     `<g transform="translate(${String(across)} ${String(down)})"><path d="${outline}"/></g>`,
     '</svg>\n',
   ].join('\n');
@@ -78,25 +108,35 @@ export function icoOf(pictures) {
  * @returns {Promise<string[]>} the names of the files written
  */
 export async function written(folder = served) {
-  const icon = iconFrom(readFileSync(symbolFile, 'utf8'));
+  const brand = readFileSync(symbolFile, 'utf8');
+  const icon = iconFrom(brand);
   // Asked for here, and not at the top: composing the drawing needs no browser.
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch();
   try {
     // The drawing is the whole page, so it fills a window of any size, and nothing is behind it.
     const page = await browser.newPage();
-    await page.goto(`data:image/svg+xml;base64,${Buffer.from(icon).toString('base64')}`);
-    const png = async (/** @type {number} */ size) => {
+    const render = async (
+      /** @type {string} */ svg,
+      /** @type {number} */ size,
+      opaque = false,
+    ) => {
+      await page.goto(`data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`);
       await page.setViewportSize({ width: size, height: size });
-      return { size, png: await page.screenshot({ omitBackground: true }) };
+      return { size, png: await page.screenshot({ omitBackground: !opaque }) };
     };
     const small = [];
-    for (const size of sizes.ico) small.push(await png(size));
+    for (const size of sizes.ico) small.push(await render(icon, size));
+    /** @type {Record<string, string | Buffer>} */
     const files = {
       'icon.svg': icon,
-      'icon.png': (await png(sizes.png)).png,
+      'icon.png': (await render(icon, sizes.png)).png,
       'favicon.ico': icoOf(small),
     };
+    for (const entry of pwaIcons) {
+      files[entry.file] = (await render(squareIconFrom(brand, entry.share), entry.size, true)).png;
+    }
+    mkdirSync(new URL('icons/', folder), { recursive: true });
     for (const [name, contents] of Object.entries(files)) {
       writeFileSync(new URL(name, folder), contents);
     }

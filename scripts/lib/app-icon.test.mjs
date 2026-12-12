@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { iconFrom, icoOf, served, sizes, symbolFile } from './app-icon.mjs';
+import {
+  iconFrom,
+  icoOf,
+  pwaIcons,
+  served,
+  sizes,
+  squareIconFrom,
+  symbolFile,
+} from './app-icon.mjs';
 
 const brand = readFileSync(symbolFile, 'utf8');
 /** The symbol's outline, as the brand's file has it between its quotation marks. */
@@ -133,5 +141,45 @@ describe('the icon’s files in the web app', () => {
     const held = heldIn(kept('favicon.ico'));
     expect(held.map(({ listedAs }) => listedAs)).toEqual(sizes.ico.map((side) => [side, side]));
     expect(held.map(({ bytes }) => sizeOf(bytes))).toEqual(held.map(({ listedAs }) => listedAs));
+  });
+
+  it('the installable PWA icons exist in the expected PNG sizes and manifest.webmanifest matches them', () => {
+    for (const { file, size } of pwaIcons) {
+      expect(sizeOf(kept(file)), file).toEqual([size, size]);
+    }
+    expect(squareIconFrom(brand, 0.58)).toContain(
+      '<rect width="356" height="356" fill="#FFFFFF"/>',
+    );
+    /** @type {unknown} */
+    const rawManifest = JSON.parse(kept('manifest.webmanifest').toString('utf8'));
+    const manifest =
+      /** @type {{ name: string, short_name: string, start_url: string, scope: string, display: string, background_color: string, theme_color: string, icons: { src: string, sizes: string, type: string, purpose: string }[] }} */ (
+        rawManifest
+      );
+    expect(manifest).toMatchObject({
+      name: 'nucleate.app',
+      short_name: 'nucleate.app',
+      start_url: '/?source=pwa',
+      scope: '/',
+      display: 'standalone',
+      background_color: '#F9FAFB',
+      theme_color: '#000000',
+    });
+    expect(manifest.icons).toEqual([
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      {
+        src: '/icons/icon-maskable-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
+    ]);
+    const html = readFileSync(new URL('../index.html', served), 'utf8');
+    expect(html.match(/<script\b/gi)).toHaveLength(1);
+    expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
+    expect(html).toContain(
+      '<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />',
+    );
   });
 });

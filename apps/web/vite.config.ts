@@ -4,7 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 // By its file, not by the package's name: Vite reads this configuration with Node, which is not handed the package's TypeScript.
-import { fileHeaders, notIndexed, pageHeaders } from '../../packages/shared/src/headers';
+import {
+  fileHeaders,
+  notIndexed,
+  pageHeaders,
+  pwaFileHeaders,
+} from '../../packages/shared/src/headers';
 import { brandDrawing } from '../../scripts/lib/brand-drawing.mjs';
 import { isForLocalOrPreview } from '../../scripts/lib/build-switches.mjs';
 import { appOrigin } from '../../scripts/lib/local-settings.mjs';
@@ -22,27 +27,41 @@ process.env.CLOUDFLARE_CF_FETCH_ENABLED ??= 'false';
  * reads the rules in this order. An address in that folder that is no file's is the one place
  * where the page would be answered under a file's headers; the app leads nobody there.
  *
- * The files that stand beside the page at addresses of their own, the icons in `public`, take a
- * file's headers too, each by its name: a rule for a folder would not reach them.
+ * The files that stand beside the page at addresses of their own, the icons, manifest and service
+ * worker in `public`, take a file's (or their PWA-specific) headers too, each by its name or folder
+ * wildcard: a single folder rule would not reach top-level files.
  */
 const headersOfPages = (
   ofAPage: Record<string, string>,
   ofAFile: Record<string, string>,
+  perAddress: Record<string, Record<string, string>>,
 ): Plugin => ({
   name: 'nucleate:headers-of-pages',
   applyToEnvironment: (environment) => environment.name === 'client',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const path = (req.url ?? '').split('?', 1)[0] ?? '';
+      const headers = perAddress[path];
+      if (headers) {
+        for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+      }
+      next();
+    });
+  },
   generateBundle() {
     const set = (headers: Record<string, string>) =>
       Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
     const { build, publicDir } = this.environment.config;
-    const files = [`/${build.assetsDir}/*`, ...readdirSync(publicDir).map((name) => `/${name}`)];
+    const publicAddresses = readdirSync(publicDir, { withFileTypes: true }).map((entry) =>
+      entry.isDirectory() ? `/${entry.name}/*` : `/${entry.name}`,
+    );
+    const files = [`/${build.assetsDir}/*`, ...publicAddresses];
     const rules = [
       ['/*', ...set(ofAPage)],
-      ...files.map((address) => [
-        address,
-        ...Object.keys(ofAFile).map((name) => `  ! ${name}`),
-        ...set(ofAFile),
-      ]),
+      ...files.map((address) => {
+        const headers = perAddress[address] ?? ofAFile;
+        return [address, ...Object.keys(headers).map((name) => `  ! ${name}`), ...set(headers)];
+      }),
     ];
     const source = rules.map((rule) => `${rule.join('\n')}\n`).join('\n');
     this.emitFile({ type: 'asset', fileName: '_headers', source });
@@ -91,6 +110,7 @@ export default defineConfig(({ command, mode }) => {
       headersOfPages(
         forLocalOrPreview ? { ...pageHeaders, ...notIndexed } : pageHeaders,
         fileHeaders,
+        pwaFileHeaders,
       ),
     ],
     define: {

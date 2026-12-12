@@ -18,7 +18,14 @@ export {
 } from './chapter';
 export * from './playbooks';
 export { doorCodeSymbols, isDoorCode } from './door-code';
-export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
+export {
+  apiHeaders,
+  fileHeaders,
+  forbidsChange,
+  notIndexed,
+  pageHeaders,
+  pwaFileHeaders,
+} from './headers';
 export {
   invitationOpenedSchema,
   inviteRefusedSchema,
