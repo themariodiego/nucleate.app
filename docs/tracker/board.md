@@ -121,7 +121,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-71 | 11.3 Connect Claude from the app | New |  |
 | NA-72 | 11.4 Post chapter updates to Slack | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-72/) |
 | NA-73 | 11.5 Bring in members and past events | New |  |
-| NA-74 | 11.6 Attach files by link | New |  |
+| NA-74 | 11.6 Attach files by link | In QA |  |
 
 ## Epic 12: Install, release and trust (0/10 done)
 
