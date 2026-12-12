@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Contact,
   Ellipsis,
+  Handshake,
   House,
   MailPlus,
   ListChecks,
@@ -182,6 +183,8 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/settings' ||
   route === '/$chapter/health' ||
   route === '/$chapter/onboarding' ||
+  route === '/$chapter/partners' ||
+  route === '/$chapter/partners/$id' ||
   route === '/$chapter/people/$id' ||
   route === '/$chapter/people/$id/xp';
 
@@ -271,7 +274,7 @@ function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: str
 type Go =
   | { to: '/$chapter/$place'; params: { chapter: string; place: Place } }
   | {
-      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings' | 'health' | 'onboarding'}`;
+      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings' | 'health' | 'onboarding' | 'partners'}`;
       params: { chapter: string };
     };
 
@@ -328,6 +331,13 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
               {text.profile.title}
             </Row>
           </li>
+          {can(member, 'see-partners', { onPartnershipsTeam: member.onPartnershipsTeam }) && (
+            <li className="grid min-w-0">
+              <Row icon={Handshake} to="/$chapter/partners" params={params}>
+                {text.partners.title}
+              </Row>
+            </li>
+          )}
           {/* Where no email can be sent, the page could only say so: it is not offered. */}
           {__SIGN_IN_LINKS__ && can(member, 'invite') && (
             <li className="grid min-w-0">

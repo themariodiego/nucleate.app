@@ -13,7 +13,7 @@ import { useMemberFocus } from '../ui/member-focus';
 import { api, useLive } from '../api';
 import { useRecipient } from './use-recipient';
 import { recipientFocus, RecipientRefused } from './recipient-refused';
-import { Bar } from '../ui/skeleton';
+import { WaitingForNotifications } from '../shell/home-waiting';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -117,26 +117,6 @@ function Told({ told, zone }: { told: Notice; zone: string }) {
 
 /** What a member who has been told nothing finds: one line, since Home's own card has the spheres. */
 const nothingYet = <p className="text-body-sm text-ink-soft">{words.none}</p>;
-
-/**
- * The card while the notifications are on their way: its title in grey over the room of the empty
- * state, which is what most members find there, so that a member who has been told nothing sees
- * nothing move when the answer comes. The chapter's shell draws the same shape, unseen, while it
- * asks who the member is (`chapter-shell.tsx`), so that Home stands where its skeleton stood.
- */
-export function WaitingForNotifications({ busy }: { busy?: boolean }) {
-  return (
-    <Card aria-busy={busy} className="grid grid-cols-1 gap-16">
-      <p aria-hidden className="text-title-sm">
-        <Bar>{words.title}</Bar>
-      </p>
-      <p aria-hidden className="text-body-sm">
-        <Bar>{words.none}</Bar>
-      </p>
-      {busy && <p className="sr-only">{text.load.waiting}</p>}
-    </Card>
-  );
-}
 
 const readHistory = async (chapter: string, memberId: string) => ({
   memberId,

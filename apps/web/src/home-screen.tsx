@@ -1,16 +1,14 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
-import { useRecipient } from './notifications/use-recipient';
-import { OnboardingCard } from './onboarding-card';
-import { FeedCard } from './feed/feed-card';
-import { NotificationsCard } from './notifications/notifications-card';
-import { TitleTakesKeyboard, useMe } from './shell/chapter';
-import { PlaceScreen } from './shell/places';
+import { TitleTakesKeyboard } from './shell/chapter';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
 import { giveKeyboardTo } from './ui/keyboard';
 import { useToast } from './ui/toast';
+
+/** The chapter an invitation added this browser to before sign-in completes (invitation-screen.tsx). */
+export const invitedTo = 'invited-to';
 
 /**
  * A title, a line or two under it, and one button: what every state of these short screens is made of.
@@ -139,43 +137,5 @@ export function NothingHere({
         <p className="text-body-sm text-ink-soft">{inNone ? text.noChapter.says : says}</p>
       </Notice>
     </Centred>
-  );
-}
-
-/**
- * A chapter's home: who is signed in and in which chapter, what will be here, under it what the
- * member has been told (story 3.3), and under that the chapter's finished work with the member's
- * own XP (story 3.5). The real home screen is Epic 4's.
- */
-const readFeed = async (chapter: string, memberId: string) => ({
-  memberId,
-  data: await api.feed(chapter, memberId),
-});
-const readSteps = async (chapter: string, memberId: string) => ({
-  memberId,
-  data: await api.onboarding(chapter, memberId),
-});
-export function HomeScreen() {
-  const { member, chapter } = useMe();
-  const feed = useRecipient(chapter.slug, member.id, readFeed);
-  const steps = useRecipient(chapter.slug, member.id, readSteps);
-  const finished =
-    steps.state.kind === 'ready' &&
-    steps.state.data.length > 0 &&
-    steps.state.data.every((step) => step.done);
-  return (
-    <>
-      <PlaceScreen place="home">
-        {/* Two lines are kept for the sentence, which is how many most names give it on any screen,
-            and the card waits with them (apps/web/src/shell/chapter-shell.tsx). A name of any
-            length breaks inside the card. */}
-        <p className="min-h-two-lines text-body break-words">
-          {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
-        </p>
-      </PlaceScreen>
-      <OnboardingCard key={`${chapter.slug}:${member.id}`} result={steps} />
-      <NotificationsCard refreshSteps={steps.refresh} refreshFeed={feed.refresh} />
-      <FeedCard key={member.id} onboarded={finished} loaded={feed} />
-    </>
   );
 }

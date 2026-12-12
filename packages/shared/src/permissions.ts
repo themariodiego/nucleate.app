@@ -45,6 +45,14 @@ export interface RecordSubject {
 }
 
 /**
+ * A chapter's partners pipeline (story 10.4): for chapter leads and active members of the
+ * chapter's partnerships team alone.
+ */
+export interface PartnersSubject {
+  onPartnershipsTeam: boolean;
+}
+
+/**
  * Who may do what, as a table: for each thing that can be asked, the roles that may, and whether
  * the team coordinator of the team it is asked for may too. `invite` is everything about a
  * chapter's invitations: sending one, seeing who is invited, sending one again and cancelling one.
@@ -103,6 +111,8 @@ const allowed = {
   'post-opportunities': { roles: ['lead', 'coordinator', 'member'] },
   'send-feedback': { roles: ['lead', 'coordinator', 'member'] },
   'see-chapter-health': { roles: ['lead'] },
+  'see-partners': { roles: ['lead'], partnershipsTeam: true },
+  'manage-partners': { roles: ['lead'], partnershipsTeam: true },
 } as const satisfies Record<
   string,
   {
@@ -115,6 +125,7 @@ const allowed = {
     member?: true;
     recordOwner?: true;
     participants?: true;
+    partnershipsTeam?: true;
   }
 >;
 export type Action = keyof typeof allowed;
@@ -158,6 +169,11 @@ export type OneOnOneAction = {
   [A in Action]: (typeof allowed)[A] extends { participants: true } ? A : never;
 }[Action];
 
+/** The actions that are asked of Partners, for leads and active members of the Partnerships team. */
+export type PartnersAction = {
+  [A in Action]: (typeof allowed)[A] extends { partnershipsTeam: true } ? A : never;
+}[Action];
+
 /** The actions that are asked of nothing but the member's role. */
 export type RoleAction = Exclude<
   Action,
@@ -168,6 +184,7 @@ export type RoleAction = Exclude<
   | MemberAction
   | RecordAction
   | OneOnOneAction
+  | PartnersAction
 >;
 
 /**
@@ -216,6 +233,11 @@ export function can(
 ): boolean;
 export function can(
   actor: { id?: string; role: Role },
+  action: PartnersAction,
+  partners: PartnersSubject,
+): boolean;
+export function can(
+  actor: { id?: string; role: Role },
   action: Action,
   subject?:
     | TeamSubject
@@ -224,7 +246,8 @@ export function can(
     | EventSubject
     | XpSubject
     | RecordSubject
-    | OneOnOneSubject,
+    | OneOnOneSubject
+    | PartnersSubject,
 ) {
   // Nobody reviews their own work, nor corrects their own XP, whatever their role: asked before
   // the role is.
@@ -250,6 +273,9 @@ export function can(
   }
   if (subject && 'participants' in subject && 'participants' in allowed[action]) {
     return Boolean(actor.id && subject.participants.includes(actor.id));
+  }
+  if (subject && 'onPartnershipsTeam' in subject && 'partnershipsTeam' in allowed[action]) {
+    return subject.onPartnershipsTeam;
   }
   return false;
 }

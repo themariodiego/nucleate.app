@@ -703,8 +703,12 @@ test('On the smallest phone a lead’s More sheet shows every way whole, Setting
   await page.goto(`/${gamma.slug}/home`);
   await more(page).click();
   const ways = sheet(page).locator('a, button');
-  // Three places, People and Teams, her profile, Invitations, onboarding, Chapter health and Settings, Close and Sign out.
-  await expect(ways).toHaveCount(12);
+  // Three places, People and Teams, her profile, Partners, Invitations, onboarding, Chapter health and Settings, Close and Sign out.
+  await expect(ways).toHaveCount(13);
+  await expect(sheet(page).getByRole('link', { name: 'Partners' })).toHaveAttribute(
+    'href',
+    `/${gamma.slug}/partners`,
+  );
   await expect(sheet(page).getByRole('link', { name: 'Manage onboarding' })).toHaveAttribute(
     'href',
     `/${gamma.slug}/onboarding`,

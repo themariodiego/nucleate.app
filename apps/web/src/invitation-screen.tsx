@@ -1,17 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api, refusalOf, useAnswer } from './api';
-import { CouldNotLoad, Notice } from './home-screen';
+import { CouldNotLoad, invitedTo, Notice } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
-
-// The chapter an invitation made this person a member of without signing them in. The usual
-// sign-in follows, by a link that this browser opens some minutes later, perhaps in another tab:
-// the way in then leads to that chapter and not to the person's first by name. It names a chapter
-// and holds nothing secret; a name that is not one of the person's chapters is passed over, and
-// the way in forgets it once it has led there (app.tsx).
-export const invitedTo = 'invited-to';
 
 // An invitation works once, and React draws a screen twice while the app is developed: the token
 // is sent once for each load of the page, however often the screen asks.
