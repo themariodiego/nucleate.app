@@ -131,7 +131,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-76 | 12.2 Keep working on a weak connection | New |  |
 | NA-77 | 12.3 See what is new | New |  |
 | NA-78 | 12.4 Take my data with me or delete it | New |  |
-| NA-79 | 12.5 Set up a new chapter in 30 minutes | New |  |
+| NA-79 | 12.5 Set up a new chapter in 30 minutes | In QA |  |
 | NA-80 | 12.6 Use every screen with a keyboard and a screen reader | New |  |
 | NA-81 | 12.7 Stay fast on a mid-range phone | New |  |
 | NA-82 | 12.8 Be safe by default | New |  |
