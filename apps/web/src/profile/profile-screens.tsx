@@ -17,6 +17,7 @@ import { ProgressCard } from './progress-card';
 import { ClaudeCard } from './claude-card';
 import { InstallCard } from './install-card';
 import { YourDataCard } from './your-data-card';
+import { ReleasesCard } from './releases-card';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { VerifiedPanel } from '../ui/verified-panel';
@@ -182,6 +183,8 @@ export function ProfileScreen() {
           <InstallCard />
           {/* The member's own data download, privacy page link, and account deletion (story 12.4). */}
           <YourDataCard chapter={chapter.slug} memberId={member.id} onMemberChanged={recheck} />
+          {/* What's new link and default-OFF release notes email opt-in (story 12.3). */}
+          <ReleasesCard />
         </>
       )}
     </ProfileAccess>

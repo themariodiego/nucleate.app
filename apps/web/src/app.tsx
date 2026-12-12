@@ -167,6 +167,9 @@ const EventScreen = lazy(async () => ({
 const PublicationScreen = lazy(async () => ({
   default: (await import('./feed/publication-screen')).PublicationScreen,
 }));
+const WhatsNewScreen = lazy(async () => ({
+  default: (await import('./whats-new/whats-new-screen')).WhatsNewScreen,
+}));
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -887,6 +890,15 @@ const peopleOfChapter = createRoute({
     return <PeopleScreen />;
   },
 });
+const whatsNewRoute = createRoute({
+  getParentRoute: () => chapter,
+  path: 'whats-new',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <WhatsNewScreen />
+    </Suspense>
+  ),
+});
 const routes = root.addChildren([
   start,
   privacy,
@@ -900,6 +912,7 @@ const routes = root.addChildren([
     notification,
     place,
     profile,
+    whatsNewRoute,
     connectClaude,
     invitations,
     settings,

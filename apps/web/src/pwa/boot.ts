@@ -10,14 +10,51 @@ export interface BeforeInstallPromptEvent extends Event {
 }
 
 export const PWA_EVENT = 'nucleate-pwa';
+export const UPDATE_EVENT = 'nucleate-app-update';
+export const UPDATE_READY_TRIGGER = 'nucleate-app-update-ready';
+export const DRAFT_STORAGE_KEY = 'nucleate:update-drafts';
 
-export const pwaState: { prompt: BeforeInstallPromptEvent | null; installed: boolean } = {
+export const pwaState: {
+  prompt: BeforeInstallPromptEvent | null;
+  installed: boolean;
+  updateReady: boolean;
+  waitingWorker: ServiceWorker | null;
+} = {
   prompt: null,
   installed: false,
+  updateReady: false,
+  waitingWorker: null,
 };
 
 let started = false;
 let stopListeners: (() => void) | undefined;
+
+/** Whether an update-refresh draft snapshot is waiting in sessionStorage. */
+export function hasSavedDrafts(): boolean {
+  try {
+    return sessionStorage.getItem(DRAFT_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Clears any saved refresh drafts immediately (called on sign-out, switch, or after restore). */
+export function clearSavedDrafts(): void {
+  try {
+    sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable.
+  }
+}
+
+/** Marks a new app version ready and notifies any mounted update prompt. */
+export function markUpdateReady(worker: ServiceWorker | null = null): void {
+  if (worker) pwaState.waitingWorker = worker;
+  if (!pwaState.updateReady) {
+    pwaState.updateReady = true;
+    window.dispatchEvent(new Event(UPDATE_EVENT));
+  }
+}
 
 /** Whether the app is currently running as an installed standalone app (no browser chrome). */
 export function isStandalone(): boolean {
@@ -29,11 +66,27 @@ export function isStandalone(): boolean {
   );
 }
 
-/** Registers `/sw.js` cleanly after load; safely no-ops where service workers are unsupported. */
+/** Registers `/sw.js` cleanly after load and watches for waiting updates; safely no-ops if unsupported. */
 export function registerServiceWorker(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  const watch = (reg: ServiceWorkerRegistration | undefined) => {
+    if (!reg || typeof reg !== 'object') return;
+    if (reg.waiting && navigator.serviceWorker.controller) markUpdateReady(reg.waiting);
+    if (typeof reg.addEventListener !== 'function') return;
+    reg.addEventListener('updatefound', () => {
+      const installing = reg.installing;
+      installing?.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          markUpdateReady(installing);
+        }
+      });
+    });
+  };
   const run = () => {
-    void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
+    void navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then(watch)
+      .catch(() => undefined);
   };
   if (document.readyState === 'complete') run();
   else window.addEventListener('load', run, { once: true });
@@ -53,12 +106,17 @@ export function initPwa(): void {
     pwaState.installed = true;
     window.dispatchEvent(new Event(PWA_EVENT));
   };
+  const onUpdateTrigger = () => {
+    markUpdateReady();
+  };
   const target = window;
   target.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
   target.addEventListener('appinstalled', onAppInstalled);
+  target.addEventListener(UPDATE_READY_TRIGGER, onUpdateTrigger);
   stopListeners = () => {
     target.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
     target.removeEventListener('appinstalled', onAppInstalled);
+    target.removeEventListener(UPDATE_READY_TRIGGER, onUpdateTrigger);
   };
   registerServiceWorker();
 }
@@ -69,5 +127,7 @@ export function resetPwaBootForTest(): void {
   stopListeners = undefined;
   pwaState.prompt = null;
   pwaState.installed = false;
+  pwaState.updateReady = false;
+  pwaState.waitingWorker = null;
   started = false;
 }

@@ -435,6 +435,7 @@ export const text = {
       'manage-slack': 'manage Slack updates',
       'attach-file-links': 'attach file links',
       'export-chapter': 'export the chapter’s content',
+      'send-release-notes': 'send release notes',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and

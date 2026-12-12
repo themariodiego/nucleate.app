@@ -3,6 +3,7 @@
  * its icon (`/?source=pwa` or standalone display mode) picks up where they left off (story 12.1).
  */
 
+import { clearSavedDrafts } from './boot';
 import { clearOfflineData } from './offline-shell';
 
 export const LAST_PLACE_KEY = 'nucleate:last-place';
@@ -60,8 +61,9 @@ export function rememberLastPlace(chapter: string, memberId: string, pathname: s
   }
 }
 
-/** Clears any stored last place and offline data (on sign-out, account switch, or invalidation). */
+/** Clears any stored last place, pending update drafts, and offline data (on sign-out, account switch, or invalidation). */
 export function clearLastPlace(): void {
+  clearSavedDrafts();
   try {
     localStorage.removeItem(LAST_PLACE_KEY);
   } catch {
