@@ -297,14 +297,7 @@ function resolvedSupportPatch(
   change: PartnerChange,
   chapterCurrency: string,
 ): Partial<typeof partners.$inferInsert> {
-  if (change.supportKind === undefined) {
-    const next: Partial<typeof partners.$inferInsert> = {};
-    if (change.supportAmountMinor !== undefined)
-      next.supportAmountMinor = change.supportAmountMinor;
-    if (change.supportCurrency !== undefined) next.supportCurrency = change.supportCurrency;
-    if (change.supportInKind !== undefined) next.supportInKind = change.supportInKind;
-    return next;
-  }
+  if (change.supportKind === undefined) return {};
   if (change.supportKind === null) {
     return {
       supportKind: null,

@@ -989,6 +989,9 @@ export class ChapterStore extends DurableObject<Env> {
     if (answer && 'person' in answer && 'status' in change) {
       await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     }
+    if (answer && 'person' in answer && 'role' in change) {
+      this.#notifyTabs(memberId);
+    }
     if (answer && 'person' in answer && answer.relisted) this.broadcast(liveEvents.working);
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
@@ -1338,11 +1341,16 @@ export class ChapterStore extends DurableObject<Env> {
     if (this.env.ENVIRONMENT !== 'local') {
       throw new Error('Days pass by hand in the local app only.');
     }
+    const expiredPartners: string[] = [];
     const passed = await this.#write(userId, now, (tx) => {
       daysPass(tx, days);
+      for (const row of expirePartnerReminders(tx, now)) expiredPartners.push(row.id);
       return true;
     });
-    if (passed) this.broadcast(liveEvents.tasks);
+    if (passed) {
+      for (const id of new Set(expiredPartners)) this.#notifyTabs(id);
+      this.broadcast(liveEvents.tasks);
+    }
     return passed;
   }
 

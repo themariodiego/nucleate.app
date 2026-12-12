@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { addDays, dateIn, dayOfDate, teamsSchema } from '@nucleate/shared';
+import { addDays, dayOfDate, teamsSchema } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -137,11 +137,11 @@ test('AC2: Each partner has a next step with a date; overdue next steps are list
   page,
   chapter: { gamma, petraId },
 }) => {
-  const today = dateIn(new Date(), 'UTC');
+  await gamma.signInAs('greta');
+  const initial = await gamma.send('GET', `${gamma.at}/partners`);
+  const { today } = (await initial.json()) as { today: string };
   const upcoming = addDays(today, 10);
   const overdue = addDays(today, -2);
-
-  await gamma.signInAs('greta');
   await gamma.send('POST', `${gamma.at}/partners`, {
     requestId: randomUUID(),
     name: 'Fjord Bio Example',
@@ -360,6 +360,8 @@ test('refuses non-partnerships access to contact logs and commitment writes and 
   chapter: { gamma, petraId },
 }) => {
   await gamma.signInAs('greta');
+  const initial = await gamma.send('GET', `${gamma.at}/partners`);
+  const { today } = (await initial.json()) as { today: string };
   const created = await gamma.send('POST', `${gamma.at}/partners`, {
     requestId: randomUUID(),
     name: 'Polaris Bio Example',
@@ -367,10 +369,10 @@ test('refuses non-partnerships access to contact logs and commitment writes and 
     ownerId: petraId,
     stage: 'committed',
     nextStep: 'Confirm signage deadline',
-    nextStepDate: addDays(dateIn(new Date(), 'UTC'), -1),
+    nextStepDate: addDays(today, -1),
     contacts: [],
   });
-  const { partner, today } = (await created.json()) as { partner: { id: string }; today: string };
+  const { partner } = (await created.json()) as { partner: { id: string } };
   await gamma.send('PATCH', `${gamma.at}/partners/${partner.id}`, {
     tier: 'Bronze',
     supportKind: 'in_kind',

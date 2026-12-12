@@ -194,7 +194,11 @@ export const partnerChangeSchema = z
     return validNextStepPair(value.nextStep, value.nextStepDate);
   })
   .refine((value) => {
-    if (value.supportKind === undefined) return true;
+    const hasSupportFields =
+      value.supportAmountMinor !== undefined ||
+      value.supportCurrency !== undefined ||
+      value.supportInKind !== undefined;
+    if (value.supportKind === undefined) return !hasSupportFields;
     if (value.supportKind === null) {
       return (
         (value.supportAmountMinor === undefined || value.supportAmountMinor === null) &&
@@ -211,6 +215,7 @@ export const partnerChangeSchema = z
     if (value.supportKind === 'in_kind') {
       return (
         (value.supportAmountMinor === undefined || value.supportAmountMinor === null) &&
+        (value.supportCurrency === undefined || value.supportCurrency === null) &&
         typeof value.supportInKind === 'string' &&
         value.supportInKind.length > 0
       );

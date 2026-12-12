@@ -1,4 +1,4 @@
-import { notificationsSchema } from '@nucleate/shared';
+import { firstInstantOfDate, notificationsSchema } from '@nucleate/shared';
 import {
   importPartnersResultSchema,
   partnerDetailSchema,
@@ -63,6 +63,12 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
     unreadCount: () => send('GET', '/notifications/count'),
     openNotification: (id: string) =>
       send('POST', `/notifications/${id}/read`, { expectedMember: me.member.id }),
+    daysPass: (days: number) =>
+      ask(`/api/demo/c/${chapter}/days-pass`, {
+        method: 'POST',
+        headers: { ...headers, ...seed, ...json },
+        body: JSON.stringify({ days }),
+      }),
     raw: send,
   };
 }
@@ -491,6 +497,21 @@ it('records commitment details for committed partners and refuses them on non-co
     supportCurrency: null,
     supportInKind: 'Lab tour and catering',
   });
+
+  // Partial support patches without supportKind and in_kind with non-null currency are rejected (400).
+  expect((await agnes.update(partnerId, { supportAmountMinor: 50000 })).status).toBe(400);
+  expect((await agnes.update(partnerId, { supportCurrency: 'USD' })).status).toBe(400);
+  expect((await agnes.update(partnerId, { supportInKind: 'Catering only' })).status).toBe(400);
+  expect(
+    (
+      await agnes.update(partnerId, {
+        supportKind: 'in_kind',
+        supportAmountMinor: null,
+        supportCurrency: 'DKK',
+        supportInKind: 'Lab tour and catering',
+      })
+    ).status,
+  ).toBe(400);
 });
 
 it('lists overdue next steps first, notifies the owner once, and triggers 60-day renewal reminders on boundary (NA-68 AC2 & AC3)', async () => {
@@ -746,4 +767,130 @@ it('logs partner contacts newest date first, deduplicates retries, survives pers
   );
   expect(deleted.partner.contacts).toHaveLength(0);
   expect(deleted.partner.contactLogs).toHaveLength(2);
+});
+
+it('schedules future partner alarms even when expired partner_reminders rows exist or after daysPass (NA-68)', async () => {
+  const start = new Date('2093-12-11T12:00:00Z');
+  vi.spyOn(clock, 'now').mockReturnValue(start);
+  const agnes = await signedIn('alpha.member3');
+  const alpha = demoChapters.find((c) => c.slug === 'alpha');
+  if (!alpha) throw new Error('Alpha demo chapter missing');
+  const store = env.CHAPTER.getByName(alpha.id);
+
+  // Clear unrelated demo schedules so storage.getAlarm() reflects partner reminders alone.
+  await runInDurableObject(store, (_, { storage }) => {
+    storage.sql.exec(
+      "UPDATE tasks SET state = 'done', holder_id = NULL; UPDATE events SET published_at = NULL; DELETE FROM event_reminders; DELETE FROM digest_schedule;",
+    );
+  });
+
+  // Create an overdue partner so a partner_reminders row exists and sets #partnerWake in the future.
+  const seeded = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Expired Reminder Org Example',
+        ask: 'Annual grant',
+        ownerId: agnes.id,
+        stage: 'contacted',
+        nextStep: 'Initial follow-up',
+        nextStepDate: '2093-12-09',
+      })
+    ).json(),
+  );
+  const timeZone = seeded.timeZone;
+
+  // Age that reminder beyond the 90-day retention window directly in SQLite while #partnerWake is still in the future.
+  const expiredAt = start.getTime() - 91 * 86_400_000;
+  await runInDurableObject(store, (_, { storage }) => {
+    storage.sql.exec(`UPDATE partner_reminders SET created_at = ${expiredAt}`);
+  });
+
+  // Creating partners whose overdue/renewal triggers fall tomorrow must still schedule tomorrow's alarm.
+  const nextDayOverdue = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Due Today Org Example',
+        ask: 'Speaker network',
+        ownerId: agnes.id,
+        stage: 'proposal',
+        nextStep: 'Send speaker list',
+        nextStepDate: '2093-12-11',
+      })
+    ).json(),
+  );
+  const committed = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Future Renewal Org Example',
+        ask: 'Symposium sponsor',
+        ownerId: agnes.id,
+        stage: 'committed',
+      })
+    ).json(),
+  );
+  expect(
+    (
+      await agnes.update(committed.partner.id, {
+        tier: 'Gold',
+        supportKind: 'money',
+        supportAmountMinor: 100000,
+        promises: 'Banner logo',
+        renewalDate: '2094-02-10', // 61 days from 2093-12-11 -> triggers 2093-12-12
+      })
+    ).status,
+  ).toBe(200);
+
+  const expectedTomorrow = firstInstantOfDate('2093-12-12', timeZone).getTime();
+  expect(await runInDurableObject(store, (_, { storage }) => storage.getAlarm())).toBe(
+    expectedTomorrow,
+  );
+
+  // When tomorrow arrives, the alarm fires both the overdue and 60-day renewal reminders.
+  const tomorrow = new Date('2093-12-12T00:05:00Z');
+  vi.spyOn(clock, 'now').mockReturnValue(tomorrow);
+  expect(await runDurableObjectAlarm(store)).toBe(true);
+  const fired = notificationsSchema.parse(await (await agnes.notifications()).json());
+  expect(
+    fired.notifications.some(
+      (n) => n.kind === 'partner-next-step-overdue' && n.subject.id === nextDayOverdue.partner.id,
+    ),
+  ).toBe(true);
+  expect(
+    fired.notifications.some(
+      (n) => n.kind === 'partner-renewal-soon' && n.subject.id === committed.partner.id,
+    ),
+  ).toBe(true);
+
+  // Passing 91 days purges expired partner_reminders and still schedules future partner alarms cleanly.
+  expect((await agnes.daysPass(91)).status).toBe(204);
+  const staleCount = await runInDurableObject(store, (_, { storage }) => {
+    const cutoffMs = tomorrow.getTime() - 90 * 86_400_000;
+    const rows = storage.sql
+      .exec(`SELECT COUNT(*) AS n FROM partner_reminders WHERE created_at <= ${cutoffMs}`)
+      .toArray();
+    return Number(rows[0]?.n ?? 0);
+  });
+  expect(staleCount).toBe(0);
+
+  // A new partner with a future next step after daysPass still gets its exact alarm scheduled.
+  expect(
+    (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Post DaysPass Org Example',
+        ask: 'Venue partner',
+        ownerId: agnes.id,
+        stage: 'contacted',
+        nextStep: 'Confirm dates',
+        nextStepDate: '2093-12-12',
+      })
+    ).status,
+  ).toBe(200);
+  const expectedAfterDaysPass = firstInstantOfDate('2093-12-13', timeZone).getTime();
+  expect(await runInDurableObject(store, (_, { storage }) => storage.getAlarm())).toBe(
+    expectedAfterDaysPass,
+  );
 });

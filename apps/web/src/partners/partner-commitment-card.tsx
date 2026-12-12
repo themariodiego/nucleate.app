@@ -173,8 +173,11 @@ export function PartnerCommitmentCard({
     const parsed = partnerChangeSchema.safeParse(candidate);
     if (!parsed.success) {
       const formNext: Record<string, string> = {};
-      if (renewalDate.trim()) formNext.renewalDate = words.renewalWrong;
-      else formNext.form = formWords.checkFields;
+      if (parsed.error.issues.some((issue) => issue.path[0] === 'renewalDate')) {
+        formNext.renewalDate = words.renewalWrong;
+      } else {
+        formNext.form = formWords.checkFields;
+      }
       setErrors(formNext);
       setTries((n) => n + 1);
       focusError(formNext);

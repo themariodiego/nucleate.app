@@ -255,9 +255,18 @@ it('validates next step pairs, commitment support combinations, calendar dates a
     partnerChangeSchema.safeParse({
       supportKind: 'in_kind',
       supportAmountMinor: null,
+      supportCurrency: null,
       supportInKind: 'Main hall venue',
     }).success,
   ).toBe(true);
+  expect(
+    partnerChangeSchema.safeParse({
+      supportKind: 'in_kind',
+      supportAmountMinor: null,
+      supportCurrency: 'DKK',
+      supportInKind: 'Main hall venue',
+    }).success,
+  ).toBe(false);
   expect(
     partnerChangeSchema.safeParse({
       supportKind: 'in_kind',
@@ -271,6 +280,11 @@ it('validates next step pairs, commitment support combinations, calendar dates a
       supportInKind: 'Venue and catering',
     }).success,
   ).toBe(true);
+  // Partial support fields without supportKind are rejected.
+  expect(partnerChangeSchema.safeParse({ supportAmountMinor: 100000 }).success).toBe(false);
+  expect(partnerChangeSchema.safeParse({ supportCurrency: 'USD' }).success).toBe(false);
+  expect(partnerChangeSchema.safeParse({ supportInKind: 'Venue' }).success).toBe(false);
+  expect(partnerChangeSchema.safeParse({ supportAmountMinor: null }).success).toBe(false);
 
   // Contact log requires valid calendar date and non-empty summary.
   expect(

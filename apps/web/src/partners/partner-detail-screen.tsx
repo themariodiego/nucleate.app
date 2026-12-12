@@ -1,5 +1,7 @@
 import { can, dayOfDate } from '@nucleate/shared';
 import {
+  isNextStepOverdue,
+  isRenewalReminderDue,
   type AddPartnerContact,
   type AddPartnerContactLog,
   type PartnerChange,
@@ -136,7 +138,23 @@ export function PartnerDetailScreen({ id }: { id: string }) {
     mutationGen.current++;
     ticket.update({
       memberId: current.data.memberId,
-      data: { ...current.data, partner: { ...current.data.partner, stage: nextStage } },
+      data: {
+        ...current.data,
+        partner: {
+          ...current.data.partner,
+          stage: nextStage,
+          nextStepOverdue: isNextStepOverdue(
+            nextStage,
+            current.data.partner.nextStepDate,
+            current.data.today,
+          ),
+          renewalSoon: isRenewalReminderDue(
+            nextStage,
+            current.data.partner.renewalDate,
+            current.data.today,
+          ),
+        },
+      },
     });
     void partnersApi.update(chapter.slug, member.id, id, { stage: nextStage }).then(
       (saved) => {
@@ -168,7 +186,23 @@ export function PartnerDetailScreen({ id }: { id: string }) {
           if (latest.kind === 'ready') {
             ticket.update({
               memberId: latest.data.memberId,
-              data: { ...latest.data, partner: { ...latest.data.partner, stage: priorStage } },
+              data: {
+                ...latest.data,
+                partner: {
+                  ...latest.data.partner,
+                  stage: priorStage,
+                  nextStepOverdue: isNextStepOverdue(
+                    priorStage,
+                    latest.data.partner.nextStepDate,
+                    latest.data.today,
+                  ),
+                  renewalSoon: isRenewalReminderDue(
+                    priorStage,
+                    latest.data.partner.renewalDate,
+                    latest.data.today,
+                  ),
+                },
+              },
             });
           }
           refreshQuiet();

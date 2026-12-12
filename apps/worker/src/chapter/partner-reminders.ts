@@ -7,6 +7,7 @@ import {
 import { and, count, desc, eq, gt, isNotNull, lte, min } from 'drizzle-orm';
 import { clock } from '../clock';
 import type { Transaction } from './chapter-store';
+import { isOnPartnershipsTeam } from './partners';
 import { members, partnerReminders, partners, teamMembers, teams } from './schema';
 import { settingsForTasks } from './settings';
 
@@ -38,14 +39,9 @@ function partnershipsMemberIds(tx: Transaction): Set<string> {
 }
 
 function actorMaySeePartners(tx: Transaction, actor: MemberRow): boolean {
-  const onPartnershipsTeam =
-    tx
-      .select({ memberId: teamMembers.memberId })
-      .from(teamMembers)
-      .innerJoin(teams, eq(teams.id, teamMembers.teamId))
-      .where(and(eq(teamMembers.memberId, actor.id), eq(teams.nameKey, partnershipsKey)))
-      .get() !== undefined;
-  return can(actor, 'see-partners', { onPartnershipsTeam });
+  return can(actor, 'see-partners', {
+    onPartnershipsTeam: isOnPartnershipsTeam(tx, actor.id),
+  });
 }
 
 /**
@@ -56,14 +52,16 @@ function actorMaySeePartners(tx: Transaction, actor: MemberRow): boolean {
 export function remindAboutPartners(tx: Transaction, now: Date): Date | undefined {
   const { timeZone } = settingsForTasks(tx);
   const today = dateIn(now, timeZone);
-  const oldest = tx
-    .select({ at: min(partnerReminders.createdAt) })
-    .from(partnerReminders)
-    .get()?.at;
-  let wake = oldest ? new Date(oldest.getTime() + retention) : undefined;
+  let wake: Date | undefined;
   const later = (moment: Date) => {
     if (moment.getTime() > now.getTime() && (!wake || moment < wake)) wake = moment;
   };
+  const oldest = tx
+    .select({ at: min(partnerReminders.createdAt) })
+    .from(partnerReminders)
+    .where(gt(partnerReminders.createdAt, cutoff(now)))
+    .get()?.at;
+  if (oldest) later(new Date(oldest.getTime() + retention));
 
   const rows = tx
     .select({
@@ -79,7 +77,7 @@ export function remindAboutPartners(tx: Transaction, now: Date): Date | undefine
     .where(and(isNotNull(partners.ownerId), eq(members.status, 'active')))
     .all();
 
-  if (rows.length === 0) return wake && wake > now ? wake : undefined;
+  if (rows.length === 0) return wake;
   const onTeam = partnershipsMemberIds(tx);
 
   for (const row of rows) {
@@ -136,7 +134,7 @@ export function remindAboutPartners(tx: Transaction, now: Date): Date | undefine
     }
   }
 
-  return wake && wake > now ? wake : undefined;
+  return wake;
 }
 
 /** Partner reminder notices visible to `actor`; returns empty if `actor` lacks `see-partners`. */

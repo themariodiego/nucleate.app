@@ -325,8 +325,25 @@ export function PartnersScreen() {
               memberId: latest.data.memberId,
               data: {
                 ...latest.data,
-                partners: latest.data.partners.map((p) =>
-                  p.id === item.id ? { ...p, stage: priorStage } : p,
+                partners: sortPartnerSummaries(
+                  latest.data.partners.map((p) =>
+                    p.id === item.id
+                      ? {
+                          ...p,
+                          stage: priorStage,
+                          nextStepOverdue: isNextStepOverdue(
+                            priorStage,
+                            p.nextStepDate,
+                            latest.data.today,
+                          ),
+                          renewalSoon: isRenewalReminderDue(
+                            priorStage,
+                            p.renewalDate,
+                            latest.data.today,
+                          ),
+                        }
+                      : p,
+                  ),
                 ),
               },
             });
