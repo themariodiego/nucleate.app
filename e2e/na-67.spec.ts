@@ -355,6 +355,7 @@ test('AC5: Members outside the partnerships team cannot open Partners @phone', a
 
   await test.step('Navigating directly to Partners shows a clear refusal and hides all partner data', async () => {
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'More', exact: true })).toBeHidden();
     await page.goto(`/${gamma.slug}/partners`);
     await expect(title(page, 'Partners is for the partnerships team')).toBeVisible();
     const refusedSays = page.getByText(

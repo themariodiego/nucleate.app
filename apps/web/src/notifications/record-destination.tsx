@@ -77,12 +77,23 @@ export function RecordDestination({
           restore('ready');
           sheetSelection.current = false;
         }
+      } else if (place.current?.dataset.memberFocus) {
+        const key = place.current.dataset.memberFocus;
+        // A verified row replacement can mount inside an inner VerifiedPanel while it is still
+        // detached, so editorReady saw isConnected=false; restore it once the panel reattaches.
+        if (
+          record.isConnected &&
+          record.querySelector(`[data-member-focus="${CSS.escape(key)}"]`)
+        ) {
+          restore('ready');
+        } else {
+          // An inline row can still be awaiting its fresh answer on a second return.
+          // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
+          giveKeyboardTo(null);
+        }
       }
-      // An inline row can still be awaiting its fresh answer on a second return.
-      // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
-      else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
     }
-  }, [restore, measured, failedRetries]);
+  }, [record, restore, measured, failedRetries]);
   const attach = useCallback(
     (parent: HTMLDivElement | null) => {
       // Removing this parent disconnects its whole subtree. Reuse the same portal container

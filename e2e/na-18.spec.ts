@@ -86,10 +86,8 @@ const destinations = [
   ['an app on this device', undefined, 'this-device'],
 ] as const;
 const sentTo = {
-  claude:
-    'Its access is sent to Claude, at claude.ai. Allow only if you started connecting in Claude yourself, just now.',
-  'this-device':
-    'Its access is sent to an app on this device. Allow only if you started connecting in that app yourself, just now.',
+  claude: 'Sent to Claude, at claude.ai. Allow only if you started connecting there.',
+  'this-device': 'Sent to an app on this device. Allow only if you started connecting there.',
 } as const;
 
 /**
@@ -101,13 +99,10 @@ const sentTo = {
 const screenSays = (asWhom: string, to: keyof typeof sentTo) => [
   'An app asks to connect to your chapter',
   `You are signed in as ${asWhom}.`,
-  'It will be able to see',
-  'Your name and role',
-  'Your chapter',
-  'Chapter tasks, playbooks, and upcoming events',
-  'It will be able to do',
-  'Claim tasks, comment on tasks, and submit your work — always showing you what it will do first',
-  'It can never see 1:1s, season goals, partners, feedback, or focus time. You can disconnect it any time in your profile.',
+  'It will be able to',
+  'See your name, chapter, tasks, playbooks, and upcoming events',
+  'Claim, comment on, and submit tasks after you confirm',
+  'Never sees 1:1s, goals, partners, feedback, or focus time. Disconnect in your profile.',
   sentTo[to],
   'Allow access',
   'Don’t allow',
@@ -236,19 +231,14 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     await expect(
       page.getByText('You are signed in as Alma Example, a member of Alpha.'),
     ).toBeVisible();
-    const seen = page.getByRole('list', { name: 'It will be able to see' }).getByRole('listitem');
-    await expect(seen).toHaveText([
-      'Your name and role',
-      'Your chapter',
-      'Chapter tasks, playbooks, and upcoming events',
-    ]);
-    const actions = page.getByRole('list', { name: 'It will be able to do' }).getByRole('listitem');
-    await expect(actions).toHaveText([
-      'Claim tasks, comment on tasks, and submit your work — always showing you what it will do first',
+    const access = page.getByRole('list', { name: 'It will be able to' }).getByRole('listitem');
+    await expect(access).toHaveText([
+      'See your name, chapter, tasks, playbooks, and upcoming events',
+      'Claim, comment on, and submit tasks after you confirm',
     ]);
     await expect(
       page.getByText(
-        'It can never see 1:1s, season goals, partners, feedback, or focus time. You can disconnect it any time in your profile.',
+        'Never sees 1:1s, goals, partners, feedback, or focus time. Disconnect in your profile.',
       ),
     ).toBeVisible();
     // The screen from its top, with the logo: the caption moves out of its way.
@@ -263,7 +253,7 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     // The client of this test is on this machine, as Claude Code is on a member's own. The screen
     // says so in words a member knows, and names no address of the machine.
     const where = page.getByText(
-      'Its access is sent to an app on this device. Allow only if you started connecting in that app yourself, just now.',
+      'Sent to an app on this device. Allow only if you started connecting there.',
     );
     await expect(where).toBeVisible();
     await expect(where).toHaveCSS('color', ink);
@@ -300,7 +290,7 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
       .poll(() => linesOn(page))
       .toEqual(screenSays('Alma Example, a member of Alpha', 'claude'));
     const where = page.getByText(
-      'Its access is sent to Claude, at claude.ai. Allow only if you started connecting in Claude yourself, just now.',
+      'Sent to Claude, at claude.ai. Allow only if you started connecting there.',
     );
     await expect(where).toBeVisible();
     await expect(where).toHaveCSS('color', ink);
@@ -678,10 +668,17 @@ test(
         await hold(page);
       });
 
-      await test.step(`320 by 568 and 390 by 844, full scopes for ${where}: clean layout, full type size, zero misfits`, async () => {
+      await test.step(`320 by 568 and 390 by 844, full scopes for ${where}: both answers fit without scrolling, full type size, zero misfits`, async () => {
         await page.setViewportSize({ width: 320, height: 568 });
         await page.goto(consent.href);
         await expect(page.getByText(sentTo[to])).toBeVisible();
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        for (const button of [allow(page), refuse(page)]) {
+          await expect(button).toBeInViewport({ ratio: 1 });
+          const box = await button.boundingBox();
+          expect(box?.height).toBe(52);
+          expect((box?.y ?? 0) + (box?.height ?? 0) + 4).toBeLessThanOrEqual(568);
+        }
         await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '24px');
         await expect(page.getByText(/^You are signed in as /)).toHaveCSS('font-size', '17px');
         await expect(page.getByText(sentTo[to])).toHaveCSS('font-size', '17px');
@@ -805,15 +802,11 @@ const readOut = (to: keyof typeof sentTo) =>
     '  - img "Nucleate"',
     '  - heading "An app asks to connect to your chapter" [level=1]',
     '  - paragraph: You are signed in as Bodil Sample, a lead of Beta.',
-    '  - heading "It will be able to see" [level=2]',
-    '  - list "It will be able to see":',
-    '    - listitem: Your name and role',
-    '    - listitem: Your chapter',
-    '    - listitem: Chapter tasks, playbooks, and upcoming events',
-    '  - heading "It will be able to do" [level=2]',
-    '  - list "It will be able to do":',
-    '    - listitem: Claim tasks, comment on tasks, and submit your work — always showing you what it will do first',
-    '  - paragraph: It can never see 1:1s, season goals, partners, feedback, or focus time. You can disconnect it any time in your profile.',
+    '  - heading "It will be able to" [level=2]',
+    '  - list "It will be able to":',
+    '    - listitem: See your name, chapter, tasks, playbooks, and upcoming events',
+    '    - listitem: Claim, comment on, and submit tasks after you confirm',
+    '  - paragraph: Never sees 1:1s, goals, partners, feedback, or focus time. Disconnect in your profile.',
     `  - paragraph: ${sentTo[to]}`,
     '  - button "Allow access"',
     '  - button "Don’t allow"',

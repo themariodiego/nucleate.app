@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useRef } from 'react';
 import { refusalOf } from '../api';
 import { ProposalMemberChanged } from '../events/proposal-sign-in';
 import { slackWords as words, text } from '../text';
@@ -20,13 +20,13 @@ import { slackWaiting } from './waiting';
 export function SlackCard({
   chapter,
   member,
-  hidden,
   onSaved,
+  onChanged,
 }: {
   chapter: string;
   member: string;
-  hidden: boolean;
   onSaved: () => void;
+  onChanged?: () => void;
 }) {
   const headingId = useId();
   const dirtyRef = useRef(false);
@@ -35,6 +35,10 @@ export function SlackCard({
   const waiting = state.kind === 'checking';
   const leaveGuard = useLeaveGuard(() => Boolean(guard.ticket()) && dirtyRef.current);
 
+  useEffect(() => {
+    if (state.kind === 'changed') onChanged?.();
+  }, [state.kind, onChanged]);
+
   const onDirtyChange = useCallback((dirty: boolean) => {
     dirtyRef.current = dirty;
   }, []);
@@ -42,7 +46,9 @@ export function SlackCard({
   const fallback = waiting ? (
     slackWaiting
   ) : state.kind === 'changed' ? (
-    <ProposalMemberChanged focus />
+    onChanged ? null : (
+      <ProposalMemberChanged focus />
+    )
   ) : state.kind === 'refused' ? (
     refusalOf(state.error) === 'signed-out' ? (
       <div className="grid gap-8">
@@ -57,7 +63,7 @@ export function SlackCard({
   ) : null;
 
   return (
-    <section aria-labelledby={headingId} hidden={hidden}>
+    <section aria-labelledby={headingId}>
       <Card aria-busy={waiting || undefined} className="grid grid-cols-1 gap-16">
         <div className="grid grid-cols-1 gap-8">
           <h2 id={headingId} className="text-title-sm">

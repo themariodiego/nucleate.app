@@ -1103,6 +1103,8 @@ test('Every screen’s heading breaks into lines of about one length, and none e
   // line and one word left over (docs/DESIGN.md, sections 3 and 7). Every screen that is one card
   // is opened here, in the order a visitor could meet them: signed out first, then as a member.
   const consent = (await connectorClient('Claude (a test client)').askToConnect()).href;
+  const identityConsent = new URL(consent);
+  identityConsent.searchParams.set('scope', 'identity');
   const session = '**/api/session';
   const screens: [name: string, heading: string, open: () => Promise<unknown>][] = [
     ['The sign-in screen', 'Sign in to your chapter', () => page.goto('/')],
@@ -1134,7 +1136,12 @@ test('Every screen’s heading breaks into lines of about one length, and none e
       'There is no chapter here for you',
       () => page.goto('/beta/home'),
     ],
-    ['A request to connect', 'An app asks to see who you are', () => page.goto(consent)],
+    ['A request to connect', 'An app asks to connect to your chapter', () => page.goto(consent)],
+    [
+      'A request to see who you are',
+      'An app asks to see who you are',
+      () => page.goto(identityConsent.href),
+    ],
     ['A request that cannot be used', 'This request cannot be used', () => page.goto('/authorize')],
   ];
   // From the narrowest phone to a desk: the card is as wide as it gets from 472 pixels on.

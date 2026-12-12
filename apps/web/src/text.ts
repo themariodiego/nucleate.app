@@ -1063,23 +1063,22 @@ export const text = {
     title: 'An app asks to see who you are',
     chapterTitle: 'An app asks to connect to your chapter',
     willSee: 'It will be able to see',
-    willDo: 'It will be able to do',
+    willAccess: 'It will be able to',
     yourName: 'Your name and role',
     yourChapter: 'Your chapter',
-    chapterContext: 'Chapter tasks, playbooks, and upcoming events',
-    taskActions:
-      'Claim tasks, comment on tasks, and submit your work — always showing you what it will do first',
+    seeChapterContext: 'See your name, chapter, tasks, playbooks, and upcoming events',
+    seeChapterOnly: 'See chapter tasks, playbooks, and upcoming events',
+    seeIdentityOnly: 'See your name, role, and chapter',
+    taskActions: 'Claim, comment on, and submit tasks after you confirm',
     nothingElse: 'It cannot see anything else, and it cannot change anything.',
     readOnlyNote: 'It cannot change anything.',
     neverSee:
-      'It can never see 1:1s, season goals, partners, feedback, or focus time. You can disconnect it any time in your profile.',
+      'Never sees 1:1s, goals, partners, feedback, or focus time. Disconnect in your profile.',
     // Where the access is sent is what is known of the app, and the last thing read before the
     // answer. In words a member knows: no address of their own device, which would tell them nothing.
     sentTo: {
-      claude:
-        'Its access is sent to Claude, at claude.ai. Allow only if you started connecting in Claude yourself, just now.',
-      'this-device':
-        'Its access is sent to an app on this device. Allow only if you started connecting in that app yourself, just now.',
+      claude: 'Sent to Claude, at claude.ai. Allow only if you started connecting there.',
+      'this-device': 'Sent to an app on this device. Allow only if you started connecting there.',
     },
     allow: 'Allow access',
     refuse: 'Don’t allow',

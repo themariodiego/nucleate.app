@@ -24,7 +24,7 @@ export function Centred({
     // The space under the card is the room a toast takes: in a short window the card scrolls clear of it.
     <main
       aria-busy={busy || undefined}
-      className={`flex min-h-dvh flex-col items-center justify-center gap-16 px-16 pb-96 ${tall ? 'short:pt-16' : ''}`}
+      className={`flex min-h-dvh flex-col items-center justify-center gap-16 px-16 pb-96 ${tall ? 'short:pt-8' : ''}`}
     >
       {tall ? (
         <div className="short:hidden">

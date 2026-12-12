@@ -194,79 +194,76 @@ function FileLinksCardBody({
   const mayAttach = can(member, 'attach-file-links');
 
   return (
-    <Card
-      role="region"
-      aria-labelledby={headingId}
-      aria-busy={loaded.state === 'loading' || undefined}
-      className="grid grid-cols-1 gap-16"
-    >
-      <div className="grid grid-cols-1 gap-4">
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-title-sm">
-          {words.title}
-        </h2>
-        <p className="text-body-sm text-ink-soft">{words.about}</p>
-      </div>
+    <section aria-labelledby={headingId}>
+      <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-16">
+        <div className="grid grid-cols-1 gap-4">
+          <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-title-sm">
+            {words.title}
+          </h2>
+          <p className="text-body-sm text-ink-soft">{words.about}</p>
+        </div>
 
-      <VerifiedPanel key={member.id} ticket={loaded.guard.ticket} data={data} fallback={null}>
-        {(linksData) => (
-          <div className="grid grid-cols-1 gap-16">
-            {linksData.links.length === 0 ? (
-              <p className="text-body-sm text-ink-soft">{words.empty}</p>
-            ) : (
-              <ul aria-label={words.listLabel} className="grid grid-cols-1 divide-y divide-line">
-                {linksData.links.map((link) => (
-                  <FileLinkRow
-                    key={link.id}
-                    link={link}
-                    editing={editingId === link.id}
-                    removing={removingIds.has(link.id)}
-                    onStartEdit={() => {
-                      pendingFocusRef.current = null;
-                      setAdding(false);
-                      setEditingId(link.id);
-                    }}
-                    onCancelEdit={() => {
-                      closeEdit(link.id);
-                    }}
-                    onSaveEdit={(nextTitle) => handleRename(link, nextTitle)}
-                    onRemove={(pressed) => void handleRemove(link, pressed)}
-                    editButtonRef={(node) => {
-                      if (node) editButtonsRef.current.set(link.id, node);
-                      else editButtonsRef.current.delete(link.id);
-                    }}
-                  />
-                ))}
-              </ul>
-            )}
-
-            {mayAttach &&
-              (adding ? (
-                <FileLinkAddForm onAttach={handleAttach} onCancel={closeAdd} />
+        <VerifiedPanel key={member.id} ticket={loaded.guard.ticket} data={data} fallback={null}>
+          {(linksData) => (
+            <div className="grid grid-cols-1 gap-16">
+              {linksData.links.length === 0 ? (
+                <p className="text-body-sm text-ink-soft">{words.empty}</p>
               ) : (
-                <div className="w-fit">
-                  <Button
-                    ref={addButtonRef}
-                    variant="secondary"
-                    dense
-                    onClick={() => {
-                      pendingFocusRef.current = null;
-                      setEditingId(null);
-                      setAdding(true);
-                    }}
-                  >
-                    <Icon icon={Plus} />
-                    {words.add}
-                  </Button>
-                </div>
-              ))}
-          </div>
-        )}
-      </VerifiedPanel>
+                <ul aria-label={words.listLabel} className="grid grid-cols-1 divide-y divide-line">
+                  {linksData.links.map((link) => (
+                    <FileLinkRow
+                      key={link.id}
+                      link={link}
+                      editing={editingId === link.id}
+                      removing={removingIds.has(link.id)}
+                      onStartEdit={() => {
+                        pendingFocusRef.current = null;
+                        setAdding(false);
+                        setEditingId(link.id);
+                      }}
+                      onCancelEdit={() => {
+                        closeEdit(link.id);
+                      }}
+                      onSaveEdit={(nextTitle) => handleRename(link, nextTitle)}
+                      onRemove={(pressed) => void handleRemove(link, pressed)}
+                      editButtonRef={(node) => {
+                        if (node) editButtonsRef.current.set(link.id, node);
+                        else editButtonsRef.current.delete(link.id);
+                      }}
+                    />
+                  ))}
+                </ul>
+              )}
 
-      {loaded.state === 'loading' && waiting(mayAttach)}
-      {loaded.state === 'refused' && (
-        <NotLoaded says={words.failed} retry={loaded.retry} returnFocus={headingRef} />
-      )}
-    </Card>
+              {mayAttach &&
+                (adding ? (
+                  <FileLinkAddForm onAttach={handleAttach} onCancel={closeAdd} />
+                ) : (
+                  <div className="w-fit">
+                    <Button
+                      ref={addButtonRef}
+                      variant="secondary"
+                      dense
+                      onClick={() => {
+                        pendingFocusRef.current = null;
+                        setEditingId(null);
+                        setAdding(true);
+                      }}
+                    >
+                      <Icon icon={Plus} />
+                      {words.add}
+                    </Button>
+                  </div>
+                ))}
+            </div>
+          )}
+        </VerifiedPanel>
+
+        {loaded.state === 'loading' && waiting(mayAttach)}
+        {loaded.state === 'refused' && (
+          <NotLoaded says={words.failed} retry={loaded.retry} returnFocus={headingRef} />
+        )}
+      </Card>
+    </section>
   );
 }

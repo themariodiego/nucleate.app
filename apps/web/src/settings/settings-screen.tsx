@@ -111,8 +111,13 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
           </Card>
         </section>
       )}
-      {kept && (
-        <SlackCard chapter={chapter.slug} member={member} hidden={!ready} onSaved={refresh} />
+      {ready && (
+        <SlackCard
+          chapter={chapter.slug}
+          member={member}
+          onSaved={refresh}
+          onChanged={guard.check}
+        />
       )}
     </div>
   );

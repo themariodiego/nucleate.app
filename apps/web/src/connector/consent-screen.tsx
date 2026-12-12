@@ -35,23 +35,22 @@ function WhatItAsks({ scopes }: { scopes: readonly ConnectorScope[] }) {
   const hasIdentity = scopes.includes('identity');
   const hasRead = scopes.includes('chapter:read');
   const hasWrite = scopes.includes('tasks:write');
-  const seen = [
-    ...(hasIdentity
-      ? [
-          { icon: User, what: text.connector.yourName },
-          { icon: Users, what: text.connector.yourChapter },
-        ]
-      : []),
-    ...(hasRead ? [{ icon: BookOpen, what: text.connector.chapterContext }] : []),
-  ];
 
   if (!hasRead && !hasWrite) {
+    const seen = [
+      ...(hasIdentity
+        ? [
+            { icon: User, what: text.connector.yourName },
+            { icon: Users, what: text.connector.yourChapter },
+          ]
+        : []),
+    ];
     return (
-      <div className="grid gap-12">
+      <div className="grid gap-12 short:gap-8">
         <h2 id="it-will-see" className="text-body-sm text-ink-soft">
           {text.connector.willSee}
         </h2>
-        <ul aria-labelledby="it-will-see" className="grid gap-8">
+        <ul aria-labelledby="it-will-see" className="grid gap-8 short:gap-4">
           {seen.map(({ icon, what }) => (
             <li key={what} className="flex items-start gap-8 text-body">
               <span className="mt-4 flex shrink-0">
@@ -66,42 +65,41 @@ function WhatItAsks({ scopes }: { scopes: readonly ConnectorScope[] }) {
     );
   }
 
+  const items = [
+    ...(hasIdentity || hasRead
+      ? [
+          {
+            icon: hasRead ? BookOpen : User,
+            what:
+              hasIdentity && hasRead
+                ? text.connector.seeChapterContext
+                : hasRead
+                  ? text.connector.seeChapterOnly
+                  : text.connector.seeIdentityOnly,
+          },
+        ]
+      : []),
+    ...(hasWrite ? [{ icon: CheckSquare, what: text.connector.taskActions }] : []),
+  ];
+
   return (
-    <div className="grid gap-16 short:gap-12">
-      {seen.length > 0 && (
-        <div className="grid gap-8">
-          <h2 id="it-will-see" className="text-body-sm text-ink-soft">
-            {text.connector.willSee}
-          </h2>
-          <ul aria-labelledby="it-will-see" className="grid gap-8">
-            {seen.map(({ icon, what }) => (
-              <li key={what} className="flex items-start gap-8 text-body">
-                <span className="mt-4 flex shrink-0">
-                  <Icon icon={icon} />
-                </span>
-                <span>{what}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {hasWrite ? (
-        <div className="grid gap-8">
-          <h2 id="it-will-do" className="text-body-sm text-ink-soft">
-            {text.connector.willDo}
-          </h2>
-          <ul aria-labelledby="it-will-do" className="grid gap-8">
-            <li className="flex items-start gap-8 text-body">
-              <span className="mt-4 flex shrink-0">
-                <Icon icon={CheckSquare} />
+    <div className="grid gap-12 short:gap-8">
+      <div className="grid gap-8 short:gap-4">
+        <h2 id="it-will-access" className="text-body-sm text-ink-soft">
+          {text.connector.willAccess}
+        </h2>
+        <ul aria-labelledby="it-will-access" className="grid gap-8 short:gap-4">
+          {items.map(({ icon, what }) => (
+            <li key={what} className="flex items-start gap-8 text-body-sm">
+              <span className="flex shrink-0">
+                <Icon icon={icon} />
               </span>
-              <span>{text.connector.taskActions}</span>
+              <span>{what}</span>
             </li>
-          </ul>
-        </div>
-      ) : (
-        <p className="text-body">{text.connector.readOnlyNote}</p>
-      )}
+          ))}
+        </ul>
+      </div>
+      {!hasWrite && <p className="text-body-sm text-ink">{text.connector.readOnlyNote}</p>}
       <p className="text-body-sm text-ink-soft text-pretty">{text.connector.neverSee}</p>
     </div>
   );
@@ -112,8 +110,8 @@ function Waiting() {
   const scopes = previewScopesFromSearch();
   return (
     <Centred busy tall>
-      <div aria-hidden className="grid grid-cols-1 gap-24 short:gap-16">
-        <div className="grid grid-cols-1 gap-8">
+      <div aria-hidden className="grid grid-cols-1 gap-24 short:gap-8">
+        <div className="grid grid-cols-1 gap-8 short:gap-4">
           {/* It stands for the heading and is none, so it is told itself to break as a heading does. */}
           <p className="text-title text-balance sm:text-title-lg">
             <Bar>{titleFor(scopes)}</Bar>
@@ -272,8 +270,8 @@ function ChapterConsent({
       {/* One column as wide as the card and no wider, so that a name or an address of any
           length breaks inside it. In a short window the space between the parts gives way, never
           the type or the buttons: both answers stay on screen for the longest name a profile takes. */}
-      <div className="grid grid-cols-1 gap-24 short:gap-16">
-        <div className="grid grid-cols-1 gap-8">
+      <div className="grid grid-cols-1 gap-24 short:gap-8">
+        <div className="grid grid-cols-1 gap-8 short:gap-4">
           <h1 className="text-title sm:text-title-lg">{titleFor(scopes)}</h1>
           {/* A name, or an address before there is one, of any length breaks inside the card. */}
           <p className="min-h-two-lines text-body break-words">
