@@ -12543,13 +12543,26 @@
       "story": "11.4",
       "title": "Post chapter updates to Slack",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-114-post-chapter-updates-to-slack",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T08:53",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-12T08:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 11.4 Slack updates (9cd9c99 -> 49c784b -> fd90228)."
+        },
+        {
+          "at": "2026-12-12T08:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/11-claude-and-integrations (fd90228); 0055_slack_updates.sql clean, shell 172.7/180 KB, 317/317 isolation, 26/26 E2E, 2/2 evidence with 0 no close-up annotations."
+        }
+      ]
     },
     {
       "key": "NA-73",

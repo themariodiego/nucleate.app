@@ -119,7 +119,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-69 | 11.1 Use my chapter's context in Claude | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-69/) |
 | NA-70 | 11.2 Act on tasks from Claude | New |  |
 | NA-71 | 11.3 Connect Claude from the app | New |  |
-| NA-72 | 11.4 Post chapter updates to Slack | New |  |
+| NA-72 | 11.4 Post chapter updates to Slack | In Review |  |
 | NA-73 | 11.5 Bring in members and past events | New |  |
 | NA-74 | 11.6 Attach files by link | New |  |
 
