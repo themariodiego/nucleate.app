@@ -120,7 +120,8 @@ export function RecordDestination({
 
   // These records verify their own content on every tab return. Keep that guard
   // subscribed even while the outer notification is rechecking its recipient.
-  const verifiesWhileDetached = opened === 'scheduled-event' || opened === 'wrap-up' || measured;
+  const verifiesWhileDetached =
+    opened === 'scheduled-event' || opened === 'wrap-up' || opened === 'partner' || measured;
   const contents = (
     <>
       {visible ? <div className="contents" ref={attach} /> : fallback}

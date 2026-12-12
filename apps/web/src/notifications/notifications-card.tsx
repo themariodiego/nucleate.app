@@ -1,5 +1,6 @@
 import {
   dayOf,
+  dayOfDate,
   timeOfDay,
   timeZoneOrDevice,
   type Notification,
@@ -40,7 +41,11 @@ export function ToldDetails({ told, title, zone }: RowDetails) {
             ? text.feed.activityOn(told.cheers, told.comments)
             : told.kind === 'suggestion'
               ? text.playbooks.suggestedBy(told.by)
-              : words.told[told.kind](told.by)}{' '}
+              : told.kind === 'partner-next-step-overdue' || told.kind === 'partner-renewal-soon'
+                ? told.kind === 'partner-next-step-overdue'
+                  ? words.partnerOverdue
+                  : words.partnerRenewal(dayOfDate(told.dueDate, zone))
+                : words.told[told.kind](told.by)}{' '}
         “{title}”{'subject' in told ? '.' : words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
@@ -81,9 +86,11 @@ function Told({ told, zone }: { told: Notice; zone: string }) {
           ? '/$chapter/task/$id'
           : subject.kind === 'playbook'
             ? '/$chapter/playbooks/$id'
-            : subject.kind === 'member'
-              ? '/$chapter/people/$id'
-              : '/$chapter/publications/$id';
+            : subject.kind === 'partner'
+              ? '/$chapter/partners/$id'
+              : subject.kind === 'member'
+                ? '/$chapter/people/$id'
+                : '/$chapter/publications/$id';
   const link = useLinkProps({
     to,
     params: { chapter: chapter.slug, id: subject.id },

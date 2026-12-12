@@ -4,6 +4,7 @@ import {
   partnerRefusedSchema,
   partnersListSchema,
   type AddPartnerContact,
+  type AddPartnerContactLog,
   type ImportPartners,
   type NewPartner,
   type PartnerChange,
@@ -53,6 +54,21 @@ export const partnersApi = {
       `${base(chapter)}/${id}/contacts/${contactId}`,
       'DELETE',
       undefined,
+      expected(expectedMember),
+    );
+    return partnerDetailSchema.parse(await answer.json());
+  },
+
+  async addContactLog(
+    chapter: string,
+    expectedMember: string,
+    id: string,
+    body: AddPartnerContactLog,
+  ) {
+    const answer = await ask(
+      `${base(chapter)}/${id}/contact-logs`,
+      'POST',
+      body,
       expected(expectedMember),
     );
     return partnerDetailSchema.parse(await answer.json());

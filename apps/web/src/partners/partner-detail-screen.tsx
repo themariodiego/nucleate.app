@@ -1,6 +1,8 @@
 import { can, dayOfDate } from '@nucleate/shared';
 import {
   type AddPartnerContact,
+  type AddPartnerContactLog,
+  type PartnerChange,
   type PartnerContact,
   type PartnerStage,
 } from '@nucleate/shared/partners';
@@ -20,7 +22,10 @@ import { inSentence } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { useTabMember } from '../use-tab-member';
+import { PartnerCommitmentCard } from './partner-commitment-card';
+import { PartnerContactLogSection } from './partner-contact-log';
 import { PartnerContactSheet } from './partner-contact-sheet';
+import { PartnerNextStepCard } from './partner-next-step-card';
 import { partnersApi } from './partners-api';
 
 const titleType = 'w-fit max-w-full text-title sm:text-title-lg wrap-anywhere';
@@ -146,6 +151,8 @@ export function PartnerDetailScreen({ id }: { id: string }) {
             partner: {
               ...latest.data.partner,
               stage: saved.partner.stage,
+              nextStepOverdue: saved.partner.nextStepOverdue,
+              renewalSoon: saved.partner.renewalSoon,
               updatedAt: saved.partner.updatedAt,
             },
           },
@@ -224,6 +231,116 @@ export function PartnerDetailScreen({ id }: { id: string }) {
         void handleWriteError(error, ticket);
       },
     );
+  };
+
+  const handleSheetWriteError = async (
+    error: unknown,
+    ticket: NonNullable<ReturnType<typeof guard.ticket>>,
+  ): Promise<string> => {
+    if (memberChanged(error) || responseStatus(error) === 401) {
+      guard.deny(error);
+      return words.toasts.notSaved;
+    }
+    const status = responseStatus(error);
+    if (status === 403 || status === 404) {
+      ticket.report(error);
+      guard.check();
+      return words.toasts.notSaved;
+    }
+    const refused = await partnersApi.refused(error);
+    if (refused === 'notCommitted') return words.toasts.notCommitted;
+    if (refused === 'noOwner') return words.toasts.noOwner;
+    return words.toasts.notSaved;
+  };
+
+  const handleSaveCommitment = async (change: PartnerChange): Promise<string | null> => {
+    const ticket = guard.ticket();
+    if (!ticket) return words.toasts.notSaved;
+    mutationGen.current++;
+    try {
+      const saved = await partnersApi.update(chapter.slug, member.id, id, change);
+      const latest = guard.snapshot();
+      if (!ticket.current() || latest.kind !== 'ready') return null;
+      ticket.update({
+        memberId: saved.memberId,
+        data: {
+          ...latest.data,
+          owners: saved.owners,
+          partner: {
+            ...latest.data.partner,
+            tier: saved.partner.tier,
+            supportKind: saved.partner.supportKind,
+            supportAmountMinor: saved.partner.supportAmountMinor,
+            supportCurrency: saved.partner.supportCurrency,
+            supportInKind: saved.partner.supportInKind,
+            promises: saved.partner.promises,
+            renewalDate: saved.partner.renewalDate,
+            renewalSoon: saved.partner.renewalSoon,
+            updatedAt: saved.partner.updatedAt,
+          },
+        },
+      });
+      return null;
+    } catch (error) {
+      if (!ticket.current()) return words.toasts.notSaved;
+      return handleSheetWriteError(error, ticket);
+    }
+  };
+
+  const handleSaveNextStep = async (change: PartnerChange): Promise<string | null> => {
+    const ticket = guard.ticket();
+    if (!ticket) return words.toasts.notSaved;
+    mutationGen.current++;
+    try {
+      const saved = await partnersApi.update(chapter.slug, member.id, id, change);
+      const latest = guard.snapshot();
+      if (!ticket.current() || latest.kind !== 'ready') return null;
+      ticket.update({
+        memberId: saved.memberId,
+        data: {
+          ...latest.data,
+          owners: saved.owners,
+          partner: {
+            ...latest.data.partner,
+            nextStep: saved.partner.nextStep,
+            nextStepDate: saved.partner.nextStepDate,
+            nextStepOverdue: saved.partner.nextStepOverdue,
+            updatedAt: saved.partner.updatedAt,
+          },
+        },
+      });
+      return null;
+    } catch (error) {
+      if (!ticket.current()) return words.toasts.notSaved;
+      return handleSheetWriteError(error, ticket);
+    }
+  };
+
+  const handleAddContactLog = async (entry: AddPartnerContactLog): Promise<string | null> => {
+    const ticket = guard.ticket();
+    if (!ticket) return words.toasts.notSaved;
+    mutationGen.current++;
+    try {
+      const saved = await partnersApi.addContactLog(chapter.slug, member.id, id, entry);
+      const latest = guard.snapshot();
+      if (!ticket.current() || latest.kind !== 'ready') return null;
+      ticket.update({
+        memberId: saved.memberId,
+        data: {
+          ...latest.data,
+          owners: saved.owners,
+          partner: {
+            ...latest.data.partner,
+            contactLogs: saved.partner.contactLogs,
+            updatedAt: saved.partner.updatedAt,
+          },
+        },
+      });
+      return null;
+    } catch (error) {
+      if (!ticket.current()) return words.toasts.notSaved;
+      return handleSheetWriteError(error, ticket);
+    }
   };
 
   const handleAddContact = async (asked: AddPartnerContact) => {
@@ -395,6 +512,34 @@ export function PartnerDetailScreen({ id }: { id: string }) {
                   {partner.ask || words.detail.askEmpty}
                 </p>
               </section>
+              <PartnerNextStepCard
+                partner={partner}
+                timeZone={timeZone}
+                onSave={handleSaveNextStep}
+                onSaved={(cleared) => {
+                  showToast({
+                    message: cleared ? words.toasts.nextStepCleared : words.toasts.nextStepSaved,
+                  });
+                }}
+              />
+              <PartnerCommitmentCard
+                partner={partner}
+                currency={loaded.currency}
+                timeZone={timeZone}
+                onSave={handleSaveCommitment}
+                onSaved={() => {
+                  showToast({ message: words.toasts.commitmentSaved });
+                }}
+              />
+              <PartnerContactLogSection
+                logs={partner.contactLogs}
+                today={loaded.today}
+                timeZone={timeZone}
+                onLog={handleAddContactLog}
+                onLogged={() => {
+                  showToast({ message: words.toasts.contactLogged });
+                }}
+              />
               <section className="grid grid-cols-1 gap-16">
                 <div className="flex flex-wrap items-center justify-between gap-12">
                   <h2 className="text-title-sm">{words.detail.contactsHeading}</h2>

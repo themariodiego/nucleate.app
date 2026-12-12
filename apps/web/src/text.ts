@@ -729,6 +729,8 @@ export const text = {
     // One line: what will be listed here.
     none: 'Event reminders, task updates, cheers and comments on your work will appear here.',
     notLoaded: 'The notifications could not be loaded.',
+    partnerOverdue: 'Overdue next step for',
+    partnerRenewal: (day: string) => `Renewal due ${day} for`,
     // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it: for
     // a task given to somebody else, with their name.
     told: {
