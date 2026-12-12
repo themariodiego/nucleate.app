@@ -405,12 +405,17 @@ const claudePromptLimits = {
 
 function sanitizePromptSegment(value: string, maxLength: number): string {
   const withoutControls = Array.from(value, (char) => {
-    const code = char.charCodeAt(0);
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 0xd800 && code <= 0xdfff) return '';
     return code < 32 || code === 127 ? ' ' : char;
   }).join('');
   const collapsed = withoutControls.replace(/\s+/g, ' ').trim();
-  if (collapsed.length <= maxLength) return collapsed;
-  return `${collapsed.slice(0, maxLength - 1).trimEnd()}…`;
+  const chars = Array.from(collapsed);
+  if (chars.length <= maxLength) return collapsed;
+  return `${chars
+    .slice(0, maxLength - 1)
+    .join('')
+    .trimEnd()}…`;
 }
 
 /** Returns the chapter connector MCP endpoint address for an app origin. */

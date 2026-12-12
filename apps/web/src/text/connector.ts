@@ -4,6 +4,7 @@ import { text } from '../text';
 export const claudeSettingsWords = {
   title: 'Claude',
   whatFor: 'Manage Claude’s access to your work in this chapter.',
+  statusLabel: 'Claude connection status',
   connected: 'Connected.',
   notConnected: 'Not connected.',
   notConnectedHint: 'Claude cannot see or act on your tasks in this chapter.',

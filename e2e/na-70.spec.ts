@@ -342,7 +342,7 @@ test(
         const heading = page.getByRole('heading', { level: 2, name: 'Claude' });
         await heading.scrollIntoViewIfNeeded();
         await expect(heading).toBeVisible();
-        const status = page.getByTestId('claude-connection-status');
+        const status = page.getByRole('group', { name: 'Claude connection status' });
         await expect(closeUp(status)).toContainText('Connected.');
         await expect(status).toContainText(/Last worked /);
         await expect(page.getByRole('button', { name: 'Disconnect Claude' })).toBeVisible();
@@ -357,7 +357,7 @@ test(
         await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
         await dialog.getByRole('button', { name: 'Disconnect' }).click();
 
-        const status = page.getByTestId('claude-connection-status');
+        const status = page.getByRole('group', { name: 'Claude connection status' });
         await expect(closeUp(status)).toContainText('Not connected.');
         await expect(page.getByRole('button', { name: 'Disconnect Claude' })).toHaveCount(0);
         await expect(page.getByRole('heading', { level: 2, name: 'Claude' })).toBeFocused();

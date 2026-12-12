@@ -1,26 +1,23 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
 import { connectorAddressFor, type ConnectorStatus } from '@nucleate/shared/connector';
-import { Link } from '@tanstack/react-router';
-import { Check, Copy } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { refusalOf, requiresAccessCheck } from '../api';
-import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { useCallback, useId, useRef, useState } from 'react';
+import { requiresAccessCheck, wasAnswered } from '../api';
+import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { claudeSettingsWords, connectClaudeWords as words } from '../text/connector';
 import { AskSheet } from '../ui/ask-sheet';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { Icon } from '../ui/icon';
-import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
+import { giveKeyboardTo, keyboardIsOnPage, oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingLine } from '../ui/skeleton';
-import { inSentence } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { useTabMember } from '../use-tab-member';
 import { disconnectConnector, readConnectorStatus } from './connector-api';
+import { ConnectClaudeSteps } from './setup-steps';
 
 const waiting = (
   <>
@@ -52,26 +49,16 @@ function statusDetail(status: ConnectorStatus, zone: string): string {
 export function ConnectClaudeScreen() {
   const { chapter, member } = useMe();
   const showToast = useToast();
-  const { ref: titleRef, tabIndex: titleTabIndex } = useTitleTakesKeyboard();
   const checkHeading = useRef<HTMLHeadingElement>(null);
-  const stepsId = useId();
-  const [copied, setCopied] = useState(false);
+  const checkHeadingId = useId();
   const [checking, setChecking] = useState(false);
   const [asking, setAsking] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
-  const copiedTimer = useRef<number | undefined>(undefined);
   const checkBusy = useRef(false);
   const disconnectBusy = useRef(false);
 
   const address = connectorAddressFor(window.location.origin);
   const zone = timeZoneOrDevice(member.timeZone);
-
-  useEffect(
-    () => () => {
-      if (copiedTimer.current !== undefined) window.clearTimeout(copiedTimer.current);
-    },
-    [],
-  );
 
   const beforeCover = useCallback(() => {
     setAsking(false);
@@ -86,22 +73,6 @@ export function ConnectClaudeScreen() {
   );
 
   const { state, guard } = useTabMember(chapter.slug, member.id, read, beforeCover, true);
-
-  const copyAddress = () => {
-    void (async () => {
-      try {
-        await navigator.clipboard.writeText(address);
-        setCopied(true);
-        if (copiedTimer.current !== undefined) window.clearTimeout(copiedTimer.current);
-        copiedTimer.current = window.setTimeout(() => {
-          setCopied(false);
-        }, 2000);
-        showToast({ message: words.copiedAddress });
-      } catch {
-        showToast({ message: words.copyFailed });
-      }
-    })();
-  };
 
   const checkConnection = () => {
     if (checkBusy.current) return;
@@ -157,7 +128,7 @@ export function ConnectClaudeScreen() {
               });
             }
             showToast({ message: claudeSettingsWords.disconnected });
-            giveKeyboardTo(checkHeading.current);
+            if (sameVisit && keyboardIsOnPage()) giveKeyboardTo(checkHeading.current);
           }, true);
         },
         async (error: unknown) => {
@@ -165,9 +136,11 @@ export function ConnectClaudeScreen() {
             if (ticket.current()) guard.deny(error);
             return;
           }
-          await ticket.resume(() => {
+          const answered = wasAnswered(error);
+          await ticket.resume((sameVisit) => {
             showToast({ message: claudeSettingsWords.disconnectFailed });
-          });
+            if (sameVisit && !answered) guard.check();
+          }, !answered);
         },
       )
       .finally(() => {
@@ -176,10 +149,9 @@ export function ConnectClaudeScreen() {
       });
   };
 
-  const refused = state.kind === 'refused' ? refusalOf(state.error) : undefined;
   const recovery = state.kind === 'changed' || state.kind === 'refused';
   const fallback =
-    state.kind === 'changed' || refused === 'signed-out' ? (
+    state.kind === 'changed' || (state.kind === 'refused' && requiresAccessCheck(state.error)) ? (
       <MemberChanged error={state.kind === 'refused' ? state.error : undefined} />
     ) : state.kind === 'refused' ? (
       <NotLoaded
@@ -194,72 +166,10 @@ export function ConnectClaudeScreen() {
 
   return (
     <>
-      <Card className="grid grid-cols-1 gap-8">
-        <Link
-          to="/$chapter/profile"
-          params={{ chapter: chapter.slug }}
-          state={{ pressed: true }}
-          className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
-        >
-          {words.back}
-        </Link>
-        <div className="grid grid-cols-1 gap-24">
-          <div className="grid grid-cols-1 gap-8">
-            <h1
-              ref={titleRef}
-              tabIndex={titleTabIndex}
-              className="text-title break-words sm:text-title-lg"
-            >
-              {words.title}
-            </h1>
-            <p className="text-body-sm leading-reading text-ink-soft">
-              {words.whatFor(chapter.name)}
-            </p>
-          </div>
-          <section aria-labelledby={stepsId} className="grid grid-cols-1 gap-16">
-            <h2 id={stepsId} className="text-title-sm">
-              {words.stepsHeading}
-            </h2>
-            <ol className="grid grid-cols-1 gap-16">
-              <li className="grid grid-cols-1 justify-items-start gap-12">
-                <div className="grid grid-cols-1 gap-4">
-                  <p className="text-body">{words.step1Title}</p>
-                  <p className="text-body-sm leading-reading text-ink-soft">{words.step1Body}</p>
-                </div>
-                <div className="grid w-full grid-cols-1 gap-4 rounded-field border border-line bg-canvas px-16 py-12">
-                  <p className="text-caption text-ink-soft">{words.addressLabel}</p>
-                  <code
-                    data-testid="connector-address"
-                    className="block w-fit max-w-full text-body-sm wrap-anywhere select-all"
-                  >
-                    {address}
-                  </code>
-                </div>
-                <Button variant="primary" dense {...oncePerGesture(copyAddress)}>
-                  <Icon icon={copied ? Check : Copy} />
-                  {words.copyAddress}
-                </Button>
-              </li>
-              <li className="grid grid-cols-1 gap-4">
-                <p className="text-body">{words.step2Title}</p>
-                <p className="text-body-sm leading-reading text-ink-soft">{words.step2Body}</p>
-              </li>
-              <li className="grid grid-cols-1 gap-4">
-                <p className="text-body">{words.step3Title}</p>
-                <p className="text-body-sm leading-reading text-ink-soft">
-                  {words.step3Body(chapter.name)}
-                </p>
-              </li>
-            </ol>
-          </section>
-          <p className="border-t border-line pt-16 text-body-sm leading-reading text-ink-soft">
-            {words.planNote}
-          </p>
-        </div>
-      </Card>
+      <ConnectClaudeSteps address={address} chapterName={chapter.name} chapterSlug={chapter.slug} />
       <Card aria-busy={state.kind === 'checking' || undefined} className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
-          <h2 ref={checkHeading} tabIndex={-1} className="text-title-sm">
+          <h2 ref={checkHeading} id={checkHeadingId} tabIndex={-1} className="text-title-sm">
             {words.checkHeading}
           </h2>
           <p className="text-body-sm text-ink-soft">{words.checkWhatFor}</p>
@@ -274,9 +184,9 @@ export function ConnectClaudeScreen() {
           {(status) => (
             <div className="grid grid-cols-1 justify-items-start gap-16">
               <div
-                data-testid="claude-check-status"
                 role="status"
                 aria-live="polite"
+                aria-labelledby={checkHeadingId}
                 className="grid w-fit max-w-form grid-cols-1 gap-4"
               >
                 <p className="text-body">

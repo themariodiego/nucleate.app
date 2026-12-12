@@ -30,21 +30,22 @@ function claudeStubPage(prompt: string): string {
     <title>Claude (stub)</title>
     <style>
       body {
-        margin: 140px 32px 32px;
+        margin: 140px 24px 24px;
         background: #f9fafc;
         color: #000000;
-        font: 17px/1.4 Arial, Helvetica, sans-serif;
+        font: 15px/1.35 Arial, Helvetica, sans-serif;
       }
       .card {
-        max-width: 400px;
+        box-sizing: border-box;
+        max-width: 360px;
         background: #ffffff;
-        border-radius: 24px;
-        padding: 24px;
+        border-radius: 20px;
+        padding: 16px;
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
       }
       h1 {
-        margin: 0 0 12px;
-        font-size: 24px;
+        margin: 0 0 8px;
+        font-size: 20px;
         font-weight: 400;
         line-height: 1.1;
       }
@@ -55,7 +56,7 @@ function claudeStubPage(prompt: string): string {
     </style>
   </head>
   <body>
-    <main class="card" data-testid="claude-stub-prompt">
+    <main class="card">
       <h1>Claude</h1>
       <p>${escapeHtml(prompt)}</p>
     </main>
@@ -108,7 +109,7 @@ test(
         await expect(page.getByText('3. Sign in and allow access')).toBeVisible();
         await expect(page.getByText(/On Claude Free, Pro and Max/)).toBeVisible();
 
-        const address = page.getByTestId('connector-address');
+        const address = page.getByRole('code');
         await address.scrollIntoViewIfNeeded();
         await expect(closeUp(address)).toHaveText(connector);
         await expectNoAccessibilityViolations(page);
@@ -116,7 +117,7 @@ test(
       });
 
       await test.step('Connection check shows not connected yet before Claude is linked', async () => {
-        const status = page.getByTestId('claude-check-status');
+        const status = page.getByRole('status', { name: 'Connection check' });
         await status.scrollIntoViewIfNeeded();
         await expect(closeUp(status)).toContainText('Not connected yet.');
         await expect(page.getByRole('button', { name: 'Check connection' })).toBeVisible();
@@ -135,7 +136,7 @@ test(
 
         await page.getByRole('button', { name: 'Check connection' }).click();
 
-        const status = page.getByTestId('claude-check-status');
+        const status = page.getByRole('status', { name: 'Connection check' });
         await status.scrollIntoViewIfNeeded();
         await expect(closeUp(status)).toContainText('Connected.');
         await expect(status).toContainText(/Last worked /);
@@ -200,7 +201,7 @@ test(
       expect(await misfits(page)).toEqual([]);
     });
 
-    await test.step('Work on this with Claude opens Claude in a new tab with a prompt naming the task', async () => {
+    await test.step('Claude opens in a new tab with the task prompt', async () => {
       const link = page.getByRole('link', { name: /Work on this with Claude/ });
       const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
       try {
@@ -208,10 +209,10 @@ test(
         expect(popup.url().startsWith('https://claude.ai/new?q=')).toBe(true);
         expect(new URL(popup.url()).searchParams.get('q')).toBe(expectedPrompt);
 
-        const promptCard = popup.getByTestId('claude-stub-prompt');
-        await expect(closeUp(promptCard)).toContainText(task.title);
-        await expect(promptCard).toContainText(task.id);
-        await expect(promptCard).toContainText('Gamma');
+        const promptText = popup.getByRole('main').getByRole('paragraph');
+        await expect(closeUp(promptText)).toContainText(task.title);
+        await expect(promptText).toContainText(task.id);
+        await expect(promptText).toContainText('Gamma');
         await hold(popup);
       } finally {
         await popup.close();
@@ -259,7 +260,7 @@ test('Connect Claude works for every role at 320, 390 and 1440 wide, copies the 
     await gamma.signInAs(who);
     await page.goto(`/${gamma.slug}/profile/claude`);
     await expect(page.getByRole('heading', { level: 1, name: 'Connect Claude' })).toBeVisible();
-    await expect(page.getByTestId('connector-address')).toHaveText(connector);
+    await expect(page.getByRole('code')).toHaveText(connector);
   }
 
   // Copy address copies the exact /mcp endpoint and shows the short toast.
@@ -269,12 +270,14 @@ test('Connect Claude works for every role at 320, 390 and 1440 wide, copies the 
   await expect(page.getByText('Address copied.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(connector);
 
+  const checkStatus = page.getByRole('status', { name: 'Connection check' });
+
   // Connect and disconnect from Connect Claude, verifying focus returns to the section heading (never BODY).
   const { connected } = await connectInBackground(browser, page, 'Claude (NA-71 disconnect)');
   try {
     await connected.callTool({ name: 'who_am_i', arguments: {} });
     await page.getByRole('button', { name: 'Check connection' }).click();
-    await expect(page.getByTestId('claude-check-status')).toContainText('Connected.');
+    await expect(checkStatus).toContainText('Connected.');
 
     await page.getByRole('button', { name: 'Disconnect Claude' }).click();
     const dialog = page.getByRole('dialog', { name: 'Disconnect Claude?' });
@@ -282,11 +285,56 @@ test('Connect Claude works for every role at 320, 390 and 1440 wide, copies the 
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await dialog.getByRole('button', { name: 'Disconnect' }).click();
 
-    await expect(page.getByTestId('claude-check-status')).toContainText('Not connected yet.');
+    await expect(checkStatus).toContainText('Not connected yet.');
     await expect(page.getByRole('button', { name: 'Disconnect Claude' })).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 2, name: 'Connection check' })).toBeFocused();
   } finally {
     await connected.close().catch(() => undefined);
+  }
+
+  // Held-request disconnect: moving focus to Copy address while DELETE is in flight must not be stolen on completion.
+  const held = await connectInBackground(browser, page, 'Claude (NA-71 held disconnect)');
+  const approvalsUrl = `**/api/c/${gamma.slug}/connector/approvals`;
+  let releaseDisconnect: (() => void) | undefined;
+  try {
+    await page.getByRole('button', { name: 'Check connection' }).click();
+    await expect(checkStatus).toContainText('Connected.');
+
+    let markDisconnectSent: (() => void) | undefined;
+    const disconnectSent = new Promise<void>((resolve) => {
+      markDisconnectSent = resolve;
+    });
+    const disconnectHeld = new Promise<void>((resolve) => {
+      releaseDisconnect = resolve;
+    });
+    await page.route(approvalsUrl, async (route) => {
+      if (route.request().method() !== 'DELETE') {
+        await route.fallback();
+        return;
+      }
+      markDisconnectSent?.();
+      await disconnectHeld;
+      await route.continue();
+    });
+
+    await page.getByRole('button', { name: 'Disconnect Claude' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Disconnect Claude?' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Disconnect' }).click();
+
+    await Promise.all([disconnectSent, expect(dialog).toBeHidden()]);
+    const copyButton = page.getByRole('button', { name: 'Copy address' });
+    await copyButton.focus();
+    await expect(copyButton).toBeFocused();
+
+    releaseDisconnect?.();
+    await expect(checkStatus).toContainText('Not connected yet.');
+    await expect(page.getByRole('button', { name: 'Disconnect Claude' })).toHaveCount(0);
+    await expect(copyButton).toBeFocused();
+  } finally {
+    releaseDisconnect?.();
+    await page.unroute(approvalsUrl);
+    await held.connected.close().catch(() => undefined);
   }
 
   // Responsive layout + axe check at 320, 390, and 1440 wide on both Connect Claude and Task screens.
@@ -298,7 +346,7 @@ test('Connect Claude works for every role at 320, 390 and 1440 wide, copies the 
     await page.setViewportSize({ width, height });
     await page.goto(`/${gamma.slug}/profile/claude`);
     await expect(page.getByRole('heading', { level: 1, name: 'Connect Claude' })).toBeVisible();
-    await expect(page.getByTestId('claude-check-status')).toBeVisible();
+    await expect(checkStatus).toBeVisible();
     expect(await misfits(page), `Connect Claude at ${width}px`).toEqual([]);
     await expectNoAccessibilityViolations(page);
 

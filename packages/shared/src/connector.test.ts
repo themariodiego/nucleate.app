@@ -324,4 +324,58 @@ describe('claudeTaskPrompt and claudeTaskUrl', () => {
     expect(parsed.pathname).toBe('/new');
     expect(parsed.searchParams.get('q')).toBe(claudeTaskPrompt(input));
   });
+
+  it('truncates non-BMP characters by code point without splitting surrogate pairs or throwing URIError', () => {
+    const cases = [
+      // 158 ASCII chars + 1 emoji (2 UTF-16 code units, straddling index 159) + tail
+      {
+        chapterName: `${'c'.repeat(58)}🧬xyz`,
+        taskId: 'task-emoji-1',
+        taskTitle: `${'a'.repeat(158)}🧬xyz`,
+      },
+      // 159 ASCII chars + emoji right at the truncation boundary
+      {
+        chapterName: 'Alpha',
+        taskId: 'task-emoji-2',
+        taskTitle: `${'a'.repeat(159)}🧬b`,
+      },
+      // All non-BMP emoji exceeding maxLength
+      {
+        chapterName: '🧬'.repeat(70),
+        taskId: 'task-emoji-3',
+        taskTitle: '🧬'.repeat(170),
+      },
+    ];
+
+    for (const input of cases) {
+      expect(() => claudeTaskUrl(input)).not.toThrow();
+      const url = claudeTaskUrl(input);
+      const parsed = new URL(url);
+      expect(parsed.searchParams.get('q')).toBe(claudeTaskPrompt(input));
+      expect(parsed.searchParams.get('q')).toContain('…');
+    }
+  });
+
+  it('strips lone UTF-16 surrogates so claudeTaskUrl never throws URIError', () => {
+    const input = {
+      chapterName: 'Alpha \ud83e\ud83e chapter',
+      taskId: 'task-\uddec-1',
+      taskTitle: 'Review 🚀 \ud83e lone \uddec and reversed \udc00\ud83d surrogates',
+    };
+    expect(() => claudeTaskUrl(input)).not.toThrow();
+    const prompt = claudeTaskPrompt(input);
+    expect(prompt).toContain('🚀');
+    expect(prompt).not.toMatch(
+      /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
+    );
+    expect(new URL(claudeTaskUrl(input)).searchParams.get('q')).toBe(prompt);
+
+    const onlySurrogates = {
+      chapterName: '\ud83d',
+      taskId: '\udc00',
+      taskTitle: '\ud83e\ud83e',
+    };
+    expect(() => claudeTaskUrl(onlySurrogates)).not.toThrow();
+    expect(claudeTaskPrompt(onlySurrogates)).toContain('this task');
+  });
 });
