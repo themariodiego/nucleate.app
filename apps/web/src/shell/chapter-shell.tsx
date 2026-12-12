@@ -17,11 +17,9 @@ import { onRecipientDenial } from '../notifications/recipient-check';
 import { ChapterRoute } from './chapter-route';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
-import { WaitingForOnboarding } from '../onboarding-card';
-import { feedWaitingShape } from '../feed/feed-card';
+import { feedWaitingShape, WaitingForNotifications, WaitingForOnboarding } from './home-waiting';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { BellLink, NotificationBell } from '../notifications/notifications-screen';
-import { WaitingForNotifications } from '../notifications/notifications-card';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Page } from '../ui/page';
@@ -118,6 +116,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           route === '/$chapter/week' ||
           route === '/$chapter/xp' ||
           route === '/$chapter/growth/one-on-ones/$id' ||
+          route === '/$chapter/health' ||
+          route === '/$chapter/partners' ||
+          route === '/$chapter/partners/$id' ||
           place === 'playbooks'
         ? 'max-w-reading'
         : 'max-w-form';

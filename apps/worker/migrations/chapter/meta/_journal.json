@@ -369,8 +369,15 @@
     {
       "idx": 52,
       "version": "6",
-      "when": 1797028225169,
-      "tag": "0052_feedback_notifications",
+      "when": 1797030262158,
+      "tag": "0052_partners",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1797035104025,
+      "tag": "0053_feedback_notifications",
       "breakpoints": true
     }
   ]

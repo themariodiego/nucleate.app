@@ -10,6 +10,7 @@ import {
   type Activity,
   type memberStatuses,
   type ChapterContents,
+  type ChapterHealth,
   type ChecklistChange,
   type CrewChange,
   type Feed,
@@ -129,6 +130,9 @@ import {
   opportunitySaves,
   feedback,
   feedbackNotifications,
+  partnerContacts,
+  partnerRequests,
+  partners,
   recordEntries,
   recordShares,
   seasons,
@@ -151,6 +155,12 @@ import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nu
 import type { GoalRefusal, NewGoal, UpdateGoal } from '@nucleate/shared/goals';
 import type { FeedbackRefusal, HandleFeedback, NewFeedback } from '@nucleate/shared/feedback';
 import type { NewOpportunity, OpportunityRefusal } from '@nucleate/shared/opportunities';
+import type {
+  AddPartnerContact,
+  ImportPartners,
+  NewPartner,
+  PartnerChange,
+} from '@nucleate/shared/partners';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
@@ -205,7 +215,19 @@ import {
   sendFeedback,
   unreadFeedbackStatusCount,
 } from './app-feedback';
+import { chapterHealthFor } from './health';
 import { opportunitiesFor, postOpportunity, setOpportunitySaved } from './opportunities';
+import {
+  addPartnerContact,
+  createPartner,
+  deletePartnerContact,
+  isOnPartnershipsTeam,
+  partnerDetailFor,
+  partnersListFor,
+  unassignPartnersOfMember,
+  updatePartner,
+} from './partners';
+import { importPartners } from './partners-import';
 import { chooseRank, rankFor } from './rank';
 import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
 import { endSeason, startSeason } from './seasons';
@@ -271,6 +293,9 @@ function empty(tx: Transaction): void {
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
     feedbackNotifications,
+    partnerRequests,
+    partnerContacts,
+    partners,
     feedback,
     opportunitySaves,
     opportunities,
@@ -679,11 +704,13 @@ export class ChapterStore extends DurableObject<Env> {
       .select({ id: photos.id })
       .from(photos)
       .where(eq(photos.memberId, found.id));
+    const onPartnershipsTeam = this.#db.transaction((tx) => isOnPartnershipsTeam(tx, found.id));
     const { redemptionRef: reference, ...profile } = found;
     return {
       ...profile,
       email: profile.email ?? '',
       photo: photo.get()?.id ?? null,
+      onPartnershipsTeam,
       ...(!profile.name && reference ? { registrationReference: reference } : {}),
     };
   }
@@ -957,6 +984,7 @@ export class ChapterStore extends DurableObject<Env> {
           .where(eq(teams.coordinatorId, memberId))
           .run();
         removeOneOnOnesOfMember(tx, memberId);
+        unassignPartnersOfMember(tx, memberId);
       }
       // The private removal receipt can include the unnamed row after its contact details were erased.
       const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
@@ -1786,6 +1814,64 @@ export class ChapterStore extends DurableObject<Env> {
     );
   }
 
+  #partners<Result>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, actor: typeof members.$inferSelect, now: Date) => Result,
+  ): Result | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return act(tx, actor, clock.now());
+    });
+  }
+
+  partnersFor(userId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) => partnersListFor(tx, actor, now));
+  }
+
+  partnerFor(userId: string, partnerId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      partnerDetailFor(tx, actor, partnerId, now),
+    );
+  }
+
+  createPartner(userId: string, asked: NewPartner, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      createPartner(tx, actor, asked, now),
+    );
+  }
+
+  updatePartner(userId: string, partnerId: string, change: PartnerChange, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      updatePartner(tx, actor, partnerId, change, now),
+    );
+  }
+
+  addPartnerContact(
+    userId: string,
+    partnerId: string,
+    asked: AddPartnerContact,
+    expected?: string,
+  ) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      addPartnerContact(tx, actor, partnerId, asked, now),
+    );
+  }
+
+  deletePartnerContact(userId: string, partnerId: string, contactId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      deletePartnerContact(tx, actor, partnerId, contactId, now),
+    );
+  }
+
+  importPartners(userId: string, asked: ImportPartners, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      importPartners(tx, actor, asked, now),
+    );
+  }
+
   #appFeedback(
     userId: string,
     expected: string | undefined,
@@ -2594,6 +2680,22 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && suggestionsFor(tx, actor, id);
+    });
+  }
+
+  /** Aggregate chapter health numbers (story 10.3; R23), for leads alone. */
+  healthFor(
+    userId: string,
+    startedAs: string,
+    now: Date,
+    expected?: string,
+  ): ChapterHealth | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      if (!can(actor, 'see-chapter-health')) return undefined;
+      return chapterHealthFor(tx, actor.id, startedAs, now);
     });
   }
 

@@ -80,6 +80,7 @@ export const ownProfileSchema = personSchema.extend({
   timeZone: z.string().nullable(),
   showEmail: z.boolean(),
   showWorking: z.boolean(),
+  onPartnershipsTeam: z.boolean().default(false),
   registrationReference: z.string().optional(),
 });
 export type OwnProfile = z.infer<typeof ownProfileSchema>;

@@ -9,12 +9,16 @@ import { Select } from './select';
 export function Choice<Value extends string>({
   label,
   hint,
+  error,
+  errorNumber,
   steady = false,
   ref,
   ...rest
 }: {
   label: string;
   hint?: string;
+  error?: string | undefined;
+  errorNumber?: number | undefined;
   ref?: Ref<HTMLSelectElement>;
   /**
    * Keeps the room of two lines under the menu on a phone, as a field does: nothing under it moves
@@ -27,6 +31,7 @@ export function Choice<Value extends string>({
   onChange: (value: Value) => void;
 }) {
   const [id, note] = [useId(), useId()];
+  const described = error ?? hint;
   return (
     <div className="grid grid-cols-1 gap-8">
       <label htmlFor={id} className="text-body-sm">
@@ -36,7 +41,8 @@ export function Choice<Value extends string>({
         ref={ref}
         id={id}
         label={label}
-        aria-describedby={hint ? note : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={described ? note : undefined}
         name={rest.name}
         value={rest.value}
         options={rest.options}
@@ -44,14 +50,24 @@ export function Choice<Value extends string>({
           rest.onChange(event.target.value as Value);
         }}
       />
-      {/* A hint can hold an address, which breaks inside the card. */}
-      {hint && (
+      {error ? (
         <p
+          key={`${error} ${errorNumber}`}
           id={note}
-          className={`text-body-sm break-words text-ink-soft ${steady ? 'max-sm:min-h-two-lines' : ''}`}
+          role="alert"
+          className={`text-body-sm break-words text-red-ink ${steady ? 'max-sm:min-h-two-lines' : ''}`}
         >
-          {hint}
+          {error}
         </p>
+      ) : (
+        hint && (
+          <p
+            id={note}
+            className={`text-body-sm break-words text-ink-soft ${steady ? 'max-sm:min-h-two-lines' : ''}`}
+          >
+            {hint}
+          </p>
+        )
       )}
     </div>
   );

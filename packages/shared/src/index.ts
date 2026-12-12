@@ -68,6 +68,8 @@ export {
   type MemberAction,
   type OneOnOneAction,
   type OneOnOneSubject,
+  type PartnersAction,
+  type PartnersSubject,
   type RecordAction,
   type RecordSubject,
   type ReviewAction,
@@ -379,9 +381,12 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
-// Season goals (story 9.2), 1:1s (story 9.3), opportunities (story 9.4), and app feedback (story 10.1) load with their screens:
-// runtime values come from `@nucleate/shared/goals`, `@nucleate/shared/one-on-ones`, `@nucleate/shared/opportunities`, and `@nucleate/shared/feedback`.
+// Season goals (story 9.2), 1:1s (story 9.3), opportunities (story 9.4), app feedback (story 10.1), chapter health (story 10.3), and partners (story 10.4) load with their screens:
+// runtime values come from `@nucleate/shared/goals`, `@nucleate/shared/one-on-ones`, `@nucleate/shared/opportunities`, `@nucleate/shared/feedback`, `@nucleate/shared/health`, `@nucleate/shared/partners`, and `@nucleate/shared/partners-csv`.
 export type * from './goals';
 export type * from './one-on-ones';
 export type * from './opportunities';
 export type * from './feedback';
+export type * from './health';
+export type * from './partners';
+export type * from './partners-csv';

@@ -21,6 +21,7 @@ import {
 } from '@nucleate/shared';
 import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
 import { opportunityKinds } from '@nucleate/shared/opportunities';
+import { partnerStages } from '@nucleate/shared/partners';
 import { sql } from 'drizzle-orm';
 import {
   customType,
@@ -1008,6 +1009,73 @@ export const feedback = sqliteTable(
     index('feedback_by_member_created').on(row.memberId, row.createdAt),
     index('feedback_by_created').on(row.createdAt),
   ],
+);
+
+/**
+ * A chapter's partner or sponsor organisation in the partnerships pipeline (story 10.4; R24).
+ * Accessible only to chapter leads and active members of the chapter's Partnerships team.
+ */
+export const partners = sqliteTable(
+  'partners',
+  {
+    id,
+    name: text().notNull(),
+    nameKey: text().notNull().unique(),
+    stage: text({ enum: partnerStages }).notNull().default('lead'),
+    ask: text().notNull().default(''),
+    ownerId: text().references(() => members.id, { onDelete: 'set null' }),
+    createdById: text()
+      .notNull()
+      .references(() => members.id),
+    createdAt,
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [
+    index('partners_by_stage').on(row.stage, row.updatedAt),
+    index('partners_by_owner').on(row.ownerId),
+  ],
+);
+
+/**
+ * A business contact for a partner organisation (story 10.4; NF2). Stores business contact
+ * details only, with mandatory provenance (`source`) and optional `lastContactedAt`. Deleted
+ * permanently on request; contacts with 24 months of no activity are flagged for deletion review.
+ */
+export const partnerContacts = sqliteTable(
+  'partner_contacts',
+  {
+    id,
+    partnerId: text()
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    role: text().notNull().default(''),
+    email: text().notNull().default(''),
+    source: text().notNull(),
+    lastContactedAt: text(),
+    createdAt,
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [index('partner_contacts_by_partner').on(row.partnerId, row.createdAt)],
+);
+
+/**
+ * Per-actor idempotency keys for partner writes (create, add contact, import), avoiding client
+ * entity UUIDs and cross-caller UUID oracles while keeping retries safe.
+ */
+export const partnerRequests = sqliteTable(
+  'partner_requests',
+  {
+    actorId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    kind: text().notNull(),
+    requestId: text().notNull(),
+    partnerId: text(),
+    resultId: text().notNull(),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.actorId, row.kind, row.requestId] })],
 );
 
 /**
