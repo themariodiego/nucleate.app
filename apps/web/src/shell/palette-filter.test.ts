@@ -7,6 +7,7 @@ import {
   filterPaletteItems,
   groupPaletteItems,
   nextActiveIndex,
+  paletteAnnouncement,
 } from './palette-filter';
 
 function sampleTask(overrides: Partial<Task> & Pick<Task, 'id' | 'title' | 'state'>): Task {
@@ -49,7 +50,7 @@ describe('buildPalettePlaces (permission gating)', () => {
       'Growth',
       'People',
       'Teams',
-      'Profile',
+      'Your profile',
       'Connect Claude',
       'Feedback',
     ]);
@@ -247,5 +248,22 @@ describe('nextActiveIndex (keyboard index wrapping)', () => {
 
     expect(nextActiveIndex(2, 4, 'Home')).toBe(0);
     expect(nextActiveIndex(0, 4, 'End')).toBe(3);
+  });
+});
+
+describe('paletteAnnouncement (loading vs empty state)', () => {
+  it('announces loading rather than empty while tasks are still loading', () => {
+    expect(paletteAnnouncement(0, 'loading')).toBe('Loading tasks…');
+  });
+
+  it('announces empty once tasks have finished loading or failed', () => {
+    expect(paletteAnnouncement(0, 'ready')).toBe('No matching commands or tasks.');
+    expect(paletteAnnouncement(0, 'error')).toBe('No matching commands or tasks.');
+  });
+
+  it('announces singular and plural result counts when matches exist', () => {
+    expect(paletteAnnouncement(1, 'loading')).toBe('1 result available.');
+    expect(paletteAnnouncement(1, 'ready')).toBe('1 result available.');
+    expect(paletteAnnouncement(5, 'ready')).toBe('5 results available.');
   });
 });

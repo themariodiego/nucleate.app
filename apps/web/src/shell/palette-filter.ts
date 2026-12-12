@@ -110,7 +110,7 @@ export function buildPalettePlaces(
     routeItem('/$chapter/people', paletteWords.places.people, ['members', 'directory', 'roles']),
     routeItem('/$chapter/teams', paletteWords.places.teams, ['groups', 'coordinators']),
     routeItem('/$chapter/profile', paletteWords.places.profile, [
-      'your profile',
+      'profile',
       'account',
       'photo',
       'time zone',
@@ -299,5 +299,30 @@ export function nextActiveIndex(
       return current < 0 ? 0 : (current + 1) % count;
     case 'ArrowUp':
       return current <= 0 ? count - 1 : current - 1;
+  }
+}
+
+/** Announces available results without claiming no matches while tasks are still loading. */
+export function paletteAnnouncement(
+  itemCount: number,
+  taskStatus: 'loading' | 'ready' | 'error',
+): string {
+  if (itemCount === 0) {
+    return taskStatus === 'loading' ? paletteWords.loadingTasks : paletteWords.empty;
+  }
+  return paletteWords.resultCount(itemCount);
+}
+
+/** Resolves a palette destination to its chapter pathname for same-route focus handling. */
+export function destinationPath(chapter: string, destination: PaletteDestination): string {
+  switch (destination.kind) {
+    case 'start-session':
+      return `/${chapter}/focus`;
+    case 'place':
+      return `/${chapter}/${destination.place}`;
+    case 'route':
+      return destination.to.replace('/$chapter', `/${chapter}`);
+    case 'task':
+      return `/${chapter}/task/${destination.taskId}`;
   }
 }

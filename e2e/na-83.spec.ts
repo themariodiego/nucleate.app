@@ -4,6 +4,7 @@ import { test as base, closeUp } from './support/evidence';
 import { button, title } from './support/focus';
 import { gammaWith, welcomePlaybook } from './support/gamma';
 import { misfits } from './support/measure';
+import { returnToMemberTab } from './support/member-tab';
 
 // Story 12.9 (NA-83), "Do anything from the keyboard" (covers N8):
 // AC1: Pressing Ctrl or Cmd with K opens a palette where I can jump to any place, start a session or find a task.
@@ -62,7 +63,7 @@ test('AC1: pressing Ctrl or Cmd with K opens a palette where I can jump to any p
     await expectNoAccessibilityViolations(page);
   });
 
-  await test.step('Nora jumps to Playbooks using arrow keys and Enter', async () => {
+  await test.step('Nora searches for Playbooks and jumps there with Enter', async () => {
     const dialog = palette(page);
     const input = searchBox(page);
     await input.fill('Playbooks');
@@ -71,10 +72,13 @@ test('AC1: pressing Ctrl or Cmd with K opens a palette where I can jump to any p
     await input.press('Enter');
 
     await expect(dialog).not.toBeVisible();
-    await expect(closeUp(title(page, 'Playbooks'))).toBeVisible();
+    await expect(title(page, 'Playbooks')).toBeVisible();
+    await expect(
+      closeUp(page.getByRole('link', { name: welcomePlaybook, exact: true })),
+    ).toBeVisible();
   });
 
-  await test.step('Cmd+K opens the palette and Escape restores focus', async () => {
+  await test.step('Cmd+K opens the palette, arrow keys move, and Escape restores focus', async () => {
     const guideLink = page.getByRole('link', { name: welcomePlaybook, exact: true });
     await expect(guideLink).toBeVisible();
     await guideLink.focus();
@@ -101,16 +105,29 @@ test('AC1: pressing Ctrl or Cmd with K opens a palette where I can jump to any p
     await input.press('Home');
     await expect(input).toHaveAttribute('aria-activedescendant', firstId ?? '');
 
-    // Tab stays trapped inside the dialog.
+    // Tab stays trapped inside the dialog, including the focusable scrollable results region.
     const closeButton = dialog.getByRole('button', { name: 'Close', exact: true });
+    const resultsRegion = dialog.getByRole('region', {
+      name: 'Commands and tasks',
+      exact: true,
+    });
     await page.keyboard.press('Tab');
     await expect(closeButton).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(resultsRegion).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(input).toBeFocused();
 
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(closeUp(guideLink)).toBeFocused();
+
+    // Toggling closed with Ctrl+K also restores focus to the triggering element.
+    await page.keyboard.press('Control+k');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await expect(dialog).not.toBeVisible();
+    await expect(guideLink).toBeFocused();
   });
 
   await test.step('Nora starts a focus session from the palette', async () => {
@@ -152,7 +169,8 @@ test('AC1: pressing Ctrl or Cmd with K opens a palette where I can jump to any p
     await input.press('Enter');
 
     await expect(dialog).not.toBeVisible();
-    await expect(closeUp(title(page, 'Plan the first chapter meetup'))).toBeVisible();
+    await expect(title(page, 'Plan the first chapter meetup')).toBeVisible();
+    await expect(closeUp(button(page, 'Claim task'))).toBeVisible();
   });
 
   await test.step('No match shows a calm empty state, and a lead sees lead places', async () => {
@@ -236,5 +254,80 @@ test('palette respects open modals, reduced motion, and 320, 390 and 1440 viewpo
       await page.keyboard.press('Escape');
       await expect(dialog).not.toBeVisible();
     }
+  });
+});
+
+test('palette closes and clears stale tasks and lead places on tab cover and account switch', async ({
+  page,
+  gamma,
+}) => {
+  await gamma.signInAs('greta');
+  await page.goto(`/${gamma.slug}/board`);
+  await expect(title(page, 'Board')).toBeVisible();
+
+  await test.step('Cross-tab session change immediately closes the open palette', async () => {
+    await page.keyboard.press('Control+k');
+    const dialog = palette(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('option', { name: 'Settings', exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('option', { name: /Plan the first chapter meetup/ }),
+    ).toBeVisible();
+
+    await page.evaluate(() => {
+      const channel = new BroadcastChannel('nucleate-session-changed');
+      channel.postMessage(null);
+      channel.close();
+    });
+    await expect(palette(page)).toHaveCount(0);
+  });
+
+  await test.step('Tab cover immediately clears the open palette without leaving stale options', async () => {
+    await page.keyboard.press('Control+k');
+    const dialog = palette(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('option', { name: 'Settings', exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('option', { name: /Plan the first chapter meetup/ }),
+    ).toBeVisible();
+
+    await returnToMemberTab(page, {
+      url: `${gamma.at}/tasks`,
+      covered: async () => {
+        await expect(palette(page)).toHaveCount(0);
+      },
+      afterRelease: async () => {
+        await expect(palette(page)).toHaveCount(0);
+        await expect(title(page, 'Board')).toBeVisible();
+      },
+    });
+  });
+
+  await test.step('Switching accounts in another tab clears stale tasks and blocks lead palette', async () => {
+    await page.keyboard.press('Control+k');
+    const dialog = palette(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('option', { name: 'Settings', exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('option', { name: /Plan the first chapter meetup/ }),
+    ).toBeVisible();
+
+    await returnToMemberTab(page, {
+      url: `${gamma.at}/tasks`,
+      switchAccount: async () => {
+        await gamma.signInAs('nora');
+      },
+      covered: async () => {
+        await expect(palette(page)).toHaveCount(0);
+      },
+      afterRelease: async () => {
+        await expect(
+          page.getByText('Your sign-in changed.', { exact: true }).first(),
+        ).toBeVisible();
+        await expect(palette(page)).toHaveCount(0);
+        await page.keyboard.press('Control+k');
+        await expect(palette(page)).toHaveCount(0);
+      },
+    });
   });
 });

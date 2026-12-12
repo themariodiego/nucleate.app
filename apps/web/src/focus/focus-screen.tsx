@@ -47,7 +47,7 @@ function Composer({
   shown: boolean;
   starting: boolean;
   notSent: number;
-  /** Timestamp from command palette Start a focus session: puts focus straight into the working field. */
+  /** Monotonic request number from command palette Start a focus session: puts focus straight into the working field. */
   focusAt?: number | undefined;
   /** Starts the session, and answers whether the server refused it as it stood. */
   onStart: (session: {
@@ -207,9 +207,10 @@ export function FocusScreen() {
   }, [view, who]);
   if (view.kind === 'checking' || inSession)
     return <FocusWaiting tasks={heldTasks.get(who) ?? false} />;
+  const headingProps = startSession !== undefined && view.kind === 'ready' ? undefined : heading;
   const form = (
     <Card className="grid grid-cols-1 gap-24">
-      <h1 {...heading} className="text-title sm:text-title-lg">
+      <h1 {...headingProps} className="text-title sm:text-title-lg">
         {text.places.focus.name}
       </h1>
       {view.kind === 'ready' ? (

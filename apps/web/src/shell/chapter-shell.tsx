@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { ChapterLive, requiresAccessCheck, useAnswer } from '../api';
 import { onRecipientDenial } from '../notifications/recipient-check';
+import { sessionChannel } from '../session-change';
 import { ChapterRoute } from './chapter-route';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
@@ -180,14 +181,40 @@ export function ChapterShell({ chapter }: { chapter: string }) {
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteReturnFocus = useRef<HTMLElement | null>(null);
+  const paletteRestoreFocus = useRef(false);
   const paletteAllowed =
     me.state === 'ready' && Boolean(me.data.member.name || kept.name) && !withheld;
   const closePalette = useCallback(() => {
     setPaletteOpen(false);
   }, []);
+  const closePaletteSilently = useCallback(() => {
+    paletteRestoreFocus.current = false;
+    paletteReturnFocus.current = null;
+    setPaletteOpen(false);
+  }, []);
+  useEffect(() => {
+    closePaletteSilently();
+  }, [chapter, memberId, closePaletteSilently]);
+  useEffect(() => {
+    if (!paletteOpen) return;
+    const onVisibility = () => {
+      if (document.hidden) closePaletteSilently();
+    };
+    const changes = sessionChannel();
+    changes?.addEventListener('message', closePaletteSilently);
+    window.addEventListener('blur', closePaletteSilently);
+    window.addEventListener('pagehide', closePaletteSilently);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      changes?.close();
+      window.removeEventListener('blur', closePaletteSilently);
+      window.removeEventListener('pagehide', closePaletteSilently);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [paletteOpen, closePaletteSilently]);
   useEffect(() => {
     if (!paletteAllowed) {
-      setPaletteOpen(false);
+      closePaletteSilently();
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -203,11 +230,13 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       }
       if (paletteOpen) {
         event.preventDefault();
+        paletteRestoreFocus.current = true;
         setPaletteOpen(false);
         return;
       }
       if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
       event.preventDefault();
+      paletteRestoreFocus.current = false;
       paletteReturnFocus.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPaletteOpen(true);
@@ -216,7 +245,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [paletteAllowed, paletteOpen]);
+  }, [paletteAllowed, paletteOpen, closePaletteSilently]);
 
   const recovering = expected.current && me.state === 'refused' && !signedOut;
   const recovery = recovering ? (
@@ -351,11 +380,13 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       {navigation && paletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette
+            key={navigation.member.id}
             chapter={chapter}
             me={navigation}
             pathname={pathname}
             route={route}
             returnFocus={paletteReturnFocus}
+            shouldRestoreFocus={paletteRestoreFocus}
             onClose={closePalette}
           />
         </Suspense>

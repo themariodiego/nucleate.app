@@ -2,7 +2,7 @@
 export const paletteWords = {
   label: 'Command palette',
   searchLabel: 'Jump to a place, start a session or find a task',
-  placeholder: 'Jump to a place, start a session or find a task',
+  placeholder: 'Jump to a place or task',
   resultsLabel: 'Commands and tasks',
   close: 'Close',
   groups: {
@@ -23,7 +23,7 @@ export const paletteWords = {
     growth: 'Growth',
     people: 'People',
     teams: 'Teams',
-    profile: 'Profile',
+    profile: 'Your profile',
     connectClaude: 'Connect Claude',
     feedback: 'Feedback',
     partners: 'Partners',
@@ -40,7 +40,8 @@ export const paletteWords = {
     done: 'Done',
   },
   loadingTasks: 'Loading tasks…',
-  tasksFailed: 'Tasks could not be loaded.',
+  tasksFailed: 'Tasks could not be loaded. Try again or open Board.',
+  retry: 'Try again',
   empty: 'No matching commands or tasks.',
   resultCount: (count: number) =>
     count === 1 ? '1 result available.' : `${count} results available.`,
