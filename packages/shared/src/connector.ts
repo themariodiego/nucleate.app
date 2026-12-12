@@ -194,12 +194,16 @@ function topicTokens(topic: string): string[] {
   return [...new Set(words)];
 }
 
-/** Whether `haystack` matches a query token, allowing simple English prefix/suffix overlap (e.g. sponsor/sponsorship). */
+const englishSuffix = /(?:ships?|ments?|tions?|sions?|ings?|ies|ers?|ed|es|s)$/;
+
+/** Whether `haystack` matches a query token, allowing explicit English suffix stripping (e.g. sponsor/sponsorship) with a stem of at least 4 characters. */
 function matchesToken(haystack: string, token: string): boolean {
   if (haystack.includes(token)) return true;
-  if (token.length >= 6 && haystack.includes(token.slice(0, -3))) return true;
-  if (token.length >= 5 && token.endsWith('s') && haystack.includes(token.slice(0, -1)))
+  const stem = token.replace(englishSuffix, '');
+  if (stem !== token && stem.length >= 4 && haystack.includes(stem)) return true;
+  if (token.length >= 5 && token.endsWith('s') && haystack.includes(token.slice(0, -1))) {
     return true;
+  }
   return false;
 }
 

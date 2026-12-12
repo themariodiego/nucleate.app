@@ -152,7 +152,36 @@ describe('matchPlaybooks', () => {
     expect(matchPlaybooks(guides, 'meetup').map((g) => g.id)).toEqual(['meetup']);
     expect(matchPlaybooks(guides, 'projector').map((g) => g.id)).toEqual(['meetup']);
     expect(matchPlaybooks(guides, 'sponsorship').map((g) => g.id)).toEqual(['sponsors']);
+    expect(matchPlaybooks(guides, 'sponsorships').map((g) => g.id)).toEqual(['sponsors']);
     expect(matchPlaybooks(guides, 'onboarding').map((g) => g.id)).toEqual(['welcome']);
+
+    const sponsorshipGuide = [
+      samplePlaybook({
+        id: 'sponsorship-only',
+        title: 'Sponsorship deck checklist',
+        category: 'Partnerships',
+        purpose: 'Prepare sponsorship tiers before outreach.',
+        body: 'Update last season sponsorship numbers.',
+      }),
+    ];
+    expect(matchPlaybooks(sponsorshipGuide, 'sponsor').map((g) => g.id)).toEqual([
+      'sponsorship-only',
+    ]);
+  });
+
+  it('does not falsely match unrelated 6-letter words by blind prefix truncation', () => {
+    const traps = [
+      samplePlaybook({
+        id: 'trap',
+        title: 'Reviewing a comment',
+        category: 'Board',
+        purpose: 'Check every section before publishing.',
+        body: 'Leave a comment in every section that needs edits.',
+      }),
+    ];
+    expect(matchPlaybooks(traps, 'mentor')).toEqual([]);
+    expect(matchPlaybooks(traps, 'events')).toEqual([]);
+    expect(matchPlaybooks(traps, 'secret')).toEqual([]);
   });
 
   it('returns empty when nothing matches', () => {

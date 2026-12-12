@@ -1635,6 +1635,40 @@ it('get_task returns details and formatted comments while enforcing exact draft 
     }),
   ]);
 
+  // Claiming and submitting the task surfaces a Submission section (note and links) in the text output.
+  expect(
+    (
+      await ask('/api/c/alpha/tasks/demo-alpha-task-1/claim', {
+        method: 'POST',
+        headers: almaHeaders,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/tasks/demo-alpha-task-1/submit', {
+        method: 'POST',
+        headers: almaHeaders,
+        body: JSON.stringify({
+          note: 'Booked room 204 for the winter meetup.',
+          links: ['https://example.org/room-204'],
+        }),
+      })
+    ).status,
+  ).toBe(200);
+  const submitted = await callTool(lead.tokens.access_token, 'get_task', {
+    taskId: 'demo-alpha-task-1',
+  });
+  expect(taskDetailOutputSchema.parse(submitted?.structuredContent).submission).toMatchObject({
+    note: 'Booked room 204 for the winter meetup.',
+    links: ['https://example.org/room-204'],
+  });
+  const submittedText = (submitted?.content as { type: string; text: string }[] | undefined)?.[0]
+    ?.text;
+  expect(submittedText).toContain('Submission:');
+  expect(submittedText).toContain('Booked room 204 for the winter meetup.');
+  expect(submittedText).toContain('https://example.org/room-204');
+
   // Alma sees her own suggestion, but Anton (another regular member) does not.
   const ownSuggestion = taskDetailOutputSchema.parse(
     (await callTool(alma.tokens.access_token, 'get_task', { taskId: suggestionId }))

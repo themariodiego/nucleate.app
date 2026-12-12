@@ -560,22 +560,18 @@ test('AC3: each tool says in plain words what it does and when to use it', async
       const taskTools = tools.filter((tool) =>
         ['list_my_tasks', 'list_open_tasks', 'get_task'].includes(tool.name),
       );
-      await show(
-        page,
-        'Task tools',
-        taskTools.map((tool) => `${tool.name}: ${tool.description}`).join('\n\n'),
-      );
+      for (const tool of taskTools) {
+        await show(page, tool.name, tool.description ?? '');
+      }
     });
 
     await test.step('Playbook and event tools explain what they do and when to use them', async () => {
       const otherTools = tools.filter((tool) =>
         ['find_playbook', 'list_upcoming_events'].includes(tool.name),
       );
-      await show(
-        page,
-        'Playbook and event tools',
-        otherTools.map((tool) => `${tool.name}: ${tool.description}`).join('\n\n'),
-      );
+      for (const tool of otherTools) {
+        await show(page, tool.name, tool.description ?? '');
+      }
     });
   } finally {
     await connected.close();
