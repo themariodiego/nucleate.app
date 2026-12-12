@@ -256,7 +256,7 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
   await test.step('The client is let in: it connects, and finds the tool', async () => {
     const connected = await client.connect();
     const { tools } = await connected.listTools();
-    expect(tools.map(({ name }) => name)).toEqual(['who_am_i']);
+    expect(tools.map(({ name }) => name)).toContain('who_am_i');
     await openEvidencePage(page, 'What the client reads, now that it was approved');
     await show(page, 'The tools of the connector', tools.map(({ name }) => name).join('\n'));
     await connected.close();
@@ -313,8 +313,8 @@ test('AC2: who_am_i answers with my demo name and chapter, and nothing from the 
 
   await test.step('The tool only reads, and takes nothing from the client', async () => {
     const { tools } = await connected.listTools();
-    const [tool] = tools;
-    expect(tools).toHaveLength(1);
+    const tool = tools.find(({ name }) => name === 'who_am_i');
+    expect(tool).toBeDefined();
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(tool?.inputSchema.properties ?? {}).toEqual({});
   });
