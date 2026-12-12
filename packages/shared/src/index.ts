@@ -391,3 +391,4 @@ export type * from './health';
 export type * from './partners';
 export type * from './partners-csv';
 export type * from './connector';
+export type * from './slack';

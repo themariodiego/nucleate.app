@@ -12543,13 +12543,77 @@
       "story": "11.4",
       "title": "Post chapter updates to Slack",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-114-post-chapter-updates-to-slack",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T09:07",
+      "updates": 7,
+      "comments": [
+        {
+          "at": "2026-12-12T08:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 11.4 Slack updates (9cd9c99 -> 49c784b -> fd90228)."
+        },
+        {
+          "at": "2026-12-12T08:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/11-claude-and-integrations (fd90228); 0055_slack_updates.sql clean, shell 172.7/180 KB, 317/317 isolation, 26/26 E2E, 2/2 evidence with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T08:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review (R2) approved with 0 must-fix, 0 should-fix (docs/reviews/na-72-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-12T09:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — As a lead, I can paste a Slack webhook address, choose which updates to post and send a test: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "As a lead, I can paste a Slack webhook address, choose which updates to post and send a test",
+              "path": "evidence/NA-72/ac1.webm",
+              "bytes": 2490816
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T09:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Posts never include 1:1s, goals, partners or feedback: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Posts never include 1:1s, goals, partners or feedback",
+              "path": "evidence/NA-72/ac2.webm",
+              "bytes": 1040017
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T09:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on demo data (2/2 passed, 0 no close-up annotations; all proving frames inspected at full size and 390px wide and readable for 2+ seconds with no clipped UI, broken layouts, cut logotypes, raw webhook secrets, or non-demo data):\n- AC1 (pass): Frames show lead Greta Example refused on an invalid webhook with a plain-English error, pasting a Slack webhook address and unchecking \"Tasks completed\", seeing \"Connected\" and only the masked hint \"https://hooks.slack.com/services/T0.../B0.../...4567\" after reload, sending a test that posts \"Test message from Gamma on nucleate.app — Slack updates are connected.\" to Recent Slack posts, and disconnecting Slack with audit history logged.\n- AC2 (pass): Frames show public task (\"Book demo hall for autumn kickoff\") and playbook (\"Autumn speaker checklist\") updates appearing in Recent Slack posts, while after creating 1:1s (with notes and converted action-item tasks), private/shared season goals, partner orgs/contacts/logs, feedback, and focus sessions and flushing the alarm, Recent Slack posts still contains only those 2 public posts alongside the \"Never includes 1:1s, season goals, partners, feedback or member emails.\" notice.\nGallery: https://nucleate-app-evidence.pages.dev/na-72/\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-72.spec.ts --grep \"AC[1-2]:\""
+        },
+        {
+          "at": "2026-12-12T09:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 2 acceptance criteria passed and published to https://nucleate-app-evidence.pages.dev/na-72/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-72/"
     },
     {
       "key": "NA-73",
