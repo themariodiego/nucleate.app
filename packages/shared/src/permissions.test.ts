@@ -62,7 +62,15 @@ it('decides every action for every role, as the table says', () => {
     'see-chapter-health': [true, false, false],
     'see-partners': [true, false, false],
     'manage-partners': [true, false, false],
+    'import-data': [true, false, false],
   });
+});
+
+it('lets only leads import members and past events (story 11.5)', () => {
+  expect(can({ role: 'lead' }, 'import-data')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'import-data')).toBe(false);
+  expect(can({ role: 'member' }, 'import-data')).toBe(false);
+  expect(whoMay('import-data')).toEqual(['lead']);
 });
 
 it('lets only leads see chapter health (story 10.3)', () => {

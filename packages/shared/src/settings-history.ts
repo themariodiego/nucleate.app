@@ -47,11 +47,24 @@ export const xpCorrectedSchema = z.object({
   reason: z.string(),
 });
 
-/** One entry of the chapter's history: a setting changed, a comment a lead deleted, or XP a lead corrected. */
+/**
+ * A lead's batch import of member invitations or past events (story 11.5; N4), logged by count
+ * alone without emails or personal details.
+ */
+export const dataImportedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.enum(['members-imported', 'events-imported']),
+  count: z.int().nonnegative(),
+});
+
+/** One entry of the chapter's history: a setting changed, a comment a lead deleted, XP a lead corrected, or a batch import. */
 export const historyEntrySchema = z.union([
   settingChangedSchema,
   commentDeletedSchema,
   xpCorrectedSchema,
+  dataImportedSchema,
 ]);
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 
