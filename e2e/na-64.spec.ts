@@ -242,7 +242,7 @@ test('Form validates empty message, keeps draft on reload and while sending, han
   gamma,
 }) => {
   await gamma.signInAs('nora');
-  // Arrive via the footer Feedback link so TitleTakesKeyboard is active and tested across re-renders.
+  // Arrive via the top-bar Feedback link so TitleTakesKeyboard is active and tested across re-renders.
   await page.goto(`/${gamma.slug}/home`);
   await expect(title(page, 'Home')).toBeVisible();
   const link = feedbackLink(page);
@@ -323,7 +323,14 @@ test('Form validates empty message, keeps draft on reload and while sending, han
   await submitBtn.press('Enter');
   await expect(historyItem(page, 'Follow-up typed while first note is sending.')).toBeVisible();
   await expect(messageField(page)).toHaveValue('');
-  await expectFocusThenTab(submitBtn, feedbackLink(page));
+  await expect(submitBtn).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusThenTab(
+    page.getByRole('checkbox', {
+      name: 'Share my name if a lead passes this to the app’s maintainers',
+    }),
+    submitBtn,
+  );
 });
 
 test('Private past feedback stays hidden while returning to the tab and clears on account switch', async ({

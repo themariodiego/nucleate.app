@@ -213,23 +213,37 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       >
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
         {!alone && (
-          <header className="chapter-header relative flex w-full max-w-form flex-col items-center sm:h-control sm:flex-row sm:justify-end">
-            <div className="sm:hidden">
-              <Logo />
-            </div>
-            {ready ? (
-              <NotificationBell
-                key={ready.member.id}
-                chapter={chapter}
-                member={ready.member.id}
-                bellRef={trackBell}
-              />
-            ) : expected.current ? (
-              <BellLink chapter={chapter} bellRef={trackBell} />
-            ) : (
-              <span aria-hidden className="h-control-dense sm:hidden" />
+          <div className="relative isolate w-full max-w-form">
+            {navigation && (
+              <Link
+                to="/$chapter/feedback"
+                params={{ chapter }}
+                search={route === '/$chapter/feedback' ? { from: undefined } : { from: pathname }}
+                state={{ pressed: true }}
+                className="absolute bottom-0 left-0 z-10 inline-flex min-h-control-dense items-center gap-8 rounded-control px-12 text-body-sm text-ink-soft ease-brand hover:bg-line hover:text-ink motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
+              >
+                <MessageSquare aria-hidden className="size-16 shrink-0" strokeWidth={1.5} />
+                {text.shell.feedback}
+              </Link>
             )}
-          </header>
+            <header className="relative flex w-full flex-col items-center sm:h-control sm:flex-row sm:justify-end">
+              <div className="sm:hidden">
+                <Logo />
+              </div>
+              {ready ? (
+                <NotificationBell
+                  key={ready.member.id}
+                  chapter={chapter}
+                  member={ready.member.id}
+                  bellRef={trackBell}
+                />
+              ) : expected.current ? (
+                <BellLink chapter={chapter} bellRef={trackBell} />
+              ) : (
+                <span aria-hidden className="h-control-dense sm:hidden" />
+              )}
+            </header>
+          </div>
         )}
         <ChapterRoute
           // Only routes with a member-verified editor or route-specific recovery keep local state.
@@ -273,20 +287,6 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             waiting
           )}
         </ChapterRoute>
-        {!alone && navigation && (
-          <footer className={`flex w-full ${width} justify-center pt-8`}>
-            <Link
-              to="/$chapter/feedback"
-              params={{ chapter }}
-              search={route === '/$chapter/feedback' ? { from: undefined } : { from: pathname }}
-              state={{ pressed: true }}
-              className="inline-flex min-h-control-dense items-center gap-8 rounded-control px-16 text-body-sm text-ink-soft ease-brand hover:bg-line hover:text-ink motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink"
-            >
-              <MessageSquare aria-hidden className="size-16 shrink-0" strokeWidth={1.5} />
-              {text.shell.feedback}
-            </Link>
-          </footer>
-        )}
       </div>
       {!alone && <Bar me={navigation} />}
       {!alone && navigation && <MoreSheet me={navigation} />}

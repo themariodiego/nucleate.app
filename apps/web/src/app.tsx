@@ -22,6 +22,8 @@ import {
 import { api, useAnswer } from './api';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, CouldNotLoadNotice, invitedTo, Notice, SignOut } from './home-screen';
+import { SignInScreen } from './sign-in-screen';
+import { SignInLinkScreen } from './sign-in-link-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
@@ -137,12 +139,6 @@ const PartnersScreen = lazy(async () => ({
 const PartnerDetailScreen = lazy(async () => ({
   default: (await import('./partners/partner-detail-screen')).PartnerDetailScreen,
 }));
-const SignInScreen = lazy(async () => ({
-  default: (await import('./sign-in-screen')).SignInScreen,
-}));
-const SignInLinkScreen = lazy(async () => ({
-  default: (await import('./sign-in-link-screen')).SignInLinkScreen,
-}));
 const HomeScreen = lazy(async () => ({
   default: (await import('./home-page')).HomeScreen,
 }));
@@ -228,11 +224,7 @@ function Start() {
   }
   // Signed out, the sign-in screen. While the answer is on its way, and on the way to the chapter,
   // it waits: the logo and an empty card.
-  return (
-    <Suspense fallback={<Centred busy>{null}</Centred>}>
-      <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />
-    </Suspense>
-  );
+  return <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />;
 }
 
 const home = ({ slug }: { slug: string }) => ({ chapter: slug, place: 'home' });
@@ -403,11 +395,7 @@ const unsubscribe = createRoute({
 const signIn = createRoute({
   getParentRoute: () => root,
   path: 'sign-in',
-  component: () => (
-    <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
-      <SignInLinkScreen />
-    </Suspense>
-  ),
+  component: SignInLinkScreen,
 });
 const invitation = createRoute({
   getParentRoute: () => root,
