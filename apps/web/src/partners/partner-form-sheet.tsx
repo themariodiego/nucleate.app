@@ -262,7 +262,7 @@ export function PartnerFormSheet({
         </div>
         <div
           ref={scrollRef}
-          className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto bg-surface p-4"
+          className="-mx-4 flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto bg-surface px-4 py-4"
         >
           <TextArea
             ref={nameRef}
@@ -419,7 +419,7 @@ export function PartnerFormSheet({
             {errors.form}
           </p>
         )}
-        <div className="grid shrink-0 grid-cols-1 gap-12 bg-surface">
+        <div className="grid shrink-0 grid-cols-1 gap-12 border-t border-line bg-surface pt-16">
           <Button type="submit" loading={saving} {...oncePerGesture()}>
             {words.submit}
           </Button>

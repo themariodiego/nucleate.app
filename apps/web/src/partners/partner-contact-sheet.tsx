@@ -249,7 +249,7 @@ export function PartnerContactSheet({
             {errors.form}
           </p>
         )}
-        <div className="grid shrink-0 grid-cols-1 gap-12">
+        <div className="grid shrink-0 grid-cols-1 gap-12 border-t border-line bg-surface pt-16">
           <Button type="submit" loading={saving} {...oncePerGesture()}>
             {detailWords.addContactSubmit}
           </Button>

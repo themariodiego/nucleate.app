@@ -155,8 +155,14 @@ export function PartnerDetailScreen({ id }: { id: string }) {
       (error: unknown) => {
         if (!ticket.current()) return;
         const status = responseStatus(error);
-        const revoked = memberChanged(error) || status === 401 || status === 403 || status === 404;
-        if (stageSeq.current === seq && !revoked) {
+        const revoked =
+          memberChanged(error) ||
+          status === 401 ||
+          status === 403 ||
+          status === 404 ||
+          status === 412;
+        const isLatest = stageSeq.current === seq;
+        if (isLatest && !revoked) {
           const latest = guard.snapshot();
           if (latest.kind === 'ready') {
             ticket.update({
@@ -166,7 +172,7 @@ export function PartnerDetailScreen({ id }: { id: string }) {
           }
           refreshQuiet();
         }
-        void handleWriteError(error, ticket);
+        if (revoked || isLatest) void handleWriteError(error, ticket);
       },
     );
   };
@@ -210,8 +216,14 @@ export function PartnerDetailScreen({ id }: { id: string }) {
       (error: unknown) => {
         if (!ticket.current()) return;
         const status = responseStatus(error);
-        const revoked = memberChanged(error) || status === 401 || status === 403 || status === 404;
-        if (ownerSeq.current === seq && !revoked) {
+        const revoked =
+          memberChanged(error) ||
+          status === 401 ||
+          status === 403 ||
+          status === 404 ||
+          status === 412;
+        const isLatest = ownerSeq.current === seq;
+        if (isLatest && !revoked) {
           const latest = guard.snapshot();
           if (latest.kind === 'ready') {
             ticket.update({
@@ -221,7 +233,7 @@ export function PartnerDetailScreen({ id }: { id: string }) {
           }
           refreshQuiet();
         }
-        void handleWriteError(error, ticket);
+        if (revoked || isLatest) void handleWriteError(error, ticket);
       },
     );
   };
@@ -333,7 +345,7 @@ export function PartnerDetailScreen({ id }: { id: string }) {
         <h1 {...heading} className={titleType}>
           {mayAccessLocally ? words.notFoundTitle : words.refusedTitle}
         </h1>
-        <p className="text-body-sm text-ink-soft">
+        <p className="w-fit max-w-form text-body-sm text-ink-soft">
           {mayAccessLocally ? words.notFoundSays : words.refusedSays}
         </p>
       </div>

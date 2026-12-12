@@ -36,6 +36,7 @@ export interface ParsedPartnerRow {
   errors: SpreadsheetRowError[];
 }
 
+/** File-level validation error preventing a spreadsheet from being previewed or imported. */
 export type SpreadsheetFileError =
   'empty' | 'tooLarge' | 'tooManyRows' | 'missingOrganisationColumn';
 
@@ -98,7 +99,7 @@ const headerAliases: Record<string, ColumnKey> = {
   'last contact': 'lastContactedAt',
   'last contact date': 'lastContactedAt',
   'last contacted': 'lastContactedAt',
-  last_contacted_at: 'lastContactedAt',
+  'last contacted at': 'lastContactedAt',
 };
 
 const stageAliases: Record<string, PartnerStage> = {

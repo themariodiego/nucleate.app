@@ -102,8 +102,9 @@ test('AC1: I can add an organisation with its contacts, what we are asking for a
 
   await test.step('The organisation appears with its ask, owner and contact count', async () => {
     const row = partnerRow(page, 'Nordic BioLabs Example');
+    const ask = row.getByText('Venue sponsor for the winter symposium', { exact: true });
     await row.scrollIntoViewIfNeeded();
-    await expect(closeUp(row)).toContainText('Venue sponsor for the winter symposium');
+    await expect(closeUp(ask)).toBeVisible();
     await expect(row).toContainText(names.greta);
     await expect(row).toContainText('1 contact');
     await expectNoAccessibilityViolations(page);
@@ -236,13 +237,17 @@ test('AC3: I can import organisations and contacts from a spreadsheet file and s
   });
   await page.clock.resume();
 
-  await test.step('Both imported organisations appear in the pipeline', async () => {
+  await test.step('Fjord Therapeutics Example appears with its two contacts', async () => {
     expect(importRequests).toBe(1);
     const fjord = partnerRow(page, 'Fjord Therapeutics Example');
+    await fjord.scrollIntoViewIfNeeded();
+    await expect(closeUp(fjord.getByText('2 contacts', { exact: true }))).toBeVisible();
+  });
+
+  await test.step('Baltic MedTech Example appears with its contact', async () => {
     const baltic = partnerRow(page, 'Baltic MedTech Example');
-    await partnerList(page).scrollIntoViewIfNeeded();
-    await expect(closeUp(fjord)).toContainText('2 contacts');
-    await expect(closeUp(baltic)).toContainText('1 contact');
+    await baltic.scrollIntoViewIfNeeded();
+    await expect(closeUp(baltic.getByText('1 contact', { exact: true }))).toBeVisible();
   });
 });
 
@@ -351,10 +356,13 @@ test('AC5: Members outside the partnerships team cannot open Partners @phone', a
   await test.step('Navigating directly to Partners shows a clear refusal and hides all partner data', async () => {
     await page.keyboard.press('Escape');
     await page.goto(`/${gamma.slug}/partners`);
-    const refusedHeading = title(page, 'Partners is for the partnerships team');
-    await expect(refusedHeading).toBeVisible();
-    await refusedHeading.scrollIntoViewIfNeeded();
-    await expect(closeUp(refusedHeading)).toBeVisible();
+    await expect(title(page, 'Partners is for the partnerships team')).toBeVisible();
+    const refusedSays = page.getByText(
+      'Only chapter leads and members of the Partnerships team can open Partners.',
+      { exact: true },
+    );
+    await refusedSays.scrollIntoViewIfNeeded();
+    await expect(closeUp(refusedSays)).toBeVisible();
     await expect(page.getByText('Secret Sponsor Example')).toHaveCount(0);
     await expect(page.getByText('Henrik Example')).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
@@ -374,10 +382,13 @@ test('AC5: Members outside the partnerships team cannot open Partners @phone', a
 
     await gamma.signInAs('carl');
     await page.goto(`/${gamma.slug}/partners`);
-    const carlRefused = title(page, 'Partners is for the partnerships team');
-    await expect(carlRefused).toBeVisible();
-    await carlRefused.scrollIntoViewIfNeeded();
-    await expect(closeUp(carlRefused)).toBeVisible();
+    await expect(title(page, 'Partners is for the partnerships team')).toBeVisible();
+    const carlRefusedSays = page.getByText(
+      'Only chapter leads and members of the Partnerships team can open Partners.',
+      { exact: true },
+    );
+    await carlRefusedSays.scrollIntoViewIfNeeded();
+    await expect(closeUp(carlRefusedSays)).toBeVisible();
     expect((await page.request.get(`${gamma.at}/partners`)).status()).toBe(404);
     await caption(
       page,
