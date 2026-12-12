@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
 import { Field } from '../ui/field';
-import { oncePerGesture } from '../ui/keyboard';
+import { keyboardIsOnPage, oncePerGesture } from '../ui/keyboard';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
@@ -71,7 +71,7 @@ function Composer({
   useEffect(() => {
     if (focusAt === undefined || focusedAt.current === focusAt) return;
     focusedAt.current = focusAt;
-    field.current?.focus();
+    if (keyboardIsOnPage()) field.current?.focus();
   }, [focusAt]);
   const picked = tasks.some(({ id }) => id === task) ? task : '';
   const taskGone = refusedOn !== '' && tasks.every(({ id }) => id !== refusedOn);

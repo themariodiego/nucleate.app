@@ -198,7 +198,7 @@ export default function CommandPalette({
       setActiveIndex(nextActiveIndex(resolvedIndex, items.length, event.key));
       return;
     }
-    if (event.key === 'Enter' && !event.repeat && activeItem) {
+    if (event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing && activeItem) {
       event.preventDefault();
       run(activeItem);
     }

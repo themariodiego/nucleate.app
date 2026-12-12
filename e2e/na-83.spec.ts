@@ -178,7 +178,11 @@ test('AC1: pressing Ctrl or Cmd with K opens a palette where I can jump to any p
     const dialog = palette(page);
     const input = searchBox(page);
     await input.fill('zzzz-no-such-command');
-    await expect(dialog.getByText('No matching commands or tasks.', { exact: true })).toBeVisible();
+    await expect(
+      dialog
+        .getByRole('region', { name: 'Commands and tasks', exact: true })
+        .getByText('No matching commands or tasks.', { exact: true }),
+    ).toBeVisible();
     await expectNoAccessibilityViolations(page);
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
@@ -203,7 +207,7 @@ test('AC1: pressing Ctrl or Cmd with K opens a palette where I can jump to any p
   });
 });
 
-test('palette respects open modals, reduced motion, and 320, 390 and 1440 viewports', async ({
+test('palette respects open modals, task load retry, reduced motion, and 320, 390 and 1440 viewports', async ({
   page,
   gamma,
 }) => {
@@ -218,6 +222,44 @@ test('palette respects open modals, reduced motion, and 320, 390 and 1440 viewpo
     await expect(palette(page)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'More', exact: true })).not.toBeVisible();
+  });
+
+  await test.step('Failed task load shows a calm error notice and Try again recovers focus', async () => {
+    let shouldFail = true;
+    await page.route(`**/api/c/${gamma.slug}/tasks`, async (route) => {
+      if (shouldFail) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'failed' }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.keyboard.press('Control+k');
+    const dialog = palette(page);
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByText('Tasks could not be loaded. Try again or open Board.', { exact: true }),
+    ).toBeVisible();
+    const retryButton = dialog.getByRole('button', { name: 'Try again', exact: true });
+    await expect(retryButton).toBeVisible();
+
+    shouldFail = false;
+    await retryButton.click();
+    await expect(
+      dialog.getByText('Tasks could not be loaded. Try again or open Board.', { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      dialog.getByRole('option', { name: /Plan the first chapter meetup/ }),
+    ).toBeVisible();
+    await expect(searchBox(page)).toBeFocused();
+
+    await page.unroute(`**/api/c/${gamma.slug}/tasks`);
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
   });
 
   await test.step('Reduced motion disables animations and transitions inside the palette', async () => {
