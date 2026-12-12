@@ -12543,12 +12543,12 @@
       "story": "11.4",
       "title": "Post chapter updates to Slack",
       "parent": "NA-11",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-114-post-chapter-updates-to-slack",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T08:53",
-      "updates": 2,
+      "updated": "2026-12-12T08:54",
+      "updates": 3,
       "comments": [
         {
           "at": "2026-12-12T08:53",
@@ -12561,6 +12561,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review. Integrated on epic/11-claude-and-integrations (fd90228); 0055_slack_updates.sql clean, shell 172.7/180 KB, 317/317 isolation, 26/26 E2E, 2/2 evidence with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T08:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review (R2) approved with 0 must-fix, 0 should-fix (docs/reviews/na-72-review.md). Moving to In QA."
         }
       ]
     },
