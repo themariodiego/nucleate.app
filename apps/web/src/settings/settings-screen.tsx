@@ -12,6 +12,7 @@ import { importWords, settingsWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { History } from './history';
 import { SettingsForm } from './settings-form';
+import { SlackCard } from './slack-card';
 import { useSettings } from './use-settings';
 import { formWaiting, HistoryWaiting } from './waiting';
 
@@ -24,7 +25,7 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
   const scope = useRef<HTMLDivElement>(null);
   const historyTitle = useRef<HTMLHeadingElement>(null);
   const { remember, restore } = useMemberFocus(scope);
-  const { state, guard, change, notALead } = useSettings(chapter.slug, member, remember);
+  const { state, guard, change, refresh, notALead } = useSettings(chapter.slug, member, remember);
   const ready = state.kind === 'ready' ? state.data : undefined;
   const [last, setLast] = useState<ChapterSettings>();
   if (ready && ready !== last) setLast(ready);
@@ -73,6 +74,23 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
             <NotLoaded announce says={words.notLoaded} retry={guard.check} />
           ))}
       </Card>
+      {(kept ?? waiting) && (
+        <section aria-labelledby={headingId} hidden={!ready && !waiting}>
+          <Card className="grid grid-cols-1 gap-16">
+            <h2
+              id={headingId}
+              data-member-focus="history-heading"
+              ref={historyTitle}
+              tabIndex={-1}
+              className="text-title-sm"
+            >
+              {words.history}
+            </h2>
+            {kept && <History covered={!ready} history={kept.history} older={kept.older} />}
+            {waiting && <HistoryWaiting />}
+          </Card>
+        </section>
+      )}
       {ready && (
         <section aria-labelledby={importHeadingId}>
           <Card className="grid grid-cols-1 justify-items-start gap-12">
@@ -93,22 +111,8 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
           </Card>
         </section>
       )}
-      {(kept ?? waiting) && (
-        <section aria-labelledby={headingId} hidden={!ready && !waiting}>
-          <Card className="grid grid-cols-1 gap-16">
-            <h2
-              id={headingId}
-              data-member-focus="history-heading"
-              ref={historyTitle}
-              tabIndex={-1}
-              className="text-title-sm"
-            >
-              {words.history}
-            </h2>
-            {kept && <History covered={!ready} history={kept.history} older={kept.older} />}
-            {waiting && <HistoryWaiting />}
-          </Card>
-        </section>
+      {kept && (
+        <SlackCard chapter={chapter.slug} member={member} hidden={!ready} onSaved={refresh} />
       )}
     </div>
   );

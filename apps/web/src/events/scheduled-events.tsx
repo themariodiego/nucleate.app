@@ -27,6 +27,7 @@ import { useEventCalendar } from './event-calendar';
 import { EventMetadataWaiting, EventWaiting, EventsWaiting } from './events-waiting';
 import { titleLink } from '../ui/title-link';
 import { Bar } from '../ui/skeleton';
+import { FileLinksCard } from '../links/file-links-card';
 
 const words = text.events;
 
@@ -313,108 +314,111 @@ function MemberEvent({ id }: { id: string }) {
   const rosterHeading = event.signupOpen ? words.attendees : words.signedUp;
   const roster = attendees;
   return recovery(
-    <Card className="grid grid-cols-1 justify-items-start gap-24">
-      <div
-        ref={facts}
-        className="grid w-full content-start justify-items-start gap-24"
-        aria-hidden={checking || undefined}
-        style={checking ? { height: factsHeight.current, overflow: 'hidden' } : undefined}
-      >
-        <div className="grid gap-8">
-          <h1 {...titleRef} className="text-title wrap-anywhere sm:text-title-lg">
-            {checking ? <Bar>{words.upcoming}</Bar> : event.title}
-          </h1>
-          {(checking || event.description) && (
-            <p className="leading-reading whitespace-pre-wrap wrap-anywhere">
-              {checking ? <Bar>{words.failed}</Bar> : event.description}
-            </p>
-          )}
-        </div>
-        {checking ? <EventMetadataWaiting /> : <EventMetadata event={event} />}
-      </div>
-      {!imported && (
-        <section aria-label={words.registration} className="grid justify-items-start gap-8">
-          <p
-            role="status"
-            className="w-fit text-body-sm"
-            ref={!event.signupOpen ? recoverFocus : undefined}
-            tabIndex={!event.signupOpen ? -1 : undefined}
-          >
-            {checking ? words.checkingSignup : signupStatus(event, message)}
-          </p>
-          {event.signupOpen && (
-            <p
-              role={!checking && message === 'check' ? 'alert' : undefined}
-              aria-hidden={checking || message !== 'check' || undefined}
-              className={
-                !checking && message === 'check' ? 'text-body-sm' : 'invisible text-body-sm'
-              }
-            >
-              {words.checked}
-            </p>
-          )}
-          {event.signupOpen && (
-            <Button
-              ref={(node) => {
-                signupButton.current = node;
-                recoverFocus(node);
-              }}
-              style={checking ? { width: coveredWidth.current } : undefined}
-              aria-label={checking ? words.checkingSignup : undefined}
-              variant={checking || event.signup ? 'secondary' : 'primary'}
-              aria-disabled={checking}
-              loading={checking || pending}
-              {...oncePerGesture(() => void change(!event.signup))}
-            >
-              {checking
-                ? null
-                : event.signup === 'confirmed'
-                  ? words.cancel
-                  : event.signup === 'waiting'
-                    ? words.leave
-                    : event.placesLeft
-                      ? words.join
-                      : words.wait}
-            </Button>
-          )}
-        </section>
-      )}
-      {!imported && (
-        <Link
-          disabled={checking}
-          tabIndex={0}
-          to="/$chapter/events/$id/crew"
-          params={{ chapter: chapter.slug, id }}
-          state={{ pressed: 'ifUnclaimed' }}
-          className={titleLink}
-        >
-          {words.crew}
-        </Link>
-      )}
-      {!imported && calendar.control}
-      {back}
-      {!imported && roster && (
-        <section
+    <>
+      <Card className="grid grid-cols-1 justify-items-start gap-24">
+        <div
+          ref={facts}
+          className="grid w-full content-start justify-items-start gap-24"
           aria-hidden={checking || undefined}
-          className={`grid gap-8 ${checking ? 'invisible' : ''}`}
+          style={checking ? { height: factsHeight.current, overflow: 'hidden' } : undefined}
         >
-          <h2 className="w-fit text-title-sm">{rosterHeading}</h2>
-          {roster.length ? (
-            <ul aria-label={rosterHeading} className="grid gap-4">
-              {roster.map((person) => (
-                <li key={person.id} className="w-fit wrap-anywhere">
-                  {(!checking && person.name) || words.unnamed}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-body-sm text-ink-soft">
-              {event.signupOpen ? words.noAttendees : words.nobodySignedUp}
+          <div className="grid gap-8">
+            <h1 {...titleRef} className="text-title wrap-anywhere sm:text-title-lg">
+              {checking ? <Bar>{words.upcoming}</Bar> : event.title}
+            </h1>
+            {(checking || event.description) && (
+              <p className="leading-reading whitespace-pre-wrap wrap-anywhere">
+                {checking ? <Bar>{words.failed}</Bar> : event.description}
+              </p>
+            )}
+          </div>
+          {checking ? <EventMetadataWaiting /> : <EventMetadata event={event} />}
+        </div>
+        {!imported && (
+          <section aria-label={words.registration} className="grid justify-items-start gap-8">
+            <p
+              role="status"
+              className="w-fit text-body-sm"
+              ref={!event.signupOpen ? recoverFocus : undefined}
+              tabIndex={!event.signupOpen ? -1 : undefined}
+            >
+              {checking ? words.checkingSignup : signupStatus(event, message)}
             </p>
-          )}
-        </section>
-      )}
-    </Card>,
+            {event.signupOpen && (
+              <p
+                role={!checking && message === 'check' ? 'alert' : undefined}
+                aria-hidden={checking || message !== 'check' || undefined}
+                className={
+                  !checking && message === 'check' ? 'text-body-sm' : 'invisible text-body-sm'
+                }
+              >
+                {words.checked}
+              </p>
+            )}
+            {event.signupOpen && (
+              <Button
+                ref={(node) => {
+                  signupButton.current = node;
+                  recoverFocus(node);
+                }}
+                style={checking ? { width: coveredWidth.current } : undefined}
+                aria-label={checking ? words.checkingSignup : undefined}
+                variant={checking || event.signup ? 'secondary' : 'primary'}
+                aria-disabled={checking}
+                loading={checking || pending}
+                {...oncePerGesture(() => void change(!event.signup))}
+              >
+                {checking
+                  ? null
+                  : event.signup === 'confirmed'
+                    ? words.cancel
+                    : event.signup === 'waiting'
+                      ? words.leave
+                      : event.placesLeft
+                        ? words.join
+                        : words.wait}
+              </Button>
+            )}
+          </section>
+        )}
+        {!imported && (
+          <Link
+            disabled={checking}
+            tabIndex={0}
+            to="/$chapter/events/$id/crew"
+            params={{ chapter: chapter.slug, id }}
+            state={{ pressed: 'ifUnclaimed' }}
+            className={titleLink}
+          >
+            {words.crew}
+          </Link>
+        )}
+        {!imported && calendar.control}
+        {back}
+        {!imported && roster && (
+          <section
+            aria-hidden={checking || undefined}
+            className={`grid gap-8 ${checking ? 'invisible' : ''}`}
+          >
+            <h2 className="w-fit text-title-sm">{rosterHeading}</h2>
+            {roster.length ? (
+              <ul aria-label={rosterHeading} className="grid gap-4">
+                {roster.map((person) => (
+                  <li key={person.id} className="w-fit wrap-anywhere">
+                    {(!checking && person.name) || words.unnamed}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-body-sm text-ink-soft">
+                {event.signupOpen ? words.noAttendees : words.nobodySignedUp}
+              </p>
+            )}
+          </section>
+        )}
+      </Card>
+      <FileLinksCard targetKind="event" targetId={event.id} />
+    </>,
     <Card className="grid justify-items-start gap-16">
       <h1 className="text-title sm:text-title-lg">{text.places.events.name}</h1>
       <Button loading variant="secondary" aria-label={words.checkingSignup}>

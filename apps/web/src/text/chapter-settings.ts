@@ -85,6 +85,12 @@ export const settingsWords = {
     `${who} imported ${count} ${count === 1 ? 'member invitation' : 'member invitations'}.`,
   importedEvents: (who: string, count: number) =>
     `${who} imported ${count} ${count === 1 ? 'past event' : 'past events'}.`,
+  slackChanged: (who: string, action: 'connected' | 'updated' | 'disconnected') =>
+    action === 'connected'
+      ? `${who} connected Slack updates.`
+      : action === 'disconnected'
+        ? `${who} disconnected Slack updates.`
+        : `${who} changed Slack settings.`,
   currency: 'Event budget currency',
   budgetLimit: (currency: string) => `Second approval above (${currency})`,
   budgetHint: 'Leave blank to require two leads for every positive estimate.',

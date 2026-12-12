@@ -36,9 +36,12 @@ test('AC1: As a lead, I can upload a file of members to invite, see a preview wi
   await gamma.signInAs('greta');
 
   // Pre-seed one pending invitation in this chapter so the chapter-aware preview flags it too.
-  await gamma.send('POST', `${gamma.at}/invitations`, {
-    people: [{ email: 'already.invited@nucleate.test', role: 'member' }],
-  });
+  await gamma.send(
+    'POST',
+    `${gamma.at}/invitations`,
+    { people: [{ email: 'already.invited@nucleate.test', role: 'member' }] },
+    201,
+  );
 
   const membersCsv = [
     'Email,Role',
@@ -101,9 +104,9 @@ test('AC1: As a lead, I can upload a file of members to invite, see a preview wi
     await expect(page.getByText('Invited 2 members.', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'View pending invitations', exact: true }).click();
     await expect(title(page, 'Invitations')).toBeVisible();
-    await expect(
-      closeUp(page.getByText('astrid.example@nucleate.test', { exact: true })),
-    ).toBeVisible();
+    const astrid = page.getByText('astrid.example@nucleate.test', { exact: true });
+    await astrid.scrollIntoViewIfNeeded();
+    await expect(closeUp(astrid)).toBeVisible();
     await expect(page.getByText('emil.example@nucleate.test', { exact: true })).toBeVisible();
   });
 
@@ -176,7 +179,7 @@ test('AC2: I can upload past events with their dates and attendance @phone', asy
     await page.getByRole('link', { name: 'View past events', exact: true }).click();
     await expect(title(page, 'Events')).toBeVisible();
 
-    const pastList = page.getByRole('list', { name: 'Past', exact: true });
+    const pastList = page.getByRole('list', { name: 'Past events', exact: true });
     const autumnRow = pastList
       .getByRole('listitem')
       .filter({ has: page.getByRole('link', { name: 'Autumn Bio Founders Mixer', exact: true }) });
@@ -188,7 +191,7 @@ test('AC2: I can upload past events with their dates and attendance @phone', asy
   });
 
   await test.step('Event detail shows the imported date, attendance, and sign-ups', async () => {
-    const pastList = page.getByRole('list', { name: 'Past', exact: true });
+    const pastList = page.getByRole('list', { name: 'Past events', exact: true });
     await pastList.getByRole('link', { name: 'Autumn Bio Founders Mixer', exact: true }).click();
     await expect(title(page, 'Autumn Bio Founders Mixer')).toBeVisible();
     await expect(page.locator('time').first()).toContainText('Tue 14 Oct 2025');

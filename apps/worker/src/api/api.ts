@@ -27,12 +27,14 @@ import { people } from './people';
 import { playbooks } from './playbooks';
 import { profiles } from './profiles';
 import { settings } from './settings';
+import { slack } from './slack';
 import { tasks } from './tasks';
 import { teams } from './teams';
 import { templates } from './templates';
 import { perks } from './perks';
 import { opportunities } from './opportunities';
 import { feedback } from './feedback';
+import { fileLinks } from './file-links';
 import { rank } from './rank';
 import { record } from './record';
 import { xp } from './xp';
@@ -133,6 +135,7 @@ const chapter = new Hono<InChapter>()
   .route('/', record)
   .route('/', opportunities)
   .route('/', feedback)
+  .route('/', fileLinks)
   .route('/connector', consent)
   .route('/events', events)
   .route('/proposal-reviews', reviews)
@@ -146,6 +149,7 @@ const chapter = new Hono<InChapter>()
   .route('/one-on-ones', oneOnOnes)
   .route('/partners', partners)
   .route('/settings', settings)
+  .route('/slack', slack)
   .route('/tasks', tasks)
   .route('/goals', goals)
   .route('/health', health)

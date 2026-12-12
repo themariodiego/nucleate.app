@@ -45,6 +45,7 @@ function sentence({
 function sentenceOf(entry: HistoryEntry) {
   if ('setting' in entry) return sentence(entry);
   const who = entry.by || words.someone;
+  if (entry.kind === 'slack-changed') return words.slackChanged(who, entry.action);
   if (entry.kind === 'xp-corrected') {
     return words.correctedXp(who, entry.member, entry.xp, entry.reason);
   }

@@ -20,8 +20,15 @@ import {
   type SettingChanged,
 } from '@nucleate/shared';
 import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
+import { fileLinkTargetKinds } from '@nucleate/shared/file-links';
 import { opportunityKinds } from '@nucleate/shared/opportunities';
 import { partnerStages, partnerSupportKinds } from '@nucleate/shared/partners';
+import {
+  slackPostKinds,
+  slackPostStatuses,
+  type SlackAuditAction,
+  type SlackUpdateKind,
+} from '@nucleate/shared/slack';
 import { sql } from 'drizzle-orm';
 import {
   customType,
@@ -220,6 +227,8 @@ export const tasks = sqliteTable('tasks', {
   holderId: text().references(() => members.id),
   heldAt: integer({ mode: 'timestamp_ms' }),
   snoozedUntil: integer({ mode: 'timestamp_ms' }),
+  /** Created from a private 1:1 action item (story 11.4): never posted to chapter Slack. */
+  fromOneOnOne: integer({ mode: 'boolean' }).notNull().default(false),
 });
 
 /**
@@ -509,6 +518,7 @@ export type AuditDetail =
   | { taskId: string; authorId: string }
   | { targetId: string; reference: string }
   | { correctionId: string }
+  | { slackAction: SlackAuditAction; updates: SlackUpdateKind[] }
   | { importKind: 'members' | 'events'; count: number };
 
 /**
@@ -528,6 +538,7 @@ export const auditLog = sqliteTable('audit_log', {
       'comment-deleted',
       'membership-removed',
       'xp-corrected',
+      'slack-changed',
       'members-imported',
       'events-imported',
     ],
@@ -1173,6 +1184,67 @@ export const feedbackNotifications = sqliteTable(
     createdAt,
   },
   (row) => [index('feedback_notifications_by_member').on(row.memberId, row.read, row.createdAt)],
+);
+
+/**
+ * Chapter Slack webhook configuration (story 11.4; N3). One row per chapter (`id = 'chapter'`).
+ * The raw `webhookUrl` stays inside the chapter store and is never returned unmasked on reads.
+ */
+export const slackConfig = sqliteTable('slack_config', {
+  id,
+  webhookUrl: text(),
+  taskPublished: integer({ mode: 'boolean' }).notNull().default(true),
+  taskCompleted: integer({ mode: 'boolean' }).notNull().default(true),
+  eventPublished: integer({ mode: 'boolean' }).notNull().default(true),
+  playbookPublished: integer({ mode: 'boolean' }).notNull().default(true),
+  updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
+
+/**
+ * Chapter-scoped Slack outbox and delivery log (story 11.4; N3). Public chapter updates and
+ * lead-triggered test posts are enqueued inside chapter transactions and delivered by the DO alarm
+ * via `SlackAdapter`. Never stores the webhook URL or private chapter data.
+ */
+export const slackPosts = sqliteTable(
+  'slack_posts',
+  {
+    id,
+    kind: text({ enum: slackPostKinds }).notNull(),
+    text: text().notNull(),
+    status: text({ enum: slackPostStatuses }).notNull().default('queued'),
+    attempts: integer().notNull().default(0),
+    retryAt: integer({ mode: 'timestamp_ms' }),
+    deliveredAt: integer({ mode: 'timestamp_ms' }),
+    createdAt,
+  },
+  (row) => [
+    index('slack_posts_by_status').on(row.status, row.retryAt, row.createdAt),
+    index('slack_posts_by_created').on(row.createdAt),
+  ],
+);
+
+/**
+ * External file or document links attached to a task, playbook or event (story 11.6; R5).
+ * Files stay where they live: only the validated http(s) URL and editable title are stored.
+ * `addedByMemberId` uses ON DELETE SET NULL so shared chapter links stay intact when a member leaves.
+ */
+export const fileLinks = sqliteTable(
+  'file_links',
+  {
+    id,
+    targetKind: text({ enum: fileLinkTargetKinds }).notNull(),
+    targetId: text().notNull(),
+    url: text().notNull(),
+    title: text().notNull(),
+    addedByMemberId: text().references(() => members.id, { onDelete: 'set null' }),
+    clientId: text().notNull(),
+    createdAt,
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [
+    uniqueIndex('file_links_by_member_client').on(row.addedByMemberId, row.clientId),
+    index('file_links_by_target').on(row.targetKind, row.targetId, row.createdAt),
+  ],
 );
 
 /** Stored idempotent response for a confirmed members or past-events import (story 11.5; N4). */

@@ -1,4 +1,5 @@
 import { settingsSchema } from './settings';
+import { slackAuditActions, slackUpdateKinds } from './slack';
 import { z } from './zod';
 
 const value = z.union([z.string(), z.number(), z.null()]);
@@ -58,13 +59,29 @@ export const dataImportedSchema = z.object({
   kind: z.enum(['members-imported', 'events-imported']),
   count: z.int().nonnegative(),
 });
+export type DataImported = z.infer<typeof dataImportedSchema>;
 
-/** One entry of the chapter's history: a setting changed, a comment a lead deleted, XP a lead corrected, or a batch import. */
+/**
+ * A lead's change to the chapter's Slack updates settings (story 11.4): records only the action
+ * and enabled update kinds — never the secret webhook URL.
+ */
+export const slackChangedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.literal('slack-changed'),
+  action: z.enum(slackAuditActions),
+  updates: z.array(z.enum(slackUpdateKinds)),
+});
+export type SlackChanged = z.infer<typeof slackChangedSchema>;
+
+/** One entry of the chapter's history: a setting changed, a comment deleted, XP corrected, a batch import, or Slack changed. */
 export const historyEntrySchema = z.union([
   settingChangedSchema,
   commentDeletedSchema,
   xpCorrectedSchema,
   dataImportedSchema,
+  slackChangedSchema,
 ]);
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 

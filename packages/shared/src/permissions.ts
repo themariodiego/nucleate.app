@@ -114,6 +114,9 @@ const allowed = {
   'see-chapter-health': { roles: ['lead'] },
   'see-partners': { roles: ['lead'], partnershipsTeam: true },
   'manage-partners': { roles: ['lead'], partnershipsTeam: true },
+  'manage-slack': { roles: ['lead'] },
+  'attach-file-links': { roles: ['lead', 'coordinator', 'member'] },
+  'manage-file-links': { roles: ['lead', 'coordinator'], author: true },
   'import-data': { roles: ['lead'] },
 } as const satisfies Record<
   string,

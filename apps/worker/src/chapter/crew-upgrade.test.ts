@@ -3,11 +3,7 @@ import { env } from 'cloudflare:workers';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import { expect, it } from 'vitest';
-import { startingSettings } from '@nucleate/shared';
 import { clock } from '../clock';
-import { createDraft, decide, editDraft } from './event-planning';
-import { submitProposal } from './proposals';
-import { settings } from './schema';
 import migrations from '../../migrations/chapter/migrations';
 
 it.each([26, 31])(
@@ -82,11 +78,17 @@ it.each([26, 31])(
 it('upgrades a populated 0033 chapter with an approved event and a directly created event', async () => {
   const chapter = env.CHAPTER.getByName(crypto.randomUUID());
   const now = new Date('2027-01-12T12:00:00Z');
+  const startsAt = new Date('2027-03-12T12:00:00.000Z').getTime();
+  const endsAt = new Date('2027-03-12T13:00:00.000Z').getTime();
   const lead = { id: 'greta', role: 'lead' } as const;
   const owner = { id: 'nora', role: 'member' } as const;
   const rows = (sql: SqlStorage) => ({
     proposals: sql.exec('SELECT * FROM proposals ORDER BY id').toArray(),
-    events: sql.exec('SELECT * FROM events ORDER BY id').toArray(),
+    events: sql
+      .exec(
+        'SELECT id, owner_id, title, description, location, audience, starts_at, ends_at, published_at, capacity, approved_budget_minor, budget_currency, version, creation_title FROM events ORDER BY id',
+      )
+      .toArray(),
     publications: sql.exec('SELECT * FROM publications ORDER BY id').toArray(),
   });
   const before = await runInDurableObject(chapter, async (_, { storage }) => {
@@ -94,72 +96,46 @@ it('upgrades a populated 0033 chapter with an approved event and a directly crea
     const db = drizzle(storage, { casing: 'snake_case' });
     const entries = migrations.journal.entries.filter((entry) => entry.idx <= 33);
     await migrate(db, { ...migrations, journal: { entries } });
-    db.transaction((tx) => {
-      for (const member of [lead, owner])
-        storage.sql.exec(
-          'INSERT INTO members(id,user_id,name,role,created_at) VALUES(?,?,?,?,?)',
-          member.id,
-          member.id,
-          member.id,
-          member.role,
-          now.getTime(),
-        );
-      tx.insert(settings)
-        .values({
-          ...startingSettings,
-          currency: 'KWD',
-          budgetLimitMinor: 95007,
-          name: 'Gamma',
-          id: 'chapter',
-          updatedAt: now,
-        })
-        .run();
-      const proposal = {
-        id: 'exchange',
-        expectedMember: owner.id,
-        title: 'Skills exchange',
-        goal: 'Meet the team',
-        audience: 'Members',
-        needs: 'Badges',
-        roughDate: '2027-03-12',
-        budgetMinor: 95007,
-        currency: 'KWD',
-      };
-      expect(submitProposal(tx, owner.id, proposal, now)).toBe('saved');
-      expect(
-        decide(tx, lead, proposal.id, { expectedMember: lead.id, base: 0, action: 'approve' }, now),
-      ).toBe('saved');
-      tx.update(settings).set({ currency: 'JPY', budgetLimitMinor: null }).run();
-      expect(
-        createDraft(tx, lead, { expectedMember: lead.id, id: 'desk', title: 'Desk' }, now),
-      ).toBe('saved');
-      for (const [actor, id, title] of [
-        [owner, 'proposal-exchange', 'Skills exchange'],
-        [lead, 'draft-desk', 'Desk'],
-      ] as const) {
-        expect(
-          editDraft(
-            tx,
-            actor,
-            id,
-            {
-              expectedMember: actor.id,
-              base: 0,
-              publish: true,
-              title,
-              description: 'Meet the team',
-              audience: 'Members',
-              location: 'Commons',
-              startsAt: '2027-03-12T12:00:00.000Z',
-              endsAt: '2027-03-12T13:00:00.000Z',
-              capacity: 6,
-            },
-            now,
-          ),
-        ).toBe('saved');
-      }
-    });
-    return rows(storage.sql);
+    const { sql } = storage;
+    for (const member of [lead, owner])
+      sql.exec(
+        'INSERT INTO members(id,user_id,name,role,created_at) VALUES(?,?,?,?,?)',
+        member.id,
+        member.id,
+        member.id,
+        member.role,
+        now.getTime(),
+      );
+    sql.exec(
+      "INSERT INTO settings(id,name,time_zone,week_start,accent,leaderboard,xp_small,xp_medium,xp_large,currency,budget_limit_minor,updated_at) VALUES('chapter','Gamma','UTC','monday','green','opt-out',10,25,50,'JPY',NULL,?)",
+      now.getTime(),
+    );
+    sql.exec(
+      "INSERT INTO proposals(id,proposer_id,title,goal,audience,needs,rough_date,budget_minor,currency,status,created_at,version,first_lead_id,last_decision) VALUES('exchange',?,'Skills exchange','Meet the team','Members','Badges','2027-03-12',95007,'KWD','approved',?,1,?,?)",
+      owner.id,
+      now.getTime(),
+      lead.id,
+      JSON.stringify({ expectedMember: lead.id, base: 0, action: 'approve' }),
+    );
+    sql.exec(
+      "INSERT INTO events(id,owner_id,title,description,location,audience,starts_at,ends_at,published_at,capacity,approved_budget_minor,budget_currency,version,creation_title) VALUES('proposal-exchange',?,'Skills exchange','Meet the team','Commons','Members',?,?,?,6,95007,'KWD',1,NULL),('draft-desk',?,'Desk','Meet the team','Commons','Members',?,?,?,6,NULL,'JPY',1,'Desk')",
+      owner.id,
+      startsAt,
+      endsAt,
+      now.getTime(),
+      lead.id,
+      startsAt,
+      endsAt,
+      now.getTime(),
+    );
+    sql.exec(
+      "INSERT INTO publications(id,kind,member_id,title,body,published_at) VALUES('proposal-exchange','event',?,'Skills exchange','Meet the team',?),('draft-desk','event',?,'Desk','Meet the team',?)",
+      owner.id,
+      now.getTime(),
+      lead.id,
+      now.getTime(),
+    );
+    return rows(sql);
   });
   await evictDurableObject(chapter);
   expect(await chapter.crewFor(owner.id, 'proposal-exchange', owner.id)).toMatchObject({
@@ -173,5 +149,15 @@ it('upgrades a populated 0033 chapter with an approved event and a directly crea
   expect(await chapter.crewFor(lead.id, 'draft-desk', lead.id)).toMatchObject({
     budget: { currency: 'JPY', approved: null, lines: [] },
   });
-  expect(await runInDurableObject(chapter, (_, { storage }) => rows(storage.sql))).toEqual(before);
+  const after = await runInDurableObject(chapter, (_, { storage }) => ({
+    preserved: rows(storage.sql),
+    imported: storage.sql
+      .exec('SELECT id, imported_attendance, imported_signups FROM events ORDER BY id')
+      .toArray(),
+  }));
+  expect(after.preserved).toEqual(before);
+  expect(after.imported).toEqual([
+    { id: 'draft-desk', imported_attendance: null, imported_signups: null },
+    { id: 'proposal-exchange', imported_attendance: null, imported_signups: null },
+  ]);
 });
