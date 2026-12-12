@@ -15,6 +15,7 @@ import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
 import { ProgressCard } from './progress-card';
 import { ClaudeCard } from './claude-card';
+import { InstallCard } from './install-card';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { VerifiedPanel } from '../ui/verified-panel';
@@ -176,6 +177,8 @@ export function ProfileScreen() {
           <ProgressCard />
           {/* The member's own Claude connector status and immediate disconnect (story 11.2). */}
           <ClaudeCard />
+          {/* Optional browser install action and four-platform guide (story 12.1). */}
+          <InstallCard />
         </>
       )}
     </ProfileAccess>

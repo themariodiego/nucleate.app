@@ -21,6 +21,8 @@ import {
 } from 'react';
 import { api, useAnswer } from './api';
 import { requestKept } from './connector/pending';
+import { isStandalone } from './pwa/boot';
+import { clearLastPlace, readLastPlaceFor, shouldResumeLastPlace } from './pwa/last-place';
 import { CouldNotLoad, CouldNotLoadNotice, invitedTo, Notice, SignOut } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
 import { SignInLinkScreen } from './sign-in-link-screen';
@@ -201,18 +203,43 @@ function PlaybookScreen(props: ComponentProps<typeof Playbooks>) {
 function Start() {
   const session = useAnswer(api.session);
   const navigate = useNavigate();
+  const signedOut = session.state === 'refused' && session.refusal === 'signed-out';
   const chapters = session.state === 'ready' ? session.data.chapters : undefined;
   useEffect(() => {
-    const [first] = chapters ?? [];
-    if (!first) return;
+    if (signedOut) {
+      clearLastPlace();
+      return;
+    }
+    const list = chapters ?? [];
+    const [first] = list;
+    if (!first) {
+      if (chapters?.length === 0) clearLastPlace();
+      return;
+    }
     // The chapter that last invited this person in this browser, once, or their first by name.
-    const invited = chapters?.find(({ slug }) => slug === localStorage.getItem(invitedTo));
-    localStorage.removeItem(invitedTo);
+    let invitedSlug: string | null = null;
+    try {
+      invitedSlug = localStorage.getItem(invitedTo);
+      localStorage.removeItem(invitedTo);
+    } catch {
+      // Storage may be unavailable.
+    }
+    const invited = list.find(({ slug }) => slug === invitedSlug);
     const kept = requestKept();
-    if (kept) location.replace(kept);
+    if (kept) {
+      location.replace(kept);
+      return;
+    }
+    if (!invited && shouldResumeLastPlace(location.search, isStandalone())) {
+      const saved = readLastPlaceFor(list.map(({ slug }) => slug));
+      if (saved) {
+        void router.navigate({ href: saved, replace: true });
+        return;
+      }
+    }
     // In the page, without loading it anew: the chapter's shell takes the waiting card's place.
-    else void navigate({ to: '/$chapter/$place', params: home(invited ?? first), replace: true });
-  }, [chapters, navigate]);
+    void navigate({ to: '/$chapter/$place', params: home(invited ?? first), replace: true });
+  }, [chapters, navigate, signedOut]);
 
   if (session.state === 'refused' && session.refusal === 'failed') {
     return <CouldNotLoad retry={session.retry} />;

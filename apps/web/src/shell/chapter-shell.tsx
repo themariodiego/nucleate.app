@@ -27,6 +27,7 @@ import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
+import { clearLastPlace, rememberLastPlace } from '../pwa/last-place';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 
 const FirstSignIn = lazy(async () => ({
@@ -153,7 +154,10 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   );
   const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
   useEffect(() => {
-    if (signedOut) location.replace('/');
+    if (signedOut) {
+      clearLastPlace();
+      location.replace('/');
+    }
   }, [signedOut]);
 
   const recovering = expected.current && me.state === 'refused' && !signedOut;
@@ -200,6 +204,11 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const chapterNow = me.state === 'ready' && { ...me.data.chapter, ...keptOfChapter };
   const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
   const navigation = withheld ? undefined : ready;
+  const navChapter = navigation?.chapter.slug;
+  const navMember = navigation?.member.id;
+  useEffect(() => {
+    if (navChapter && navMember) rememberLastPlace(navChapter, navMember, pathname);
+  }, [navChapter, navMember, pathname]);
   const mainClass = `grid w-full ${width} grid-cols-1 gap-16`;
   const shell = (
     <div data-accent={ready?.chapter.accent} className="contents">
