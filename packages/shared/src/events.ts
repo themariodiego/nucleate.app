@@ -6,6 +6,7 @@ const summary = z.object({
   id: z.string(),
   title: z.string(),
   startsAt: z.iso.datetime(),
+  attended: z.number().int().nonnegative().optional(),
 });
 
 export const scheduledEventSchema = summary.extend({
@@ -34,5 +35,7 @@ export const eventDetailSchema = scheduledEventSchema.extend({
   signupOpen: z.boolean(),
   signup: z.enum(['confirmed', 'waiting']).nullable(),
   attendees: z.array(z.object({ id: idInChapterSchema, name: z.string() })).optional(),
+  importedAttendance: z.number().int().nonnegative().optional(),
+  importedSignups: z.number().int().nonnegative().optional(),
 });
 export type EventDetail = z.infer<typeof eventDetailSchema>;

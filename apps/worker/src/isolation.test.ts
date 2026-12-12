@@ -302,6 +302,40 @@ const taken: Record<string, () => unknown> = {
     reply: 'Planned in isolation test.',
   }),
   'POST /api/c/:chapter/feedback/:id/pass': () => ({}),
+  // Slack updates (story 11.4).
+  'PUT /api/c/:chapter/slack': () => ({
+    webhookUrl: 'https://hooks.slack.com/services/T0ISOLATION/B0ISOLATION/IsolationSecret1234',
+  }),
+  'POST /api/c/:chapter/slack/test': () => ({}),
+  // File links attached to tasks, playbooks and events (story 11.6).
+  'POST /api/c/:chapter/tasks/:id/links': () => ({
+    clientId: crypto.randomUUID(),
+    url: 'https://docs.google.com/document/d/isolation-task/edit',
+    title: 'Isolation task doc',
+  }),
+  'POST /api/c/:chapter/playbooks/:id/links': () => ({
+    clientId: crypto.randomUUID(),
+    url: 'https://docs.google.com/presentation/d/isolation-playbook/edit',
+    title: 'Isolation playbook slides',
+  }),
+  'POST /api/c/:chapter/events/:id/links': () => ({
+    clientId: crypto.randomUUID(),
+    url: 'https://drive.google.com/drive/folders/isolation-event',
+    title: 'Isolation event folder',
+  }),
+  'PATCH /api/c/:chapter/links/:id': () => ({ title: 'Renamed in isolation test' }),
+  // Chapter data imports (story 11.5; N4).
+  'POST /api/c/:chapter/imports/members/preview': () => ({
+    people: [{ email: 'import.guest@nucleate.test', role: 'member' }],
+  }),
+  'POST /api/c/:chapter/imports/members': () => ({
+    requestId: crypto.randomUUID(),
+    people: [{ email: 'import.guest@nucleate.test', role: 'member' }],
+  }),
+  'POST /api/c/:chapter/imports/events': () => ({
+    requestId: crypto.randomUUID(),
+    events: [{ title: 'Past Beta Mixer', date: '2025-10-10', attendance: 25 }],
+  }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -545,6 +579,12 @@ beforeAll(async () => {
     appVersion: '0.1.0',
     shareNameWithMaintainers: false,
   });
+  // Birk attaches a Google Doc link to a task in Beta (story 11.6): it must stand private to Beta.
+  const betaFileLink = await asked(birk, 'POST', '/api/c/beta/tasks/demo-beta-task-1/links', {
+    clientId: crypto.randomUUID(),
+    url: 'https://docs.google.com/document/d/beta-only-doc/edit',
+    title: 'Beta planning notes',
+  });
   expect(
     [
       photo,
@@ -570,11 +610,14 @@ beforeAll(async () => {
       linkedGoalTask,
       betaPartner,
       feedbackSent,
+      betaFileLink,
     ].map(({ status }) => status),
   ).toEqual([
     200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200,
-    200, 200, 200, 200,
+    200, 200, 200, 200, 200,
   ]);
+  const betaFileLinkBody = await betaFileLink.json<{ links: { id: string }[] }>();
+  ofBeta.links = betaFileLinkBody.links[0]?.id ?? '';
   const betaPartnerBody = await betaPartner.json<{
     partner: { id: string; contacts: { id: string }[] };
   }>();
@@ -605,6 +648,15 @@ beforeAll(async () => {
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
   ofBeta.feedback = (await feedbackSent.json<{ items: { id: string }[] }>()).items[0]?.id ?? '';
+  // Beta's lead configures Slack updates and sends a test post (story 11.4).
+  expect(
+    (
+      await asked(betasLead, 'PUT', '/api/c/beta/slack', {
+        webhookUrl: 'https://hooks.slack.com/services/T0BETA001/B0BETA001/BetaSecretToken9999',
+      })
+    ).status,
+  ).toBe(200);
+  expect((await asked(betasLead, 'POST', '/api/c/beta/slack/test', {})).status).toBe(200);
   await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
   await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();
@@ -830,6 +882,10 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/feedback/:id/pass',
       'GET /api/c/:chapter/health',
       'GET /api/c/:chapter/health/export',
+      'GET /api/c/:chapter/imports',
+      'POST /api/c/:chapter/imports/members/preview',
+      'POST /api/c/:chapter/imports/members',
+      'POST /api/c/:chapter/imports/events',
       'GET /api/c/:chapter/partners',
       'POST /api/c/:chapter/partners',
       'POST /api/c/:chapter/partners/import',
@@ -838,6 +894,14 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/partners/:id/contacts',
       'DELETE /api/c/:chapter/partners/:id/contacts/:contactId',
       'POST /api/c/:chapter/partners/:id/contact-logs',
+      'GET /api/c/:chapter/tasks/:id/links',
+      'POST /api/c/:chapter/tasks/:id/links',
+      'GET /api/c/:chapter/playbooks/:id/links',
+      'POST /api/c/:chapter/playbooks/:id/links',
+      'GET /api/c/:chapter/events/:id/links',
+      'POST /api/c/:chapter/events/:id/links',
+      'PATCH /api/c/:chapter/links/:id',
+      'DELETE /api/c/:chapter/links/:id',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

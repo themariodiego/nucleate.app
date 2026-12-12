@@ -26,7 +26,7 @@ const readConnectorStatus = async (chapter: string, member: string): Promise<Con
   );
 
 const waiting = (
-  <div aria-hidden className="grid grid-cols-1 gap-8">
+  <div aria-hidden className="grid w-fit max-w-form grid-cols-1 gap-4">
     {waitingLine(words.connected, 'text-body')}
     {waitingLine(words.notConnectedHint)}
   </div>
@@ -111,7 +111,13 @@ export function ClaudeCard() {
         </>
       )}
       {loaded.state === 'ready' && (
-        <div className="grid grid-cols-1 justify-items-start gap-16">
+        <div
+          className={
+            loaded.data.connected
+              ? 'grid grid-cols-1 justify-items-start gap-16'
+              : 'grid grid-cols-1 justify-items-start'
+          }
+        >
           <div
             role="group"
             aria-label={words.statusLabel}
