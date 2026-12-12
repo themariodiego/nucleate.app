@@ -91,6 +91,7 @@ export const settingsWords = {
       : action === 'disconnected'
         ? `${who} disconnected Slack updates.`
         : `${who} changed Slack settings.`,
+  accountDeleted: (who: string) => `${who} deleted their account.`,
   currency: 'Event budget currency',
   budgetLimit: (currency: string) => `Second approval above (${currency})`,
   budgetHint: 'Leave blank to require two leads for every positive estimate.',

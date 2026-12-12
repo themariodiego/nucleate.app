@@ -1,4 +1,5 @@
 import { signInRequestSchema } from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { api, refusalOf } from './api';
 import { ClosedToVisitors, DemoLink, NoEmailHere } from './demo-door/demo-link';
@@ -9,14 +10,31 @@ import { Centred } from './ui/centred';
 import { Field } from './ui/field';
 import { useToast } from './ui/toast';
 
+/** Quiet link to the plain-English privacy page (story 12.4, AC4). */
+const privacyLink = (
+  <p className="text-body-sm text-ink-soft">
+    <Link
+      to="/privacy"
+      className="text-ink underline underline-offset-4 hover:no-underline active:text-ink-soft"
+    >
+      {text.signIn.privacy}
+    </Link>
+  </p>
+);
+
 /** What the card says above its field: how signing in works, or that it is not switched on here. */
-function Words() {
+function Words({ deleted }: { deleted?: boolean }) {
   return (
     <div className="grid gap-8">
       <h1 className="text-title sm:text-title-lg">{text.signIn.title}</h1>
       <p className="text-body-sm text-ink-soft">
         {__SIGN_IN_LINKS__ ? text.signIn.howItWorks : text.signIn.notSwitchedOn}
       </p>
+      {deleted && (
+        <p role="status" className="text-body-sm text-ink-soft">
+          {text.signIn.accountDeleted}
+        </p>
+      )}
       {/* The way to the demo page, where a visitor chooses a demo person. Not in a production build. */}
       {__LOCAL_OR_PREVIEW__ && <DemoLink />}
     </div>
@@ -41,6 +59,7 @@ function RoomForTheForm() {
           <div className="h-control" />
         </>
       )}
+      <p className="text-body-sm">{text.signIn.privacy}</p>
     </div>
   );
 }
@@ -67,6 +86,11 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   const [back, setBack] = useState<string>();
   /** The preview asks for its demo door's code before a link is made, and this browser has none. */
   const [closed, setClosed] = useState(false);
+  const [accountDeleted] = useState(() => {
+    if (location.search !== '?deleted=1') return false;
+    history.replaceState(null, '', '/');
+    return true;
+  });
 
   if (waiting) {
     return (
@@ -79,7 +103,10 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   if (!__SIGN_IN_LINKS__) {
     return (
       <Centred>
-        <Words />
+        <div className="grid gap-24">
+          <Words deleted={accountDeleted} />
+          {privacyLink}
+        </div>
       </Centred>
     );
   }
@@ -145,7 +172,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   return (
     <Centred>
       <form noValidate onSubmit={send} className="grid gap-24">
-        <Words />
+        <Words deleted={accountDeleted} />
         <Field
           label={text.signIn.email}
           type="email"
@@ -159,6 +186,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
         <Button type="submit" loading={sending}>
           {text.signIn.send}
         </Button>
+        {privacyLink}
       </form>
     </Centred>
   );

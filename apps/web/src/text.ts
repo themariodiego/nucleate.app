@@ -57,6 +57,8 @@ export const text = {
     oldLink: 'This link no longer works',
     worksOnce: 'A sign-in link works once, for 15 minutes.',
     newLink: 'Ask for a new link',
+    privacy: 'Privacy',
+    accountDeleted: 'Your account has been deleted.',
   },
   // Where an invitation's link leads. One that was opened, ran out, was cancelled or never
   // existed gets one screen, as a sign-in link does.
@@ -432,6 +434,7 @@ export const text = {
       'import-data': 'import members and past events',
       'manage-slack': 'manage Slack updates',
       'attach-file-links': 'attach file links',
+      'export-chapter': 'export the chapter’s content',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and

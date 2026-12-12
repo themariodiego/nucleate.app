@@ -454,6 +454,15 @@ const invitation = createRoute({
     </Suspense>
   ),
 });
+const privacy = createRoute({
+  getParentRoute: () => root,
+  path: 'privacy',
+  loader: () => import('./privacy/privacy-screen'),
+  component: () => {
+    const { PrivacyScreen } = getRouteApi('/privacy').useLoaderData();
+    return <PrivacyScreen />;
+  },
+});
 const chapterHome = createRoute({
   getParentRoute: () => chapter,
   path: '/',
@@ -880,6 +889,7 @@ const peopleOfChapter = createRoute({
 });
 const routes = root.addChildren([
   start,
+  privacy,
   consent,
   unsubscribe,
   signIn,
