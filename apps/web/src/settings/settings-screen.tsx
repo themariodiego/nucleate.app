@@ -10,6 +10,7 @@ import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { importWords, settingsWords as words, text } from '../text';
 import { Card } from '../ui/card';
+import { VerifiedPanel } from '../ui/verified-panel';
 import { ExportCard } from './export-card';
 import { History } from './history';
 import { SettingsForm } from './settings-form';
@@ -120,7 +121,9 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
           onChanged={guard.check}
         />
       )}
-      {ready && <ExportCard chapter={chapter.slug} member={member} onChanged={guard.check} />}
+      <VerifiedPanel data={ready} fallback={null} ticket={guard.ticket}>
+        {() => <ExportCard chapter={chapter.slug} member={member} onChanged={guard.check} />}
+      </VerifiedPanel>
     </div>
   );
 }

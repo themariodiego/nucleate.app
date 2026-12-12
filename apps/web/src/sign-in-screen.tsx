@@ -1,6 +1,6 @@
 import { signInRequestSchema } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useState, type SubmitEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { api, refusalOf } from './api';
 import { ClosedToVisitors, DemoLink, NoEmailHere } from './demo-door/demo-link';
 import { Notice } from './home-screen';
@@ -10,16 +10,21 @@ import { Centred } from './ui/centred';
 import { Field } from './ui/field';
 import { useToast } from './ui/toast';
 
-/** Quiet link to the plain-English privacy page (story 12.4, AC4). */
+const privacyLinkClass =
+  'inline-flex min-h-control-dense min-w-control-dense items-center justify-self-start text-body-sm text-ink underline underline-offset-4 hover:no-underline active:text-ink-soft';
+
+/** Quiet link to the plain-English privacy page (story 12.4, AC4), rendered outside the sign-in card. */
 const privacyLink = (
-  <p className="text-body-sm text-ink-soft">
-    <Link
-      to="/privacy"
-      className="text-ink underline underline-offset-4 hover:no-underline active:text-ink-soft"
-    >
-      {text.signIn.privacy}
-    </Link>
-  </p>
+  <Link to="/privacy" className={privacyLinkClass}>
+    {text.signIn.privacy}
+  </Link>
+);
+
+/** Invisible room for the footer link while the session is being checked, so nothing shifts. */
+const privacyLinkSpace = (
+  <span aria-hidden className={`invisible ${privacyLinkClass}`}>
+    {text.signIn.privacy}
+  </span>
 );
 
 /** What the card says above its field: how signing in works, or that it is not switched on here. */
@@ -59,7 +64,6 @@ function RoomForTheForm() {
           <div className="h-control" />
         </>
       )}
-      <p className="text-body-sm">{text.signIn.privacy}</p>
     </div>
   );
 }
@@ -86,15 +90,16 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   const [back, setBack] = useState<string>();
   /** The preview asks for its demo door's code before a link is made, and this browser has none. */
   const [closed, setClosed] = useState(false);
-  const [accountDeleted] = useState(() => {
-    if (location.search !== '?deleted=1') return false;
-    history.replaceState(null, '', '/');
-    return true;
-  });
+  const [accountDeleted] = useState(() => location.search === '?deleted=1');
+  useEffect(() => {
+    if (accountDeleted && location.search === '?deleted=1') {
+      history.replaceState(null, '', '/');
+    }
+  }, [accountDeleted]);
 
   if (waiting) {
     return (
-      <Centred busy>
+      <Centred busy footer={privacyLinkSpace}>
         <RoomForTheForm />
       </Centred>
     );
@@ -102,11 +107,8 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   // Where no link can be sent, the screen promises none: its words, and no field to type into.
   if (!__SIGN_IN_LINKS__) {
     return (
-      <Centred>
-        <div className="grid gap-24">
-          <Words deleted={accountDeleted} />
-          {privacyLink}
-        </div>
+      <Centred footer={privacyLink}>
+        <Words deleted={accountDeleted} />
       </Centred>
     );
   }
@@ -170,7 +172,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
       });
   };
   return (
-    <Centred>
+    <Centred footer={privacyLink}>
       <form noValidate onSubmit={send} className="grid gap-24">
         <Words deleted={accountDeleted} />
         <Field
@@ -186,7 +188,6 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
         <Button type="submit" loading={sending}>
           {text.signIn.send}
         </Button>
-        {privacyLink}
       </form>
     </Centred>
   );

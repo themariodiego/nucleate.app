@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { requiresAccessCheck } from '../api';
 import { privacyApi, saveDownload } from '../privacy/privacy-api';
 import { yourDataWords as words } from '../text/privacy';
@@ -7,8 +7,11 @@ import { AskSheet } from '../ui/ask-sheet';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { oncePerGesture } from '../ui/keyboard';
-import { titleLink } from '../ui/title-link';
+import { inSentence } from '../ui/title-link';
 import { useToast } from '../ui/toast';
+import { useVerifiedTickets } from '../ui/verified-panel';
+
+const privacyLinkClass = `inline-flex min-h-control-dense min-w-control-dense w-fit max-w-full items-center py-8 text-body-sm wrap-anywhere ${inSentence}`;
 
 /**
  * A member's own data controls on `/<chapter>/profile` (story 12.4, AC1, AC2, AC4):
@@ -25,6 +28,7 @@ export function YourDataCard({
   onMemberChanged: () => void;
 }) {
   const showToast = useToast();
+  const getTicket = useVerifiedTickets();
   const headingId = useId();
   const [downloading, setDownloading] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -32,26 +36,55 @@ export function YourDataCard({
   const [refusal, setRefusal] = useState<string>();
   const busy = useRef(false);
 
-  const handleDownload = async () => {
-    if (downloading || deleting) return;
+  // Close the confirmation sheet when the tab hides so <dialog> never loses modality across tab cover.
+  useEffect(() => {
+    if (!asking) return;
+    const onHide = () => {
+      if (document.hidden) setAsking(false);
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [asking]);
+
+  const handleDownload = () => {
+    if (busy.current) return;
+    const ticket = getTicket();
+    if (!ticket) return;
+    busy.current = true;
     setDownloading(true);
-    try {
-      const { blob, filename } = await privacyApi.exportMyData(chapter, memberId);
-      saveDownload(blob, filename);
-      showToast({ message: words.downloaded });
-    } catch (error) {
-      if (requiresAccessCheck(error)) {
-        onMemberChanged();
-        return;
-      }
-      showToast({ message: words.downloadFailed });
-    } finally {
-      setDownloading(false);
-    }
+    void privacyApi
+      .exportMyData(chapter, memberId)
+      .then(
+        ({ blob, filename }) =>
+          ticket.resume(() => {
+            saveDownload(blob, filename);
+            showToast({ message: words.downloaded });
+          }),
+        (error: unknown) => {
+          if (requiresAccessCheck(error)) {
+            if (ticket.current()) onMemberChanged();
+            return;
+          }
+          return ticket.resume(() => {
+            showToast({ message: words.downloadFailed });
+          });
+        },
+      )
+      .finally(() => {
+        busy.current = false;
+        setDownloading(false);
+      });
   };
 
   const handleDelete = () => {
     if (busy.current) return;
+    const ticket = getTicket();
+    if (!ticket) {
+      setAsking(false);
+      return;
+    }
     busy.current = true;
     setAsking(false);
     setRefusal(undefined);
@@ -59,20 +92,23 @@ export function YourDataCard({
     void privacyApi
       .deleteMyAccount(chapter, memberId)
       .then(
-        (result) => {
-          if ('refused' in result) {
-            setRefusal(words.lastLead);
-            showToast({ message: words.lastLead });
-            return;
-          }
-          location.replace('/?deleted=1');
-        },
+        (result) =>
+          ticket.resume(() => {
+            if ('refused' in result) {
+              setRefusal(words.lastLead);
+              showToast({ message: words.lastLeadToast });
+              return;
+            }
+            location.replace('/?deleted=1');
+          }),
         (error: unknown) => {
           if (requiresAccessCheck(error)) {
-            onMemberChanged();
+            if (ticket.current()) onMemberChanged();
             return;
           }
-          showToast({ message: words.deleteFailed });
+          return ticket.resume(() => {
+            showToast({ message: words.deleteFailed });
+          });
         },
       )
       .finally(() => {
@@ -90,17 +126,12 @@ export function YourDataCard({
           </h2>
           <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
         </div>
-        {refusal && (
-          <p role="alert" className="text-body-sm text-red-ink">
-            {refusal}
-          </p>
-        )}
         <div className="flex flex-wrap items-center gap-12">
           <Button
             variant="secondary"
             dense
             loading={downloading}
-            onClick={() => void handleDownload()}
+            {...oncePerGesture(handleDownload)}
           >
             {words.download}
           </Button>
@@ -109,6 +140,7 @@ export function YourDataCard({
             dense
             loading={deleting}
             {...oncePerGesture(() => {
+              if (busy.current) return;
               setRefusal(undefined);
               setAsking(true);
             })}
@@ -116,7 +148,12 @@ export function YourDataCard({
             {words.deleteButton}
           </Button>
         </div>
-        <Link to="/privacy" className={`${titleLink} text-body-sm`}>
+        {refusal && (
+          <p role="alert" className="leading-reading text-body-sm text-red-ink">
+            {refusal}
+          </p>
+        )}
+        <Link to="/privacy" className={privacyLinkClass}>
           {words.privacyLink}
         </Link>
         <AskSheet

@@ -3,7 +3,9 @@ import { api, useAnswer } from '../api';
 import { privacyPageWords as words } from '../text/privacy';
 import { Card } from '../ui/card';
 import { Logo } from '../ui/logo';
-import { titleLink } from '../ui/title-link';
+import { inSentence } from '../ui/title-link';
+
+const backLink = `inline-flex min-h-control-dense min-w-control-dense w-fit max-w-full items-center py-8 text-body-sm wrap-anywhere ${inSentence}`;
 
 /**
  * `/privacy`: plain-English explanation of what nucleate.app stores, where it is stored,
@@ -22,12 +24,12 @@ export function PrivacyScreen() {
             <Link
               to="/$chapter/$place"
               params={{ chapter: firstChapter.slug, place: 'home' }}
-              className={`${titleLink} text-body-sm`}
+              className={backLink}
             >
               {words.backToChapter(firstChapter.name)}
             </Link>
           ) : (
-            <Link to="/" className={`${titleLink} text-body-sm`}>
+            <Link to="/" className={backLink}>
               {words.back}
             </Link>
           )}
@@ -37,9 +39,9 @@ export function PrivacyScreen() {
           </div>
         </Card>
         {words.sections.map((section) => (
-          <section key={section.heading} aria-labelledby={`privacy-${section.heading}`}>
+          <section key={section.id} aria-labelledby={`privacy-${section.id}`}>
             <Card className="grid grid-cols-1 gap-12">
-              <h2 id={`privacy-${section.heading}`} className="text-title-sm">
+              <h2 id={`privacy-${section.id}`} className="text-title-sm">
                 {section.heading}
               </h2>
               <ul className="grid grid-cols-1 gap-12">

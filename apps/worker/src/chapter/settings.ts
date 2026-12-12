@@ -59,7 +59,7 @@ function kept(tx: Transaction) {
  * with no row yet, what every chapter starts with, under the name the chapter was `startedAs`,
  * which the directory holds.
  */
-const settingsOf = (tx: Transaction, startedAs: string): Settings =>
+export const settingsOf = (tx: Transaction, startedAs: string): Settings =>
   kept(tx) ?? { ...startingSettings, name: startedAs };
 
 /** The accent the chapter's screens are drawn in. */

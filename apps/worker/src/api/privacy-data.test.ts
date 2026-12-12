@@ -664,4 +664,59 @@ describe('AC3: GET /api/c/:chapter/export', () => {
       expect(raw).not.toContain(forbidden);
     }
   });
+
+  it('excludes file links on unpublished event drafts and exports the full non-removal audit history beyond 100 rows', async () => {
+    const lead = await signedIn('alpha.lead');
+
+    await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) => {
+      const draftEventId = 'event-unpublished-draft-1';
+      storage.sql.exec(
+        `INSERT INTO events (id, title, description, location, audience, owner_id, starts_at, ends_at, published_at, capacity)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+        draftEventId,
+        'Secret unpublished draft event',
+        'Draft description',
+        'Room 404',
+        'members',
+        'member-demo-alpha.lead',
+        baseTime + 86_400_000,
+        baseTime + 90_000_000,
+        20,
+      );
+      storage.sql.exec(
+        `INSERT INTO file_links (id, target_kind, target_id, url, title, added_by_member_id, client_id, created_at, updated_at)
+         VALUES (?, 'event', ?, 'https://docs.google.com/document/d/secret-draft-doc', 'Secret draft deck', 'member-demo-alpha.lead', 'client-draft-link-1', ?, ?)`,
+        'link-unpublished-draft-1',
+        draftEventId,
+        baseTime,
+        baseTime,
+      );
+      // Insert 105 setting audit entries + 1 membership-removed entry to prove no 100-row cap and exclusion of removal receipts.
+      for (let i = 0; i < 105; i++) {
+        storage.sql.exec(
+          `INSERT INTO audit_log (id, member_id, kind, detail, created_at)
+           VALUES (?, 'member-demo-alpha.lead', 'setting', '{"setting":"name","from":"Alpha","to":"Alpha"}', ?)`,
+          `audit-bulk-${i}`,
+          baseTime + i * 1000,
+        );
+      }
+      storage.sql.exec(
+        `INSERT INTO audit_log (id, member_id, kind, detail, created_at)
+         VALUES ('audit-removal-excluded', 'member-demo-alpha.lead', 'membership-removed', '{"targetId":"m1","reference":"ref-1"}', ?)`,
+        baseTime + 200_000,
+      );
+    });
+
+    const res = await lead.send('/export', undefined, 'GET');
+    expect(res.status).toBe(200);
+    const raw = await res.text();
+    const parsed = chapterContentExportSchema.parse(JSON.parse(raw));
+
+    expect(raw).not.toContain('Secret unpublished draft event');
+    expect(raw).not.toContain('Secret draft deck');
+    expect(raw).not.toContain('secret-draft-doc');
+    expect(parsed.fileLinks.find((link) => link.id === 'link-unpublished-draft-1')).toBeUndefined();
+    expect(parsed.history.length).toBeGreaterThanOrEqual(105);
+    expect(parsed.history.find((entry) => entry.id === 'audit-removal-excluded')).toBeUndefined();
+  });
 });

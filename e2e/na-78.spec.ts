@@ -272,12 +272,19 @@ test('AC4: A privacy page says in plain words what is stored, where and for how 
     await expect(page.locator('main')).toContainText('Resend');
     await expect(page.locator('main')).toContainText('United States');
     await expect(page.locator('main')).toContainText('Former member');
-
-    for (const viewport of [narrowest, phone, desktop]) {
-      await page.setViewportSize(viewport);
-      expect(await misfits(page), `${viewport.width}px`).toEqual([]);
-    }
     await expectNoAccessibilityViolations(page);
+  });
+
+  await test.step('The privacy page fits cleanly from narrowest phone to desktop', async () => {
+    const originalViewport = page.viewportSize();
+    try {
+      for (const viewport of [narrowest, phone, desktop]) {
+        await page.setViewportSize(viewport);
+        expect(await misfits(page), `${viewport.width}px`).toEqual([]);
+      }
+    } finally {
+      if (originalViewport) await page.setViewportSize(originalViewport);
+    }
   });
 
   await test.step('Signed in, a member can open Privacy from Your profile', async () => {

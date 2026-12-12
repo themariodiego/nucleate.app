@@ -7,7 +7,7 @@ export const yourDataWords = {
     'Download everything the app holds about you in this chapter, read how data is handled, or delete your account.',
   download: 'Download my data',
   downloaded: 'Your data was downloaded.',
-  downloadFailed: 'Could not download your data. Try again.',
+  downloadFailed: 'Not downloaded. Try again.',
   privacyLink: 'Read our privacy page',
   deleteButton: 'Delete my account',
   deleteAsk: {
@@ -18,16 +18,17 @@ export const yourDataWords = {
     cancel: 'Cancel',
   },
   lastLead: 'Make another member a lead before deleting your account.',
-  deleteFailed: 'Could not delete your account. Try again.',
+  lastLeadToast: 'Name another lead first.',
+  deleteFailed: 'Not deleted. Try again.',
 } as const;
 
 export const chapterExportWords = {
   title: 'Export chapter content',
   whatFor:
-    'Download this chapter’s shared tasks, playbooks, events, feed, teams, opportunities, perks, seasons and history as JSON. Member emails, focus sessions, private goals, 1:1s, growth records, feedback, partner contacts and Slack webhooks are never included.',
+    'Download this chapter’s shared tasks, playbooks, events, feed, teams, opportunities, perks, seasons and history as JSON. Member emails, focus sessions, private goals, 1:1s, Growth records, feedback, partner contacts and Slack webhooks are never included.',
   exportButton: 'Export chapter content',
   exported: 'Chapter content exported.',
-  exportFailed: 'Could not export chapter content. Try again.',
+  exportFailed: 'Not exported. Try again.',
 } as const;
 
 export const privacyPageWords = {
@@ -38,6 +39,7 @@ export const privacyPageWords = {
   backToChapter: (name: string) => `Back to ${name}`,
   sections: [
     {
+      id: 'stored',
       heading: 'What is stored',
       items: [
         'Sign-in and email records: your email address, when your account was created, active browser sessions, and your email notification preferences.',
@@ -47,6 +49,7 @@ export const privacyPageWords = {
       ],
     },
     {
+      id: 'where',
       heading: 'Where it is stored',
       items: [
         'Chapter workspaces and the sign-in directory are stored in the European Union on Cloudflare D1 and Durable Objects. Each chapter has its own isolated store.',
@@ -55,6 +58,7 @@ export const privacyPageWords = {
       ],
     },
     {
+      id: 'retention',
       heading: 'For how long',
       items: [
         'Active membership data is kept for as long as you belong to the chapter.',
@@ -65,6 +69,7 @@ export const privacyPageWords = {
       ],
     },
     {
+      id: 'rights',
       heading: 'Who is responsible and your rights',
       items: [
         'Data controller: Nucleate HQ and chapter leadership governance details are being confirmed with Nucleate HQ before real chapters sign in.',

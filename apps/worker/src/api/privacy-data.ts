@@ -1,4 +1,5 @@
 import {
+  chapterContentExportSchema,
   chapterExportFilename,
   memberExportFilename,
   type DeleteAccountRefused,
@@ -18,6 +19,7 @@ import {
   mailReceipts,
   memberships,
   outbox,
+  sessions,
   users,
 } from '../directory/schema';
 import type { InChapter } from './api';
@@ -119,6 +121,7 @@ export const privacyData = new Hono<InChapter>()
       const emailToScrub = userRow?.email ?? answer.oldEmail;
       await directory.batch([
         directory.delete(loginTokens).where(eq(loginTokens.userId, userId)),
+        directory.delete(sessions).where(eq(sessions.userId, userId)),
         directory.delete(mailReceipts).where(eq(mailReceipts.userId, userId)),
         directory.delete(mailPreferenceIntents).where(eq(mailPreferenceIntents.userId, userId)),
         ...(emailToScrub ? [directory.delete(outbox).where(eq(outbox.to, emailToScrub))] : []),
@@ -144,8 +147,9 @@ export const privacyData = new Hono<InChapter>()
     if (exported === 'forbidden') return c.body(null, 403);
     if (!exported) return c.notFound();
 
+    const validated = chapterContentExportSchema.parse(exported);
     const filename = chapterExportFilename(slug);
-    return c.body(JSON.stringify(exported, null, 2), 200, {
+    return c.body(JSON.stringify(validated, null, 2), 200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="${filename}"`,
