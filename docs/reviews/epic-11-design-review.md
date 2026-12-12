@@ -1,8 +1,8 @@
 # Design Review — Epic 11 (Claude and integrations)
 
 **Branch:** `epic/11-claude-and-integrations`  
-**Rounds:** Whole-epic pass on `eaf05b0` (59 axe-core scans, 53 screenshots) + `/authorize` Consent R2 on `355388a` (25 axe-core scans)  
-**Verdict:** **Approved (`0` Must-fix, `84` WCAG 2.2 AA axe-core scans with `0` violations and `0` incomplete, `0` horizontal overflows)**
+**Rounds:** Whole-epic pass on `eaf05b0` (59 axe-core scans, 53 screenshots) + `/authorize` Consent R2 on `355388a` (25 axe-core scans) + CI-fix delta pass on `bfaead6` (31 axe-core scans verifying compact `320×568` `/authorize` fit, `Settings` Slack card, and `EventDetail` `FileLinksCard` `<section>` wrapper)  
+**Verdict:** **Approved (`0` Must-fix, `115` WCAG 2.2 AA axe-core scans with `0` violations and `0` incomplete, `0` horizontal overflows)**
 
 ---
 
