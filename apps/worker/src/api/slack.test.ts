@@ -369,24 +369,109 @@ describe('Slack updates API (Story 11.4 / NA-72)', () => {
         })
       ).status,
     ).toBe(200);
+    const leadActionTaskRes = await send(
+      lead,
+      'POST',
+      `/api/c/alpha/one-on-ones/${oneOnOneId}/action-items/${actionId}/task`,
+      {
+        requestId: crypto.randomUUID(),
+        title: 'PRIVATE-1ON1-TASK',
+        why: 'Private mentoring follow-up.',
+        done: 'Completed.',
+        size: 'small',
+        due: null,
+        assigneeId: null,
+      },
+    );
+    expect(leadActionTaskRes.status).toBe(200);
+    const leadActionDetail = await leadActionTaskRes.json<{
+      oneOnOne: { actionItems: { id: string; task: { id: string } | null }[] };
+    }>();
+    const leadTaskId =
+      leadActionDetail.oneOnOne.actionItems.find((item) => item.id === actionId)?.task?.id ?? '';
+    expect(leadTaskId).toBeTruthy();
+
+    // Even if the 1:1 action item is deleted later, completing/approving its task must NEVER post to Slack.
     expect(
       (
         await send(
           lead,
-          'POST',
-          `/api/c/alpha/one-on-ones/${oneOnOneId}/action-items/${actionId}/task`,
-          {
-            requestId: crypto.randomUUID(),
-            title: 'PRIVATE-1ON1-TASK',
-            why: 'Private mentoring follow-up.',
-            done: 'Completed.',
-            size: 'small',
-            due: null,
-            assigneeId: null,
-          },
+          'DELETE',
+          `/api/c/alpha/one-on-ones/${oneOnOneId}/action-items/${actionId}`,
         )
       ).status,
     ).toBe(200);
+    expect((await send(member, 'POST', `/api/c/alpha/tasks/${leadTaskId}/claim`)).status).toBe(200);
+    expect(
+      (
+        await send(member, 'POST', `/api/c/alpha/tasks/${leadTaskId}/submit`, {
+          note: 'Done privately.',
+          links: ['https://example.com/private-1on1'],
+        })
+      ).status,
+    ).toBe(200);
+    expect((await send(lead, 'POST', `/api/c/alpha/tasks/${leadTaskId}/approve`)).status).toBe(200);
+
+    // Member-suggested 1:1 action-item task published via changeTask and later approved -> ZERO Slack posts.
+    const memberActionId = crypto.randomUUID();
+    expect(
+      (
+        await send(member, 'POST', `/api/c/alpha/one-on-ones/${oneOnOneId}/action-items`, {
+          id: memberActionId,
+          text: 'PRIVATE-1ON1-MEMBER-ACTION',
+        })
+      ).status,
+    ).toBe(200);
+    const memberActionTaskRes = await send(
+      member,
+      'POST',
+      `/api/c/alpha/one-on-ones/${oneOnOneId}/action-items/${memberActionId}/task`,
+      {
+        requestId: crypto.randomUUID(),
+        title: 'PRIVATE-1ON1-SUGGESTED-TASK',
+        why: 'Private coaching step.',
+        done: 'Reviewed together.',
+        size: 'small',
+        due: null,
+        assigneeId: null,
+      },
+    );
+    expect(memberActionTaskRes.status).toBe(200);
+    const memberActionDetail = await memberActionTaskRes.json<{
+      oneOnOne: { actionItems: { id: string; task: { id: string } | null }[] };
+    }>();
+    const memberTaskId =
+      memberActionDetail.oneOnOne.actionItems.find((item) => item.id === memberActionId)?.task
+        ?.id ?? '';
+    expect(memberTaskId).toBeTruthy();
+    expect(
+      (
+        await send(lead, 'PUT', `/api/c/alpha/tasks/${memberTaskId}`, {
+          title: 'PRIVATE-1ON1-SUGGESTED-TASK',
+          why: 'Private coaching step.',
+          done: 'Reviewed together.',
+          size: 'small',
+          teamId: null,
+          due: null,
+          playbookId: null,
+          state: 'open',
+        })
+      ).status,
+    ).toBe(200);
+    expect((await send(member, 'POST', `/api/c/alpha/tasks/${memberTaskId}/claim`)).status).toBe(
+      200,
+    );
+    expect(
+      (
+        await send(member, 'POST', `/api/c/alpha/tasks/${memberTaskId}/submit`, {
+          note: 'Finished coaching step.',
+          links: ['https://example.com/private-1on1-suggested'],
+        })
+      ).status,
+    ).toBe(200);
+    expect((await send(lead, 'POST', `/api/c/alpha/tasks/${memberTaskId}/approve`)).status).toBe(
+      200,
+    );
 
     // 2. Season goals (private + shared with leads) + linked task.
     const goalId = crypto.randomUUID();

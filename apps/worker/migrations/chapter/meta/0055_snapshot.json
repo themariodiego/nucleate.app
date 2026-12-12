@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8448844f-3d70-47a3-9e68-e2de7d3475cf",
+  "id": "d4d39596-77ac-4145-b452-c1aa0bdd88cb",
   "prevId": "b0526dc3-6ed2-460e-a5a5-bc0e1db071c8",
   "tables": {
     "audit_log": {
@@ -4729,6 +4729,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "from_one_on_one": {
+          "name": "from_one_on_one",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},

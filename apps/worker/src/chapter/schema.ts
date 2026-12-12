@@ -226,6 +226,8 @@ export const tasks = sqliteTable('tasks', {
   holderId: text().references(() => members.id),
   heldAt: integer({ mode: 'timestamp_ms' }),
   snoozedUntil: integer({ mode: 'timestamp_ms' }),
+  /** Created from a private 1:1 action item (story 11.4): never posted to chapter Slack. */
+  fromOneOnOne: integer({ mode: 'boolean' }).notNull().default(false),
 });
 
 /**

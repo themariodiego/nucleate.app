@@ -60,9 +60,13 @@ test('AC1: as a lead, I can paste a Slack webhook address, choose which updates 
     await expect(eventPublished).toBeChecked();
     await expect(playbookPublished).toBeChecked();
     await saveButton.click();
-    const status = section.getByRole('status');
-    await status.scrollIntoViewIfNeeded();
-    await expect(closeUp(status)).toContainText('Slack updates saved.');
+    await expect(page.getByRole('status').getByText('Slack settings saved.')).toBeVisible();
+    const connected = section.getByText('Connected', { exact: true });
+    await connected.scrollIntoViewIfNeeded();
+    await expect(closeUp(connected)).toBeVisible();
+    await expect(page.getByRole('list', { name: 'History' })).toContainText(
+      'connected Slack updates.',
+    );
   });
 
   await test.step('After reload, only a masked webhook hint is shown and choices stay saved', async () => {
@@ -101,15 +105,26 @@ test('AC1: as a lead, I can paste a Slack webhook address, choose which updates 
     await gamma.send('GET', `${gamma.at}/slack`, undefined, 403);
     await gamma.send('PUT', `${gamma.at}/slack`, { webhookUrl: validWebhook }, 403);
     await gamma.send('POST', `${gamma.at}/slack/test`, {}, 403);
+  });
+
+  await test.step('The lead can disconnect Slack and queued updates stop', async () => {
     await gamma.signInAs('greta');
     const back = await openSlackSection(page, gamma.slug);
     await back.getByRole('button', { name: 'Disconnect' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Disconnect Slack' }).click();
-    const disconnectedStatus = back.getByRole('status');
-    await disconnectedStatus.scrollIntoViewIfNeeded();
-    await expect(closeUp(disconnectedStatus)).toContainText('Slack webhook disconnected.');
+    await expect(page.getByRole('status').getByText('Slack disconnected.')).toBeVisible();
+    await expect(back.getByRole('button', { name: 'Disconnect' })).toHaveCount(0);
+    await expect(back.getByRole('button', { name: 'Save Slack settings' })).toBeFocused();
+    const latestHistory = page
+      .getByRole('list', { name: 'History' })
+      .getByRole('listitem')
+      .first()
+      .locator('p')
+      .first();
+    await latestHistory.scrollIntoViewIfNeeded();
+    await expect(closeUp(latestHistory)).toContainText('disconnected Slack updates.');
     await gamma.send('POST', `${gamma.at}/slack/test`, {}, 409);
   });
 });
@@ -189,7 +204,7 @@ test('AC2: posts never include 1:1s, goals, partners or feedback', async ({ page
       { id: actionItemId, text: 'PRIVATE-ONE-ON-ONE-ACTION' },
       200,
     );
-    await gamma.send(
+    const leadActionTaskRes = await gamma.send(
       'POST',
       `${gamma.at}/one-on-ones/${oneOnOneId}/action-items/${actionItemId}/task`,
       {
@@ -203,6 +218,80 @@ test('AC2: posts never include 1:1s, goals, partners or feedback', async ({ page
       },
       200,
     );
+    const leadActionDetail = (await leadActionTaskRes.json()) as {
+      oneOnOne: { actionItems: { id: string; task: { id: string } | null }[] };
+    };
+    const leadActionTaskId =
+      leadActionDetail.oneOnOne.actionItems.find((item) => item.id === actionItemId)?.task?.id ??
+      '';
+    expect(leadActionTaskId).toBeTruthy();
+
+    // Completing and approving a 1:1 action-item task must never post to Slack.
+    await gamma.signInAs('carl');
+    await gamma.send('POST', `${gamma.at}/tasks/${leadActionTaskId}/claim`, undefined, 200);
+    await gamma.send(
+      'POST',
+      `${gamma.at}/tasks/${leadActionTaskId}/submit`,
+      { note: 'Done privately.', links: ['https://example.com/private-1on1'] },
+      200,
+    );
+    // Member-suggested 1:1 action-item task published via changeTask and approved must also never post.
+    const memberActionItemId = crypto.randomUUID();
+    await gamma.send(
+      'POST',
+      `${gamma.at}/one-on-ones/${oneOnOneId}/action-items`,
+      { id: memberActionItemId, text: 'PRIVATE-ONE-ON-ONE-MEMBER-ACTION' },
+      200,
+    );
+    const memberActionTaskRes = await gamma.send(
+      'POST',
+      `${gamma.at}/one-on-ones/${oneOnOneId}/action-items/${memberActionItemId}/task`,
+      {
+        requestId: crypto.randomUUID(),
+        title: 'PRIVATE-ONE-ON-ONE-SUGGESTED-TASK',
+        why: 'Confidential coaching follow-up.',
+        done: 'Reviewed privately.',
+        size: 'small',
+        due: null,
+        assigneeId: null,
+      },
+      200,
+    );
+    const memberActionDetail = (await memberActionTaskRes.json()) as {
+      oneOnOne: { actionItems: { id: string; task: { id: string } | null }[] };
+    };
+    const memberActionTaskId =
+      memberActionDetail.oneOnOne.actionItems.find((item) => item.id === memberActionItemId)?.task
+        ?.id ?? '';
+    expect(memberActionTaskId).toBeTruthy();
+
+    await gamma.signInAs('greta');
+    await gamma.send('POST', `${gamma.at}/tasks/${leadActionTaskId}/approve`, undefined, 200);
+    await gamma.send(
+      'PUT',
+      `${gamma.at}/tasks/${memberActionTaskId}`,
+      {
+        title: 'PRIVATE-ONE-ON-ONE-SUGGESTED-TASK',
+        why: 'Confidential coaching follow-up.',
+        done: 'Reviewed privately.',
+        size: 'small',
+        teamId: null,
+        due: null,
+        playbookId: null,
+        state: 'open',
+      },
+      200,
+    );
+    await gamma.signInAs('carl');
+    await gamma.send('POST', `${gamma.at}/tasks/${memberActionTaskId}/claim`, undefined, 200);
+    await gamma.send(
+      'POST',
+      `${gamma.at}/tasks/${memberActionTaskId}/submit`,
+      { note: 'Reviewed.', links: ['https://example.com/private-1on1-suggested'] },
+      200,
+    );
+    await gamma.signInAs('greta');
+    await gamma.send('POST', `${gamma.at}/tasks/${memberActionTaskId}/approve`, undefined, 200);
 
     // Season goals (private and shared with leads).
     await gamma.send(

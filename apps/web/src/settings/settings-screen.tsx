@@ -24,7 +24,7 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
   const scope = useRef<HTMLDivElement>(null);
   const historyTitle = useRef<HTMLHeadingElement>(null);
   const { remember, restore } = useMemberFocus(scope);
-  const { state, guard, change, notALead } = useSettings(chapter.slug, member, remember);
+  const { state, guard, change, refresh, notALead } = useSettings(chapter.slug, member, remember);
   const ready = state.kind === 'ready' ? state.data : undefined;
   const [last, setLast] = useState<ChapterSettings>();
   if (ready && ready !== last) setLast(ready);
@@ -89,7 +89,9 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
           </Card>
         </section>
       )}
-      {kept && <SlackCard chapter={chapter.slug} member={member} hidden={!ready} />}
+      {kept && (
+        <SlackCard chapter={chapter.slug} member={member} hidden={!ready} onSaved={refresh} />
+      )}
     </div>
   );
 }

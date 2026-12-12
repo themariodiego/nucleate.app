@@ -242,7 +242,7 @@ export function editDraft(tx: Transaction, actor: Actor, id: string, input: Edit
     enqueueSlackUpdate(
       tx,
       'eventPublished',
-      `New chapter event: “${fields.title}” (${actor.name ?? 'A chapter lead'}).`,
+      `New chapter event: “${fields.title}” (${(actor.name ?? '').trim() || 'A chapter lead'}).`,
       now,
     );
   }

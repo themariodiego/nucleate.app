@@ -1351,15 +1351,45 @@ export class ChapterStore extends DurableObject<Env> {
     return answer;
   }
 
+  /** Whether a task originated from a private 1:1 action item (either via flag or existing link). */
+  #isOneOnOneTask(tx: Transaction, id: string, fromOneOnOne?: boolean): boolean {
+    if (fromOneOnOne) return true;
+    if (fromOneOnOne === undefined) {
+      const row = tx
+        .select({ fromOneOnOne: tasks.fromOneOnOne })
+        .from(tasks)
+        .where(eq(tasks.id, id))
+        .get();
+      if (row?.fromOneOnOne) return true;
+    }
+    return Boolean(
+      tx
+        .select({ id: oneOnOneActionItems.id })
+        .from(oneOnOneActionItems)
+        .where(eq(oneOnOneActionItems.taskId, id))
+        .get(),
+    );
+  }
+
   /**
    * Changes a task that is not on the board, in one transaction, for a member who may publish
    * (`tasks.ts`): of two who decide on one suggestion at the same moment, the second finds it moved.
    */
   async changeTask(userId: string, id: string, asked: TaskChange, now: Date): Promise<TaskAnswer> {
     const changed = await this.#write(userId, now, (tx, actor) => {
-      const was = tx.select({ state: tasks.state }).from(tasks).where(eq(tasks.id, id)).get();
+      const was = tx
+        .select({ state: tasks.state, fromOneOnOne: tasks.fromOneOnOne })
+        .from(tasks)
+        .where(eq(tasks.id, id))
+        .get();
       const result = changeTask(tx, actor, id, asked, now);
-      if (asked.state === 'open' && was?.state !== 'open' && result && !('refused' in result)) {
+      if (
+        asked.state === 'open' &&
+        was?.state !== 'open' &&
+        result &&
+        !('refused' in result) &&
+        !this.#isOneOnOneTask(tx, id, was?.fromOneOnOne)
+      ) {
         enqueueSlackUpdate(
           tx,
           'taskPublished',
@@ -1516,8 +1546,13 @@ export class ChapterStore extends DurableObject<Env> {
   ): Promise<TaskAnswer | 'member-changed'> {
     return this.#moveTask(userId, now, expected, (tx, actor) => {
       const result = approveTask(tx, actor, id, now);
-      if (result && !('refused' in result) && result.state === 'done') {
-        const who = result.holder?.name ?? 'a member';
+      if (
+        result &&
+        !('refused' in result) &&
+        result.state === 'done' &&
+        !this.#isOneOnOneTask(tx, id)
+      ) {
+        const who = (result.holder?.name ?? '').trim() || 'a member';
         enqueueSlackUpdate(
           tx,
           'taskCompleted',

@@ -48,6 +48,7 @@ export function webhookSlackAdapter(fetchFn: typeof fetch = fetch): SlackAdapter
           redirect: 'error',
           signal: AbortSignal.timeout(slackWebhookTimeoutMs),
         });
+        await response.body?.cancel();
         if (response.ok) return { ok: true };
         if (response.status === 429 || response.status >= 500) {
           return { ok: false, retryable: true, reason: 'upstream' };

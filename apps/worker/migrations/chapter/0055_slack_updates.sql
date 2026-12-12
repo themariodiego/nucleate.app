@@ -20,4 +20,5 @@ CREATE TABLE `slack_posts` (
 );
 --> statement-breakpoint
 CREATE INDEX `slack_posts_by_status` ON `slack_posts` (`status`,`retry_at`,`created_at`);--> statement-breakpoint
-CREATE INDEX `slack_posts_by_created` ON `slack_posts` (`created_at`);
+CREATE INDEX `slack_posts_by_created` ON `slack_posts` (`created_at`);--> statement-breakpoint
+ALTER TABLE `tasks` ADD `from_one_on_one` integer DEFAULT false NOT NULL;

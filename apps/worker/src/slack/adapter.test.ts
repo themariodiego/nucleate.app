@@ -47,14 +47,18 @@ describe('outboxSlackAdapter', () => {
 });
 
 describe('webhookSlackAdapter', () => {
-  it('posts JSON { text } with redirect: error and timeout signal to validated Slack URLs', async () => {
+  it('posts JSON { text } with redirect: error, timeout signal and cancels response body', async () => {
     const calls: { url: string | URL | Request; init: RequestInit | undefined }[] = [];
+    const cancel = vi.fn(() => Promise.resolve());
     const adapter = webhookSlackAdapter((url, init) => {
       calls.push({ url, init });
-      return Promise.resolve(new Response('ok', { status: 200 }));
+      const response = new Response('ok', { status: 200 });
+      if (response.body) vi.spyOn(response.body, 'cancel').mockImplementation(cancel);
+      return Promise.resolve(response);
     });
     const res = await adapter.send({ webhookUrl: validWebhook, text: 'New task on the board' });
     expect(res).toEqual({ ok: true });
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(validWebhook);
     expect(calls[0]?.init?.method).toBe('POST');

@@ -311,7 +311,13 @@ const published = (actor: Member, now: Date) => ({ publishedBy: actor.id, publis
  * Writes a new task. Every member suggests one; a draft and a published task are for a member who
  * may publish, by the one permissions function, and nothing is written for anybody else.
  */
-export function startTask(tx: Transaction, actor: Member, asked: NewTask, now: Date): TaskAnswer {
+export function startTask(
+  tx: Transaction,
+  actor: Member,
+  asked: NewTask,
+  now: Date,
+  options?: { fromOneOnOne?: boolean },
+): TaskAnswer {
   const suggested = asked.state === 'suggested';
   if (!suggested && !can(actor, 'publish-tasks')) return undefined;
   const refused = unknownIn(tx, asked);
@@ -322,6 +328,7 @@ export function startTask(tx: Transaction, actor: Member, asked: NewTask, now: D
     createdAt: now,
     suggestedBy: suggested ? actor.id : null,
     ...(asked.state === 'open' && published(actor, now)),
+    ...(options?.fromOneOnOne ? { fromOneOnOne: true } : {}),
   };
   return told(tx, tx.insert(tasks).values(row).returning().get(), actor);
 }
