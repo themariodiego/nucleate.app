@@ -11735,12 +11735,12 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T04:05",
-      "updates": 16,
+      "updated": "2026-12-12T04:10",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-12-11T21:42",
@@ -11867,6 +11867,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review. Moved Feedback link to top utility bar before <main> and restored eager SignInLinkScreen (5c73693); 125/125 affected + regression E2E pass, shell 172.6/180 KB."
+        },
+        {
+          "at": "2026-12-12T04:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes delta Code and Design reviews of 5c73693 approved (0 must-fix, 0 should-fix on code; 0 must-fix on design). Moving to In QA to refresh NA-64 videos showing the top-bar Feedback link."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-64/"
@@ -12081,12 +12087,12 @@
       "story": "10.4",
       "title": "Track partners and sponsors",
       "parent": "NA-10",
-      "status": "In Review",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-104-track-partners-and-sponsors",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T04:05",
-      "updates": 12,
+      "updated": "2026-12-12T04:10",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-12T00:06",
@@ -12209,6 +12215,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review. Restored eager SignInScreen while keeping home-page lazy (5c73693); na-14, na-15, and 125/125 regression E2E pass, shell 172.6/180 KB."
+        },
+        {
+          "at": "2026-12-12T04:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes delta Code review of 5c73693 approved (0 must-fix); eager SignInScreen restores na-14/na-15 with 0 changes to Partners UI."
+        },
+        {
+          "at": "2026-12-12T04:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Confirmed NA-67 UI and all 5 published videos (https://nucleate-app-evidence.pages.dev/na-67/) unchanged; 125/125 affected and regression E2E pass (5c73693)."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-67/"
