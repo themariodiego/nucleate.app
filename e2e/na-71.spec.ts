@@ -76,83 +76,42 @@ async function showOpenedClaudeTab(page: Page, openedUrl: string, openedPrompt: 
   await page.evaluate(
     ({ id, url, prompt }) => {
       document.getElementById(id)?.remove();
-      const overlay = document.createElement('div');
+      const el = <K extends keyof HTMLElementTagNameMap>(tag: K, styles: string, text?: string) => {
+        const node = document.createElement(tag);
+        node.style.cssText = styles;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+      const overlay = el(
+        'div',
+        'position:fixed;inset:0;z-index:2147483647;background:#f9fafc;display:flex;align-items:center;justify-content:center;font:15px/1.3 Arial,Helvetica,sans-serif;color:#000',
+      );
       overlay.id = id;
-      Object.assign(overlay.style, {
-        position: 'fixed',
-        inset: '0',
-        zIndex: '2147483647',
-        background: '#f9fafc',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        font: '15px/1.3 Arial, Helvetica, sans-serif',
-        color: '#000000',
-      });
-
-      const card = document.createElement('div');
-      card.dataset.testid = 'claude-tab-preview-card';
-      Object.assign(card.style, {
-        boxSizing: 'border-box',
-        width: '432px',
-        background: '#ffffff',
-        border: '1px solid #d5d9e2',
-        borderRadius: '16px',
-        padding: '14px 16px',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-      });
-
-      const bar = document.createElement('div');
-      Object.assign(bar.style, {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        marginBottom: '8px',
-        fontSize: '13px',
-        lineHeight: '1.2',
-        color: '#474d57',
-      });
-
-      const badge = document.createElement('span');
-      badge.textContent = 'New tab';
-      Object.assign(badge.style, {
-        background: '#eef1f6',
-        color: '#000000',
-        padding: '2px 7px',
-        borderRadius: '999px',
-        fontWeight: '600',
-        flexShrink: '0',
-      });
-
-      const address = document.createElement('span');
-      address.textContent = url;
-      Object.assign(address.style, {
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-      });
-
-      const heading = document.createElement('div');
-      heading.textContent = 'Claude';
-      Object.assign(heading.style, {
-        fontSize: '18px',
-        fontWeight: '600',
-        lineHeight: '1.15',
-        marginBottom: '6px',
-        color: '#000000',
-      });
-
-      const body = document.createElement('p');
-      body.textContent = prompt;
-      Object.assign(body.style, {
-        margin: '0',
-        fontSize: '15px',
-        lineHeight: '1.3',
-        color: '#000000',
-        overflowWrap: 'anywhere',
-      });
-
+      const card = el(
+        'section',
+        'box-sizing:border-box;width:min(432px, calc(100vw - 32px));background:#fff;border:1px solid #d5d9e2;border-radius:16px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,0.06)',
+      );
+      card.setAttribute('aria-label', 'Opened Claude tab');
+      const bar = el(
+        'div',
+        'display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;line-height:1.2;color:#474d57',
+      );
+      const badge = el(
+        'span',
+        'background:#eef1f6;color:#000;padding:2px 7px;border-radius:999px;font-weight:600;flex-shrink:0',
+        'New tab',
+      );
+      const address = el(
+        'span',
+        'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace',
+        url,
+      );
+      const heading = el(
+        'div',
+        'font-size:18px;font-weight:600;line-height:1.15;margin-bottom:6px',
+        'Claude',
+      );
+      const body = el('p', 'margin:0;overflow-wrap:anywhere', prompt);
       bar.append(badge, address);
       card.append(bar, heading, body);
       overlay.append(card);
@@ -331,7 +290,7 @@ test(
 
         if (isRecorded(test.info())) {
           await showOpenedClaudeTab(page, openedUrl, openedPrompt);
-          const previewCard = page.getByTestId('claude-tab-preview-card');
+          const previewCard = page.getByRole('region', { name: 'Opened Claude tab' });
           await expect(closeUp(previewCard)).toContainText(task.title);
           await hold(page);
         }
