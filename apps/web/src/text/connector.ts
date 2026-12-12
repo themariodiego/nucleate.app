@@ -9,7 +9,7 @@ export const claudeSettingsWords = {
   notConnected: 'Not connected.',
   notConnectedHint: 'Claude cannot see or act on your tasks in this chapter.',
   lastWorked: (day: string, time: string) => `Last worked ${text.when(day, time)}.`,
-  notUsedYet: 'Connected, not used yet.',
+  notUsedYet: 'Not used yet.',
   connectPageLink: 'Connect Claude',
   disconnect: 'Disconnect Claude',
   disconnectAsk: {
@@ -48,7 +48,7 @@ export const connectClaudeWords = {
   checkWhatFor: 'Check whether Claude is connected to this chapter and when it last worked.',
   connected: 'Connected.',
   notConnectedYet: 'Not connected yet.',
-  connectedNotUsedYet: 'Connected — not used yet.',
+  connectedNotUsedYet: claudeSettingsWords.notUsedYet,
   notConnectedHint: 'Follow the steps above in Claude, then press Check connection.',
   lastWorked: claudeSettingsWords.lastWorked,
   checkButton: 'Check connection',

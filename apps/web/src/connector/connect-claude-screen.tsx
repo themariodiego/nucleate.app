@@ -56,11 +56,13 @@ export function ConnectClaudeScreen() {
   const [disconnecting, setDisconnecting] = useState(false);
   const checkBusy = useRef(false);
   const disconnectBusy = useRef(false);
+  const statusSeq = useRef(0);
 
   const address = connectorAddressFor(window.location.origin);
   const zone = timeZoneOrDevice(member.timeZone);
 
   const beforeCover = useCallback(() => {
+    statusSeq.current += 1;
     setAsking(false);
   }, []);
 
@@ -75,15 +77,18 @@ export function ConnectClaudeScreen() {
   const { state, guard } = useTabMember(chapter.slug, member.id, read, beforeCover, true);
 
   const checkConnection = () => {
-    if (checkBusy.current) return;
+    if (checkBusy.current || disconnectBusy.current) return;
     const ticket = guard.ticket();
     if (!ticket) return;
+    const seq = ++statusSeq.current;
     checkBusy.current = true;
     setChecking(true);
     void readConnectorStatus(chapter.slug, member.id)
       .then(
         async (next) => {
+          if (seq !== statusSeq.current) return;
           await ticket.resume((sameVisit, fresh) => {
+            if (seq !== statusSeq.current) return;
             if (sameVisit) ticket.update({ memberId: member.id, data: next });
             const resolved = sameVisit ? next : fresh;
             showToast({
@@ -92,11 +97,13 @@ export function ConnectClaudeScreen() {
           }, true);
         },
         async (error: unknown) => {
+          if (seq !== statusSeq.current) return;
           if (requiresAccessCheck(error)) {
             if (ticket.current()) guard.deny(error);
             return;
           }
           await ticket.resume(() => {
+            if (seq !== statusSeq.current) return;
             showToast({ message: words.checkFailed });
           });
         },
@@ -114,6 +121,7 @@ export function ConnectClaudeScreen() {
       setAsking(false);
       return;
     }
+    const seq = ++statusSeq.current;
     disconnectBusy.current = true;
     setAsking(false);
     setDisconnecting(true);
@@ -121,7 +129,7 @@ export function ConnectClaudeScreen() {
       .then(
         async () => {
           await ticket.resume((sameVisit) => {
-            if (sameVisit) {
+            if (sameVisit && seq === statusSeq.current) {
               ticket.update({
                 memberId: member.id,
                 data: { connected: false, approvalCount: 0, lastUsedAt: null },

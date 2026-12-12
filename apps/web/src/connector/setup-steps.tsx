@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTitleTakesKeyboard } from '../shell/chapter';
+import { breakable } from '../tasks/task-parts';
 import { connectClaudeWords as words } from '../text/connector';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -85,8 +86,8 @@ export function ConnectClaudeSteps({
               </div>
               <div className="grid w-full grid-cols-1 gap-4 rounded-field border border-line bg-canvas px-16 py-12">
                 <p className="text-caption text-ink-soft">{words.addressLabel}</p>
-                <code className="block w-fit max-w-full text-body-sm wrap-anywhere select-all">
-                  {address}
+                <code className="block w-fit max-w-full font-sans text-body-sm wrap-anywhere select-all">
+                  {breakable(address)}
                 </code>
               </div>
               <Button variant="primary" dense {...oncePerGesture(copyAddress)}>
