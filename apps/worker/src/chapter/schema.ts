@@ -20,6 +20,7 @@ import {
   type SettingChanged,
 } from '@nucleate/shared';
 import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
+import { fileLinkTargetKinds } from '@nucleate/shared/file-links';
 import { opportunityKinds } from '@nucleate/shared/opportunities';
 import { partnerStages, partnerSupportKinds } from '@nucleate/shared/partners';
 import { sql } from 'drizzle-orm';
@@ -1163,4 +1164,28 @@ export const feedbackNotifications = sqliteTable(
     createdAt,
   },
   (row) => [index('feedback_notifications_by_member').on(row.memberId, row.read, row.createdAt)],
+);
+
+/**
+ * External file or document links attached to a task, playbook or event (story 11.6; R5).
+ * Files stay where they live: only the validated http(s) URL and editable title are stored.
+ * `addedByMemberId` uses ON DELETE SET NULL so shared chapter links stay intact when a member leaves.
+ */
+export const fileLinks = sqliteTable(
+  'file_links',
+  {
+    id,
+    targetKind: text({ enum: fileLinkTargetKinds }).notNull(),
+    targetId: text().notNull(),
+    url: text().notNull(),
+    title: text().notNull(),
+    addedByMemberId: text().references(() => members.id, { onDelete: 'set null' }),
+    clientId: text().notNull(),
+    createdAt,
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (row) => [
+    uniqueIndex('file_links_by_member_client').on(row.addedByMemberId, row.clientId),
+    index('file_links_by_target').on(row.targetKind, row.targetId, row.createdAt),
+  ],
 );

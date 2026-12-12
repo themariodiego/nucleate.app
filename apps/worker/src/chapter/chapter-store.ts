@@ -41,6 +41,7 @@ import {
   type Teams,
   type WhoAmI,
 } from '@nucleate/shared';
+import type { FileLinkTargetKind, NewFileLink, UpdateFileLink } from '@nucleate/shared/file-links';
 import { DurableObject } from 'cloudflare:workers';
 import { and, count, desc, eq, sql, isNotNull, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
@@ -60,6 +61,14 @@ import {
   type CommentAnswer,
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
+import {
+  attachFileLink,
+  clearFileLinkAuthor,
+  fileLinksFor,
+  removeFileLink,
+  renameFileLink,
+  type FileLinksAnswer,
+} from './file-links';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { currentEventReminder, expireEventReminders, remindAboutEvents } from './event-reminders';
 import { needsDigestSchedule, scheduleDigests } from './digest';
@@ -130,6 +139,7 @@ import {
   opportunitySaves,
   feedback,
   feedbackNotifications,
+  fileLinks,
   partnerContactLogs,
   partnerContacts,
   partnerReminders,
@@ -302,6 +312,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    fileLinks,
     feedbackNotifications,
     partnerRequests,
     partnerReminders,
@@ -1000,6 +1011,7 @@ export class ChapterStore extends DurableObject<Env> {
           .run();
         removeOneOnOnesOfMember(tx, memberId);
         unassignPartnersOfMember(tx, memberId);
+        clearFileLinkAuthor(tx, memberId);
       }
       // The private removal receipt can include the unnamed row after its contact details were erased.
       const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
@@ -2773,6 +2785,59 @@ export class ChapterStore extends DurableObject<Env> {
       if (expected !== undefined && actor.id !== expected) return 'member-changed';
       if (!can(actor, 'see-chapter-health')) return undefined;
       return chapterHealthFor(tx, actor.id, startedAs, now);
+    });
+  }
+
+  /** External links attached to a visible task, playbook or event (story 11.6; R5). */
+  fileLinksFor(
+    userId: string,
+    targetKind: FileLinkTargetKind,
+    targetId: string,
+    expected?: string,
+  ): FileLinksAnswer {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return fileLinksFor(tx, actor, targetKind, targetId);
+    });
+  }
+
+  /** Attaches a validated http(s) link to a visible task, playbook or event (story 11.6; R5). */
+  attachFileLink(
+    userId: string,
+    targetKind: FileLinkTargetKind,
+    targetId: string,
+    input: NewFileLink,
+    expected?: string,
+  ): Promise<FileLinksAnswer> {
+    const now = clock.now();
+    return this.#write(userId, now, (tx, actor) => {
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return attachFileLink(tx, actor, targetKind, targetId, input, now);
+    });
+  }
+
+  /** Renames an attached file link in place (story 11.6; R5). */
+  renameFileLink(
+    userId: string,
+    linkId: string,
+    input: UpdateFileLink,
+    expected?: string,
+  ): Promise<FileLinksAnswer> {
+    const now = clock.now();
+    return this.#write(userId, now, (tx, actor) => {
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return renameFileLink(tx, actor, linkId, input, now);
+    });
+  }
+
+  /** Removes an attached file link (story 11.6; R5). */
+  removeFileLink(userId: string, linkId: string, expected?: string): Promise<FileLinksAnswer> {
+    const now = clock.now();
+    return this.#write(userId, now, (tx, actor) => {
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return removeFileLink(tx, actor, linkId);
     });
   }
 
