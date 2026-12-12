@@ -275,7 +275,7 @@ export function SlackPanel({
                 loading={disconnecting}
                 aria-disabled={busy || undefined}
                 {...oncePerGesture(() => {
-                  setAskDisconnect(true);
+                  if (!busyRef.current) setAskDisconnect(true);
                 })}
               >
                 {words.disconnect}
