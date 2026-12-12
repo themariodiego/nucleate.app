@@ -125,13 +125,15 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 12: Install, release and trust (0/10 done)
 
+**Waiting for you: NA-79 ([watch](https://nucleate-app-evidence.pages.dev/na-79/)).** Merge this epic’s pull request to accept it, or comment `send back NA-79: your reason` on it to return it.
+
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-75 | 12.1 Install the app | New |  |
 | NA-76 | 12.2 Keep working on a weak connection | New |  |
 | NA-77 | 12.3 See what is new | New |  |
 | NA-78 | 12.4 Take my data with me or delete it | New |  |
-| NA-79 | 12.5 Set up a new chapter in 30 minutes | New |  |
+| NA-79 | 12.5 Set up a new chapter in 30 minutes | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-79/) |
 | NA-80 | 12.6 Use every screen with a keyboard and a screen reader | New |  |
 | NA-81 | 12.7 Stay fast on a mid-range phone | New |  |
 | NA-82 | 12.8 Be safe by default | New |  |

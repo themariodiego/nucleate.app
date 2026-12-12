@@ -13137,13 +13137,96 @@
       "story": "12.5",
       "title": "Set up a new chapter in 30 minutes",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-125-set-up-a-new-chapter-in-30-minutes",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T22:46",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-12T22:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built docs/CHAPTER_SETUP.md, chapter-setup verification helpers, and e2e/na-79.spec.ts (b89ac64)."
+        },
+        {
+          "at": "2026-12-12T22:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code review R2 approved at b89ac64 (0 must-fix, 0 should-fix); 3/3 E2E and 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-12T22:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-79-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — New chapter live with first lead invited in under 30 minutes: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "New chapter live with first lead invited in under 30 minutes",
+              "path": "evidence/NA-79/ac1.webm",
+              "bytes": 1395558,
+              "url": "https://nucleate-app-evidence.pages.dev/na-79/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Setup guide names every account, setting, and cost: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Setup guide names every account, setting, and cost",
+              "path": "evidence/NA-79/ac2.webm",
+              "bytes": 798072,
+              "url": "https://nucleate-app-evidence.pages.dev/na-79/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Chapter starter content is present and ready to edit: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Chapter starter content is present and ready to edit",
+              "path": "evidence/NA-79/ac3.webm",
+              "bytes": 2653288,
+              "url": "https://nucleate-app-evidence.pages.dev/na-79/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded, published, and visually inspected (full 1280x720 and 390px phone scale, 3/3 passed, 0 `no close-up` annotations, H.264/avc1 clean decode, demo data only):\n\n- **AC1 (PASS):** Frames confirm `pnpm chapter:create` runs cleanly (`[exit code 0]`, DKK currency, operator isolation), issues a redacted single-use invitation link, and the invited first lead (`Freja Example`) signs in to the live Nordic chapter under 30 minutes with a crisp 390px close-up on Home (`https://nucleate-app-evidence.pages.dev/na-79/ac1.mp4`).\n- **AC2 (PASS):** Frames confirm `README` links to `docs/CHAPTER_SETUP.md`, both setup paths stay under 30 minutes (~5 min shared deploy, 28-min own deploy), every account and transparent cost (`~$5/mo` total) is documented, and all 13 Worker bindings, variables, and secrets (`0 missing`) match the codebase with security notes verified (`https://nucleate-app-evidence.pages.dev/na-79/ac2.mp4`).\n- **AC3 (PASS):** Frames confirm a freshly created chapter (`Fjord`) starts with the 5-step onboarding checklist (editable with new custom step \"Meet your chapter buddy\"), editable welcome playbook published as \"Welcome to Fjord\", and all 3 example tasks in Board Open with the first task opened and claimed (`You hold this task.`), all readable at 390px phone width (`https://nucleate-app-evidence.pages.dev/na-79/ac3.mp4`).\n\nGallery: https://nucleate-app-evidence.pages.dev/na-79/\nRe-record command: `pnpm seed && pnpm e2e:evidence e2e/na-79.spec.ts`"
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 3 acceptance criteria passed, visually inspected at 1280x720 and 390px phone scale (0 no close-up annotations, demo data only), and published to https://nucleate-app-evidence.pages.dev/na-79/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-79/"
     },
     {
       "key": "NA-80",
