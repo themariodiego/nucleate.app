@@ -12515,12 +12515,12 @@
       "story": "11.2",
       "title": "Act on tasks from Claude",
       "parent": "NA-11",
-      "status": "In Acceptance",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-112-act-on-tasks-from-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T11:12",
-      "updates": 8,
+      "updated": "2026-12-12T12:58",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-12-12T11:03",
@@ -12602,6 +12602,24 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-12T12:24",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Epic 11 Gate Security Review High finding: /authorize consent screen still says 'It cannot see anything else, and it cannot change anything' and all 9 MCP read/write tools accept legacy 'identity'-only OAuth grants without re-consent. Add honest plain-English consent copy listing read/write access and enforce distinct OAuth scopes (identity, chapter:read, tasks:write) so legacy identity-only grants cannot invoke Epic 11 read/write tools."
+        },
+        {
+          "at": "2026-12-12T12:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T12:58",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-70/"
