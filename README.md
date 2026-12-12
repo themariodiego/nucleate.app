@@ -15,6 +15,10 @@ The building blocks of the interface, in the Nucleate look, are on one page: htt
 
 If something is missing, `pnpm app:doctor` says what and how to fix it. The other commands are in `docs/ENGINEERING.md`, section 6.
 
+## Set up a new chapter
+
+Follow the [Chapter setup guide](docs/CHAPTER_SETUP.md) to bring a new chapter workspace live with its first lead invited and starter content ready to edit—either in ~5 minutes on a shared deployment or in under 30 minutes on your own Cloudflare account, with every account, setting and cost listed.
+
 Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
 
 **Since the kit was written:** the build runs in Claude Code cloud sessions, not on a Mac. Where this page says "your Mac" or "your terminal", `docs/ORCHESTRATION.md`, section 11, says what happens instead. The five steps below were done differently and are finished: the plan is `docs/PLAN.md`.
