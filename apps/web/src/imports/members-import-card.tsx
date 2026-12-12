@@ -5,7 +5,7 @@ import {
   type ParsedMembersSpreadsheet,
 } from '@nucleate/shared/imports';
 import { Link } from '@tanstack/react-router';
-import { useId, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { requiresAccessCheck } from '../api';
 import { importWords, text } from '../text';
 import { Button } from '../ui/button';
@@ -36,7 +36,8 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
   const showToast = useToast();
   const getTicket = useVerifiedTickets();
   const fileRef = useRef<HTMLInputElement>(null);
-  const previewSeq = useRef(0);
+  const readSeq = useRef(0);
+  const previewingFor = useRef<ParsedMembersSpreadsheet | null>(null);
   const confirmingRef = useRef(false);
 
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -44,20 +45,81 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
   const [chapterStatuses, setChapterStatuses] = useState<Map<string, MemberPreviewStatus> | null>(
     null,
   );
-  const [checking, setChecking] = useState(false);
   const [previewError, setPreviewError] = useState<string>();
   const [confirming, setConfirming] = useState(false);
   const [doneCount, setDoneCount] = useState<number | null>(null);
 
+  const hasTicket = Boolean(getTicket());
+  const checking = Boolean(
+    parsed &&
+    !parsed.fileError &&
+    parsed.validCount > 0 &&
+    chapterStatuses === null &&
+    !previewError,
+  );
+
+  useEffect(() => {
+    if (!parsed || parsed.fileError || parsed.validCount === 0) return;
+    if (chapterStatuses !== null || previewError !== undefined) return;
+    if (previewingFor.current === parsed) return;
+    const ticket = getTicket();
+    if (!ticket) return;
+
+    const target = parsed;
+    previewingFor.current = target;
+    const candidates = target.rows
+      .filter((row) => row.errors.length === 0)
+      .map(({ email, role }) => ({ email, role }));
+
+    void (async () => {
+      try {
+        const result = await importsApi.previewMembers(chapterSlug, memberId, {
+          people: candidates,
+        });
+        if (previewingFor.current !== target) return;
+        await ticket.resume(() => {
+          if (previewingFor.current !== target) return;
+          const map = new Map(result.statuses.map(({ email, status }) => [email, status]));
+          setChapterStatuses(map);
+          const readyCount = result.statuses.filter(({ status }) => status === 'ready').length;
+          onDirtyChange(readyCount > 0);
+        });
+      } catch (error) {
+        if (previewingFor.current !== target) return;
+        await ticket.resume(() => {
+          if (previewingFor.current !== target) return;
+          if (requiresAccessCheck(error)) {
+            onAccessDenied(error);
+            return;
+          }
+          setPreviewError(words.previewFailed);
+          onDirtyChange(false);
+        });
+      } finally {
+        if (previewingFor.current === target) previewingFor.current = null;
+      }
+    })();
+  }, [
+    parsed,
+    chapterStatuses,
+    previewError,
+    hasTicket,
+    getTicket,
+    chapterSlug,
+    memberId,
+    onAccessDenied,
+    onDirtyChange,
+  ]);
+
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    const seq = (previewSeq.current += 1);
+    const seq = (readSeq.current += 1);
+    previewingFor.current = null;
     setDoneCount(null);
     setPreviewError(undefined);
     setChapterStatuses(null);
     const finishEmpty = (next: ParsedMembersSpreadsheet | null) => {
       setParsed(next);
-      setChecking(false);
       onDirtyChange(false);
     };
     if (!file) {
@@ -70,39 +132,13 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
       return;
     }
     const content = await file.text();
-    if (previewSeq.current !== seq) return;
+    if (readSeq.current !== seq) return;
     const next = parseMembersImportSpreadsheet(content, file.size);
     if (next.fileError || next.validCount === 0) {
       finishEmpty(next);
       return;
     }
     setParsed(next);
-
-    const candidates = next.rows
-      .filter((row) => row.errors.length === 0)
-      .map(({ email, role }) => ({ email, role }));
-    const ticket = getTicket();
-    if (!ticket) return;
-
-    setChecking(true);
-    try {
-      const result = await importsApi.previewMembers(chapterSlug, memberId, { people: candidates });
-      if (previewSeq.current !== seq || !ticket.current()) return;
-      const map = new Map(result.statuses.map(({ email, status }) => [email, status]));
-      setChapterStatuses(map);
-      const readyCount = result.statuses.filter(({ status }) => status === 'ready').length;
-      onDirtyChange(readyCount > 0);
-    } catch (error) {
-      if (previewSeq.current !== seq || !ticket.current()) return;
-      if (requiresAccessCheck(error)) {
-        onAccessDenied(error);
-        return;
-      }
-      setPreviewError(words.previewFailed);
-      onDirtyChange(false);
-    } finally {
-      if (previewSeq.current === seq) setChecking(false);
-    }
   };
 
   const rows = parsed && !parsed.fileError ? parsed.rows : [];
@@ -136,30 +172,42 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
         requestId,
         people: readyPeople,
       });
-      if (!ticket.current()) return;
-      setDoneCount(result.invitedCount);
-      setParsed(null);
-      setChapterStatuses(null);
-      setRequestId(crypto.randomUUID());
-      if (fileRef.current) fileRef.current.value = '';
-      onDirtyChange(false);
-      showToast({ message: words.sentToast });
-    } catch (error) {
-      if (!ticket.current()) return;
-      if (requiresAccessCheck(error)) {
-        onAccessDenied(error);
-        return;
-      }
-      const refused = await importsApi.refusedMembers(error);
-      if (refused && chapterStatuses) {
-        const updated = new Map(chapterStatuses);
-        for (const item of refused) updated.set(item.email, item.reason);
-        setChapterStatuses(updated);
+      await ticket.resume(() => {
+        previewingFor.current = null;
+        setDoneCount(result.invitedCount);
+        setParsed(null);
+        setChapterStatuses(null);
         setRequestId(crypto.randomUUID());
-        showToast({ message: words.conflictToast });
-        return;
-      }
-      showToast({ message: words.notSentToast });
+        if (fileRef.current) fileRef.current.value = '';
+        onDirtyChange(false);
+        showToast({ message: words.sentToast });
+      });
+    } catch (error) {
+      const refused = requiresAccessCheck(error)
+        ? undefined
+        : await importsApi.refusedMembers(error);
+      await ticket.resume(() => {
+        if (requiresAccessCheck(error)) {
+          onAccessDenied(error);
+          return;
+        }
+        if (refused && chapterStatuses) {
+          const updated = new Map(chapterStatuses);
+          for (const item of refused) updated.set(item.email, item.reason);
+          setChapterStatuses(updated);
+          setRequestId(crypto.randomUUID());
+          const remainingReady =
+            parsed && !parsed.fileError
+              ? parsed.rows.filter(
+                  (row) => row.errors.length === 0 && updated.get(row.email) === 'ready',
+                ).length
+              : 0;
+          onDirtyChange(remainingReady > 0);
+          showToast({ message: words.conflictToast });
+          return;
+        }
+        showToast({ message: words.notSentToast });
+      });
     } finally {
       confirmingRef.current = false;
       setConfirming(false);

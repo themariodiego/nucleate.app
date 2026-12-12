@@ -42,6 +42,7 @@ export function EventsImportCard({
   const showToast = useToast();
   const getTicket = useVerifiedTickets();
   const fileRef = useRef<HTMLInputElement>(null);
+  const readSeq = useRef(0);
   const importingRef = useRef(false);
 
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -51,6 +52,7 @@ export function EventsImportCard({
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    const seq = (readSeq.current += 1);
     setDoneCount(null);
     if (!file) {
       setParsed(null);
@@ -66,6 +68,7 @@ export function EventsImportCard({
     }
 
     const content = await file.text();
+    if (readSeq.current !== seq) return;
     const next = parsePastEventsSpreadsheet(content, today, file.size);
     setParsed(next);
     onDirtyChange(!next.fileError && next.validCount > 0);
@@ -98,22 +101,26 @@ export function EventsImportCard({
         requestId,
         events: validRows,
       });
-      if (!ticket.current()) return;
-      setDoneCount(result.importedCount);
-      setParsed(null);
-      setRequestId(crypto.randomUUID());
-      if (fileRef.current) fileRef.current.value = '';
-      onDirtyChange(false);
-      showToast({ message: words.importedToast });
+      await ticket.resume(() => {
+        setDoneCount(result.importedCount);
+        setParsed(null);
+        setRequestId(crypto.randomUUID());
+        if (fileRef.current) fileRef.current.value = '';
+        onDirtyChange(false);
+        showToast({ message: words.importedToast });
+      });
     } catch (error) {
-      if (!ticket.current()) return;
-      if (requiresAccessCheck(error)) {
-        onAccessDenied(error);
-        return;
-      }
-      const refused = await importsApi.refusedEvents(error);
-      showToast({
-        message: refused === 'futureDate' ? words.futureDateToast : words.notImportedToast,
+      const refused = requiresAccessCheck(error)
+        ? undefined
+        : await importsApi.refusedEvents(error);
+      await ticket.resume(() => {
+        if (requiresAccessCheck(error)) {
+          onAccessDenied(error);
+          return;
+        }
+        showToast({
+          message: refused === 'futureDate' ? words.futureDateToast : words.notImportedToast,
+        });
       });
     } finally {
       importingRef.current = false;

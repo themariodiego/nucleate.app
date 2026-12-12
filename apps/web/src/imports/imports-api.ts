@@ -6,6 +6,7 @@ import {
   importPastEventsResultSchema,
   previewMembersImportResultSchema,
   type ConfirmMembersImport,
+  type ImportEventsRefused,
   type ImportPastEvents,
   type PreviewMembersImport,
 } from '@nucleate/shared/imports';
@@ -49,7 +50,7 @@ export const importsApi = {
     return parsed.success ? parsed.data.refused : undefined;
   },
 
-  async refusedEvents(error: unknown): Promise<'futureDate' | undefined> {
+  async refusedEvents(error: unknown): Promise<ImportEventsRefused['refused'] | undefined> {
     const said = conflictOf(error);
     if (!said) return undefined;
     const parsed = importEventsRefusedSchema.safeParse(await said.json().catch(() => undefined));

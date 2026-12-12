@@ -1177,9 +1177,10 @@ export const feedbackNotifications = sqliteTable(
 
 /** Stored idempotent response for a confirmed members or past-events import (story 11.5; N4). */
 export type ImportRequestResult =
-  | { kind: 'members'; invitedCount: number }
+  | { kind: 'members'; fingerprint: string; invitedCount: number }
   | {
       kind: 'events';
+      fingerprint: string;
       importedCount: number;
       events: {
         id: string;

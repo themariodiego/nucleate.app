@@ -60,9 +60,8 @@ test('AC1: As a lead, I can upload a file of members to invite, see a preview wi
     await expect(title(page, 'Settings')).toBeVisible();
     const link = page.getByRole('link', { name: 'Open import tools', exact: true });
     await link.scrollIntoViewIfNeeded();
-    await expect(closeUp(link)).toBeVisible();
     await link.click();
-    await expect(title(page, 'Import')).toBeVisible();
+    await expect(closeUp(title(page, 'Import'))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 
@@ -73,11 +72,10 @@ test('AC1: As a lead, I can upload a file of members to invite, see a preview wi
       buffer: Buffer.from(membersCsv, 'utf8'),
     });
     const summary = page.getByText('Ready to invite: 2 members.', { exact: true });
+    const skipped = page.getByText('3 rows have problems and will be skipped.', { exact: true });
     await summary.scrollIntoViewIfNeeded();
     await expect(closeUp(summary)).toBeVisible();
-
-    const skipped = page.getByText('3 rows have problems and will be skipped.', { exact: true });
-    await expect(skipped).toBeVisible();
+    await expect(closeUp(skipped)).toBeVisible();
 
     const preview = page.getByRole('list', { name: 'Members preview', exact: true });
     await expect(preview).toContainText('astrid.example@nucleate.test');
@@ -100,9 +98,7 @@ test('AC1: As a lead, I can upload a file of members to invite, see a preview wi
 
   await test.step('The invited members appear on Pending invitations', async () => {
     expect(confirmRequests).toBe(1);
-    const done = page.getByText('Invited 2 members.', { exact: true });
-    await done.scrollIntoViewIfNeeded();
-    await expect(closeUp(done)).toBeVisible();
+    await expect(page.getByText('Invited 2 members.', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'View pending invitations', exact: true }).click();
     await expect(title(page, 'Invitations')).toBeVisible();
     await expect(
@@ -114,7 +110,7 @@ test('AC1: As a lead, I can upload a file of members to invite, see a preview wi
   await test.step('A non-lead cannot use the Import page', async () => {
     await gamma.signInAs('nora');
     await page.goto(`/${gamma.slug}/settings/import`);
-    await expect(page.getByText('This page is for leads', { exact: true })).toBeVisible();
+    await expect(closeUp(title(page, 'This page is for leads'))).toBeVisible();
     const denied = await page.request.get(`/api/c/${gamma.slug}/imports`);
     expect(denied.status()).toBe(403);
   });
@@ -151,12 +147,10 @@ test('AC2: I can upload past events with their dates and attendance @phone', asy
     });
 
     const summary = page.getByText('Ready to import: 2 past events.', { exact: true });
+    const skipped = page.getByText('2 rows have problems and will be skipped.', { exact: true });
     await summary.scrollIntoViewIfNeeded();
     await expect(closeUp(summary)).toBeVisible();
-
-    await expect(
-      page.getByText('2 rows have problems and will be skipped.', { exact: true }),
-    ).toBeVisible();
+    await expect(closeUp(skipped)).toBeVisible();
 
     const preview = page.getByRole('list', { name: 'Past events preview', exact: true });
     await expect(preview).toContainText('Autumn Bio Founders Mixer');
@@ -174,12 +168,9 @@ test('AC2: I can upload past events with their dates and attendance @phone', asy
   });
   await page.clock.resume();
 
-  await test.step('Imported past events appear on Events with their dates and attendance', async () => {
+  await test.step('Imported past events appear on Past events with their dates and attendance', async () => {
     expect(importRequests).toBe(1);
-    const done = page.getByText('Imported 2 past events.', { exact: true });
-    await done.scrollIntoViewIfNeeded();
-    await expect(closeUp(done)).toBeVisible();
-
+    await expect(page.getByText('Imported 2 past events.', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'View past events', exact: true }).click();
     await expect(title(page, 'Events')).toBeVisible();
 
@@ -188,12 +179,17 @@ test('AC2: I can upload past events with their dates and attendance @phone', asy
       .getByRole('listitem')
       .filter({ has: page.getByRole('link', { name: 'Autumn Bio Founders Mixer', exact: true }) });
     await autumnRow.scrollIntoViewIfNeeded();
+    await expect(closeUp(autumnRow.locator('time'))).toContainText('Tue 14 Oct 2025');
     await expect(closeUp(autumnRow.getByText('48 attended', { exact: true }))).toBeVisible();
     await expect(pastList).toContainText('Winter Career Panel');
     await expect(pastList).not.toContainText('Future Retreat Example');
+  });
 
-    await autumnRow.getByRole('link', { name: 'Autumn Bio Founders Mixer', exact: true }).click();
+  await test.step('Event detail shows the imported date, attendance, and sign-ups', async () => {
+    const pastList = page.getByRole('list', { name: 'Past', exact: true });
+    await pastList.getByRole('link', { name: 'Autumn Bio Founders Mixer', exact: true }).click();
     await expect(title(page, 'Autumn Bio Founders Mixer')).toBeVisible();
+    await expect(page.locator('time').first()).toContainText('Tue 14 Oct 2025');
     await expect(
       closeUp(page.getByText('48 attended · 60 signed up', { exact: true })),
     ).toBeVisible();

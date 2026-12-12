@@ -8,6 +8,7 @@ import {
   type ImportContext,
   type ImportEventsRefused,
   type ImportPastEventsResult,
+  type ImportRequestChanged,
   type PreviewMembersImportResult,
 } from '@nucleate/shared/imports';
 import { inArray } from 'drizzle-orm';
@@ -105,7 +106,11 @@ export const imports = new Hono<InChapter>()
     );
     if (committed === 'member-changed') return c.body(null, 412);
     if (!committed) return c.body(null, 403);
-    if ('refused' in committed) return c.json<InviteRefused>(committed, 409);
+    if ('refused' in committed) {
+      return committed.refused === 'changed'
+        ? c.json<ImportRequestChanged>(committed, 409)
+        : c.json<InviteRefused>(committed, 409);
+    }
 
     if (!committed.replayed && committed.invited.length > 0) {
       const origin = new URL(c.req.url).origin;

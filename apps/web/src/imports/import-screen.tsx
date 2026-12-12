@@ -17,7 +17,7 @@ import { EventsImportCard } from './events-import-card';
 import { importsApi } from './imports-api';
 import { MembersImportCard } from './members-import-card';
 
-const titleType = 'text-title sm:text-title-lg';
+const titleType = 'w-fit text-title sm:text-title-lg';
 
 function ImportContent({
   chapterSlug,
