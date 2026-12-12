@@ -126,6 +126,9 @@ function toldEntry(
     const { memberId, amount: xp, reason } = made;
     return { ...told, kind: 'xp-corrected', member: nameOf(tx, memberId), xp, reason };
   }
+  if ('slackAction' in detail) {
+    return { ...told, kind: 'slack-changed', action: detail.slackAction, updates: detail.updates };
+  }
   if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
   return { ...told, kind: 'comment-deleted', author: nameOf(tx, detail.authorId), task };

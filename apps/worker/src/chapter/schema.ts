@@ -23,6 +23,12 @@ import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
 import { fileLinkTargetKinds } from '@nucleate/shared/file-links';
 import { opportunityKinds } from '@nucleate/shared/opportunities';
 import { partnerStages, partnerSupportKinds } from '@nucleate/shared/partners';
+import {
+  slackPostKinds,
+  slackPostStatuses,
+  type SlackAuditAction,
+  type SlackUpdateKind,
+} from '@nucleate/shared/slack';
 import { sql } from 'drizzle-orm';
 import {
   customType,
@@ -221,6 +227,8 @@ export const tasks = sqliteTable('tasks', {
   holderId: text().references(() => members.id),
   heldAt: integer({ mode: 'timestamp_ms' }),
   snoozedUntil: integer({ mode: 'timestamp_ms' }),
+  /** Created from a private 1:1 action item (story 11.4): never posted to chapter Slack. */
+  fromOneOnOne: integer({ mode: 'boolean' }).notNull().default(false),
 });
 
 /**
@@ -509,7 +517,8 @@ export type AuditDetail =
   | Pick<SettingChanged, 'setting' | 'from' | 'to'>
   | { taskId: string; authorId: string }
   | { targetId: string; reference: string }
-  | { correctionId: string };
+  | { correctionId: string }
+  | { slackAction: SlackAuditAction; updates: SlackUpdateKind[] };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
@@ -523,7 +532,7 @@ export const auditLog = sqliteTable('audit_log', {
     .notNull()
     .references(() => members.id),
   kind: text({
-    enum: ['setting', 'comment-deleted', 'membership-removed', 'xp-corrected'],
+    enum: ['setting', 'comment-deleted', 'membership-removed', 'xp-corrected', 'slack-changed'],
   }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
@@ -1164,6 +1173,43 @@ export const feedbackNotifications = sqliteTable(
     createdAt,
   },
   (row) => [index('feedback_notifications_by_member').on(row.memberId, row.read, row.createdAt)],
+);
+
+/**
+ * Chapter Slack webhook configuration (story 11.4; N3). One row per chapter (`id = 'chapter'`).
+ * The raw `webhookUrl` stays inside the chapter store and is never returned unmasked on reads.
+ */
+export const slackConfig = sqliteTable('slack_config', {
+  id,
+  webhookUrl: text(),
+  taskPublished: integer({ mode: 'boolean' }).notNull().default(true),
+  taskCompleted: integer({ mode: 'boolean' }).notNull().default(true),
+  eventPublished: integer({ mode: 'boolean' }).notNull().default(true),
+  playbookPublished: integer({ mode: 'boolean' }).notNull().default(true),
+  updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
+
+/**
+ * Chapter-scoped Slack outbox and delivery log (story 11.4; N3). Public chapter updates and
+ * lead-triggered test posts are enqueued inside chapter transactions and delivered by the DO alarm
+ * via `SlackAdapter`. Never stores the webhook URL or private chapter data.
+ */
+export const slackPosts = sqliteTable(
+  'slack_posts',
+  {
+    id,
+    kind: text({ enum: slackPostKinds }).notNull(),
+    text: text().notNull(),
+    status: text({ enum: slackPostStatuses }).notNull().default('queued'),
+    attempts: integer().notNull().default(0),
+    retryAt: integer({ mode: 'timestamp_ms' }),
+    deliveredAt: integer({ mode: 'timestamp_ms' }),
+    createdAt,
+  },
+  (row) => [
+    index('slack_posts_by_status').on(row.status, row.retryAt, row.createdAt),
+    index('slack_posts_by_created').on(row.createdAt),
+  ],
 );
 
 /**

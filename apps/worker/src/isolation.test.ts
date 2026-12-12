@@ -302,6 +302,11 @@ const taken: Record<string, () => unknown> = {
     reply: 'Planned in isolation test.',
   }),
   'POST /api/c/:chapter/feedback/:id/pass': () => ({}),
+  // Slack updates (story 11.4).
+  'PUT /api/c/:chapter/slack': () => ({
+    webhookUrl: 'https://hooks.slack.com/services/T0ISOLATION/B0ISOLATION/IsolationSecret1234',
+  }),
+  'POST /api/c/:chapter/slack/test': () => ({}),
   // File links attached to tasks, playbooks and events (story 11.6).
   'POST /api/c/:chapter/tasks/:id/links': () => ({
     clientId: crypto.randomUUID(),
@@ -631,6 +636,15 @@ beforeAll(async () => {
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
   ofBeta.feedback = (await feedbackSent.json<{ items: { id: string }[] }>()).items[0]?.id ?? '';
+  // Beta's lead configures Slack updates and sends a test post (story 11.4).
+  expect(
+    (
+      await asked(betasLead, 'PUT', '/api/c/beta/slack', {
+        webhookUrl: 'https://hooks.slack.com/services/T0BETA001/B0BETA001/BetaSecretToken9999',
+      })
+    ).status,
+  ).toBe(200);
+  expect((await asked(betasLead, 'POST', '/api/c/beta/slack/test', {})).status).toBe(200);
   await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
   await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();
@@ -721,18 +735,23 @@ const connectorSays = async (...asked: Parameters<typeof connectorAnswers>) =>
 
 interface Tool {
   name: string;
-  inputSchema: { properties?: Record<string, unknown> };
+  inputSchema: { properties?: Record<string, { enum?: unknown[] }> };
 }
 /** Every tool the connector lists, as its server lists them to a client. */
 const { tools } = (await connectorSays(
   { userId: alphasLead, chapterId: alpha.id },
   'tools/list',
 )) as { tools: Tool[] };
-/** A call that names Beta in every word the tool takes, and in a few it does not. */
+/** A call that names Beta in every free-text word the tool takes (and a valid enum where constrained), plus chapter fields. */
 const forBeta = ({ name, inputSchema }: Tool) => ({
   name,
   arguments: {
-    ...Object.fromEntries(Object.keys(inputSchema.properties ?? {}).map((word) => [word, beta.id])),
+    ...Object.fromEntries(
+      Object.entries(inputSchema.properties ?? {}).map(([word, schema]) => [
+        word,
+        Array.isArray(schema.enum) && schema.enum.length > 0 ? schema.enum[0] : beta.id,
+      ]),
+    ),
     chapter: beta.slug,
     chapterId: beta.id,
   },
@@ -874,7 +893,16 @@ it('asks the routes of every story so far, and a tool', () => {
       expect.arrayContaining([`${way} /mcp`, `${way} /api/c/:chapter/*`, `${way} /oauth/*`]),
     );
   }
-  expect(tools.map(({ name }) => name)).toContain('who_am_i');
+  expect(tools.map(({ name }) => name)).toEqual(
+    expect.arrayContaining([
+      'who_am_i',
+      'list_my_tasks',
+      'list_open_tasks',
+      'get_task',
+      'find_playbook',
+      'list_upcoming_events',
+    ]),
+  );
 });
 
 describe('Alpha’s lead, at Beta’s address, is answered as at an address of no chapter, and no store is reached', () => {
@@ -1020,6 +1048,19 @@ describe('Alpha’s lead, through the connector', () => {
       expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
     },
   );
+
+  it('get_task refuses Beta’s published and draft task IDs, reaching only Alpha’s store', async () => {
+    const approval = { userId: alphasLead, chapterId: alpha.id };
+    for (const taskId of ['demo-beta-task-1', ofBeta.tasks]) {
+      const said = await connectorSays(approval, 'tools/call', {
+        name: 'get_task',
+        arguments: { taskId, chapter: beta.slug, chapterId: beta.id },
+      });
+      expect(said).toMatchObject({ isError: true });
+      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
+    }
+    expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+  });
 });
 
 it('is refused at Beta’s address with a session that an email link started, as with any other', async () => {

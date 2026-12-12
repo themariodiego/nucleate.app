@@ -17,6 +17,7 @@ export { perkWords } from './text/perks';
 export { opportunityWords } from './text/opportunities';
 export { partnerWords } from './text/partners';
 export { rankWords } from './text/rank';
+export { slackWords } from './text/slack';
 export { xpWords } from './text/xp';
 
 /**
@@ -427,6 +428,7 @@ export const text = {
       'send-feedback': 'send feedback',
       'handle-feedback': 'handle feedback',
       'see-chapter-health': 'see chapter health',
+      'manage-slack': 'manage Slack updates',
       'attach-file-links': 'attach file links',
     },
   },

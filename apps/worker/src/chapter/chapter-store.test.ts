@@ -77,6 +77,8 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'partner_reminders',
       'partner_requests',
       'feedback_notifications',
+      'slack_config',
+      'slack_posts',
       'file_links',
     ]),
   );
@@ -93,8 +95,9 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 10.4 partners pipeline, contacts and idempotency keys (0052),
   // story 10.2 feedback status notifications (0053),
   // story 10.5 partner promises, contact logs and reminders (0054), and
-  // story 11.6 attached file links on tasks, playbooks and events (0055).
-  expect(first.applied).toHaveLength(56);
+  // story 11.4 Slack webhook config and outbox posts (0055), and
+  // story 11.6 attached file links on tasks, playbooks and events (0056).
+  expect(first.applied).toHaveLength(57);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -237,7 +240,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 59 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 61 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 

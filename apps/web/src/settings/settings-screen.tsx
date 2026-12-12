@@ -11,6 +11,7 @@ import { settingsWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { History } from './history';
 import { SettingsForm } from './settings-form';
+import { SlackCard } from './slack-card';
 import { useSettings } from './use-settings';
 import { formWaiting, HistoryWaiting } from './waiting';
 
@@ -23,7 +24,7 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
   const scope = useRef<HTMLDivElement>(null);
   const historyTitle = useRef<HTMLHeadingElement>(null);
   const { remember, restore } = useMemberFocus(scope);
-  const { state, guard, change, notALead } = useSettings(chapter.slug, member, remember);
+  const { state, guard, change, refresh, notALead } = useSettings(chapter.slug, member, remember);
   const ready = state.kind === 'ready' ? state.data : undefined;
   const [last, setLast] = useState<ChapterSettings>();
   if (ready && ready !== last) setLast(ready);
@@ -87,6 +88,9 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
             {waiting && <HistoryWaiting />}
           </Card>
         </section>
+      )}
+      {kept && (
+        <SlackCard chapter={chapter.slug} member={member} hidden={!ready} onSaved={refresh} />
       )}
     </div>
   );

@@ -32,23 +32,33 @@ async function gammaWithTargets(page: Page) {
   const me = meSchema.parse(await (await gamma.send('GET', `${gamma.at}/me`)).json());
   const draftId = randomUUID();
   const futureDay = addDays(dateIn(new Date(), 'Europe/Copenhagen'), 10);
-  await gamma.send('POST', `${gamma.at}/event-drafts`, {
-    expectedMember: me.member.id,
-    id: draftId,
-    title: 'Winter workshop',
-  });
-  await gamma.send('PUT', `${gamma.at}/event-drafts/${draftId}`, {
-    expectedMember: me.member.id,
-    base: 0,
-    publish: true,
-    title: 'Winter workshop',
-    description: 'Gather the team and plan the season.',
-    audience: 'Members',
-    location: 'Commons',
-    startsAt: `${futureDay}T17:00:00.000Z`,
-    endsAt: `${futureDay}T19:00:00.000Z`,
-    capacity: 30,
-  });
+  await gamma.send(
+    'POST',
+    `${gamma.at}/event-drafts`,
+    {
+      expectedMember: me.member.id,
+      id: draftId,
+      title: 'Winter workshop',
+    },
+    204,
+  );
+  await gamma.send(
+    'PUT',
+    `${gamma.at}/event-drafts/draft-${draftId}`,
+    {
+      expectedMember: me.member.id,
+      base: 0,
+      publish: true,
+      title: 'Winter workshop',
+      description: 'Gather the team and plan the season.',
+      audience: 'Members',
+      location: 'Commons',
+      startsAt: `${futureDay}T17:00:00.000Z`,
+      endsAt: `${futureDay}T19:00:00.000Z`,
+      capacity: 30,
+    },
+    204,
+  );
   const listedEvents = eventsSchema.parse(
     await (await gamma.send('GET', `${gamma.at}/events`)).json(),
   );
@@ -71,7 +81,9 @@ const linkRow = (scope: Locator, name: string) =>
   scope
     .getByRole('list', { name: 'Attached links', exact: true })
     .getByRole('listitem')
-    .filter({ has: scope.getByRole('link', { name }) });
+    .filter({
+      has: scope.page().getByRole('link', { name: `${name} (opens in a new tab)`, exact: true }),
+    });
 
 async function pasteAndAttach(
   card: Locator,
@@ -90,6 +102,7 @@ async function pasteAndAttach(
     await titleField.fill(editedTitle);
   }
   await card.getByRole('button', { name: 'Attach link', exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Add link', exact: true })).toBeVisible();
 }
 
 test('AC1: on tasks, playbooks and events I can paste a link with the right Google icon and an editable title @phone', async ({
@@ -136,7 +149,7 @@ test('AC1: on tasks, playbooks and events I can paste a link with the right Goog
     await card.getByLabel('Title', { exact: true }).fill('Bad script');
     await card.getByRole('button', { name: 'Attach link', exact: true }).click();
     await expect(card.getByRole('alert')).toContainText(
-      'Enter a link starting with http:// or https://.',
+      'Enter a link starting with https:// or http://.',
     );
     await card.getByRole('button', { name: 'Cancel', exact: true }).click();
 

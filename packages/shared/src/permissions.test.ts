@@ -64,9 +64,17 @@ it('decides every action for every role, as the table says', () => {
     'see-chapter-health': [true, false, false],
     'see-partners': [true, false, false],
     'manage-partners': [true, false, false],
+    'manage-slack': [true, false, false],
     'attach-file-links': [true, true, true],
     'manage-file-links': [true, true, false],
   });
+});
+
+it('lets only leads manage Slack updates (story 11.4)', () => {
+  expect(can({ role: 'lead' }, 'manage-slack')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'manage-slack')).toBe(false);
+  expect(can({ role: 'member' }, 'manage-slack')).toBe(false);
+  expect(whoMay('manage-slack')).toEqual(['lead']);
 });
 
 it('lets only leads see chapter health (story 10.3)', () => {
