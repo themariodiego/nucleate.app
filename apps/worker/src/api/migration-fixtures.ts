@@ -1,4 +1,7 @@
 export function removeWrap(sql: SqlStorage) {
+  sql.exec('ALTER TABLE task_events DROP COLUMN via_claude');
+  sql.exec('ALTER TABLE submissions DROP COLUMN via_claude');
+  sql.exec('ALTER TABLE comments DROP COLUMN via_claude');
   sql.exec('DROP TABLE import_requests');
   sql.exec('ALTER TABLE events DROP COLUMN imported_attendance');
   sql.exec('ALTER TABLE events DROP COLUMN imported_signups');

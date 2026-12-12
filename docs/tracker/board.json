@@ -12515,13 +12515,96 @@
       "story": "11.2",
       "title": "Act on tasks from Claude",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-112-act-on-tasks-from-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T11:12",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-12T11:03",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-12T11:03",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T11:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Claude previews claim, comment and submit before acting only on agreement: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Claude previews claim, comment and submit before acting only on agreement",
+              "path": "evidence/NA-70/ac1.webm",
+              "bytes": 1020391,
+              "url": "https://nucleate-app-evidence.pages.dev/na-70/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Actions through Claude appear under the member's name marked through Claude: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Actions through Claude appear under the member's name marked through Claude",
+              "path": "evidence/NA-70/ac2.webm",
+              "bytes": 1882432,
+              "url": "https://nucleate-app-evidence.pages.dev/na-70/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Disconnect Claude in settings revokes access immediately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Disconnect Claude in settings revokes access immediately",
+              "path": "evidence/NA-70/ac3.webm",
+              "bytes": 1401403,
+              "url": "https://nucleate-app-evidence.pages.dev/na-70/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence complete for NA-70 (3/3 passed, 0 `no close-up` annotations; all frames visually verified at full 1280×720 and 390px phone width, demo data only):\n\n- **AC1 (PASS):** Shows all 3 write tools (`claim_task`, `comment_on_task`, `submit_task`) registered with preview-first rules and two-step `preview → confirmed` execution where nothing changes until confirmed. Video: https://nucleate-app-evidence.pages.dev/na-70/ac1.mp4\n- **AC2 (PASS):** Shows task \"Prepare lab posters\" with `Submitted through Claude` close-up under \"What was done\" and Activity close-ups marking Carl Example's claim, comment, and submission `· through Claude` (while the direct app comment stays unmarked). Video: https://nucleate-app-evidence.pages.dev/na-70/ac2.mp4\n- **AC3 (PASS):** Shows Carl's settings Claude card (`Connected.` with last-worked time), confirming disconnect to `Not connected.` with `Claude disconnected.` toast, and immediate `401 Unauthorized` / `UnauthorizedError` refusal on subsequent MCP calls. Video: https://nucleate-app-evidence.pages.dev/na-70/ac3.mp4\n\nGallery: https://nucleate-app-evidence.pages.dev/na-70/\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-70.spec.ts --grep \"AC[1-3]:\"`"
+        },
+        {
+          "at": "2026-12-12T11:12",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-70/"
     },
     {
       "key": "NA-71",

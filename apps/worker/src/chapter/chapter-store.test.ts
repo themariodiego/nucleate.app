@@ -95,11 +95,12 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 10.1 app feedback (0051),
   // story 10.4 partners pipeline, contacts and idempotency keys (0052),
   // story 10.2 feedback status notifications (0053),
-  // story 10.5 partner promises, contact logs and reminders (0054), and
+  // story 10.5 partner promises, contact logs and reminders (0054),
   // story 11.4 Slack webhook config and outbox posts (0055),
-  // story 11.6 attached file links on tasks, playbooks and events (0056), and
-  // story 11.5 chapter data imports and imported event attendance/signups (0057).
-  expect(first.applied).toHaveLength(58);
+  // story 11.6 attached file links on tasks, playbooks and events (0056),
+  // story 11.5 chapter data imports and imported event attendance/signups (0057), and
+  // story 11.2 through-Claude task attribution on task_events, comments, and submissions (0058).
+  expect(first.applied).toHaveLength(59);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

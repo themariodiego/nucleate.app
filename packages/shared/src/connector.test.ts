@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  claimTaskInputSchema,
+  commentOnTaskInputSchema,
+  connectorStatusSchema,
   filterOpenTasks,
   findPlaybookInputSchema,
   formatCommentMentions,
   getTaskInputSchema,
   listOpenTasksInputSchema,
   matchPlaybooks,
+  submitTaskInputSchema,
 } from './connector';
 import type { Playbook } from './playbooks';
 import type { Task } from './tasks';
@@ -78,6 +82,73 @@ describe('connector input schemas', () => {
     expect(findPlaybookInputSchema.safeParse({ topic: '' }).success).toBe(false);
     expect(findPlaybookInputSchema.safeParse({ topic: '   ' }).success).toBe(false);
     expect(findPlaybookInputSchema.safeParse({ topic: 'x'.repeat(121) }).success).toBe(false);
+  });
+
+  it('validates write tool inputs and connector status schema', () => {
+    expect(claimTaskInputSchema.parse({ taskId: ' task-1 ' })).toEqual({ taskId: 'task-1' });
+    expect(claimTaskInputSchema.parse({ taskId: 'task-1', confirmed: true })).toEqual({
+      taskId: 'task-1',
+      confirmed: true,
+    });
+    expect(claimTaskInputSchema.safeParse({ taskId: '   ' }).success).toBe(false);
+    expect(claimTaskInputSchema.safeParse({ taskId: 'task-1', confirmed: 'yes' }).success).toBe(
+      false,
+    );
+
+    expect(commentOnTaskInputSchema.parse({ taskId: 'task-1', body: '  Update  ' })).toEqual({
+      taskId: 'task-1',
+      body: 'Update',
+    });
+    expect(commentOnTaskInputSchema.safeParse({ taskId: 'task-1', body: '   ' }).success).toBe(
+      false,
+    );
+    expect(
+      commentOnTaskInputSchema.safeParse({ taskId: 'task-1', body: 'a'.repeat(601) }).success,
+    ).toBe(false);
+
+    expect(
+      submitTaskInputSchema.parse({
+        taskId: 'task-1',
+        note: '  Done  ',
+        links: ['https://example.com/proof'],
+        confirmed: false,
+      }),
+    ).toEqual({
+      taskId: 'task-1',
+      note: 'Done',
+      links: ['https://example.com/proof'],
+      confirmed: false,
+    });
+    expect(
+      submitTaskInputSchema.safeParse({
+        taskId: 'task-1',
+        note: 'Done',
+        links: ['http://example.com/proof'],
+      }).success,
+    ).toBe(false);
+    expect(
+      submitTaskInputSchema.safeParse({
+        taskId: 'task-1',
+        note: 'Done',
+        links: ['https://example.com/a', 'https://example.com/a'],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      connectorStatusSchema.parse({
+        connected: true,
+        approvalCount: 1,
+        lastUsedAt: '2026-12-12T08:00:00.000Z',
+      }),
+    ).toEqual({
+      connected: true,
+      approvalCount: 1,
+      lastUsedAt: '2026-12-12T08:00:00.000Z',
+    });
+    expect(
+      connectorStatusSchema.safeParse({ connected: true, approvalCount: -1, lastUsedAt: null })
+        .success,
+    ).toBe(false);
   });
 });
 

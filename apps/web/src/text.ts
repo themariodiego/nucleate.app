@@ -540,6 +540,7 @@ export const text = {
     // line above the task says that it was sent, so this one says only what follows.
     locked: 'You can change what you sent only if it is sent back.',
     whatWasDone: 'What was done',
+    submittedViaClaude: 'Submitted through Claude',
     proof: 'Proof',
     claim: 'Claim task',
     giveBack: 'Give back',
@@ -688,6 +689,8 @@ export const text = {
       } satisfies Record<TaskEventKind, string | ((to: string) => string)>,
       // Beside the time of a comment that was changed: the one mark an edit leaves.
       edited: 'Edited',
+      // Beside the author's name when an action or comment came through Claude (story 11.2).
+      viaClaude: 'through Claude',
       // The field, its label while a comment is written anew and while one is changed, and its hint.
       comment: 'Add a comment',
       editComment: 'Edit your comment',

@@ -273,6 +273,7 @@ export const taskEvents = sqliteTable('task_events', {
     .references(() => members.id),
   kind: text({ enum: taskEventKinds }).notNull(),
   detail: text().notNull().default(''),
+  viaClaude: integer({ mode: 'boolean' }).notNull().default(false),
   createdAt,
 });
 
@@ -291,6 +292,7 @@ export const comments = sqliteTable('comments', {
     .notNull()
     .references(() => members.id),
   body: text().notNull(),
+  viaClaude: integer({ mode: 'boolean' }).notNull().default(false),
   createdAt,
   editedAt: integer({ mode: 'timestamp_ms' }),
 });
@@ -311,6 +313,7 @@ export const submissions = sqliteTable('submissions', {
     .references(() => members.id),
   note: text().notNull(),
   links: text({ mode: 'json' }).$type<string[]>().notNull(),
+  viaClaude: integer({ mode: 'boolean' }).notNull().default(false),
   createdAt,
 });
 

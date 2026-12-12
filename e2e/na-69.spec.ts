@@ -519,40 +519,45 @@ test('AC3: each tool says in plain words what it does and when to use it', async
     await openEvidencePage(page, 'Connector tool descriptions and read-only annotations');
 
     await test.step('All six read-only tools are registered with plain-English descriptions', async () => {
-      const names = tools.map((tool) => tool.name);
-      expect(names).toEqual([
+      const readOnlyNames = [
         'who_am_i',
         'list_my_tasks',
         'list_open_tasks',
         'get_task',
         'find_playbook',
         'list_upcoming_events',
-      ]);
+      ];
+      const names = tools.map((tool) => tool.name);
+      expect(names).toEqual(expect.arrayContaining(readOnlyNames));
 
       for (const tool of tools) {
         expect(tool.title?.trim().length ?? 0, `${tool.name} title`).toBeGreaterThan(2);
         const description = tool.description ?? '';
         expect(description.length, `${tool.name} description`).toBeGreaterThan(40);
         expect(description, `${tool.name} says when to use it`).toMatch(/use it/i);
-        expect(description, `${tool.name} says it only reads / changes nothing`).toMatch(
-          /changes nothing|only reads/i,
-        );
         expect(description, `${tool.name} avoids technical jargon`).not.toMatch(
           /Durable Object|SQLite|D1|JSON-RPC|HTTP|endpoint|API/i,
         );
-        expect(tool.annotations, `${tool.name} annotations`).toMatchObject({
-          readOnlyHint: true,
-          destructiveHint: false,
-          idempotentHint: true,
-          openWorldHint: false,
-        });
         expect(tool.outputSchema, `${tool.name} outputSchema`).toBeDefined();
+
+        if (readOnlyNames.includes(tool.name)) {
+          expect(description, `${tool.name} says it only reads / changes nothing`).toMatch(
+            /changes nothing|only reads/i,
+          );
+          expect(tool.annotations, `${tool.name} annotations`).toMatchObject({
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          });
+        }
       }
 
+      const readOnlyTools = tools.filter((tool) => readOnlyNames.includes(tool.name));
       await show(
         page,
         '6 read-only tools registered',
-        tools.map((tool) => `• ${tool.name} — ${tool.title}`).join('\n'),
+        readOnlyTools.map((tool) => `• ${tool.name} — ${tool.title}`).join('\n'),
       );
     });
 

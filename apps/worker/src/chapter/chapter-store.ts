@@ -1453,8 +1453,11 @@ export class ChapterStore extends DurableObject<Env> {
     id: string,
     now: Date,
     expected?: string,
+    viaClaude = false,
   ): Promise<TaskAnswer | 'member-changed'> {
-    return this.#moveTask(userId, now, expected, (tx, actor) => claimTask(tx, actor, id, now));
+    return this.#moveTask(userId, now, expected, (tx, actor) =>
+      claimTask(tx, actor, id, now, viaClaude),
+    );
   }
 
   /**
@@ -1553,9 +1556,10 @@ export class ChapterStore extends DurableObject<Env> {
     asked: Submit,
     now: Date,
     expected?: string,
+    viaClaude = false,
   ): Promise<TaskAnswer | 'member-changed'> {
     return this.#moveTask(userId, now, expected, (tx, actor) =>
-      submitTask(tx, actor, id, asked, now),
+      submitTask(tx, actor, id, asked, now, viaClaude),
     );
   }
 
@@ -1635,11 +1639,12 @@ export class ChapterStore extends DurableObject<Env> {
     body: string,
     now: Date,
     expected?: string,
+    viaClaude = false,
   ): Promise<CommentAnswer | 'member-changed'> {
     return this.#commented(
       await this.#write(userId, now, (tx, actor) =>
         expected === undefined || actor.id === expected
-          ? addComment(tx, actor, taskId, body, now)
+          ? addComment(tx, actor, taskId, body, now, viaClaude)
           : ('member-changed' as const),
       ),
     );

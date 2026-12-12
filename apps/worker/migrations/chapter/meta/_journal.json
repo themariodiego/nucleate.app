@@ -407,6 +407,13 @@
       "when": 1797069417577,
       "tag": "0057_chapter_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1797071884151,
+      "tag": "0058_connector_attribution",
+      "breakpoints": true
     }
   ]
 }

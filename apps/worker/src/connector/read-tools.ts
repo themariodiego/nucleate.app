@@ -152,6 +152,7 @@ export function registerReadTools(server: McpServer, env: Env, approval: Approva
               at: comment.at,
               body: formatCommentMentions(comment.body, comment.mentions),
               editedAt: comment.editedAt,
+              ...(comment.viaClaude && { viaClaude: true }),
             }));
         }
       }

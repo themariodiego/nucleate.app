@@ -1,5 +1,12 @@
 import type { Playbook } from './playbooks';
-import { taskSizes, taskStates, type Task, type TaskSize } from './tasks';
+import {
+  httpsLinkSchema,
+  taskLimits,
+  taskSizes,
+  taskStates,
+  type Task,
+  type TaskSize,
+} from './tasks';
 import { z } from './zod';
 
 /** Input schema for `list_open_tasks`: optional case-insensitive team name and task size filter. */
@@ -75,6 +82,7 @@ export const connectorTaskCommentSchema = z.object({
   at: z.iso.datetime(),
   body: z.string(),
   editedAt: z.iso.datetime().nullable(),
+  viaClaude: z.boolean().optional(),
 });
 export type ConnectorTaskComment = z.infer<typeof connectorTaskCommentSchema>;
 
@@ -98,6 +106,7 @@ export const taskDetailOutputSchema = z.object({
       note: z.string(),
       links: z.array(z.string()),
       at: z.iso.datetime(),
+      viaClaude: z.boolean().optional(),
     })
     .nullable(),
   comments: z.array(connectorTaskCommentSchema),
@@ -153,6 +162,123 @@ export const upcomingEventsOutputSchema = z.object({
   events: z.array(connectorUpcomingEventSchema),
 });
 export type UpcomingEventsOutput = z.infer<typeof upcomingEventsOutputSchema>;
+
+/** Input schema for `claim_task`: previews by default; acts only when `confirmed` is `true`. */
+export const claimTaskInputSchema = z.object({
+  taskId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .describe('The ID of the open task to claim, from list_open_tasks.'),
+  confirmed: z
+    .boolean()
+    .optional()
+    .describe(
+      'Leave false or omitted first to preview what will happen without changing anything. Set to true only after the member explicitly agrees.',
+    ),
+});
+export type ClaimTaskInput = z.infer<typeof claimTaskInputSchema>;
+
+/** Output schema for `claim_task`. */
+export const claimTaskOutputSchema = z.object({
+  status: z.enum(['preview', 'done']),
+  chapter: z.string(),
+  taskId: z.string(),
+  taskTitle: z.string(),
+  member: z.string(),
+  summary: z.string(),
+});
+export type ClaimTaskOutput = z.infer<typeof claimTaskOutputSchema>;
+
+/** Input schema for `comment_on_task`: previews by default; posts only when `confirmed` is `true`. */
+export const commentOnTaskInputSchema = z.object({
+  taskId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .describe('The ID of the board task to comment on, from list_my_tasks or list_open_tasks.'),
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(taskLimits.text)
+    .describe('Plain-text comment to post on the task (1 to 600 characters).'),
+  confirmed: z
+    .boolean()
+    .optional()
+    .describe(
+      'Leave false or omitted first to preview the exact comment without posting it. Set to true only after the member explicitly agrees.',
+    ),
+});
+export type CommentOnTaskInput = z.infer<typeof commentOnTaskInputSchema>;
+
+/** Output schema for `comment_on_task`. */
+export const commentOnTaskOutputSchema = z.object({
+  status: z.enum(['preview', 'done']),
+  chapter: z.string(),
+  taskId: z.string(),
+  taskTitle: z.string(),
+  member: z.string(),
+  body: z.string(),
+  commentId: z.string().nullable(),
+  summary: z.string(),
+});
+export type CommentOnTaskOutput = z.infer<typeof commentOnTaskOutputSchema>;
+
+/** Input schema for `submit_task`: previews by default; submits only when `confirmed` is `true`. */
+export const submitTaskInputSchema = z.object({
+  taskId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .describe('The ID of the in-progress task the member holds, from list_my_tasks.'),
+  note: z
+    .string()
+    .trim()
+    .min(1)
+    .max(taskLimits.text)
+    .describe('A short note explaining what was done (1 to 600 characters).'),
+  links: z
+    .array(httpsLinkSchema)
+    .min(1)
+    .max(taskLimits.links)
+    .refine((links) => new Set(links).size === links.length, {
+      message: 'Each proof link must be unique.',
+    })
+    .describe('One to five unique https:// links proving the finished work.'),
+  confirmed: z
+    .boolean()
+    .optional()
+    .describe(
+      'Leave false or omitted first to preview the submission without changing anything. Set to true only after the member explicitly agrees.',
+    ),
+});
+export type SubmitTaskInput = z.infer<typeof submitTaskInputSchema>;
+
+/** Output schema for `submit_task`. */
+export const submitTaskOutputSchema = z.object({
+  status: z.enum(['preview', 'done']),
+  chapter: z.string(),
+  taskId: z.string(),
+  taskTitle: z.string(),
+  member: z.string(),
+  note: z.string(),
+  links: z.array(z.string()),
+  reviewer: z.string().nullable(),
+  summary: z.string(),
+});
+export type SubmitTaskOutput = z.infer<typeof submitTaskOutputSchema>;
+
+/** A member’s Claude connection status in one chapter, read by their profile settings. */
+export const connectorStatusSchema = z.object({
+  connected: z.boolean(),
+  approvalCount: z.number().int().nonnegative(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export type ConnectorStatus = z.infer<typeof connectorStatusSchema>;
 
 /** Replaces internal `@[memberId]` tokens in a comment body with readable `@Name` mentions. */
 export function formatCommentMentions(

@@ -747,21 +747,27 @@ const connectorSays = async (...asked: Parameters<typeof connectorAnswers>) =>
 
 interface Tool {
   name: string;
-  inputSchema: { properties?: Record<string, { enum?: unknown[] }> };
+  inputSchema: { properties?: Record<string, { type?: string; enum?: unknown[] }> };
 }
 /** Every tool the connector lists, as its server lists them to a client. */
 const { tools } = (await connectorSays(
   { userId: alphasLead, chapterId: alpha.id },
   'tools/list',
 )) as { tools: Tool[] };
-/** A call that names Beta in every free-text word the tool takes (and a valid enum where constrained), plus chapter fields. */
+/** A call that names Beta in every free-text word the tool takes (and valid typed defaults), plus chapter fields. */
 const forBeta = ({ name, inputSchema }: Tool) => ({
   name,
   arguments: {
     ...Object.fromEntries(
       Object.entries(inputSchema.properties ?? {}).map(([word, schema]) => [
         word,
-        Array.isArray(schema.enum) && schema.enum.length > 0 ? schema.enum[0] : beta.id,
+        Array.isArray(schema.enum) && schema.enum.length > 0
+          ? schema.enum[0]
+          : schema.type === 'boolean'
+            ? false
+            : schema.type === 'array'
+              ? ['https://example.com/proof']
+              : beta.id,
       ]),
     ),
     chapter: beta.slug,
@@ -917,6 +923,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'get_task',
       'find_playbook',
       'list_upcoming_events',
+      'claim_task',
+      'comment_on_task',
+      'submit_task',
     ]),
   );
 });
@@ -1074,6 +1083,48 @@ describe('Alpha’s lead, through the connector', () => {
       });
       expect(said).toMatchObject({ isError: true });
       expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
+    }
+    expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+  });
+
+  it('write tools refuse Beta’s task IDs in both preview and confirmed modes, reaching only Alpha’s store', async () => {
+    const approval = { userId: alphasLead, chapterId: alpha.id };
+    for (const taskId of ['demo-beta-task-1', ofBeta.tasks]) {
+      for (const confirmed of [false, true]) {
+        for (const call of [
+          {
+            name: 'claim_task',
+            arguments: { taskId, confirmed, chapter: beta.slug, chapterId: beta.id },
+          },
+          {
+            name: 'comment_on_task',
+            arguments: {
+              taskId,
+              body: 'Cross-chapter probe',
+              confirmed,
+              chapter: beta.slug,
+              chapterId: beta.id,
+            },
+          },
+          {
+            name: 'submit_task',
+            arguments: {
+              taskId,
+              note: 'Cross-chapter probe',
+              links: ['https://example.com/probe'],
+              confirmed,
+              chapter: beta.slug,
+              chapterId: beta.id,
+            },
+          },
+        ]) {
+          const said = await connectorSays(approval, 'tools/call', call);
+          expect(said, `${call.name} confirmed=${String(confirmed)}`).toMatchObject({
+            isError: true,
+          });
+          expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
+        }
+      }
     }
     expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
   });
