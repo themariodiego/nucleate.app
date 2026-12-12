@@ -21,7 +21,8 @@
     "./feedback": "./src/feedback.ts",
     "./health": "./src/health.ts",
     "./partners": "./src/partners.ts",
-    "./partners-csv": "./src/partners-csv.ts"
+    "./partners-csv": "./src/partners-csv.ts",
+    "./slack": "./src/slack.ts"
   },
   "dependencies": {
     "zod": "4.6.7"
