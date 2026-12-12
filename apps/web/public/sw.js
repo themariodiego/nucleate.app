@@ -1,13 +1,17 @@
-// Installable service worker for nucleate.app (story 12.1).
-// Keeps installation minimal and safe; story 12.2 extends the fetch handler with offline caching.
+// Offline-capable app shell service worker for nucleate.app (stories 12.1 & 12.2).
+// Caches ONLY the static app shell HTML and static assets (never API, auth, OAuth, MCP,
+// export, or private endpoints). Member-scoped offline data lives in client storage so it
+// can be wiped synchronously on sign-out, account switch, or access loss.
 
 /**
  * Minimal service worker types so the project's DOM-targeted type checker validates this file
  * without pulling in conflicting WebWorker global lib declarations.
  * @typedef {{ claim: () => Promise<void> }} SwClients
  * @typedef {{ waitUntil: (promise: Promise<unknown>) => void }} SwExtendableEvent
- * @typedef {{ method: string, url: string }} SwRequest
- * @typedef {{ request: SwRequest }} SwFetchEvent
+ * @typedef {{
+ *   request: Request,
+ *   respondWith: (response: Promise<Response> | Response) => void,
+ * }} SwFetchEvent
  * @typedef {{
  *   location: Location,
  *   clients: SwClients,
@@ -18,27 +22,131 @@
 
 const sw = /** @type {SwGlobal} */ (/** @type {unknown} */ (self));
 
+const SHELL_CACHE = 'nucleate-shell-v1';
+const PRECACHE_URLS = ['/', '/manifest.webmanifest', '/icons/icon-192.png'];
+
 /** Routes the service worker must never intercept or cache. */
-const bypassPrefixes = ['/api/', '/oauth/', '/mcp/', '/.well-known/'];
+const bypassPrefixes = [
+  '/api/',
+  '/oauth/',
+  '/mcp/',
+  '/.well-known/',
+  '/demo/',
+  '/authorize',
+  '/sign-in',
+  '/invitation',
+  '/settings/unsubscribe',
+  '/components',
+];
+
+const staticPrefixes = [
+  '/assets/',
+  '/icons/',
+  '/src/',
+  '/@vite/',
+  '/@fs/',
+  '/@id/',
+  '/node_modules/',
+];
+
+const staticExact = new Set(['/manifest.webmanifest', '/favicon.ico', '/@react-refresh']);
+
+/** @param {string} pathname */
+function isBypassed(pathname) {
+  return (
+    pathname === '/mcp' ||
+    pathname === '/demo' ||
+    bypassPrefixes.some((prefix) => pathname.startsWith(prefix))
+  );
+}
+
+/** @param {string} pathname */
+function isStaticAsset(pathname) {
+  return staticExact.has(pathname) || staticPrefixes.some((prefix) => pathname.startsWith(prefix));
+}
+
+/** @param {Response} response */
+function canCache(response) {
+  if (!response.ok || response.type !== 'basic') return false;
+  const cacheControl = (response.headers.get('cache-control') ?? '').toLowerCase();
+  return !cacheControl.includes('no-store');
+}
+
+/** @param {Request} request */
+async function handleNavigation(request) {
+  const cache = await caches.open(SHELL_CACHE);
+  try {
+    const fresh = await fetch(request);
+    const contentType = (fresh.headers.get('content-type') ?? '').toLowerCase();
+    if (canCache(fresh) && contentType.includes('text/html')) {
+      await cache.put('/', fresh.clone());
+    }
+    return fresh;
+  } catch {
+    const cached = await cache.match('/');
+    if (cached) return cached;
+    return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+  }
+}
+
+/** @param {Request} request */
+async function handleStaticAsset(request) {
+  const cache = await caches.open(SHELL_CACHE);
+  try {
+    const fresh = await fetch(request);
+    if (canCache(fresh)) await cache.put(request, fresh.clone());
+    return fresh;
+  } catch {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw new Error('Asset unavailable offline');
+  }
+}
 
 sw.addEventListener('install', (event) => {
   const installEvent = /** @type {SwExtendableEvent} */ (event);
-  installEvent.waitUntil(sw.skipWaiting());
+  installEvent.waitUntil(
+    caches
+      .open(SHELL_CACHE)
+      .then((cache) =>
+        Promise.all(
+          PRECACHE_URLS.map((url) =>
+            fetch(url)
+              .then((response) => (canCache(response) ? cache.put(url, response) : undefined))
+              .catch(() => undefined),
+          ),
+        ),
+      )
+      .then(() => sw.skipWaiting()),
+  );
 });
 
 sw.addEventListener('activate', (event) => {
   const activateEvent = /** @type {SwExtendableEvent} */ (event);
-  activateEvent.waitUntil(sw.clients.claim());
+  activateEvent.waitUntil(
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(
+          names.filter((name) => name !== SHELL_CACHE).map((name) => caches.delete(name)),
+        ),
+      )
+      .then(() => sw.clients.claim()),
+  );
 });
 
 sw.addEventListener('fetch', (event) => {
-  const { request } = /** @type {SwFetchEvent} */ (event);
+  const fetchEvent = /** @type {SwFetchEvent} */ (event);
+  const { request } = fetchEvent;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== sw.location.origin) return;
-  // Never intercept API, demo, auth, or connector routes.
-  if (url.pathname === '/mcp' || bypassPrefixes.some((prefix) => url.pathname.startsWith(prefix))) {
+  if (isBypassed(url.pathname)) return;
+  if (request.mode === 'navigate') {
+    fetchEvent.respondWith(handleNavigation(request));
     return;
   }
-  // Pass-through: browser handles network fetch directly; story 12.2 adds offline caching here.
+  if (isStaticAsset(url.pathname)) {
+    fetchEvent.respondWith(handleStaticAsset(request));
+  }
 });
