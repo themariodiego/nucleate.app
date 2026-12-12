@@ -29,6 +29,7 @@ import { breakable, HolderLine, standingOf, TaskFacts } from './task-parts';
 import { TaskFormWaiting } from './task-waiting';
 import { TemplateGroup } from './templates';
 import { TaskGoalLink } from '../growth/task-goal-link';
+import { FileLinksCard } from '../links/file-links-card';
 
 const words = text.tasks;
 
@@ -219,6 +220,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
         {isOnBoard(task.state) && can(member, 'publish-tasks') && <TemplateGroup task={task} />}
         {isOnBoard(task.state) && <Activity taskId={task.id} heard={heard} />}
       </Card>
+      {isOnBoard(task.state) && <FileLinksCard targetKind="task" targetId={task.id} />}
       {isOnBoard(task.state) && <TaskGoalLink taskId={task.id} />}
     </>
   );

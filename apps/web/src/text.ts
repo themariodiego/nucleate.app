@@ -7,6 +7,7 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { feedbackWords } from './text/feedback';
+export { fileLinkWords } from './text/file-links';
 export { focusWords } from './text/focus';
 export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
@@ -428,6 +429,7 @@ export const text = {
       'handle-feedback': 'handle feedback',
       'see-chapter-health': 'see chapter health',
       'manage-slack': 'manage Slack updates',
+      'attach-file-links': 'attach file links',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and

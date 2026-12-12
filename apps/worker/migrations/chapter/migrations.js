@@ -55,6 +55,7 @@ import m0052 from './0052_partners.sql';
 import m0053 from './0053_feedback_notifications.sql';
 import m0054 from './0054_partner_promises.sql';
 import m0055 from './0055_slack_updates.sql';
+import m0056 from './0056_file_links.sql';
 
   export default {
     journal,
@@ -114,7 +115,8 @@ m0051,
 m0052,
 m0053,
 m0054,
-m0055
+m0055,
+m0056
     }
   }
   

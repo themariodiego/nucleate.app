@@ -14,7 +14,9 @@ const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[numb
       ? can({ id: 'm1', role }, action, { coordinator: null })
       : action === 'review-tasks'
         ? can({ id: 'm1', role }, action, { holder: 'm2', reviewer: null })
-        : action === 'edit-comments' || action === 'delete-comments'
+        : action === 'edit-comments' ||
+            action === 'delete-comments' ||
+            action === 'manage-file-links'
           ? can({ id: 'm1', role }, action, { author: 'm2' })
           : action === 'correct-xp' || action === 'confirm-perks'
             ? can({ id: 'm1', role }, action, { member: 'm2' })
@@ -63,6 +65,8 @@ it('decides every action for every role, as the table says', () => {
     'see-partners': [true, false, false],
     'manage-partners': [true, false, false],
     'manage-slack': [true, false, false],
+    'attach-file-links': [true, true, true],
+    'manage-file-links': [true, true, false],
   });
 });
 
@@ -288,4 +292,19 @@ it('limits partners to chapter leads and active members of the partnerships team
     ).toBe(false);
     expect(whoMay(action)).toEqual(['lead']);
   }
+});
+
+it('lets any active role attach file links, and lets leads, coordinators or the adder manage them (story 11.6)', () => {
+  for (const role of roles) {
+    expect(can({ role }, 'attach-file-links'), role).toBe(true);
+    expect(can({ id: 'nora', role }, 'manage-file-links', { author: 'nora' }), role).toBe(true);
+  }
+  expect(can({ id: 'greta', role: 'lead' }, 'manage-file-links', { author: 'nora' })).toBe(true);
+  expect(can({ id: 'carl', role: 'coordinator' }, 'manage-file-links', { author: 'nora' })).toBe(
+    true,
+  );
+  expect(can({ id: 'other', role: 'member' }, 'manage-file-links', { author: 'nora' })).toBe(false);
+  expect(can({ id: '', role: 'member' }, 'manage-file-links', { author: '' })).toBe(false);
+  expect(whoMay('attach-file-links')).toEqual(['lead', 'coordinator', 'member']);
+  expect(whoMay('manage-file-links')).toEqual(['lead', 'coordinator']);
 });

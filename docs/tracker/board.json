@@ -12635,13 +12635,79 @@
       "story": "11.6",
       "title": "Attach files by link",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-116-attach-files-by-link",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T09:51",
+      "updates": 7,
+      "comments": [
+        {
+          "at": "2026-12-12T09:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-12T09:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T09:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T09:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Paste links on tasks, playbooks and events with Google icons and editable titles: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Paste links on tasks, playbooks and events with Google icons and editable titles",
+              "path": "evidence/NA-74/ac1.webm",
+              "bytes": 2308431,
+              "url": "https://nucleate-app-evidence.pages.dev/na-74/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T09:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Links open in a new tab without asking for Google Drive access: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Links open in a new tab without asking for Google Drive access",
+              "path": "evidence/NA-74/ac2.webm",
+              "bytes": 848871,
+              "url": "https://nucleate-app-evidence.pages.dev/na-74/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T09:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded and visually inspected (full 1280x720 and 390px phone scale, 0 `no close-up` annotations, demo data only):\n\n- **AC1 (PASS):** Frames confirm Nora Example attaches Google Docs, Sheets, Slides, and Drive links across a task, a playbook, and an event with distinct color-coded Google badges/icons, live link-kind preview, editable titles (created and edited in place, persisted after reload), and crisp 390px phone readability on every close-up (`https://nucleate-app-evidence.pages.dev/na-74/ac1.mp4`).\n- **AC2 (PASS):** Frames confirm the attached Google Doc link (\"Chapter brief\") renders with external-link indicator (`target=\"_blank\"`, `rel=\"noopener noreferrer\"`), opens the destination in a new tab (`Demo Google Doc` verified in popup recording) while keeping the app open on the task page, and never requests Google Drive access or shows any OAuth prompt (`https://nucleate-app-evidence.pages.dev/na-74/ac2.mp4`).\n\nGallery: https://nucleate-app-evidence.pages.dev/na-74/\nRe-record command: `pnpm seed && pnpm e2e:evidence e2e/na-74.spec.ts --grep \"AC[1-2]:\"`"
+        },
+        {
+          "at": "2026-12-12T09:51",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-74/"
     },
     {
       "key": "NA-12",
