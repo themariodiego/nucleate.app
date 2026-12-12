@@ -7,7 +7,7 @@ import {
   type NewFileLink,
 } from '@nucleate/shared/file-links';
 import { Plus } from 'lucide-react';
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useMe } from '../shell/chapter';
 import { fileLinkWords as words, text } from '../text';
 import { Button } from '../ui/button';
@@ -22,11 +22,18 @@ import { FileLinkAddForm } from './file-link-add-form';
 import { FileLinkRow } from './file-link-row';
 import { fileLinksApi, useFileLinkChange } from './file-links-api';
 
-const waiting: ReactNode = (
+type PendingFocus = { kind: 'add' } | { kind: 'edit'; linkId: string };
+
+const waiting = (mayAttach: boolean): ReactNode => (
   <>
-    <div aria-hidden className="grid grid-cols-1 gap-12">
-      {waitingLine(words.about, 'text-body-sm')}
+    <div aria-hidden className="grid grid-cols-1 gap-16">
       {waitingLine(words.empty, 'text-body-sm')}
+      {mayAttach && (
+        <div className="inline-flex h-control-dense w-fit items-center gap-8 rounded-control border border-transparent bg-line px-24 text-body">
+          <span className="size-16 shrink-0" />
+          <span className="invisible">{words.add}</span>
+        </div>
+      )}
     </div>
     <span className="sr-only">{text.load.waiting}</span>
   </>
@@ -44,11 +51,28 @@ export function FileLinksCard({
   targetKind: FileLinkTargetKind;
   targetId: string;
 }) {
+  return (
+    <FileLinksCardBody
+      key={`${targetKind}:${targetId}`}
+      targetKind={targetKind}
+      targetId={targetId}
+    />
+  );
+}
+
+function FileLinksCardBody({
+  targetKind,
+  targetId,
+}: {
+  targetKind: FileLinkTargetKind;
+  targetId: string;
+}) {
   const { chapter, member } = useMe();
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const editButtonsRef = useRef(new Map<string, HTMLButtonElement>());
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
 
   const read = useCallback(
     (slug: string, memberId: string) => fileLinksApi.read(slug, memberId, targetKind, targetId),
@@ -61,12 +85,38 @@ export function FileLinksCard({
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [removingIds, setRemovingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const stateRef = useRef({ adding, editingId });
+
+  useLayoutEffect(() => {
+    stateRef.current = { adding, editingId };
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    if (pending.kind === 'add' && !adding) {
+      pendingFocusRef.current = null;
+      const target = addButtonRef.current?.isConnected ? addButtonRef.current : headingRef.current;
+      target?.focus();
+    } else if (pending.kind === 'edit' && editingId === null) {
+      pendingFocusRef.current = null;
+      const editButton = editButtonsRef.current.get(pending.linkId);
+      const target = editButton?.isConnected
+        ? editButton
+        : addButtonRef.current?.isConnected
+          ? addButtonRef.current
+          : headingRef.current;
+      target?.focus();
+    }
+  }, [adding, editingId]);
 
   const closeAdd = () => {
+    if (!stateRef.current.adding) return;
+    pendingFocusRef.current = { kind: 'add' };
     setAdding(false);
-    requestAnimationFrame(() => {
-      addButtonRef.current?.focus();
-    });
+  };
+
+  const closeEdit = (linkId: string) => {
+    if (stateRef.current.editingId !== linkId) return;
+    pendingFocusRef.current = { kind: 'edit', linkId };
+    setEditingId(null);
   };
 
   const handleAttach = ({ clientId, url, title }: NewFileLink) => {
@@ -171,14 +221,12 @@ export function FileLinksCard({
                     editing={editingId === link.id}
                     removing={removingIds.has(link.id)}
                     onStartEdit={() => {
+                      pendingFocusRef.current = null;
                       setAdding(false);
                       setEditingId(link.id);
                     }}
                     onCancelEdit={() => {
-                      setEditingId(null);
-                      requestAnimationFrame(() => {
-                        editButtonsRef.current.get(link.id)?.focus();
-                      });
+                      closeEdit(link.id);
                     }}
                     onSaveEdit={(nextTitle) => handleRename(link, nextTitle)}
                     onRemove={(pressed) => void handleRemove(link, pressed)}
@@ -201,6 +249,7 @@ export function FileLinksCard({
                     variant="secondary"
                     dense
                     onClick={() => {
+                      pendingFocusRef.current = null;
                       setEditingId(null);
                       setAdding(true);
                     }}
@@ -214,7 +263,7 @@ export function FileLinksCard({
         )}
       </VerifiedPanel>
 
-      {loaded.state === 'loading' && waiting}
+      {loaded.state === 'loading' && waiting(mayAttach)}
       {loaded.state === 'refused' && (
         <NotLoaded says={words.failed} retry={loaded.retry} returnFocus={headingRef} />
       )}

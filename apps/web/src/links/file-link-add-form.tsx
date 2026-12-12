@@ -123,6 +123,7 @@ export function FileLinkAddForm({
         autoComplete="off"
         label={words.urlLabel}
         hint={words.urlHint}
+        steady
         value={urlValue}
         maxLength={fileLinkLimits.url}
         error={urlError}
@@ -150,10 +151,10 @@ export function FileLinkAddForm({
         }}
       />
       <div className="flex flex-wrap gap-8">
-        <Button type="submit" dense loading={attaching}>
+        <Button type="submit" variant="secondary" dense loading={attaching}>
           {words.attach}
         </Button>
-        <Button type="button" variant="secondary" dense onClick={onCancel}>
+        <Button type="button" variant="quiet" dense onClick={onCancel}>
           {words.cancel}
         </Button>
       </div>

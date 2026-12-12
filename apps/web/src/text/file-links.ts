@@ -25,7 +25,7 @@ export const fileLinkWords = {
     link: 'Web link',
   } satisfies Record<FileLinkKind, string>,
   errors: {
-    badUrl: 'Enter a link starting with http:// or https://.',
+    badUrl: 'Enter a link starting with https:// or http://.',
     missingTitle: 'Enter a title for this link.',
     titleTooLong: 'Keep the title to 120 characters or fewer.',
   },

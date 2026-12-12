@@ -89,10 +89,10 @@ export function FileLinkRow({
             }}
           />
           <div className="flex flex-wrap gap-8">
-            <Button type="submit" dense loading={saving}>
+            <Button type="submit" variant="secondary" dense loading={saving}>
               {words.saveTitle}
             </Button>
-            <Button type="button" variant="secondary" dense onClick={onCancelEdit}>
+            <Button type="button" variant="quiet" dense onClick={onCancelEdit}>
               {words.cancel}
             </Button>
           </div>
