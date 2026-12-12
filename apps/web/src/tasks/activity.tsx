@@ -22,8 +22,11 @@ import {
 import { TaskCommentMemory, useTaskCommentDraft } from '../use-comment-draft';
 import { api, photoAt, refusalOf, wasAnswered } from '../api';
 import { RecordWriteRefusal } from '../notifications/recipient-check';
+import { enqueueOfflineAction, onOfflineSynced } from '../pwa/offline-queue';
+import { isDeviceOffline } from '../pwa/offline-shell';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
+import { offlineWords } from '../text/offline';
 import { AskSheet } from '../ui/ask-sheet';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -41,7 +44,7 @@ const words = text.tasks.activity;
 function Body({ comment }: { comment: CommentEntry }) {
   const nameOf = (id: string) => comment.mentions.find((one) => one.id === id)?.name ?? id;
   return (
-    <p className="text-body leading-reading wrap-anywhere whitespace-pre-line">
+    <p className="w-fit max-w-full text-body leading-reading wrap-anywhere whitespace-pre-line">
       {piecesOf(comment.body).map((piece, at) =>
         'words' in piece ? (
           piece.words
@@ -108,9 +111,12 @@ export function ActivityRow({
               </p>
             )
           ))}
-        <p className="text-body-sm text-ink-soft">
+        <p className="w-fit text-body-sm text-ink-soft">
           <time dateTime={entry.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
           {entry.kind === 'comment' && entry.editedAt && ` · ${words.edited}`}
+          {entry.kind === 'comment' &&
+            entry.id.startsWith('pending:') &&
+            ` · ${offlineWords.pendingTag}`}
         </p>
         {controls}
       </div>
@@ -146,13 +152,25 @@ function useRefusalToast(refresh: () => void) {
   };
 }
 
+interface OptimisticComments {
+  add: (entry: CommentEntry) => void;
+  confirm: (tempId: string, saved: CommentEntry) => void;
+  remove: (tempId: string) => void;
+}
+
 /**
  * Writes one field's comment through the one API client, new or in place of `comment`, and says
  * what came of it: a toast for a comment kept or lost without an answer, and under this field why
- * one was refused, which no other field is told. The activity is asked for anew after every
- * answer, so that what is shown is what the store holds. One write at a time for the field.
+ * one was refused, which no other field is told. New comments show at once and roll back if the
+ * server refuses; while offline, comments queue in FIFO order and send when back online.
  */
-function useWriteComment(taskId: string, refresh: () => void, comment?: string) {
+function useWriteComment(
+  taskId: string,
+  taskTitle: string,
+  refresh: () => void,
+  comment?: string,
+  optimistic?: OptimisticComments,
+) {
   const { chapter, member } = useMe();
   const showToast = useToast();
   const failed = useRefusalToast(refresh);
@@ -173,25 +191,83 @@ function useWriteComment(taskId: string, refresh: () => void, comment?: string) 
       control?.focus();
       return refuse(wrong);
     }
+    const trimmed = body.trim();
+    const queueOfflineComment = () => {
+      enqueueOfflineAction({
+        kind: 'task-comment',
+        chapter: chapter.slug,
+        memberId: member.id,
+        memberName: member.name,
+        memberPhoto: member.photo,
+        taskId,
+        taskTitle,
+        body: trimmed,
+        commentId: comment,
+      });
+      field.clearRevision(draft);
+      showToast({ message: offlineWords.queuedToast });
+      refresh();
+      return true;
+    };
+    if (isDeviceOffline()) {
+      setRefused(undefined);
+      return queueOfflineComment();
+    }
     if (!field.begin()) return false;
     setRefused(undefined);
+    let tempId: string | undefined;
+    if (!comment && optimistic) {
+      tempId = `optimistic:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+      optimistic.add({
+        kind: 'comment',
+        id: tempId,
+        by: { id: member.id, name: member.name, photo: member.photo },
+        body: trimmed,
+        mentions: draft.mentions,
+        at: new Date().toISOString(),
+        editedAt: null,
+      });
+    }
     return api
-      .writeComment(chapter.slug, taskId, body.trim(), comment, member.id)
-      .then((answer) => {
-        if ('refused' in answer) return refuse(refusedSaid(answer.refused));
-        const cleared = field.clearRevision(draft);
-        showToast({ message: comment && !cleared && field.hasDraft() ? words.savedEarlier : said });
-        refresh();
-        return true;
-      }, failed)
+      .writeComment(chapter.slug, taskId, trimmed, comment, member.id)
+      .then(
+        (answer) => {
+          if ('refused' in answer) {
+            if (tempId) optimistic?.remove(tempId);
+            return refuse(refusedSaid(answer.refused));
+          }
+          if (tempId) optimistic?.confirm(tempId, answer);
+          const cleared = field.clearRevision(draft);
+          showToast({
+            message: comment && !cleared && field.hasDraft() ? words.savedEarlier : said,
+          });
+          refresh();
+          return true;
+        },
+        (error: unknown) => {
+          if (tempId) optimistic?.remove(tempId);
+          if (!wasAnswered(error) && isDeviceOffline()) return queueOfflineComment();
+          return failed(error);
+        },
+      )
       .finally(field.finish);
   };
   return { draft: field.draft, setDraft: field.setDraft, busy: field.busy, refused, tries, write };
 }
 
 /** The field a new comment is written in, with Add comment, at the end of the activity. */
-function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }) {
-  const writer = useWriteComment(taskId, refresh);
+function NewComment({
+  taskId,
+  taskTitle,
+  refresh,
+  optimistic,
+}: {
+  taskId: string;
+  taskTitle: string;
+  refresh: () => void;
+  optimistic: OptimisticComments;
+}) {
+  const writer = useWriteComment(taskId, taskTitle, refresh, undefined, optimistic);
   const field = useRef<HTMLTextAreaElement>(null);
   const add = async () => {
     const pressed = document.activeElement;
@@ -234,6 +310,7 @@ function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }
  */
 function CommentRow({
   taskId,
+  taskTitle,
   comment,
   zone,
   mayEdit,
@@ -242,6 +319,7 @@ function CommentRow({
   onDelete,
 }: {
   taskId: string;
+  taskTitle: string;
   comment: CommentEntry;
   zone: string;
   mayEdit: boolean;
@@ -250,7 +328,7 @@ function CommentRow({
   onDelete: () => void;
 }) {
   const { chapter } = useMe();
-  const writer = useWriteComment(taskId, refresh, comment.id);
+  const writer = useWriteComment(taskId, taskTitle, refresh, comment.id);
   const { draft, setDraft } = writer;
   const editor = useRef<HTMLTextAreaElement>(null);
   const editorReady = useContext(RecordEditorReady);
@@ -353,11 +431,28 @@ const waiting = (
  * changed (`heard`) and asks for the activity anew, quietly, so a comment somebody else adds shows
  * while the page stands.
  */
-export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
+export function Activity({
+  taskId,
+  taskTitle = '',
+  heard,
+}: {
+  taskId: string;
+  taskTitle?: string;
+  heard: number;
+}) {
   const { chapter, member } = useMe();
   const loaded = useTaskActivity(chapter.slug, member.id, taskId);
   const memory = useContext(TaskCommentMemory);
-  const entries = loaded.state === 'ready' ? loaded.data : undefined;
+  const [optimisticList, setOptimisticList] = useState<CommentEntry[]>([]);
+  const serverEntries = loaded.state === 'ready' ? loaded.data : undefined;
+  const entries = serverEntries
+    ? [
+        ...serverEntries,
+        ...optimisticList.filter(
+          (entry) => !serverEntries.some((existing) => existing.id === entry.id),
+        ),
+      ]
+    : undefined;
   useEffect(() => {
     if (!memory || !entries) return;
     const prefix = draftKey(chapter.slug, taskId, member.id) + ':';
@@ -383,6 +478,25 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
   const askAnew = () => {
     refresh.current();
   };
+  useEffect(
+    () =>
+      onOfflineSynced(chapter.slug, member.id, () => {
+        setOptimisticList([]);
+        refresh.current();
+      }),
+    [chapter.slug, member.id],
+  );
+  const optimistic: OptimisticComments = {
+    add: (entry) => {
+      setOptimisticList((prev) => [...prev, entry]);
+    },
+    confirm: (tempId, saved) => {
+      setOptimisticList((prev) => prev.map((entry) => (entry.id === tempId ? saved : entry)));
+    },
+    remove: (tempId) => {
+      setOptimisticList((prev) => prev.filter((entry) => entry.id !== tempId));
+    },
+  };
   const zone = timeZoneOrDevice(member.timeZone);
   const showToast = useToast();
   const failed = useRefusalToast(askAnew);
@@ -399,8 +513,14 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
     }, failed);
   };
   const may = (comment: CommentEntry) => ({
-    mayEdit: can(member, 'edit-comments', { author: comment.by.id }),
-    mayDelete: can(member, 'delete-comments', { author: comment.by.id }),
+    mayEdit:
+      !comment.id.startsWith('pending:') &&
+      !comment.id.startsWith('optimistic:') &&
+      can(member, 'edit-comments', { author: comment.by.id }),
+    mayDelete:
+      !comment.id.startsWith('pending:') &&
+      !comment.id.startsWith('optimistic:') &&
+      can(member, 'delete-comments', { author: comment.by.id }),
   });
   return (
     <section aria-labelledby={id} className="grid grid-cols-1 gap-16 border-t border-line pt-24">
@@ -409,16 +529,17 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
       </h2>
       {loaded.state === 'loading' && waiting}
       {loaded.state === 'refused' && <NotLoaded says={words.notLoaded} retry={loaded.retry} />}
-      {loaded.state === 'ready' &&
-        (loaded.data.length === 0 ? (
+      {entries &&
+        (entries.length === 0 ? (
           <p className="text-body-sm text-ink-soft">{words.none}</p>
         ) : (
           <ul aria-label={words.title} className="grid grid-cols-1 divide-y divide-line">
-            {loaded.data.map((entry) =>
+            {entries.map((entry) =>
               entry.kind === 'comment' && Object.values(may(entry)).some(Boolean) ? (
                 <CommentRow
                   key={entry.id}
                   taskId={taskId}
+                  taskTitle={taskTitle}
                   comment={entry}
                   zone={zone}
                   {...may(entry)}
@@ -438,7 +559,7 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
             )}
           </ul>
         ))}
-      <NewComment taskId={taskId} refresh={askAnew} />
+      <NewComment taskId={taskId} taskTitle={taskTitle} refresh={askAnew} optimistic={optimistic} />
       <AskSheet
         open={deleting !== undefined}
         asked={words.deleteAsk}

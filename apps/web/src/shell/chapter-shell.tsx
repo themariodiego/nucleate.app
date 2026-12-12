@@ -12,9 +12,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ChapterLive, requiresAccessCheck, useAnswer } from '../api';
+import { api, ChapterLive, requiresAccessCheck, useAnswer, wasAnswered } from '../api';
 import { onRecipientDenial } from '../notifications/recipient-check';
-import { sessionChannel } from '../session-change';
+import { isDeletingAccount, sessionChannel } from '../session-change';
 import { ChapterRoute } from './chapter-route';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
@@ -29,13 +29,50 @@ import { NotLoaded } from '../ui/not-loaded';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { clearLastPlace, rememberLastPlace } from '../pwa/last-place';
-import { isDeletingAccount } from '../session-change';
+import { clearOfflineData, isDeviceOffline, offlineGeneration } from '../pwa/offline-shell';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 
 const FirstSignIn = lazy(async () => ({
   default: (await import('../profile/profile-screens')).FirstSignIn,
 }));
 const CommandPalette = lazy(() => import('./command-palette'));
+export const loadOffline = () => import('../pwa/offline-status');
+const OfflineStatus = lazy(loadOffline);
+
+export async function withOfflineCache<T>(
+  run: () => Promise<T>,
+  save: (mod: Awaited<ReturnType<typeof loadOffline>>, value: T) => void,
+  read: (mod: Awaited<ReturnType<typeof loadOffline>>) => T | null,
+  onError?: (error: unknown) => void,
+): Promise<T> {
+  const gen = offlineGeneration();
+  try {
+    const data = await run();
+    void loadOffline().then((mod) => {
+      if (offlineGeneration() === gen) save(mod, data);
+    });
+    return data;
+  } catch (error) {
+    onError?.(error);
+    if (isDeviceOffline() && !wasAnswered(error)) {
+      const cached = read(await loadOffline());
+      if (cached) return cached;
+    }
+    throw error;
+  }
+}
+
+export const loadChapterMe = (chapter: string, expected?: string) =>
+  withOfflineCache(
+    () => api.me(chapter, expected),
+    (mod, data) => {
+      mod.saveOfflineMe(chapter, data);
+    },
+    (mod) => mod.readOfflineMe(chapter, expected),
+    (error) => {
+      if (requiresAccessCheck(error)) clearOfflineData();
+    },
+  );
 
 function focusRecovery(card: HTMLDivElement | null) {
   if (keyboardIsOnPage()) card?.querySelector<HTMLElement>('[data-member-focus]')?.focus();
@@ -73,7 +110,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     setKeptOfChapter(confirmed.chapter);
     setWithheld(undefined);
   }, []);
-  const profile = useProfileVisit(chapter, restoreIdentity, refuse);
+  const profile = useProfileVisit(chapter, restoreIdentity, refuse, loadChapterMe);
   const expected = useRef<{ member: string; first: boolean }>(undefined);
   const me = useAnswer(() => profile.load(expected.current?.member));
   const memberId = me.state === 'ready' ? me.data.member.id : undefined;
@@ -332,6 +369,17 @@ export function ChapterShell({ chapter }: { chapter: string }) {
               )}
             </header>
           </div>
+        )}
+        {!alone && navChapter && navMember && (
+          <Suspense fallback={null}>
+            <OfflineStatus
+              key={`${navChapter}:${navMember}`}
+              chapter={navChapter}
+              memberId={navMember}
+              widthClass={width}
+              onAccessLost={() => live?.revoke()}
+            />
+          </Suspense>
         )}
         <ChapterRoute
           // Only routes with a member-verified editor or route-specific recovery keep local state.

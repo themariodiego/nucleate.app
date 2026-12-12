@@ -4,7 +4,13 @@ import { VerifiedPanel, useVerifiedTickets } from '../ui/verified-panel';
 import { can, dayOf, searchKey, timeZoneOrDevice, type Playbook } from '@nucleate/shared';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { api, useAnswer } from '../api';
+import { api, requiresAccessCheck, useAnswer, wasAnswered } from '../api';
+import {
+  readOfflinePlaybooks,
+  saveOfflinePlaybooks,
+  saveOpenedPlaybook,
+} from '../pwa/offline-cache';
+import { clearOfflineData, isDeviceOffline } from '../pwa/offline-shell';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -25,7 +31,7 @@ import { FileLinksCard } from '../links/file-links-card';
 import { titleLink } from '../ui/title-link';
 
 const words = text.playbooks;
-const titleStyle = 'text-title wrap-anywhere sm:text-title-lg';
+const titleStyle = 'w-fit max-w-full text-title wrap-anywhere sm:text-title-lg';
 
 function Library({ guides }: { guides: Playbook[] }) {
   const { chapter, member } = useMe();
@@ -179,6 +185,7 @@ function Reader({ guide, visit }: { guide: Playbook; visit: () => () => boolean 
   const { member, chapter } = useMe();
   const navigate = useNavigate();
   const read = useAnswer(async () => {
+    if (isDeviceOffline()) return;
     const current = visit();
     try {
       await api.readPlaybook(chapter.slug, guide.id, member.id);
@@ -188,6 +195,9 @@ function Reader({ guide, visit }: { guide: Playbook; visit: () => () => boolean 
       throw error;
     }
   });
+  useEffect(() => {
+    saveOpenedPlaybook(chapter.slug, member.id, guide);
+  }, [chapter.slug, member.id, guide]);
   const titleFocus = useTitleTakesKeyboard();
   const params = { chapter: chapter.slug, id: guide.id };
   // A bookmarked heading can arrive before the library request has finished.
@@ -274,10 +284,23 @@ export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit
   return <PublishedScreen key={scope} id={id} mode={mode} />;
 }
 
-const readGuides = async (chapter: string, memberId: string) => ({
-  memberId,
-  data: await api.playbooks(chapter, memberId),
-});
+const readGuides = async (chapter: string, memberId: string) => {
+  try {
+    const data = await api.playbooks(chapter, memberId);
+    saveOfflinePlaybooks(chapter, memberId, data);
+    return { memberId, data };
+  } catch (error) {
+    if (requiresAccessCheck(error)) {
+      clearOfflineData();
+      throw error;
+    }
+    if (isDeviceOffline() && !wasAnswered(error)) {
+      const cached = readOfflinePlaybooks(chapter, memberId);
+      if (cached) return { memberId, data: cached };
+    }
+    throw error;
+  }
+};
 
 function PublishedScreen({
   id,

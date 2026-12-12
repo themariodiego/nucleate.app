@@ -1,30 +1,73 @@
 import { activitySchema, tasksSchema } from '@nucleate/shared';
 import { useCallback } from 'react';
-import { ask } from '../api';
+import { ask, requiresAccessCheck, wasAnswered } from '../api';
+import {
+  readOfflineTaskActivity,
+  readOfflineTasks,
+  saveOfflineTaskActivity,
+  saveOfflineTasks,
+} from '../pwa/offline-cache';
+import {
+  applyQueuedActionsToTasks,
+  applyQueuedCommentsToActivity,
+  readOfflineQueue,
+} from '../pwa/offline-queue';
+import { clearOfflineData, isDeviceOffline } from '../pwa/offline-shell';
 import { useMemberRows } from '../use-member-rows';
 
 /** The store checks this member inside the same transaction that selects the visible rows. */
-export const readTasks = async (chapter: string, member: string, signal?: AbortSignal) =>
-  tasksSchema.parse(
-    await (
-      await ask(
-        `/api/c/${chapter}/tasks`,
-        'GET',
-        undefined,
-        { 'X-Expected-Member': member },
-        signal,
-      )
-    ).json(),
-  );
+export const readTasks = async (chapter: string, member: string, signal?: AbortSignal) => {
+  try {
+    const data = tasksSchema.parse(
+      await (
+        await ask(
+          `/api/c/${chapter}/tasks`,
+          'GET',
+          undefined,
+          { 'X-Expected-Member': member },
+          signal,
+        )
+      ).json(),
+    );
+    saveOfflineTasks(chapter, member, data);
+    return applyQueuedActionsToTasks(data, readOfflineQueue(chapter, member));
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (requiresAccessCheck(error)) {
+      clearOfflineData();
+      throw error;
+    }
+    if (isDeviceOffline() && !wasAnswered(error)) {
+      const cached = readOfflineTasks(chapter, member);
+      if (cached) return cached;
+    }
+    throw error;
+  }
+};
 
-export const readActivity = async (chapter: string, task: string, member: string) =>
-  activitySchema.parse(
-    await (
-      await ask(`/api/c/${chapter}/tasks/${task}/activity`, 'GET', undefined, {
-        'X-Expected-Member': member,
-      })
-    ).json(),
-  ).activity;
+export const readActivity = async (chapter: string, task: string, member: string) => {
+  try {
+    const entries = activitySchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/tasks/${task}/activity`, 'GET', undefined, {
+          'X-Expected-Member': member,
+        })
+      ).json(),
+    ).activity;
+    saveOfflineTaskActivity(chapter, member, task, entries);
+    return applyQueuedCommentsToActivity(entries, task, readOfflineQueue(chapter, member));
+  } catch (error) {
+    if (requiresAccessCheck(error)) {
+      clearOfflineData();
+      throw error;
+    }
+    if (isDeviceOffline() && !wasAnswered(error)) {
+      const cached = readOfflineTaskActivity(chapter, member, task);
+      if (cached) return cached;
+    }
+    throw error;
+  }
+};
 
 export function useMemberTasks(chapter: string, member: string, beforeCover?: () => void) {
   return useMemberRows(chapter, member, readTasks, true, beforeCover);
