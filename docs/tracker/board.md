@@ -114,7 +114,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-69 | 11.1 Use my chapter's context in Claude | In Review |  |
+| NA-69 | 11.1 Use my chapter's context in Claude | In QA |  |
 | NA-70 | 11.2 Act on tasks from Claude | New |  |
 | NA-71 | 11.3 Connect Claude from the app | New |  |
 | NA-72 | 11.4 Post chapter updates to Slack | New |  |
