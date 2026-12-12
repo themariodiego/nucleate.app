@@ -69,7 +69,15 @@ it('decides every action for every role, as the table says', () => {
     'manage-file-links': [true, true, false],
     'import-data': [true, false, false],
     'export-chapter': [true, false, false],
+    'send-release-notes': [true, false, false],
   });
+});
+
+it('lets only leads send release notes emails (story 12.3)', () => {
+  expect(can({ role: 'lead' }, 'send-release-notes')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'send-release-notes')).toBe(false);
+  expect(can({ role: 'member' }, 'send-release-notes')).toBe(false);
+  expect(whoMay('send-release-notes')).toEqual(['lead']);
 });
 
 it('lets only leads manage Slack updates (story 11.4)', () => {

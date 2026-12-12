@@ -359,11 +359,16 @@ export type Outbox = z.infer<typeof outboxSchema>;
  * first. A link is an address inside the app, token and all, and never one of another site.
  */
 export * from './mail';
-import { maintainerFeedbackEmailSchema, notificationEmailSchema } from './mail';
+import {
+  maintainerFeedbackEmailSchema,
+  notificationEmailSchema,
+  releaseNotesEmailSchema,
+} from './mail';
 export const demoInboxSchema = z.array(
   z.union([
     notificationEmailSchema,
     maintainerFeedbackEmailSchema,
+    releaseNotesEmailSchema,
     z.object({
       to: z.string(),
       kind: z.enum(['sign-in', 'invitation']),
@@ -412,3 +417,4 @@ export type * from './connector';
 export type * from './slack';
 export type * from './file-links';
 export type * from './imports';
+export type * from './releases';

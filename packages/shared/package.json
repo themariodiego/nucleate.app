@@ -26,7 +26,8 @@
     "./slack": "./src/slack.ts",
     "./file-links": "./src/file-links.ts",
     "./imports": "./src/imports.ts",
-    "./privacy-data": "./src/privacy-data.ts"
+    "./privacy-data": "./src/privacy-data.ts",
+    "./releases": "./src/releases.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

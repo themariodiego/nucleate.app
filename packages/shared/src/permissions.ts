@@ -119,6 +119,7 @@ const allowed = {
   'manage-file-links': { roles: ['lead', 'coordinator'], author: true },
   'import-data': { roles: ['lead'] },
   'export-chapter': { roles: ['lead'] },
+  'send-release-notes': { roles: ['lead'] },
 } as const satisfies Record<
   string,
   {
