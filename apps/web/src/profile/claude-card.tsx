@@ -1,7 +1,8 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
-import { connectorStatusSchema, type ConnectorStatus } from '@nucleate/shared/connector';
+import { Link } from '@tanstack/react-router';
 import { useCallback, useRef, useState } from 'react';
-import { ask, requiresAccessCheck, wasAnswered } from '../api';
+import { requiresAccessCheck, wasAnswered } from '../api';
+import { disconnectConnector, readConnectorStatus } from '../connector/connector-api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { claudeSettingsWords as words } from '../text/connector';
@@ -12,29 +13,26 @@ import { giveKeyboardTo, keyboardIsOnPage, oncePerGesture } from '../ui/keyboard
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingLine } from '../ui/skeleton';
+import { secondaryPillLink } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { useMemberRows } from '../use-member-rows';
 
-/** Reads the signed-in member’s Claude connector status in this chapter. */
-const readConnectorStatus = async (chapter: string, member: string): Promise<ConnectorStatus> =>
-  connectorStatusSchema.parse(
-    await (
-      await ask(`/api/c/${chapter}/connector/approvals`, 'GET', undefined, {
-        'X-Expected-Member': member,
-      })
-    ).json(),
-  );
-
 const waiting = (
-  <div aria-hidden className="grid w-fit max-w-form grid-cols-1 gap-4">
-    {waitingLine(words.connected, 'text-body')}
-    {waitingLine(words.notConnectedHint)}
+  <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
+    <div className="grid w-fit max-w-form grid-cols-1 gap-4">
+      {waitingLine(words.connected, 'text-body')}
+      {waitingLine(words.notConnectedHint)}
+    </div>
+    <div className="inline-flex h-control-dense items-center rounded-control bg-line px-24 text-body">
+      <span className="invisible">{words.connectPageLink}</span>
+    </div>
   </div>
 );
 
 /**
- * A member’s own Claude connector card on `/<chapter>/profile` (story 11.2): shows whether Claude
- * is connected in this chapter, when it last worked, and lets the member disconnect it at once.
+ * A member’s own Claude connector card on `/<chapter>/profile` (stories 11.2 and 11.3): shows
+ * whether Claude is connected in this chapter, when it last worked, links to the Connect Claude
+ * setup and check page, and lets the member disconnect it at once.
  */
 export function ClaudeCard() {
   const { chapter, member } = useMe();
@@ -61,9 +59,7 @@ export function ClaudeCard() {
     busy.current = true;
     setAsking(false);
     setDisconnecting(true);
-    void ask(`/api/c/${chapter.slug}/connector/approvals`, 'DELETE', undefined, {
-      'X-Expected-Member': member.id,
-    })
+    void disconnectConnector(chapter.slug, member.id)
       .then(
         () =>
           ticket.resume((sameVisit) => {
@@ -111,13 +107,7 @@ export function ClaudeCard() {
         </>
       )}
       {loaded.state === 'ready' && (
-        <div
-          className={
-            loaded.data.connected
-              ? 'grid grid-cols-1 justify-items-start gap-16'
-              : 'grid grid-cols-1 justify-items-start'
-          }
-        >
+        <div className="grid grid-cols-1 justify-items-start gap-16">
           <div
             role="group"
             aria-label={words.statusLabel}
@@ -137,19 +127,30 @@ export function ClaudeCard() {
                 : words.notConnectedHint}
             </p>
           </div>
-          <KeyboardPlace elseTo={title}>
-            {loaded.data.connected && (
-              <Button
-                variant="secondary"
-                loading={disconnecting}
-                {...oncePerGesture(() => {
-                  setAsking(true);
-                })}
-              >
-                {words.disconnect}
-              </Button>
-            )}
-          </KeyboardPlace>
+          <div className="flex flex-wrap items-center gap-12">
+            <Link
+              to="/$chapter/profile/claude"
+              params={{ chapter: chapter.slug }}
+              state={{ pressed: true }}
+              className={secondaryPillLink}
+            >
+              {words.connectPageLink}
+            </Link>
+            <KeyboardPlace elseTo={title}>
+              {loaded.data.connected && (
+                <Button
+                  variant="secondary"
+                  dense
+                  loading={disconnecting}
+                  {...oncePerGesture(() => {
+                    setAsking(true);
+                  })}
+                >
+                  {words.disconnect}
+                </Button>
+              )}
+            </KeyboardPlace>
+          </div>
         </div>
       )}
       {loaded.state === 'refused' && (

@@ -109,9 +109,12 @@ const XpHistoryScreen = lazy(async () => ({
 const XpCorrectionScreen = lazy(async () => ({
   default: (await import('./xp/correction-screen')).XpCorrectionScreen,
 }));
-// Connector consent loads when opened at `/authorize` so the shell bundle stays small.
+// Connector consent and Connect Claude settings load lazily so the shell bundle stays small.
 const ConsentScreen = lazy(async () => ({
   default: (await import('./connector/consent-screen')).ConsentScreen,
+}));
+const ConnectClaudeScreen = lazy(async () => ({
+  default: (await import('./connector/connect-claude-screen')).ConnectClaudeScreen,
 }));
 // Growth, contribution records (story 9.1), season goals (story 9.2), 1:1s (story 9.3), and opportunities (story 9.4) load with their words when opened.
 const GrowthScreen = lazy(async () => ({
@@ -460,6 +463,15 @@ const profile = createRoute({
     const { ProfileScreen } = getRouteApi('/$chapter/profile').useLoaderData();
     return <ProfileScreen />;
   },
+});
+const connectClaude = createRoute({
+  getParentRoute: () => chapter,
+  path: 'profile/claude',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <ConnectClaudeScreen />
+    </Suspense>
+  ),
 });
 const invitations = createRoute({
   getParentRoute: () => chapter,
@@ -836,6 +848,7 @@ const routes = root.addChildren([
     notification,
     place,
     profile,
+    connectClaude,
     invitations,
     settings,
     settingsImport,

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   claimTaskInputSchema,
+  claudeTaskPrompt,
+  claudeTaskUrl,
   commentOnTaskInputSchema,
+  connectorAddressFor,
   connectorStatusSchema,
   filterOpenTasks,
   findPlaybookInputSchema,
@@ -258,5 +261,121 @@ describe('matchPlaybooks', () => {
   it('returns empty when nothing matches', () => {
     expect(matchPlaybooks(guides, 'demo-beta')).toEqual([]);
     expect(matchPlaybooks(guides, '   ')).toEqual([]);
+  });
+});
+
+describe('connectorAddressFor', () => {
+  it('returns the /mcp address for an origin, normalizing trailing slashes and paths', () => {
+    expect(connectorAddressFor('https://demo.nucleate.app')).toBe('https://demo.nucleate.app/mcp');
+    expect(connectorAddressFor('https://demo.nucleate.app/')).toBe('https://demo.nucleate.app/mcp');
+    expect(connectorAddressFor('http://localhost:5173/alpha/profile/claude')).toBe(
+      'http://localhost:5173/mcp',
+    );
+    expect(connectorAddressFor('  https://demo.nucleate.app  ')).toBe(
+      'https://demo.nucleate.app/mcp',
+    );
+  });
+});
+
+describe('claudeTaskPrompt and claudeTaskUrl', () => {
+  it('builds a plain-English prompt naming the task title, ID, and chapter for get_task', () => {
+    const prompt = claudeTaskPrompt({
+      chapterName: 'Alpha',
+      taskId: 'demo-alpha-task-1',
+      taskTitle: 'Book workshop room',
+    });
+    expect(prompt).toContain('Book workshop room');
+    expect(prompt).toContain('demo-alpha-task-1');
+    expect(prompt).toContain('Alpha');
+    expect(prompt).toContain('get_task');
+    expect(prompt.length).toBeLessThanOrEqual(480);
+  });
+
+  it('bounds overly long titles and chapters and strips control characters', () => {
+    const longTitle = `${'Plan '.repeat(45)}\n\twith\r\nbreaks`;
+    const longChapter = `Chapter ${'Name '.repeat(20)}`;
+    const prompt = claudeTaskPrompt({
+      chapterName: longChapter,
+      taskId: '  task-42\n ',
+      taskTitle: longTitle,
+    });
+    expect(prompt).not.toMatch(/[\r\n\t]/);
+    expect(prompt).toContain('…');
+    expect(prompt).toContain('task-42');
+    expect(prompt.length).toBeLessThanOrEqual(480);
+  });
+
+  it('handles blank inputs safely without throwing', () => {
+    const prompt = claudeTaskPrompt({ chapterName: '  ', taskId: '  ', taskTitle: '   ' });
+    expect(prompt).toContain('this task');
+    expect(prompt).toContain('get_task');
+  });
+
+  it('builds an https://claude.ai/new?q=... URL whose decoded q matches claudeTaskPrompt', () => {
+    const input = {
+      chapterName: 'Alpha',
+      taskId: 'demo-alpha-task-1',
+      taskTitle: 'Draft speaker invites & schedule',
+    };
+    const url = claudeTaskUrl(input);
+    expect(url.startsWith('https://claude.ai/new?q=')).toBe(true);
+    const parsed = new URL(url);
+    expect(parsed.origin).toBe('https://claude.ai');
+    expect(parsed.pathname).toBe('/new');
+    expect(parsed.searchParams.get('q')).toBe(claudeTaskPrompt(input));
+  });
+
+  it('truncates non-BMP characters by code point without splitting surrogate pairs or throwing URIError', () => {
+    const cases = [
+      // 158 ASCII chars + 1 emoji (2 UTF-16 code units, straddling index 159) + tail
+      {
+        chapterName: `${'c'.repeat(58)}🧬xyz`,
+        taskId: 'task-emoji-1',
+        taskTitle: `${'a'.repeat(158)}🧬xyz`,
+      },
+      // 159 ASCII chars + emoji right at the truncation boundary
+      {
+        chapterName: 'Alpha',
+        taskId: 'task-emoji-2',
+        taskTitle: `${'a'.repeat(159)}🧬b`,
+      },
+      // All non-BMP emoji exceeding maxLength
+      {
+        chapterName: '🧬'.repeat(70),
+        taskId: 'task-emoji-3',
+        taskTitle: '🧬'.repeat(170),
+      },
+    ];
+
+    for (const input of cases) {
+      expect(() => claudeTaskUrl(input)).not.toThrow();
+      const url = claudeTaskUrl(input);
+      const parsed = new URL(url);
+      expect(parsed.searchParams.get('q')).toBe(claudeTaskPrompt(input));
+      expect(parsed.searchParams.get('q')).toContain('…');
+    }
+  });
+
+  it('strips lone UTF-16 surrogates so claudeTaskUrl never throws URIError', () => {
+    const input = {
+      chapterName: 'Alpha \ud83e\ud83e chapter',
+      taskId: 'task-\uddec-1',
+      taskTitle: 'Review 🚀 \ud83e lone \uddec and reversed \udc00\ud83d surrogates',
+    };
+    expect(() => claudeTaskUrl(input)).not.toThrow();
+    const prompt = claudeTaskPrompt(input);
+    expect(prompt).toContain('🚀');
+    expect(prompt).not.toMatch(
+      /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
+    );
+    expect(new URL(claudeTaskUrl(input)).searchParams.get('q')).toBe(prompt);
+
+    const onlySurrogates = {
+      chapterName: '\ud83d',
+      taskId: '\udc00',
+      taskTitle: '\ud83e\ud83e',
+    };
+    expect(() => claudeTaskUrl(onlySurrogates)).not.toThrow();
+    expect(claudeTaskPrompt(onlySurrogates)).toContain('this task');
   });
 });

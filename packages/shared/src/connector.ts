@@ -396,3 +396,56 @@ export function matchPlaybooks(
       body: guide.body,
     }));
 }
+
+const claudePromptLimits = {
+  title: 160,
+  chapter: 60,
+  taskId: 128,
+} as const;
+
+function sanitizePromptSegment(value: string, maxLength: number): string {
+  const withoutControls = Array.from(value, (char) => {
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 0xd800 && code <= 0xdfff) return '';
+    return code < 32 || code === 127 ? ' ' : char;
+  }).join('');
+  const collapsed = withoutControls.replace(/\s+/g, ' ').trim();
+  const chars = Array.from(collapsed);
+  if (chars.length <= maxLength) return collapsed;
+  return `${chars
+    .slice(0, maxLength - 1)
+    .join('')
+    .trimEnd()}…`;
+}
+
+/** Returns the chapter connector MCP endpoint address for an app origin. */
+export function connectorAddressFor(origin: string): string {
+  const trimmed = origin.trim();
+  try {
+    return new URL('/mcp', trimmed).href;
+  } catch {
+    return `${trimmed.replace(/\/+$/, '')}/mcp`;
+  }
+}
+
+/** Public task fields used to build a Claude prompt (never includes private notes, tokens, or emails). */
+export interface ClaudeTaskLinkInput {
+  chapterName: string;
+  taskId: string;
+  taskTitle: string;
+}
+
+/** Builds a plain-English, length-bounded prompt naming a task so Claude can read it via `get_task`. */
+export function claudeTaskPrompt({ chapterName, taskId, taskTitle }: ClaudeTaskLinkInput): string {
+  const title = sanitizePromptSegment(taskTitle, claudePromptLimits.title) || 'this task';
+  const chapter = sanitizePromptSegment(chapterName, claudePromptLimits.chapter);
+  const id = sanitizePromptSegment(taskId, claudePromptLimits.taskId).replace(/\s+/g, '');
+  const ref = id ? ` (task ID: ${id})` : '';
+  const where = chapter ? ` in ${chapter}` : '';
+  return `Help me work on "${title}"${ref}${where} on nucleate.app. Use get_task to read the task details and any linked playbook, then suggest next steps.`;
+}
+
+/** Builds the `https://claude.ai/new?q=...` URL that opens Claude with a prompt naming the task. */
+export function claudeTaskUrl(input: ClaudeTaskLinkInput): string {
+  return `https://claude.ai/new?q=${encodeURIComponent(claudeTaskPrompt(input))}`;
+}

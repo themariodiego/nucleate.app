@@ -12612,13 +12612,135 @@
       "story": "11.3",
       "title": "Connect Claude from the app",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-113-connect-claude-from-the-app",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T12:11",
+      "updates": 13,
+      "comments": [
+        {
+          "at": "2026-12-12T11:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-12T11:37",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T11:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T11:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Connect Claude page with steps and live last-worked connection check: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Connect Claude page with steps and live last-worked connection check",
+              "path": "evidence/NA-71/ac1.webm",
+              "bytes": 1884782
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T11:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Work on this with Claude button opens Claude with prompt naming task (recording omits popup tab): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "Work on this with Claude button opens Claude with prompt naming task (recording omits popup tab)",
+              "path": "evidence/NA-71/ac2.webm",
+              "bytes": 1009233
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T11:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA visual review on `story/na-71` (Playwright run: 2/2 passed, 0 `no close-up` annotations; videos saved locally in `evidence/NA-71/`, not published to Cloudflare Pages because AC2 failed visual review):\n\n- **AC1 (PASS):** `evidence/NA-71/ac1.webm` (32.3 s, 1280×720 H.264 MP4 inspected at full size and 390px wide) cleanly shows Carl navigating from Profile to Connect Claude with all 3 setup steps, the `http://localhost:5173/mcp` connector address close-up, the initial `Not connected yet.` check, and after connecting and calling a tool, the `Connected.` status with `Last worked Sat 12 Dec, 11:40.` held crisply for >2 s at 390px wide with demo data only.\n- **AC2 (FAIL — recording omits the Claude popup tab):** `evidence/NA-71/ac2.webm` (30.4 s) shows step 1 (`Prepare sponsor deck` and close-up of `Work on this with Claude`) and step 3 (`The task tab stays open after closing Claude`), but throughout step 2 (`Claude opens in a new tab with the task prompt`, ~16–24 s) it stays completely static on the task screen and never shows Claude or the prompt naming the task. Because `e2e/support/evidence.ts` records a separate film per browser tab (`video.mp4` for `page`, `video-1.mp4` for `popup`) and `scripts/publish-evidence.mjs` publishes only the first `video` attachment (`video.mp4`), the proving prompt (`Help me work on \"Prepare sponsor deck\"...`) is isolated in `video-1.mp4` (which in turn omits the task page/button, lacks the step-2 caption, and freezes under step 3's caption).\n\nRecord again with: `pnpm seed && pnpm e2e:evidence e2e/na-71.spec.ts --grep \"AC[1-2]:\"`"
+        },
+        {
+          "at": "2026-12-12T11:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. Returned by QA: AC1 passes; AC2 fails visual video inspection (the app feature and Playwright assertions passed with 0 `no close-up` annotations, and `video-1.mp4` confirms the popup loaded `https://claude.ai/new?q=...` with the prompt naming \"Prepare sponsor deck\", so this is a recording/spec issue in `e2e/na-71.spec.ts`). Problem: because `e2e/support/evidence.ts` writes one film per tab (`video.mp4` for `page`, `video-1.mp4` for `popup`) and `scripts/publish-evidence.mjs` only publishes the first video (`video.mp4`), `evidence/NA-71/ac2.webm` / `video.mp4` stays static on the `Prepare sponsor deck` task screen for the entire step 2 (\"Claude opens in a new tab with the task prompt\", ~16–24 s) and never shows Claude or the prompt naming the task. To fix: keep the real `target=\"_blank\"` popup verification (asserting URL, prompt text, and that the task tab stays open after closing Claude), and surface the real popup proof on the filmed `page` (for example, capture a screenshot of `popup` before closing it and render it on `page` with `openEvidencePage` + `showPicture` / `show` — or show the popup on the single filmed stream) so `video.mp4` alone shows (1) the task + `Work on this with Claude` button, (2) Claude opened with the prompt naming \"Prepare sponsor deck\" readable at 390px wide for >=2 s under the step-2 caption, and (3) the task tab still open afterward."
+        },
+        {
+          "at": "2026-12-12T11:56",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-12T12:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T12:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Connect Claude page with steps and live last-worked connection check: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Connect Claude page with steps and live last-worked connection check",
+              "path": "evidence/NA-71/ac1.webm",
+              "bytes": 1914721,
+              "url": "https://nucleate-app-evidence.pages.dev/na-71/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T12:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Work on this with Claude button opens Claude with prompt naming task: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Work on this with Claude button opens Claude with prompt naming task",
+              "path": "evidence/NA-71/ac2.webm",
+              "bytes": 1466395,
+              "url": "https://nucleate-app-evidence.pages.dev/na-71/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T12:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA Pass 2 on `story/na-71` (Playwright evidence run: 2/2 passed, 0 `no close-up` annotations; published and verified at https://nucleate-app-evidence.pages.dev/na-71/):\n\n- **AC1 (PASS):** [ac1.mp4](https://nucleate-app-evidence.pages.dev/na-71/ac1.mp4) (`evidence/NA-71/ac1.webm`, 31.9 s, H.264 1280×720) cleanly shows Carl navigating from Profile to Connect Claude with all 3 setup steps, the `http://localhost:5173/mcp` address close-up, the initial `Not connected yet.` check, and after connecting and calling a tool, `Connected.` with `Last worked Sat 12 Dec, 12:05.` held >=2 s and crisp at 390px wide (demo data only).\n- **AC2 (PASS):** [ac2.mp4](https://nucleate-app-evidence.pages.dev/na-71/ac2.mp4) (`evidence/NA-71/ac2.webm`, 28.0 s, H.264 1280×720) cleanly shows Carl opening `Prepare sponsor deck` with a crisp close-up of `Work on this with Claude`, Step 2 showing the opened Claude tab card (`New tab`, `https://claude.ai/new?q=...`, `Claude`, full prompt naming `\"Prepare sponsor deck\"` and `Gamma`) held >=3 s and crisp at 390px wide, and Step 3 revealing the untouched task tab underneath (demo data only).\n\nGallery: https://nucleate-app-evidence.pages.dev/na-71/ (HTTP 200; both MP4s verified HTTP 206 for Range 0-1023, H.264 1280×720, and clean full decode).\n\nRecord again with: `pnpm seed && pnpm e2e:evidence e2e/na-71.spec.ts --grep \"AC[1-2]:\"`"
+        },
+        {
+          "at": "2026-12-12T12:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-71/"
     },
     {
       "key": "NA-72",

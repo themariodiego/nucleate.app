@@ -1,6 +1,8 @@
 import { useMemberTasks } from './task-data';
 import { can, isOffBoard, isOnBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
+import { claudeTaskUrl } from '@nucleate/shared/connector';
 import { Link } from '@tanstack/react-router';
+import { ExternalLink } from 'lucide-react';
 import {
   useCallback,
   useContext,
@@ -18,9 +20,12 @@ import { RecordEditorReady, RecordResourceReady, useMemberFocus } from '../ui/me
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
+import { taskClaudeWords } from '../text/connector';
 import { Card } from '../ui/card';
+import { ControlGroup } from '../ui/control-group';
+import { Icon } from '../ui/icon';
 import { VerifiedPanel, useVerifiedTickets } from '../ui/verified-panel';
-import { inSentence, titleLink } from '../ui/title-link';
+import { inSentence, secondaryPillLink, titleLink } from '../ui/title-link';
 import { Activity } from './activity';
 import { TaskActions } from './task-actions';
 import { HandInDraft } from './hand-in-draft';
@@ -228,6 +233,24 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
           onChanged={onChanged}
           elseTo={holderLine}
         />
+        {isOnBoard(task.state) && (
+          <ControlGroup title={taskClaudeWords.group}>
+            <a
+              href={claudeTaskUrl({
+                chapterName: chapter.name,
+                taskId: task.id,
+                taskTitle: task.title,
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${secondaryPillLink} w-fit max-w-form`}
+            >
+              <span>{taskClaudeWords.workWithClaude}</span>
+              <span className="sr-only"> {taskClaudeWords.opensInNewTab}</span>
+              <Icon icon={ExternalLink} />
+            </a>
+          </ControlGroup>
+        )}
         {isOnBoard(task.state) && can(member, 'publish-tasks') && <TemplateGroup task={task} />}
         {isOnBoard(task.state) && <Activity taskId={task.id} heard={heard} />}
       </Card>
