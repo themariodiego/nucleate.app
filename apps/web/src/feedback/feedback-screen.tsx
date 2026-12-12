@@ -68,17 +68,34 @@ const waitingOwn: ReactNode = (
   </>
 );
 
+const waitingTag = (said: string) => (
+  <span className="inline-block rounded-control bg-line px-8 py-4 text-body-sm">
+    <span className="invisible">{said}</span>
+  </span>
+);
+
+const waitingDenseButton = (said: string) => (
+  <span className="inline-flex h-control-dense items-center rounded-control bg-line px-24 text-body">
+    <span className="invisible">{said}</span>
+  </span>
+);
+
 const waitingInbox: ReactNode = (
   <>
-    <div aria-hidden className="grid grid-cols-1 gap-16">
-      <div className="flex flex-wrap gap-8">
-        {waitingPill(words.kinds.idea)}
-        {waitingPill(words.statuses.new)}
+    <div aria-hidden className="grid grid-cols-1 gap-12">
+      <div className="flex flex-wrap items-center gap-8">
+        {waitingTag(words.kinds.idea)}
+        {waitingTag(words.statuses.new)}
+        {waitingLine(`${words.inbox.senderFallback} · 12 Dec 12:00`)}
       </div>
-      {waitingLine(words.inbox.empty)}
-      <div className="flex flex-wrap gap-8">
-        {waitingButton(words.inbox.update)}
-        {waitingButton(words.inbox.pass)}
+      {waitingLine(words.inbox.empty, 'text-body leading-reading')}
+      {waitingLine(words.itemMeta('/chapter/feedback', '0.1.0'))}
+      <div className="flex flex-wrap items-center gap-8">
+        {waitingDenseButton(words.inbox.update)}
+      </div>
+      <div className="grid justify-items-start gap-4">
+        {waitingDenseButton(words.inbox.pass)}
+        {waitingLine(words.inbox.shareOmitted)}
       </div>
     </div>
     <span className="sr-only">{text.load.waiting}</span>
@@ -229,7 +246,7 @@ function LeadFeedbackInboxPanel({
   const { chapter, member } = useMe();
   const pendingRetry = useRef(false);
   const dirtyIds = useRef<Set<string>>(new Set());
-  const { state, guard, savingId, passingId, save, pass } = useFeedbackInbox(
+  const { state, guard, savingIds, passingIds, merge, save, pass } = useFeedbackInbox(
     chapter.slug,
     member.id,
   );
@@ -290,10 +307,10 @@ function LeadFeedbackInboxPanel({
       >
         {(data) => (
           <FeedbackInbox
-            items={data.items}
+            items={merge(data)}
             timeZone={timeZoneOrDevice(member.timeZone ?? data.timeZone)}
-            savingId={savingId}
-            passingId={passingId}
+            savingIds={savingIds}
+            passingIds={passingIds}
             onDirtyChange={onDirtyChange}
             onSave={save}
             onPass={pass}
@@ -325,8 +342,16 @@ export function FeedbackScreen({ from }: { from?: string | undefined }) {
   const attachedPage = normalizeFeedbackPage(from, pathname);
   const isLead = can(member, 'handle-feedback');
   const [tab, setTab] = useState<FeedbackTab>('inbox');
-  const [busy, setBusy] = useState(true);
+  const [mineOpened, setMineOpened] = useState(false);
+  const [inboxBusy, setInboxBusy] = useState(true);
+  const [mineBusy, setMineBusy] = useState(true);
   const activeTab: FeedbackTab = isLead ? tab : 'mine';
+  const busy = activeTab === 'inbox' ? inboxBusy : mineBusy;
+
+  const chooseTab = useCallback((next: FeedbackTab) => {
+    setTab(next);
+    if (next === 'mine') setMineOpened(true);
+  }, []);
 
   const headingRef = useCallback(
     (node: HTMLHeadingElement | null) => {
@@ -350,25 +375,36 @@ export function FeedbackScreen({ from }: { from?: string | undefined }) {
           id={tabsId}
           choices={tabChoices}
           chosen={activeTab}
-          onChoose={setTab}
+          onChoose={chooseTab}
         />
       )}
-      {activeTab === 'inbox' ? (
-        <div role="tabpanel" aria-labelledby={tabId(tabsId, 'inbox')}>
-          <LeadFeedbackInboxPanel onBusyChange={setBusy} headingNode={headingNode} />
-        </div>
-      ) : isLead ? (
-        <div role="tabpanel" aria-labelledby={tabId(tabsId, 'mine')}>
-          <MemberFeedbackPanel
-            attachedPage={attachedPage}
-            onBusyChange={setBusy}
-            headingNode={headingNode}
-          />
-        </div>
+      {isLead ? (
+        <>
+          <div
+            role="tabpanel"
+            aria-labelledby={tabId(tabsId, 'inbox')}
+            hidden={activeTab !== 'inbox'}
+          >
+            <LeadFeedbackInboxPanel onBusyChange={setInboxBusy} headingNode={headingNode} />
+          </div>
+          {mineOpened && (
+            <div
+              role="tabpanel"
+              aria-labelledby={tabId(tabsId, 'mine')}
+              hidden={activeTab !== 'mine'}
+            >
+              <MemberFeedbackPanel
+                attachedPage={attachedPage}
+                onBusyChange={setMineBusy}
+                headingNode={headingNode}
+              />
+            </div>
+          )}
+        </>
       ) : (
         <MemberFeedbackPanel
           attachedPage={attachedPage}
-          onBusyChange={setBusy}
+          onBusyChange={setMineBusy}
           headingNode={headingNode}
         />
       )}

@@ -28,6 +28,7 @@ import { ProposalWaiting } from './events/proposal-waiting';
 import { ReadingLayout, useReadingLayout } from './ui/reading-card';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
+import { homeWaiting } from './shell/home-waiting';
 import { isPlace } from './shell/navigation';
 import { NoPageHere } from './shell/places';
 import { text } from './text';
@@ -228,13 +229,7 @@ function Start() {
   // Signed out, the sign-in screen. While the answer is on its way, and on the way to the chapter,
   // it waits: the logo and an empty card.
   return (
-    <Suspense
-      fallback={
-        <Centred>
-          <p className="sr-only">{text.load.waiting}</p>
-        </Centred>
-      }
-    >
+    <Suspense fallback={<Centred busy>{null}</Centred>}>
       <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />
     </Suspense>
   );
@@ -308,7 +303,7 @@ function Place(): ReactNode {
       </Suspense>
     );
   return (
-    <Suspense fallback={<LoadingCard />}>
+    <Suspense fallback={homeWaiting}>
       <HomeScreen />
     </Suspense>
   );

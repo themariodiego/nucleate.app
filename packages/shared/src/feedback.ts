@@ -125,3 +125,6 @@ export const handleFeedbackSchema = z.strictObject({
     .nullable(),
 });
 export type HandleFeedback = z.infer<typeof handleFeedbackSchema>;
+
+/** What a lead sends when passing a feedback item to maintainers: an empty object with no extra keys. */
+export const passFeedbackSchema = z.strictObject({});

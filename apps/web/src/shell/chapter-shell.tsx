@@ -17,7 +17,7 @@ import { onRecipientDenial } from '../notifications/recipient-check';
 import { ChapterRoute } from './chapter-route';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
-import { feedWaitingShape, WaitingForNotifications, WaitingForOnboarding } from './home-waiting';
+import { homeWaiting as waiting } from './home-waiting';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { BellLink, NotificationBell } from '../notifications/notifications-screen';
 import { text } from '../text';
@@ -28,29 +28,10 @@ import { NotLoaded } from '../ui/not-loaded';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
-import { PlaceCard } from './places';
 
 const FirstSignIn = lazy(async () => ({
   default: (await import('../profile/profile-screens')).FirstSignIn,
 }));
-
-/**
- * While the chapter is asked who the member is, Home's four cards unseen: they take the room Home
- * will take, the screen most often opened, so that nothing moves when the answer comes.
- */
-const waiting = (
-  <>
-    <div aria-hidden className="invisible grid grid-cols-1 gap-16">
-      <PlaceCard place="home" onFirstStep={() => undefined}>
-        <p className="min-h-two-lines text-body" />
-      </PlaceCard>
-      <WaitingForOnboarding />
-      <WaitingForNotifications />
-      {feedWaitingShape}
-    </div>
-    <p className="sr-only">{text.load.waiting}</p>
-  </>
-);
 
 function focusRecovery(card: HTMLDivElement | null) {
   if (keyboardIsOnPage()) card?.querySelector<HTMLElement>('[data-member-focus]')?.focus();

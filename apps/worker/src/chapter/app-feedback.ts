@@ -247,7 +247,7 @@ export function passFeedbackToMaintainers(
 /** Short single-line snippet of a feedback message for notification sentences. */
 function feedbackSnippet(body: string): string {
   const firstLine = body.split(/\r?\n/, 1)[0]?.trim() ?? '';
-  const clean = firstLine.replace(/\.+$/, '');
+  const clean = firstLine.replace(/\.+$/, '') || firstLine;
   return clean.length > 60 ? clean.slice(0, 59).trimEnd() + '…' : clean;
 }
 

@@ -1,6 +1,7 @@
 import {
   handleFeedbackSchema,
   newFeedbackSchema,
+  passFeedbackSchema,
   type FeedbackKind,
   type FeedbackRefusal,
   type LeadFeedbackList,
@@ -68,23 +69,8 @@ export const feedback = new Hono<InChapter>()
   .post('/feedback/:id/pass', async (c) => {
     const id = idIn(c);
     if (!id) return c.body(null, 404);
-    const raw = await c.req.text();
-    if (raw.trim() !== '') {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        return c.body(null, 400);
-      }
-      if (
-        !parsed ||
-        typeof parsed !== 'object' ||
-        Array.isArray(parsed) ||
-        Object.keys(parsed).length > 0
-      ) {
-        return c.body(null, 400);
-      }
-    }
+    const asked = await bodyOf(c, passFeedbackSchema);
+    if (!asked) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
     const answer = await store.passFeedbackToMaintainers(
       c.var.userId,

@@ -277,6 +277,7 @@ it('lets leads list chapter feedback newest first and mark status with reply, re
     ).status,
   ).toBe(400);
   expect((await lead.send(`/feedback/${older.id}/pass`, { extra: 1 }, 'POST')).status).toBe(400);
+  expect((await lead.send(`/feedback/${older.id}/pass`, [], 'POST')).status).toBe(400);
 
   // Lead marks items through planned, done, not_now, and back to new with replies.
   at('2037-03-26T12:10:00Z');
@@ -392,20 +393,19 @@ it('notifies the sender only when status changes, supports opening/marking read,
   ).json<{ count: number }>();
   expect(countAfterRead.count).toBe(0);
 
-  // Self-authored lead feedback also handles status changes cleanly.
-  expect((await lead.submit(sample({ kind: 'problem', body: 'Lead self note.' }))).status).toBe(
-    200,
-  );
+  // Self-authored lead feedback with a dot-only line keeps a non-empty snippet on notification.
+  expect((await lead.submit(sample({ kind: 'problem', body: '...' }))).status).toBe(200);
   const leadItem = (await lead.read()).data?.items[0];
   if (!leadItem) throw new Error('Expected lead feedback item.');
   expect(
     (await lead.send(`/feedback/${leadItem.id}`, { status: 'done', reply: 'Fixed.' }, 'PATCH'))
       .status,
   ).toBe(200);
-  const leadCount = await (
-    await ask('/api/c/alpha/notifications/count', { headers: lead.headers })
-  ).json<{ count: number }>();
-  expect(leadCount.count).toBe(1);
+  const leadNotices = await (
+    await ask('/api/c/alpha/notifications?unread=1', { headers: lead.headers })
+  ).json<{ notifications: { subject: { title: string } }[] }>();
+  expect(leadNotices.notifications).toHaveLength(1);
+  expect(leadNotices.notifications[0]?.subject.title).toBe('...');
 });
 
 it('passes feedback to maintainers idempotently, omitting sender identity unless agreed', async () => {

@@ -36,8 +36,10 @@ function FeedbackInboxItem({
   const [status, setStatus] = useState<FeedbackStatus>(item.status);
   const [reply, setReply] = useState(item.reply ?? '');
   const statusRef = useRef<HTMLSelectElement>(null);
+  const updateButtonRef = useRef<HTMLButtonElement>(null);
 
-  const dirty = editing && (status !== item.status || reply.trim() !== (item.reply ?? ''));
+  const dirty =
+    editing && (saving || status !== item.status || reply.trim() !== (item.reply ?? ''));
   useEffect(() => {
     onDirtyChange(item.id, dirty);
     return () => {
@@ -58,6 +60,14 @@ function FeedbackInboxItem({
     setEditing(true);
     queueMicrotask(() => {
       statusRef.current?.focus();
+    });
+  }
+
+  function cancelEditing() {
+    if (saving) return;
+    setEditing(false);
+    queueMicrotask(() => {
+      updateButtonRef.current?.focus();
     });
   }
 
@@ -96,6 +106,12 @@ function FeedbackInboxItem({
           <form
             noValidate
             className="grid grid-cols-1 gap-12 rounded-field border border-line bg-canvas p-16"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                cancelEditing();
+              }
+            }}
             onSubmit={(event) => {
               event.preventDefault();
               void submit();
@@ -134,9 +150,8 @@ function FeedbackInboxItem({
                 type="button"
                 variant="quiet"
                 dense
-                onClick={() => {
-                  setEditing(false);
-                }}
+                aria-disabled={saving || undefined}
+                onClick={cancelEditing}
               >
                 {words.inbox.cancel}
               </Button>
@@ -144,7 +159,13 @@ function FeedbackInboxItem({
           </form>
         ) : (
           <div className="flex flex-wrap items-center gap-8">
-            <Button type="button" variant="secondary" dense onClick={startEditing}>
+            <Button
+              ref={updateButtonRef}
+              type="button"
+              variant="secondary"
+              dense
+              onClick={startEditing}
+            >
               {words.inbox.update}
             </Button>
           </div>
@@ -164,10 +185,9 @@ function FeedbackInboxItem({
               variant="secondary"
               dense
               loading={passing}
-              {...oncePerGesture()}
-              onClick={() => {
+              {...oncePerGesture(() => {
                 void onPass(item.id);
-              }}
+              })}
             >
               {words.inbox.pass}
             </Button>
@@ -185,16 +205,16 @@ function FeedbackInboxItem({
 export function FeedbackInbox({
   items,
   timeZone,
-  savingId,
-  passingId,
+  savingIds,
+  passingIds,
   onDirtyChange,
   onSave,
   onPass,
 }: {
   items: LeadFeedbackItem[];
   timeZone: string;
-  savingId: string | undefined;
-  passingId: string | undefined;
+  savingIds: ReadonlySet<string>;
+  passingIds: ReadonlySet<string>;
   onDirtyChange: (id: string, dirty: boolean) => void;
   onSave: (id: string, change: HandleFeedback) => Promise<boolean>;
   onPass: (id: string) => Promise<boolean>;
@@ -207,8 +227,8 @@ export function FeedbackInbox({
           key={item.id}
           item={item}
           timeZone={timeZone}
-          saving={savingId === item.id}
-          passing={passingId === item.id}
+          saving={savingIds.has(item.id)}
+          passing={passingIds.has(item.id)}
           onDirtyChange={onDirtyChange}
           onSave={onSave}
           onPass={onPass}
