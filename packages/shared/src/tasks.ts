@@ -473,14 +473,30 @@ export const notificationSchema = z.object({
 });
 export type Notification = z.infer<typeof notificationSchema>;
 
-/** The subject reached when its owner opens a task or grouped feed notification. */
+/** The subject reached when its owner opens a task, grouped feed, event, playbook or partner notification. */
 export const notificationTargetSchema = z.object({
-  kind: z.enum(['task', 'session', 'event', 'member', 'playbook', 'scheduled-event', 'wrap-up']),
+  kind: z.enum([
+    'task',
+    'session',
+    'event',
+    'member',
+    'playbook',
+    'scheduled-event',
+    'wrap-up',
+    'partner',
+  ]),
   id: z.string(),
 });
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
 export const notificationReadSchema = z.object({ expectedMember: idInChapterSchema });
 export const notificationOpenedSchema = z.object({ subject: notificationTargetSchema });
+
+const partnerNoticeBase = {
+  id: z.string(),
+  at: z.iso.datetime(),
+  dueDate: z.iso.date(),
+  subject: z.object({ kind: z.literal('partner'), id: z.string(), title: z.string() }),
+};
 
 /** A member's notifications, newest first, and at most the newest hundred. */
 export const notificationsSchema = z.object({
@@ -497,6 +513,8 @@ export const notificationsSchema = z.object({
           title: z.string(),
         }),
       }),
+      z.object({ ...partnerNoticeBase, kind: z.literal('partner-next-step-overdue') }),
+      z.object({ ...partnerNoticeBase, kind: z.literal('partner-renewal-soon') }),
       z.object({
         id: z.string(),
         kind: z.literal('suggestion'),
