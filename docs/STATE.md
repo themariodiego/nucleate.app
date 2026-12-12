@@ -3,16 +3,16 @@
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
 **Updated:** 2026-12-12 by the orchestrator
-**Phase:** 3. Epics 1–9 have been accepted. Epic 9, Growth, was merged into main in [#29](https://github.com/themariodiego/nucleate.app/pull/29) and its board change in [#32](https://github.com/themariodiego/nucleate.app/pull/32).
-**Current epic:** 10, Leading the chapter, waiting for acceptance in [#31](https://github.com/themariodiego/nucleate.app/pull/31) on `epic/10-leading-the-chapter`.
-**Current stories:** none in flight; all five stories of Epic 10 (`NA-64`–`NA-68`) are in **In Acceptance**.
-**Waiting for acceptance:** Epic 10 (`NA-64`–`NA-68` in PR [#31](https://github.com/themariodiego/nucleate.app/pull/31), https://nucleate-app-evidence.pages.dev/na-64/ to `/na-68/`).
+**Phase:** 3. Epics 1–10 have been merged. Epic 10, Leading the chapter, was merged into main in [#31](https://github.com/themariodiego/nucleate.app/pull/31) (board acceptance PR [#33](https://github.com/themariodiego/nucleate.app/pull/33) open).
+**Current epic:** 11, Claude and integrations, on `epic/11-claude-and-integrations`.
+**Current stories:** Wave 1 building in parallel — NA-69 (11.1), NA-72 (11.4), and NA-74 (11.6); Wave 2 (`NA-70`, `NA-73`) and Wave 3 (`NA-71`) follow.
+**Waiting for acceptance:** none (Epic 10 merged in [#31](https://github.com/themariodiego/nucleate.app/pull/31)).
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] **Try Epic 10 on the preview, watch the videos, and accept [#31](https://github.com/themariodiego/nucleate.app/pull/31)** (12 December 2026). Preview: https://demo.nucleate.app/demo; evidence gallery: https://nucleate-app-evidence.pages.dev/na-64/ to `/na-68/`. [Gate report](gates/epic-10.md).
+- [ ] **Merge [#33](https://github.com/themariodiego/nucleate.app/pull/33) to mark Epic 10 Done on `main`** (12 December 2026). Once `Checks` is green, merge the `accept/epic-10` PR GitHub created after [#31](https://github.com/themariodiego/nucleate.app/pull/31).
 - [ ] **Epic 10 security review (1 medium finding) and Q135–Q140** (12 December 2026). M1 (`apps/worker/src/api/feedback.ts:75-114`, `app-feedback.ts:227-244`): DO-to-D1 maintainer feedback handoff is non-atomic and can drop an escalated item on transient D1 failure — queue/retry delivery from the DO before wiring production maintainer email (`docs/reviews/epic-10-security-review.md`). Open defaults for Feedback (Q135, Q138), Chapter health (Q136), and Partners & promises (Q137, Q139–Q140) are in `docs/handoff/questions.md`.
 - [ ] **Epic 9 security review (1 medium finding) and Q126–Q134** (11 December 2026). M1 (`apps/worker/src/chapter/goals.ts:145-160`): a lead holding 3 goals who saw a member's previously-shared `goal.id` can probe `POST /goals` with that UUID to tell private (`changed`) from deleted (`limit`); scope idempotency per member before real chapters use Season goals (`docs/reviews/epic-9-security-review.md`). Open defaults for record collection/sharing (Q126–Q127), goals (Q128–Q130), 1:1s (Q131–Q132), and opportunities (Q133–Q134) are in `docs/handoff/questions.md`.
 - [ ] **Epic 8's security review: two medium findings to decide before real members use Rank** (9 December 2026). M1: "Leave me off" is not stored as a choice, so a lead's switch to opt-out, or a removal and new invitation, lists a member, past seasons included. M2: Rank counts corrections, so other members can work out a member's corrections, and a short season shows one alone (Q113). `docs/reviews/epic-8-security-review.md`. Also Q125: whether a season's words may say "board".
