@@ -11735,12 +11735,12 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "In Acceptance",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-11T22:16",
-      "updates": 14,
+      "updated": "2026-12-12T04:05",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-11T21:42",
@@ -11855,6 +11855,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-12T04:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Epic 10 gate Checks (48914916317): footer Feedback link intercepted Tab from <main> in 25 tests and lazy SignInLinkScreen stalled na-22. Fixed in 5c73693."
+        },
+        {
+          "at": "2026-12-12T04:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Moved Feedback link to top utility bar before <main> and restored eager SignInLinkScreen (5c73693); 125/125 affected + regression E2E pass, shell 172.6/180 KB."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-64/"
@@ -12069,12 +12081,12 @@
       "story": "10.4",
       "title": "Track partners and sponsors",
       "parent": "NA-10",
-      "status": "In Acceptance",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-104-track-partners-and-sponsors",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T00:21",
-      "updates": 10,
+      "updated": "2026-12-12T04:05",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-12-12T00:06",
@@ -12185,6 +12197,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 5 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-67/."
+        },
+        {
+          "at": "2026-12-12T04:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Epic 10 gate Checks (48914916317): lazy SignInScreen broke na-14 short-window toast and na-15 loading placement. Fixed in 5c73693."
+        },
+        {
+          "at": "2026-12-12T04:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Restored eager SignInScreen while keeping home-page lazy (5c73693); na-14, na-15, and 125/125 regression E2E pass, shell 172.6/180 KB."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-67/"
