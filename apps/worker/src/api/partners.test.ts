@@ -1,10 +1,11 @@
+import { notificationsSchema } from '@nucleate/shared';
 import {
   importPartnersResultSchema,
   partnerDetailSchema,
   partnerStages,
   partnersListSchema,
 } from '@nucleate/shared/partners';
-import { runInDurableObject } from 'cloudflare:test';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clock } from '../clock';
@@ -53,8 +54,15 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
       send('POST', `/partners/${id}/contacts`, body, extra),
     deleteContact: (id: string, contactId: string, extra?: Record<string, string>) =>
       send('DELETE', `/partners/${id}/contacts/${contactId}`, undefined, extra),
+    addContactLog: (id: string, body: unknown, extra?: Record<string, string>) =>
+      send('POST', `/partners/${id}/contact-logs`, body, extra),
     importRows: (body: unknown, extra?: Record<string, string>) =>
       send('POST', '/partners/import', body, extra),
+    notifications: (unread = false) =>
+      send('GET', unread ? '/notifications?unread=1' : '/notifications'),
+    unreadCount: () => send('GET', '/notifications/count'),
+    openNotification: (id: string) =>
+      send('POST', `/notifications/${id}/read`, { expectedMember: me.member.id }),
     raw: send,
   };
 }
@@ -410,4 +418,332 @@ it('rejects bad input with 400, oversized imports with 413, ineligible owners wi
   const backfilledOrg = backfill.partners.find((p) => p.name === 'Backfill Bio Example');
   expect(backfilledOrg?.ask).toBe('Backfilled annual sponsorship');
   expect(backfilledOrg?.contactCount).toBe(2);
+});
+
+it('records commitment details for committed partners and refuses them on non-committed stages (NA-68 AC1)', async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2093-12-11T12:00:00Z'));
+  const agnes = await signedIn('alpha.member3');
+
+  const created = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Nordic BioLabs Example',
+        ask: 'Symposium sponsorship',
+        ownerId: agnes.id,
+        stage: 'proposal',
+      })
+    ).json(),
+  );
+  const partnerId = created.partner.id;
+
+  // Commitment fields are refused while not Committed (409 notCommitted).
+  const refused = await agnes.update(partnerId, {
+    tier: 'Gold',
+    supportKind: 'money',
+    supportAmountMinor: 2500000,
+    promises: 'Logo on banner',
+    renewalDate: '2094-06-01',
+  });
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toEqual({ refused: 'notCommitted' });
+
+  // Moving to Committed and recording tier, both money and in-kind support, promises and renewal date.
+  const committed = partnerDetailSchema.parse(
+    await (
+      await agnes.update(partnerId, {
+        stage: 'committed',
+        tier: 'Gold',
+        supportKind: 'both',
+        supportAmountMinor: 2500000,
+        supportInKind: 'Main venue for 100 people',
+        promises: 'Logo on event page and two keynote slots',
+        renewalDate: '2094-06-01',
+      })
+    ).json(),
+  );
+  expect(committed.partner).toMatchObject({
+    stage: 'committed',
+    tier: 'Gold',
+    supportKind: 'both',
+    supportAmountMinor: 2500000,
+    supportCurrency: committed.currency,
+    supportInKind: 'Main venue for 100 people',
+    promises: 'Logo on event page and two keynote slots',
+    renewalDate: '2094-06-01',
+    renewalSoon: false,
+  });
+
+  // Switching to in-kind only clears money amount and currency cleanly.
+  const inKind = partnerDetailSchema.parse(
+    await (
+      await agnes.update(partnerId, {
+        supportKind: 'in_kind',
+        supportAmountMinor: null,
+        supportCurrency: null,
+        supportInKind: 'Lab tour and catering',
+      })
+    ).json(),
+  );
+  expect(inKind.partner).toMatchObject({
+    supportKind: 'in_kind',
+    supportAmountMinor: null,
+    supportCurrency: null,
+    supportInKind: 'Lab tour and catering',
+  });
+});
+
+it('lists overdue next steps first, notifies the owner once, and triggers 60-day renewal reminders on boundary (NA-68 AC2 & AC3)', async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2093-12-11T12:00:00Z'));
+  const agnes = await signedIn('alpha.member3');
+  const alpha = demoChapters.find((c) => c.slug === 'alpha');
+  if (!alpha) throw new Error('Alpha demo chapter missing');
+  const store = env.CHAPTER.getByName(alpha.id);
+
+  // Create three partners: upcoming, overdue (2 days ago), more overdue (5 days ago), and a Lost overdue one.
+  const upcoming = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Upcoming Bio Example',
+        ask: 'Mentors',
+        ownerId: agnes.id,
+        stage: 'contacted',
+        nextStep: 'Send agenda',
+        nextStepDate: '2093-12-20',
+      })
+    ).json(),
+  );
+  const overdueRecent = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Overdue Recent Example',
+        ask: 'Speakers',
+        ownerId: agnes.id,
+        stage: 'in_conversation',
+        nextStep: 'Follow up on speaker',
+        nextStepDate: '2093-12-09',
+      })
+    ).json(),
+  );
+  const overdueOldest = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Overdue Oldest Example',
+        ask: 'Venue',
+        ownerId: agnes.id,
+        stage: 'proposal',
+        nextStep: 'Confirm floor plan',
+        nextStepDate: '2093-12-06',
+      })
+    ).json(),
+  );
+  const lostPartner = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Lost Partner Example',
+        ask: 'Grant',
+        ownerId: agnes.id,
+        stage: 'lost',
+        nextStep: 'Archived follow-up',
+        nextStepDate: '2093-12-01',
+      })
+    ).json(),
+  );
+
+  // Overdue partners appear first (oldest overdue first), excluding Lost.
+  const listed = partnersListSchema.parse(await (await agnes.list()).json());
+  expect(listed.partners.map((p) => p.name)).toEqual([
+    'Overdue Oldest Example',
+    'Overdue Recent Example',
+    'Lost Partner Example',
+    'Upcoming Bio Example',
+  ]);
+  expect(listed.partners.map((p) => p.nextStepOverdue)).toEqual([true, true, false, false]);
+  expect(upcoming.partner.nextStepOverdue).toBe(false);
+  expect(lostPartner.partner.nextStepOverdue).toBe(false);
+
+  // Owner Agnes got exactly two overdue notifications (not for Lost, not for Upcoming).
+  const initialNotices = notificationsSchema.parse(await (await agnes.notifications(true)).json());
+  const overdueNotices = initialNotices.notifications.filter(
+    (n) => n.kind === 'partner-next-step-overdue',
+  );
+  expect(overdueNotices).toHaveLength(2);
+  expect(overdueNotices.map((n) => n.subject.id).sort()).toEqual(
+    [overdueOldest.partner.id, overdueRecent.partner.id].sort(),
+  );
+  expect(await (await agnes.unreadCount()).json()).toEqual({ count: 2 });
+
+  // Running the alarm again at the same time does NOT duplicate overdue reminders.
+  await runDurableObjectAlarm(store);
+  const afterRepeatWake = notificationsSchema.parse(await (await agnes.notifications()).json());
+  expect(
+    afterRepeatWake.notifications.filter((n) => n.kind === 'partner-next-step-overdue'),
+  ).toHaveLength(2);
+
+  // Opening one notification marks it read and returns the partner target.
+  const firstNoticeId = overdueNotices[0]?.id ?? '';
+  const opened = await agnes.openNotification(firstNoticeId);
+  expect(opened.status).toBe(200);
+  expect(await opened.json()).toEqual({
+    subject: { kind: 'partner', id: overdueNotices[0]?.subject.id },
+  });
+  expect(await (await agnes.unreadCount()).json()).toEqual({ count: 1 });
+
+  // AC3: Committed partner with renewal 61 days away (2094-02-10 from 2093-12-11) gets NO reminder yet.
+  const committed = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Renewal Sponsor Example',
+        ask: 'Annual sponsorship',
+        ownerId: agnes.id,
+        stage: 'committed',
+      })
+    ).json(),
+  );
+  const setRenewal = await agnes.update(committed.partner.id, {
+    tier: 'Silver',
+    supportKind: 'money',
+    supportAmountMinor: 1500000,
+    promises: 'Quarterly update',
+    renewalDate: '2094-02-10', // 61 days from 2093-12-11
+  });
+  expect(setRenewal.status).toBe(200);
+  const at61 = notificationsSchema.parse(await (await agnes.notifications()).json());
+  expect(at61.notifications.filter((n) => n.kind === 'partner-renewal-soon')).toHaveLength(0);
+
+  // Advance clock 1 day to 2093-12-12 (60 days before 2094-02-10) and wake alarm -> reminder fires ONCE.
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2093-12-12T00:05:00Z'));
+  await runDurableObjectAlarm(store);
+  await runDurableObjectAlarm(store); // idempotent repeat wake
+  const at60 = notificationsSchema.parse(await (await agnes.notifications()).json());
+  const renewals = at60.notifications.filter((n) => n.kind === 'partner-renewal-soon');
+  expect(renewals).toHaveLength(1);
+  expect(renewals[0]).toMatchObject({
+    kind: 'partner-renewal-soon',
+    dueDate: '2094-02-10',
+    subject: { kind: 'partner', id: committed.partner.id, title: 'Renewal Sponsor Example' },
+  });
+
+  // Updating renewal date to next year resets deduplication so next year's 60-day reminder fires too.
+  await agnes.update(committed.partner.id, { renewalDate: '2095-02-10' });
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2094-12-12T00:05:00Z'));
+  await runDurableObjectAlarm(store);
+  // Sessions expire after 30 idle days, so sign in afresh after jumping forward one year.
+  const [astaNext, agnesNext, almaNext] = await Promise.all([
+    signedIn('alpha.lead'),
+    signedIn('alpha.member3'),
+    signedIn('alpha.member1'),
+  ]);
+  const nextYear = notificationsSchema.parse(await (await agnesNext.notifications()).json());
+  const nextYearRenewals = nextYear.notifications.filter((n) => n.kind === 'partner-renewal-soon');
+  expect(nextYearRenewals.some((n) => n.dueDate === '2095-02-10')).toBe(true);
+
+  // Non-partnerships member Alma receives NO partner notifications.
+  const almaNotices = notificationsSchema.parse(await (await almaNext.notifications()).json());
+  expect(almaNotices.notifications.filter((n) => n.kind.startsWith('partner-'))).toHaveLength(0);
+
+  // Removing Agnes from the Partnerships team immediately hides her partner reminders and unread count.
+  const teamsRes = await astaNext.raw('GET', '/teams');
+  const teamsJson = await teamsRes.json<{ teams: { id: string; name: string }[] }>();
+  const partnershipsTeam = teamsJson.teams.find((t) => t.name === 'Partnerships');
+  expect(partnershipsTeam).toBeDefined();
+  const removedFromTeam = await astaNext.raw(
+    'DELETE',
+    `/teams/${partnershipsTeam?.id}/members/${agnesNext.id}`,
+  );
+  expect(removedFromTeam.status).toBe(200);
+  const afterTeamRemoval = notificationsSchema.parse(
+    await (await agnesNext.notifications()).json(),
+  );
+  expect(afterTeamRemoval.notifications.filter((n) => n.kind.startsWith('partner-'))).toHaveLength(
+    0,
+  );
+  expect(await (await agnesNext.unreadCount()).json()).toEqual({ count: 0 });
+});
+
+it('logs partner contacts newest date first, deduplicates retries, survives personal contact deletion, and blocks outsiders (NA-68 AC4)', async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2093-12-11T12:00:00Z'));
+  const [agnes, alma] = await Promise.all([signedIn('alpha.member3'), signedIn('alpha.member1')]);
+
+  const created = partnerDetailSchema.parse(
+    await (
+      await agnes.create({
+        requestId: crypto.randomUUID(),
+        name: 'Nordic Genomics Example',
+        ask: 'Workshop mentor network',
+        ownerId: agnes.id,
+        stage: 'in_conversation',
+        contacts: [
+          {
+            name: 'Ida Example',
+            role: 'Director',
+            email: 'ida@example.org',
+            source: 'Bio Summit',
+          },
+        ],
+      })
+    ).json(),
+  );
+  const partnerId = created.partner.id;
+  const contactId = created.partner.contacts[0]?.id ?? '';
+
+  // Non-partnerships member Alma gets 404.
+  expect(
+    (
+      await alma.addContactLog(partnerId, {
+        requestId: crypto.randomUUID(),
+        contactDate: '2093-12-11',
+        summary: 'Blocked',
+      })
+    ).status,
+  ).toBe(404);
+
+  // Log an earlier contact, then a newer contact, plus an idempotent retry.
+  const req1 = crypto.randomUUID();
+  const first = partnerDetailSchema.parse(
+    await (
+      await agnes.addContactLog(partnerId, {
+        requestId: req1,
+        contactDate: '2093-12-05',
+        summary: 'Initial intro call',
+      })
+    ).json(),
+  );
+  const replay = partnerDetailSchema.parse(
+    await (
+      await agnes.addContactLog(partnerId, {
+        requestId: req1,
+        contactDate: '2093-12-05',
+        summary: 'Initial intro call',
+      })
+    ).json(),
+  );
+  expect(first.partner.contactLogs).toHaveLength(1);
+  expect(replay.partner.contactLogs).toHaveLength(1);
+
+  const second = partnerDetailSchema.parse(
+    await (
+      await agnes.addContactLog(partnerId, {
+        requestId: crypto.randomUUID(),
+        contactDate: '2093-12-11',
+        summary: 'Sent revised deck',
+      })
+    ).json(),
+  );
+  expect(second.partner.contactLogs.map((l) => [l.contactDate, l.summary])).toEqual([
+    ['2093-12-11', 'Sent revised deck'],
+    ['2093-12-05', 'Initial intro call'],
+  ]);
+
+  // Deleting the personal contact completely never breaks or leaks into contact logs.
+  const deleted = partnerDetailSchema.parse(
+    await (await agnes.deleteContact(partnerId, contactId)).json(),
+  );
+  expect(deleted.partner.contacts).toHaveLength(0);
+  expect(deleted.partner.contactLogs).toHaveLength(2);
 });

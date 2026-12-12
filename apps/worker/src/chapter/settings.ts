@@ -83,6 +83,12 @@ export function settingsForWeek(tx: Transaction) {
   return { timeZone, weekStart, leaderboard };
 }
 
+/** Chapter time zone and currency for the partners pipeline (stories 10.4 & 10.5). */
+export function settingsForPartners(tx: Transaction) {
+  const { timeZone, currency } = kept(tx) ?? startingSettings;
+  return { timeZone, currency };
+}
+
 /** The chapter's name as its settings keep it, and nothing for a chapter that has no settings row yet. */
 export const nameKept = (tx: Transaction): string | undefined => kept(tx)?.name;
 

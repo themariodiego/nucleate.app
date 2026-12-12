@@ -1,4 +1,5 @@
 import {
+  addPartnerContactLogSchema,
   addPartnerContactSchema,
   importPartnersSchema,
   newPartnerSchema,
@@ -97,6 +98,17 @@ export const partners = new Hono<InChapter>()
         contactId,
         c.req.header('X-Expected-Member'),
       ),
+    );
+  })
+  .post('/:id/contact-logs', async (c) => {
+    const id = idIn(c);
+    if (!id) return c.notFound();
+    const asked = await bodyOf(c, addPartnerContactLogSchema);
+    if (!asked) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    return told(
+      c,
+      await store.addPartnerContactLog(c.var.userId, id, asked, c.req.header('X-Expected-Member')),
     );
   });
 
