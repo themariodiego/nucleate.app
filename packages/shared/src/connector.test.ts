@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import {
+  filterOpenTasks,
+  findPlaybookInputSchema,
+  formatCommentMentions,
+  getTaskInputSchema,
+  listOpenTasksInputSchema,
+  matchPlaybooks,
+} from './connector';
+import type { Playbook } from './playbooks';
+import type { Task } from './tasks';
+
+function sampleTask(overrides: Partial<Task>): Task {
+  return {
+    id: 'task-1',
+    title: 'Sample task',
+    why: 'Matters for the chapter.',
+    done: 'Confirmed and posted.',
+    teamId: 'team-events',
+    size: 'medium',
+    due: null,
+    playbookId: null,
+    state: 'open',
+    example: false,
+    suggestedBy: null,
+    yours: false,
+    holder: null,
+    givenBack: null,
+    reviewer: null,
+    submission: null,
+    sentBack: null,
+    approved: null,
+    asked: null,
+    snoozedUntil: null,
+    ...overrides,
+  };
+}
+
+function samplePlaybook(overrides: Partial<Playbook>): Playbook {
+  return {
+    id: 'pb-1',
+    title: 'Welcome to Nucleate',
+    category: 'Onboarding',
+    purpose: 'How our chapter works together.',
+    body: 'Read the board and claim a small starter task.',
+    owner: 'Asta Example',
+    version: 1,
+    reviewDue: null,
+    reviewedAt: '2026-10-12T12:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('connector input schemas', () => {
+  it('validates list_open_tasks inputs and rejects invalid sizes or overly long team filters', () => {
+    expect(listOpenTasksInputSchema.parse({})).toEqual({});
+    expect(listOpenTasksInputSchema.parse({ team: '  Events ', size: 'small' })).toEqual({
+      team: 'Events',
+      size: 'small',
+    });
+    expect(listOpenTasksInputSchema.safeParse({ size: 'huge' }).success).toBe(false);
+    expect(listOpenTasksInputSchema.safeParse({ team: 'x'.repeat(81) }).success).toBe(false);
+  });
+
+  it('validates get_task inputs and rejects blank or overly long task IDs', () => {
+    expect(getTaskInputSchema.parse({ taskId: '  demo-alpha-task-1 ' })).toEqual({
+      taskId: 'demo-alpha-task-1',
+    });
+    expect(getTaskInputSchema.safeParse({ taskId: '   ' }).success).toBe(false);
+    expect(getTaskInputSchema.safeParse({ taskId: 'x'.repeat(129) }).success).toBe(false);
+    expect(getTaskInputSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('validates find_playbook inputs and rejects empty or overly long topics', () => {
+    expect(findPlaybookInputSchema.parse({ topic: '  meetup room ' })).toEqual({
+      topic: 'meetup room',
+    });
+    expect(findPlaybookInputSchema.safeParse({ topic: '' }).success).toBe(false);
+    expect(findPlaybookInputSchema.safeParse({ topic: '   ' }).success).toBe(false);
+    expect(findPlaybookInputSchema.safeParse({ topic: 'x'.repeat(121) }).success).toBe(false);
+  });
+});
+
+describe('formatCommentMentions', () => {
+  it('replaces known member mentions with display names and leaves unknown tokens intact', () => {
+    expect(
+      formatCommentMentions('Thanks @[member-1] and @[member-2]!', [
+        { id: 'member-1', name: 'Alma Example' },
+      ]),
+    ).toBe('Thanks @Alma Example and @[member-2]!');
+  });
+});
+
+describe('filterOpenTasks', () => {
+  const teams = new Map([
+    ['team-events', 'Events'],
+    ['team-partners', 'Partnerships'],
+  ]);
+  const tasks = [
+    sampleTask({ id: 'open-events-sm', state: 'open', teamId: 'team-events', size: 'small' }),
+    sampleTask({ id: 'open-events-md', state: 'open', teamId: 'team-events', size: 'medium' }),
+    sampleTask({ id: 'open-partners-lg', state: 'open', teamId: 'team-partners', size: 'large' }),
+    sampleTask({ id: 'draft-events', state: 'draft', teamId: 'team-events', size: 'small' }),
+    sampleTask({ id: 'held-events', state: 'in progress', teamId: 'team-events', size: 'small' }),
+  ];
+
+  it('returns only open tasks when no filters are given', () => {
+    expect(filterOpenTasks(tasks, teams, {}).map((t) => t.id)).toEqual([
+      'open-events-sm',
+      'open-events-md',
+      'open-partners-lg',
+    ]);
+  });
+
+  it('filters by case-insensitive team name and size', () => {
+    expect(
+      filterOpenTasks(tasks, teams, { team: 'events', size: 'medium' }).map((t) => t.id),
+    ).toEqual(['open-events-md']);
+    expect(filterOpenTasks(tasks, teams, { team: 'partner' }).map((t) => t.id)).toEqual([
+      'open-partners-lg',
+    ]);
+    expect(filterOpenTasks(tasks, teams, { team: 'nonexistent' })).toEqual([]);
+  });
+});
+
+describe('matchPlaybooks', () => {
+  const guides = [
+    samplePlaybook({
+      id: 'welcome',
+      title: 'Welcome to Nucleate',
+      category: 'Onboarding',
+      purpose: 'How our chapter works together.',
+      body: 'Introduce yourself and pick a starter task.',
+    }),
+    samplePlaybook({
+      id: 'meetup',
+      title: 'Prepare a meetup room',
+      category: 'Events',
+      purpose: 'Set up a room before members arrive.',
+      body: 'Connect the projector and check sound from the back row.',
+    }),
+    samplePlaybook({
+      id: 'sponsors',
+      title: 'Sponsor outreach guide',
+      category: 'Partnerships',
+      purpose: 'How we approach local biotech sponsors.',
+      body: 'Lead with student impact and confirm catering.',
+    }),
+  ];
+
+  it('matches by title, category, purpose, body, and simple word variants', () => {
+    expect(matchPlaybooks(guides, 'meetup').map((g) => g.id)).toEqual(['meetup']);
+    expect(matchPlaybooks(guides, 'projector').map((g) => g.id)).toEqual(['meetup']);
+    expect(matchPlaybooks(guides, 'sponsorship').map((g) => g.id)).toEqual(['sponsors']);
+    expect(matchPlaybooks(guides, 'onboarding').map((g) => g.id)).toEqual(['welcome']);
+  });
+
+  it('returns empty when nothing matches', () => {
+    expect(matchPlaybooks(guides, 'demo-beta')).toEqual([]);
+    expect(matchPlaybooks(guides, '   ')).toEqual([]);
+  });
+});
