@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   claimTaskInputSchema,
+  claudeTaskPrompt,
+  claudeTaskUrl,
   commentOnTaskInputSchema,
+  connectorAddressFor,
   connectorStatusSchema,
   filterOpenTasks,
   findPlaybookInputSchema,
@@ -258,5 +261,67 @@ describe('matchPlaybooks', () => {
   it('returns empty when nothing matches', () => {
     expect(matchPlaybooks(guides, 'demo-beta')).toEqual([]);
     expect(matchPlaybooks(guides, '   ')).toEqual([]);
+  });
+});
+
+describe('connectorAddressFor', () => {
+  it('returns the /mcp address for an origin, normalizing trailing slashes and paths', () => {
+    expect(connectorAddressFor('https://demo.nucleate.app')).toBe('https://demo.nucleate.app/mcp');
+    expect(connectorAddressFor('https://demo.nucleate.app/')).toBe('https://demo.nucleate.app/mcp');
+    expect(connectorAddressFor('http://localhost:5173/alpha/profile/claude')).toBe(
+      'http://localhost:5173/mcp',
+    );
+    expect(connectorAddressFor('  https://demo.nucleate.app  ')).toBe(
+      'https://demo.nucleate.app/mcp',
+    );
+  });
+});
+
+describe('claudeTaskPrompt and claudeTaskUrl', () => {
+  it('builds a plain-English prompt naming the task title, ID, and chapter for get_task', () => {
+    const prompt = claudeTaskPrompt({
+      chapterName: 'Alpha',
+      taskId: 'demo-alpha-task-1',
+      taskTitle: 'Book workshop room',
+    });
+    expect(prompt).toContain('Book workshop room');
+    expect(prompt).toContain('demo-alpha-task-1');
+    expect(prompt).toContain('Alpha');
+    expect(prompt).toContain('get_task');
+    expect(prompt.length).toBeLessThanOrEqual(480);
+  });
+
+  it('bounds overly long titles and chapters and strips control characters', () => {
+    const longTitle = `${'Plan '.repeat(45)}\n\twith\r\nbreaks`;
+    const longChapter = `Chapter ${'Name '.repeat(20)}`;
+    const prompt = claudeTaskPrompt({
+      chapterName: longChapter,
+      taskId: '  task-42\n ',
+      taskTitle: longTitle,
+    });
+    expect(prompt).not.toMatch(/[\r\n\t]/);
+    expect(prompt).toContain('…');
+    expect(prompt).toContain('task-42');
+    expect(prompt.length).toBeLessThanOrEqual(480);
+  });
+
+  it('handles blank inputs safely without throwing', () => {
+    const prompt = claudeTaskPrompt({ chapterName: '  ', taskId: '  ', taskTitle: '   ' });
+    expect(prompt).toContain('this task');
+    expect(prompt).toContain('get_task');
+  });
+
+  it('builds an https://claude.ai/new?q=... URL whose decoded q matches claudeTaskPrompt', () => {
+    const input = {
+      chapterName: 'Alpha',
+      taskId: 'demo-alpha-task-1',
+      taskTitle: 'Draft speaker invites & schedule',
+    };
+    const url = claudeTaskUrl(input);
+    expect(url.startsWith('https://claude.ai/new?q=')).toBe(true);
+    const parsed = new URL(url);
+    expect(parsed.origin).toBe('https://claude.ai');
+    expect(parsed.pathname).toBe('/new');
+    expect(parsed.searchParams.get('q')).toBe(claudeTaskPrompt(input));
   });
 });
