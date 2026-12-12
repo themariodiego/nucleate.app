@@ -5,8 +5,8 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-12 by the orchestrator
 **Phase:** 3. Epics 1–10 have been merged. Epic 10, Leading the chapter, was merged into main in [#31](https://github.com/themariodiego/nucleate.app/pull/31) (board acceptance PR [#33](https://github.com/themariodiego/nucleate.app/pull/33) open).
 **Current epic:** 11, Claude and integrations, on `epic/11-claude-and-integrations`.
-**Current stories:** Wave 1 building in parallel — NA-69 (11.1), NA-72 (11.4), and NA-74 (11.6); Wave 2 (`NA-70`, `NA-73`) and Wave 3 (`NA-71`) follow.
-**Waiting for acceptance:** none (Epic 10 merged in [#31](https://github.com/themariodiego/nucleate.app/pull/31)).
+**Current stories:** Wave 1 & Wave 2 in parallel — NA-72 (Code R2 + Design R2), NA-74 (Design R2), NA-73 (Fixer R1), NA-70 (Builder); Wave 3 (`NA-71`) follows `NA-70`.
+**Waiting for acceptance:** Epic 11 `NA-69` (11.1, https://nucleate-app-evidence.pages.dev/na-69/).
 
 ## Needs a human
 
