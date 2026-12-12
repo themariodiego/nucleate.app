@@ -169,6 +169,7 @@ function newestSubmission(tx: Transaction, taskId: string) {
       id: submissions.id,
       note: submissions.note,
       links: submissions.links,
+      viaClaude: submissions.viaClaude,
       at: submissions.createdAt,
     })
     .from(submissions)
@@ -179,8 +180,8 @@ function newestSubmission(tx: Transaction, taskId: string) {
 function submissionOf(tx: Transaction, taskId: string) {
   const newest = newestSubmission(tx, taskId);
   if (!newest) return null;
-  const { note, links, at } = newest;
-  return { note, links, at: at.toISOString() };
+  const { note, links, viaClaude, at } = newest;
+  return { note, links, at: at.toISOString(), ...(viaClaude && { viaClaude: true }) };
 }
 
 /**
@@ -377,8 +378,17 @@ export const happened = (
   kind: EventKind,
   detail: string,
   now: Date,
+  viaClaude = false,
 ) => {
-  const event = { id: crypto.randomUUID(), taskId, memberId, kind, detail, createdAt: now };
+  const event = {
+    id: crypto.randomUUID(),
+    taskId,
+    memberId,
+    kind,
+    detail,
+    viaClaude,
+    createdAt: now,
+  };
   tx.insert(taskEvents).values(event).run();
 };
 
@@ -418,6 +428,7 @@ function takeUp(
   holder: Member,
   kind: 'claimed' | 'assigned',
   now: Date,
+  viaClaude = false,
 ): TaskAnswer {
   // The move is `open → in progress`, and that one alone: a task in review goes to in progress too,
   // by being sent back, which is no claim.
@@ -428,14 +439,22 @@ function takeUp(
   const change = heldFrom(holder.id, now);
   tx.update(tasks).set(change).where(eq(tasks.id, before.id)).run();
   if (kind === 'claimed') stepDone(tx, actor.id, 'claim', now);
-  happened(tx, before.id, actor.id, kind, kind === 'assigned' ? holder.id : '', now);
+  happened(tx, before.id, actor.id, kind, kind === 'assigned' ? holder.id : '', now, viaClaude);
   return told(tx, { ...before, ...change }, actor);
 }
 
 /** Claims an open task for the member who asks: every member may, up to `mostHeld` at a time. */
-export function claimTask(tx: Transaction, actor: Member, id: string, now: Date): TaskAnswer {
+export function claimTask(
+  tx: Transaction,
+  actor: Member,
+  id: string,
+  now: Date,
+  viaClaude = false,
+): TaskAnswer {
   const before = onBoard(tx, id);
-  return before ? takeUp(tx, actor, before, actor, 'claimed', now) : { refused: 'noTask' };
+  return before
+    ? takeUp(tx, actor, before, actor, 'claimed', now, viaClaude)
+    : { refused: 'noTask' };
 }
 
 /**
@@ -523,18 +542,25 @@ export function submitTask(
   id: string,
   asked: Submit,
   now: Date,
+  viaClaude = false,
 ): TaskAnswer {
   const before = onBoard(tx, id);
   if (!before) return { refused: 'noTask' };
   if (before.holderId !== actor.id) return undefined;
   if (!canBecome(before.state, 'in review')) return { refused: 'moved' };
-  const submission = { id: crypto.randomUUID(), taskId: id, memberId: actor.id, createdAt: now };
+  const submission = {
+    id: crypto.randomUUID(),
+    taskId: id,
+    memberId: actor.id,
+    viaClaude,
+    createdAt: now,
+  };
   tx.insert(submissions)
     .values({ ...submission, ...asked })
     .run();
   const change = { state: 'in review' as const, updatedAt: now };
   tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
-  happened(tx, id, actor.id, 'submitted', submission.id, now);
+  happened(tx, id, actor.id, 'submitted', submission.id, now, viaClaude);
   const who = reviewers(tx);
   const reviewer = reviewerIdFor(before, actor.id, who);
   if (reviewer) tell(tx, reviewer, 'submitted', id, actor.id, now);

@@ -32,6 +32,7 @@ const toldComment = (row: Row, named: Named): CommentEntry => ({
   body: row.body,
   mentions: mentionsIn(row.body).map((id) => ({ id, name: named(id).name })),
   editedAt: row.editedAt?.toISOString() ?? null,
+  ...(row.viaClaude && { viaClaude: true }),
 });
 
 /**
@@ -50,6 +51,7 @@ const toldEvent = (event: Event, named: Named): ActivityEntry => ({
       : event.kind === 'given-back' || event.kind === 'sent-back'
         ? event.detail
         : '',
+  ...(event.viaClaude && { viaClaude: true }),
 });
 
 /** A task's rows of one table, in the order they were written. */
@@ -133,11 +135,19 @@ export function addComment(
   taskId: string,
   body: string,
   now: Date,
+  viaClaude = false,
 ): CommentAnswer {
   if (!onBoard(tx, taskId)) return { refused: 'noTask' };
   const mentioned = mentionsIn(body);
   if (!allHere(tx, mentioned)) return { refused: 'noMember' };
-  const row = { id: crypto.randomUUID(), taskId, memberId: actor.id, body, createdAt: now };
+  const row = {
+    id: crypto.randomUUID(),
+    taskId,
+    memberId: actor.id,
+    body,
+    viaClaude,
+    createdAt: now,
+  };
   tx.insert(comments).values(row).run();
   tellMentioned(tx, actor, taskId, mentioned, [], now);
   return answered(tx, { ...row, editedAt: null });

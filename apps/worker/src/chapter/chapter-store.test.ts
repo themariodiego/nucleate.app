@@ -90,9 +90,10 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 9.4 opportunities and private saves (0050),
   // story 10.1 app feedback (0051),
   // story 10.4 partners pipeline, contacts and idempotency keys (0052),
-  // story 10.2 feedback status notifications (0053), and
-  // story 10.5 partner promises, contact logs and reminders (0054).
-  expect(first.applied).toHaveLength(55);
+  // story 10.2 feedback status notifications (0053),
+  // story 10.5 partner promises, contact logs and reminders (0054), and
+  // story 11.2 through-Claude task attribution on task_events, comments, and submissions (0055).
+  expect(first.applied).toHaveLength(56);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

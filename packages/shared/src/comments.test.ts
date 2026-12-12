@@ -34,6 +34,8 @@ it('takes a comment of plain words, trimmed, a few lines at most, and nothing em
     expect(commentSchema.safeParse({ body }).success, JSON.stringify(body)).toBe(false);
   }
   expect(commentSchema.safeParse({ body: 'a'.repeat(600) }).success).toBe(true);
+  // Browser clients can never forge server-only attribution fields.
+  expect(commentSchema.safeParse({ body: 'Looks good.', viaClaude: true }).success).toBe(false);
 });
 
 it('says why a body is no comment: nothing in it, or too long once each mention is an id, and nothing where it is one', () => {
