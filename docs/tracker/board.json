@@ -12421,13 +12421,93 @@
       "story": "11.1",
       "title": "Use my chapter's context in Claude",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-111-use-my-chapters-context-in-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T08:31",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-12T08:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 11.1 Claude context tools (b400780 -> 95ccd87)."
+        },
+        {
+          "at": "2026-12-12T08:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated and polished on story/na-69 (95ccd87); 0 DB migrations, shell 172.6/180 KB, 370/370 Vitest, 314/314 isolation, 19/19 E2E (na-69 + na-18), 3/3 evidence with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T08:23",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R1 + Delta) approved with 0 must-fix, 0 should-fix (docs/reviews/na-69-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-12T08:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — With the connector added, I can ask Claude for my tasks, the open tasks, a playbook on a topic and upcoming events, and it answers from my chapter: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "With the connector added, I can ask Claude for my tasks, the open tasks, a playbook on a topic and upcoming events, and it answers from my chapter",
+              "path": "evidence/NA-69/ac1.webm",
+              "bytes": 1223448
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T08:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Claude can see only what I can see in the app: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Claude can see only what I can see in the app",
+              "path": "evidence/NA-69/ac2.webm",
+              "bytes": 1005172
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T08:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Each tool says in plain words what it does and when to use it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Each tool says in plain words what it does and when to use it",
+              "path": "evidence/NA-69/ac3.webm",
+              "bytes": 1634849
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T08:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on demo data (3/3 passed, 0 no close-up annotations; all proving frames inspected at full size and 390px wide and readable for 2+ seconds with no clipped descriptions or non-demo data):\n- AC1 (pass): Frames show Carl Example connecting Claude to Gamma and each tool returning Gamma context clearly on screen for 2+ seconds: list_my_tasks (Reserve meetup room, Draft speaker shortlist), list_open_tasks filtered to Events/medium (Book catering for meetup), get_task details and comment, find_playbook (Sponsor outreach guide — Partnerships), and list_upcoming_events (Autumn chapter mixer with confirmed sign-up, 29 places left, and Door welcome crew role).\n- AC2 (pass): Frames show member Carl Example refused on drafts, others' suggestions, Beta chapter tasks, and event attendees/private data; lead and event owner Greta Example seeing her draft and own event attendees while unpublished events and Beta remain hidden; and Carl's connected client receiving 401 Unauthorized immediately after being paused.\n- AC3 (pass): Frames show Alma Example connecting Claude to Alpha, all 6 read-only tools registered, and each tool's full plain-English description explaining what it reads (changing nothing) and when to use it without clipping.\nGallery: https://nucleate-app-evidence.pages.dev/na-69/\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-69.spec.ts --grep \"AC[1-3]:\""
+        },
+        {
+          "at": "2026-12-12T08:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 3 acceptance criteria passed and published to https://nucleate-app-evidence.pages.dev/na-69/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-69/"
     },
     {
       "key": "NA-70",
