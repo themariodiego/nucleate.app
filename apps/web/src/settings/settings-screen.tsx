@@ -11,6 +11,7 @@ import { settingsWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { History } from './history';
 import { SettingsForm } from './settings-form';
+import { SlackCard } from './slack-card';
 import { useSettings } from './use-settings';
 import { formWaiting, HistoryWaiting } from './waiting';
 
@@ -88,6 +89,7 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
           </Card>
         </section>
       )}
+      {kept && <SlackCard chapter={chapter.slug} member={member} hidden={!ready} />}
     </div>
   );
 }
