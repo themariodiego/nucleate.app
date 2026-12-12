@@ -953,6 +953,8 @@ declare module '@tanstack/react-router' {
     changeOf?: string;
     /** Rank opens on its season, with the keyboard on its tab: a lead's page for one led back (story 8.4). */
     season?: true;
+    /** Focus opens ready to type what to work on: the command palette's Start a focus session led here (story 12.9). */
+    startSession?: number;
   }
 }
 

@@ -1,5 +1,5 @@
 import { focusLengths, focusLimits, type Focus, type FocusLength } from '@nucleate/shared/focus';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { requiresAccessCheck } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -39,6 +39,7 @@ function Composer({
   shown,
   starting,
   notSent,
+  focusAt,
   onStart,
 }: {
   tasks: Focus['tasks'];
@@ -46,6 +47,8 @@ function Composer({
   shown: boolean;
   starting: boolean;
   notSent: number;
+  /** Timestamp from command palette Start a focus session: puts focus straight into the working field. */
+  focusAt?: number | undefined;
   /** Starts the session, and answers whether the server refused it as it stood. */
   onStart: (session: {
     label: string | null;
@@ -64,6 +67,12 @@ function Composer({
   // says it too, and the server starts nothing under a sentence that is no longer true.
   const [told, setTold] = useState(shown);
   const field = useRef<HTMLInputElement>(null);
+  const focusedAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (focusAt === undefined || focusedAt.current === focusAt) return;
+    focusedAt.current = focusAt;
+    field.current?.focus();
+  }, [focusAt]);
   const picked = tasks.some(({ id }) => id === task) ? task : '';
   const taskGone = refusedOn !== '' && tasks.every(({ id }) => id !== refusedOn);
   const seenChanged = told !== shown;
@@ -177,6 +186,7 @@ const heldTasks = new Map<string, boolean>();
 export function FocusScreen() {
   const { chapter, member } = useMe();
   const navigate = useNavigate();
+  const startSession = useLocation({ select: ({ state }) => state.startSession });
   const heading = useTitleTakesKeyboard();
   const { view, retry, pending, notSent, change } = useFocus();
   // One id for what this form starts: a start that got no answer and is sent again is one session.
@@ -208,6 +218,7 @@ export function FocusScreen() {
           shown={view.focus.shown}
           starting={pending === 'start'}
           notSent={notSent}
+          focusAt={startSession}
           onStart={async (session) => {
             const result = await change('start', (slug, member) =>
               focusApi.start(slug, member, { id, ...session }),

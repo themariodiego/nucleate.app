@@ -33,6 +33,7 @@ import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter'
 const FirstSignIn = lazy(async () => ({
   default: (await import('../profile/profile-screens')).FirstSignIn,
 }));
+const CommandPalette = lazy(() => import('./command-palette'));
 
 function focusRecovery(card: HTMLDivElement | null) {
   if (keyboardIsOnPage()) card?.querySelector<HTMLElement>('[data-member-focus]')?.focus();
@@ -177,6 +178,46 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     else if (navChapter && navMember) rememberLastPlace(navChapter, navMember, pathname);
   }, [accessLost, navChapter, navMember, pathname]);
 
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const paletteReturnFocus = useRef<HTMLElement | null>(null);
+  const paletteAllowed =
+    me.state === 'ready' && Boolean(me.data.member.name || kept.name) && !withheld;
+  const closePalette = useCallback(() => {
+    setPaletteOpen(false);
+  }, []);
+  useEffect(() => {
+    if (!paletteAllowed) {
+      setPaletteOpen(false);
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        event.isComposing ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== 'k'
+      ) {
+        return;
+      }
+      if (paletteOpen) {
+        event.preventDefault();
+        setPaletteOpen(false);
+        return;
+      }
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      event.preventDefault();
+      paletteReturnFocus.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setPaletteOpen(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [paletteAllowed, paletteOpen]);
+
   const recovering = expected.current && me.state === 'refused' && !signedOut;
   const recovery = recovering ? (
     <Card className="grid grid-cols-1 gap-16" ref={focusRecovery}>
@@ -307,6 +348,18 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       </div>
       {!alone && <Bar me={navigation} />}
       {!alone && navigation && <MoreSheet me={navigation} />}
+      {navigation && paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            chapter={chapter}
+            me={navigation}
+            pathname={pathname}
+            route={route}
+            returnFocus={paletteReturnFocus}
+            onClose={closePalette}
+          />
+        </Suspense>
+      )}
     </div>
   );
   return <ChapterLive value={live}>{shell}</ChapterLive>;
