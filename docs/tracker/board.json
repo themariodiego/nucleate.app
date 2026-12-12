@@ -12171,13 +12171,26 @@
       "story": "10.5",
       "title": "Keep promises to partners",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-105-keep-promises-to-partners",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T01:34",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-12T01:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.5 Keep promises to partners (63479e1 -> a8dc734 -> 1d30cbc -> c4a8508)."
+        },
+        {
+          "at": "2026-12-12T01:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (c4a8508); 0054_partner_promises.sql clean, shell 171.2/180 KB, 292 unit + 49 worker + 303 isolation + 74/74 E2E pass, 4/4 evidence videos with 0 no close-up annotations."
+        }
+      ]
     },
     {
       "key": "NA-11",
