@@ -10,6 +10,7 @@ import {
   type Activity,
   type memberStatuses,
   type ChapterContents,
+  type ChapterHealth,
   type ChecklistChange,
   type CrewChange,
   type Feed,
@@ -127,6 +128,13 @@ import {
   oneOnOnes,
   opportunities,
   opportunitySaves,
+  feedback,
+  feedbackNotifications,
+  partnerContactLogs,
+  partnerContacts,
+  partnerReminders,
+  partnerRequests,
+  partners,
   recordEntries,
   recordShares,
   seasons,
@@ -147,7 +155,15 @@ import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
 import type { GoalRefusal, NewGoal, UpdateGoal } from '@nucleate/shared/goals';
+import type { FeedbackRefusal, HandleFeedback, NewFeedback } from '@nucleate/shared/feedback';
 import type { NewOpportunity, OpportunityRefusal } from '@nucleate/shared/opportunities';
+import type {
+  AddPartnerContact,
+  AddPartnerContactLog,
+  ImportPartners,
+  NewPartner,
+  PartnerChange,
+} from '@nucleate/shared/partners';
 import type { XpCorrection } from '@nucleate/shared/xp-history';
 import type { NewPerk, PerkRefusal } from '@nucleate/shared/perks';
 import type { NewSeason, SeasonRefusal } from '@nucleate/shared/rank';
@@ -193,7 +209,35 @@ import {
   unlinkGoalTask,
   updateGoal,
 } from './goals';
+import {
+  handleFeedback,
+  leadFeedbackFor,
+  openFeedbackStatusNotice,
+  ownFeedbackFor,
+  passFeedbackToMaintainers,
+  sendFeedback,
+  unreadFeedbackStatusCount,
+} from './app-feedback';
+import { chapterHealthFor } from './health';
 import { opportunitiesFor, postOpportunity, setOpportunitySaved } from './opportunities';
+import {
+  addPartnerContact,
+  addPartnerContactLog,
+  createPartner,
+  deletePartnerContact,
+  isOnPartnershipsTeam,
+  partnerDetailFor,
+  partnersListFor,
+  unassignPartnersOfMember,
+  updatePartner,
+} from './partners';
+import { importPartners } from './partners-import';
+import {
+  expirePartnerReminders,
+  openPartnerReminder,
+  remindAboutPartners,
+  unreadPartnerReminderCount,
+} from './partner-reminders';
 import { chooseRank, rankFor } from './rank';
 import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
 import { endSeason, startSeason } from './seasons';
@@ -258,6 +302,13 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    feedbackNotifications,
+    partnerRequests,
+    partnerReminders,
+    partnerContactLogs,
+    partnerContacts,
+    partners,
+    feedback,
     opportunitySaves,
     opportunities,
     oneOnOneActionItems,
@@ -319,6 +370,7 @@ export class ChapterStore extends DurableObject<Env> {
   readonly #db;
   // Undefined until a committed pass, null when no event reminder or expiry is scheduled.
   #eventWake: Date | null | undefined;
+  #partnerWake: Date | null | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -332,12 +384,14 @@ export class ChapterStore extends DurableObject<Env> {
       if (alarm !== null) {
         // A chapter upgraded from task nudges can already have an alarm but no weekly schedules.
         // Preserve an earlier outstanding wake, including a retry of a delivery already queued.
-        const { digest, event } = this.#withNotices(now, (tx) => ({
+        const { digest, event, partner } = this.#withNotices(now, (tx) => ({
           digest: needsDigestSchedule(tx) ? scheduleDigests(tx, now) : undefined,
           event: remindAboutEvents(tx, now),
+          partner: remindAboutPartners(tx, now),
         }));
         this.#eventWake = event ?? null;
-        const wake = this.#nextWake(earliest(digest, event), now);
+        this.#partnerWake = partner ?? null;
+        const wake = this.#nextWake(earliest(digest, event, partner), now);
         if (wake && wake.getTime() < alarm) await ctx.storage.setAlarm(wake);
       } else if (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get()) {
         await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
@@ -665,11 +719,13 @@ export class ChapterStore extends DurableObject<Env> {
       .select({ id: photos.id })
       .from(photos)
       .where(eq(photos.memberId, found.id));
+    const onPartnershipsTeam = this.#db.transaction((tx) => isOnPartnershipsTeam(tx, found.id));
     const { redemptionRef: reference, ...profile } = found;
     return {
       ...profile,
       email: profile.email ?? '',
       photo: photo.get()?.id ?? null,
+      onPartnershipsTeam,
       ...(!profile.name && reference ? { registrationReference: reference } : {}),
     };
   }
@@ -916,7 +972,8 @@ export class ChapterStore extends DurableObject<Env> {
         // Off every team, with their requests, and coordinating none: in the same transaction.
         // Their focus sessions go too, and their goal: a member's focus time is theirs alone
         // (stories 7.1 and 7.4); their choice about Rank (story 8.2); their private Growth
-        // record edits, shares and role history (story 9.1); and saved opportunities (story 9.4).
+        // record edits, shares and role history (story 9.1); saved opportunities (story 9.4);
+        // and app feedback (story 10.1).
         const theirs = [
           photos,
           teamMembers,
@@ -925,6 +982,8 @@ export class ChapterStore extends DurableObject<Env> {
           weeklyGoals,
           rankChoices,
           opportunitySaves,
+          feedbackNotifications,
+          feedback,
           recordEntries,
           recordShares,
           memberRoleHistory,
@@ -932,6 +991,7 @@ export class ChapterStore extends DurableObject<Env> {
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
+        tx.update(feedback).set({ repliedBy: null }).where(eq(feedback.repliedBy, memberId)).run();
         clearMemberGoals(tx, memberId);
         tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();
         tx.update(teams)
@@ -939,6 +999,7 @@ export class ChapterStore extends DurableObject<Env> {
           .where(eq(teams.coordinatorId, memberId))
           .run();
         removeOneOnOnesOfMember(tx, memberId);
+        unassignPartnersOfMember(tx, memberId);
       }
       // The private removal receipt can include the unnamed row after its contact details were erased.
       const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
@@ -947,6 +1008,9 @@ export class ChapterStore extends DurableObject<Env> {
     });
     if (answer && 'person' in answer && 'status' in change) {
       await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
+    }
+    if (answer && 'person' in answer && 'role' in change) {
+      this.#notifyTabs(memberId);
     }
     if (answer && 'person' in answer && answer.relisted) this.broadcast(liveEvents.working);
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
@@ -981,6 +1045,7 @@ export class ChapterStore extends DurableObject<Env> {
         for (const id of change.members) this.#notifyTabs(id, liveEvents.onboarding);
       if (change.kind === 'answer' && change.accept)
         this.#notifyTabs(change.member, liveEvents.onboarding);
+      if (change.kind === 'remove') this.#notifyTabs(change.member);
     }
     return result;
   }
@@ -1034,19 +1099,26 @@ export class ChapterStore extends DurableObject<Env> {
     const { answer, recipients } = this.#db.transaction((tx) => {
       // Purge before recording rowids: SQLite may reuse the ID of the last deleted receipt.
       const expired = this.#eventDue(now) ? expireEventReminders(tx, now) : [];
+      const expiredPartners = this.#partnerDue(now) ? expirePartnerReminders(tx, now) : [];
       const last = listening
-        ? tx.get<{ notice: number; reminder: number }>(
-            sql`SELECT (SELECT coalesce(max(rowid),0) FROM notifications) AS notice, (SELECT coalesce(max(rowid),0) FROM event_reminders) AS reminder`,
+        ? tx.get<{ notice: number; reminder: number; partner: number }>(
+            sql`SELECT (SELECT coalesce(max(rowid),0) FROM notifications) AS notice,
+              (SELECT coalesce(max(rowid),0) FROM event_reminders) AS reminder,
+              (SELECT coalesce(max(rowid),0) FROM partner_reminders) AS partner`,
           )
         : undefined;
       const answer = change(tx);
       const recipients = last
         ? tx.all<{ id: string }>(
             sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last.notice}
-              UNION SELECT member_id FROM event_reminders WHERE rowid > ${last.reminder}`,
+              UNION SELECT member_id FROM event_reminders WHERE rowid > ${last.reminder}
+              UNION SELECT member_id FROM partner_reminders WHERE rowid > ${last.partner}`,
           )
         : [];
-      return { answer, recipients: new Set([...expired, ...recipients].map(({ id }) => id)) };
+      return {
+        answer,
+        recipients: new Set([...expired, ...expiredPartners, ...recipients].map(({ id }) => id)),
+      };
     });
     for (const id of recipients) this.#notifyTabs(id);
     return answer;
@@ -1060,6 +1132,12 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#eventWake === undefined || (this.#eventWake !== null && this.#eventWake <= now);
   }
 
+  #partnerDue(now: Date) {
+    return (
+      this.#partnerWake === undefined || (this.#partnerWake !== null && this.#partnerWake <= now)
+    );
+  }
+
   /**
    * One pass of what the store does by the clock. `atWake` says that the store's own wake runs it
    * (`#deliverAt`) and not a member's write.
@@ -1071,6 +1149,7 @@ export class ChapterStore extends DurableObject<Env> {
       eventTimesChanged || this.#eventDue(now)
         ? remindAboutEvents(tx, now)
         : (this.#eventWake ?? undefined);
+    const partnerWake = remindAboutPartners(tx, now);
     // The moment the store waits for, at which a listed session's time is up (story 7.3), is kept
     // in its storage, so a store that slept still has it. Only the store's own wake tells the tabs
     // that it has come. A member's write that finds it due leaves it standing, and the alarm with
@@ -1078,8 +1157,8 @@ export class ChapterStore extends DurableObject<Env> {
     const awaited = this.ctx.storage.kv.get<number>(runsOutKey);
     const due = awaited !== undefined && awaited <= now.getTime();
     const runsOut = due && !atWake ? new Date(awaited) : nextRunsOut(tx, now);
-    const wake = earliest(nudge.wake, digest, eventWake, runsOut);
-    return { moved: nudge.moved, wake, eventWake, ranOut: due && atWake, runsOut };
+    const wake = earliest(nudge.wake, digest, eventWake, partnerWake, runsOut);
+    return { moved: nudge.moved, wake, eventWake, partnerWake, ranOut: due && atWake, runsOut };
   }
 
   #nextWake(wake: Date | undefined, now: Date) {
@@ -1095,10 +1174,16 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   async #woken(
-    state: Nudged & { eventWake: Date | undefined; ranOut: boolean; runsOut: Date | undefined },
+    state: Nudged & {
+      eventWake: Date | undefined;
+      partnerWake: Date | undefined;
+      ranOut: boolean;
+      runsOut: Date | undefined;
+    },
     now = clock.now(),
   ): Promise<void> {
     this.#eventWake = state.eventWake ?? null;
+    this.#partnerWake = state.partnerWake ?? null;
     if (state.runsOut) this.ctx.storage.kv.put(runsOutKey, state.runsOut.getTime());
     else this.ctx.storage.kv.delete(runsOutKey);
     const { moved } = state;
@@ -1276,11 +1361,16 @@ export class ChapterStore extends DurableObject<Env> {
     if (this.env.ENVIRONMENT !== 'local') {
       throw new Error('Days pass by hand in the local app only.');
     }
+    const expiredPartners: string[] = [];
     const passed = await this.#write(userId, now, (tx) => {
       daysPass(tx, days);
+      for (const row of expirePartnerReminders(tx, now)) expiredPartners.push(row.id);
       return true;
     });
-    if (passed) this.broadcast(liveEvents.tasks);
+    if (passed) {
+      for (const id of new Set(expiredPartners)) this.#notifyTabs(id);
+      this.broadcast(liveEvents.tasks);
+    }
     return passed;
   }
 
@@ -1768,6 +1858,158 @@ export class ChapterStore extends DurableObject<Env> {
     );
   }
 
+  #partners<Result>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, actor: typeof members.$inferSelect, now: Date) => Result,
+  ): Result | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return act(tx, actor, clock.now());
+    });
+  }
+
+  async #partnersWrite<Result>(
+    userId: string,
+    expected: string | undefined,
+    act: (tx: Transaction, actor: typeof members.$inferSelect, now: Date) => Result,
+  ): Promise<Result | 'member-changed' | undefined> {
+    const now = clock.now();
+    const [answer, nudged] = this.#withNotices(now, (tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return [undefined, undefined] as const;
+      if (expected !== undefined && actor.id !== expected)
+        return ['member-changed' as const, undefined] as const;
+      return [act(tx, actor, now), this.#pass(tx, now, false)] as const;
+    });
+    if (nudged) await this.#woken(nudged, now);
+    return answer;
+  }
+
+  partnersFor(userId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) => partnersListFor(tx, actor, now));
+  }
+
+  partnerFor(userId: string, partnerId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      partnerDetailFor(tx, actor, partnerId, now),
+    );
+  }
+
+  createPartner(userId: string, asked: NewPartner, expected?: string) {
+    return this.#partnersWrite(userId, expected, (tx, actor, now) =>
+      createPartner(tx, actor, asked, now),
+    );
+  }
+
+  updatePartner(userId: string, partnerId: string, change: PartnerChange, expected?: string) {
+    return this.#partnersWrite(userId, expected, (tx, actor, now) =>
+      updatePartner(tx, actor, partnerId, change, now),
+    );
+  }
+
+  addPartnerContact(
+    userId: string,
+    partnerId: string,
+    asked: AddPartnerContact,
+    expected?: string,
+  ) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      addPartnerContact(tx, actor, partnerId, asked, now),
+    );
+  }
+
+  deletePartnerContact(userId: string, partnerId: string, contactId: string, expected?: string) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      deletePartnerContact(tx, actor, partnerId, contactId, now),
+    );
+  }
+
+  addPartnerContactLog(
+    userId: string,
+    partnerId: string,
+    asked: AddPartnerContactLog,
+    expected?: string,
+  ) {
+    return this.#partners(userId, expected, (tx, actor, now) =>
+      addPartnerContactLog(tx, actor, partnerId, asked, now),
+    );
+  }
+
+  importPartners(userId: string, asked: ImportPartners, expected?: string) {
+    return this.#partnersWrite(userId, expected, (tx, actor, now) =>
+      importPartners(tx, actor, asked, now),
+    );
+  }
+
+  #appFeedback(
+    userId: string,
+    expected: string | undefined,
+    act?: (
+      tx: Transaction,
+      actor: typeof members.$inferSelect,
+      now: Date,
+    ) => FeedbackRefusal | 'not-allowed' | undefined,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const now = clock.now();
+      const refused = act?.(tx, actor, now);
+      if (refused === 'not-allowed') return refused;
+      return refused ? { refused } : ownFeedbackFor(tx, actor);
+    });
+  }
+
+  ownFeedbackFor(userId: string, expected?: string) {
+    return this.#appFeedback(userId, expected);
+  }
+
+  sendFeedback(userId: string, asked: NewFeedback, expected?: string) {
+    return this.#appFeedback(userId, expected, (tx, actor, now) =>
+      sendFeedback(tx, actor, asked, now),
+    );
+  }
+
+  leadFeedbackFor(userId: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return leadFeedbackFor(tx, actor);
+    });
+  }
+
+  handleFeedback(userId: string, id: string, asked: HandleFeedback, expected?: string) {
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return handleFeedback(tx, actor, id, asked, clock.now());
+    });
+    if (
+      result &&
+      typeof result === 'object' &&
+      'notifyMemberId' in result &&
+      result.notifyMemberId
+    ) {
+      this.#notifyTabs(result.notifyMemberId);
+    }
+    return result && typeof result === 'object' && 'list' in result ? result.list : result;
+  }
+
+  passFeedbackToMaintainers(userId: string, id: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return passFeedbackToMaintainers(tx, actor, id, clock.now());
+    });
+  }
+
   /**
    * The signed-in member's own Growth contribution record (story 9.1), bound to the member the
    * tab opened as (`expected`, `'member-changed'` otherwise).
@@ -2206,6 +2448,8 @@ export class ChapterStore extends DurableObject<Env> {
           )
           .get()?.n ?? 0) +
         unreadFeedbackCount(tx, actor.id) +
+        unreadFeedbackStatusCount(tx, actor.id) +
+        unreadPartnerReminderCount(tx, actor) +
         (tx
           .select({ n: count() })
           .from(eventReminders)
@@ -2231,6 +2475,10 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (actor.id !== expectedMember) return 'member-changed' as const;
+      if (id.startsWith('partner:')) {
+        const subject = openPartnerReminder(tx, actor, id.slice('partner:'.length));
+        return subject && { subject, recipient: actor.id };
+      }
       if (id.startsWith('event:')) {
         const [notice] = tx
           .update(eventReminders)
@@ -2269,6 +2517,10 @@ export class ChapterStore extends DurableObject<Env> {
       }
       if (id.startsWith('feed:')) {
         const subject = openFeedbackNotice(tx, actor.id, id.slice('feed:'.length));
+        return subject && { subject, recipient: actor.id };
+      }
+      if (id.startsWith('feedback:')) {
+        const subject = openFeedbackStatusNotice(tx, actor.id, id.slice('feedback:'.length));
         return subject && { subject, recipient: actor.id };
       }
       const [notice] = tx
@@ -2505,6 +2757,22 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (actor && expected !== undefined && actor.id !== expected) return null;
       return actor && suggestionsFor(tx, actor, id);
+    });
+  }
+
+  /** Aggregate chapter health numbers (story 10.3; R23), for leads alone. */
+  healthFor(
+    userId: string,
+    startedAs: string,
+    now: Date,
+    expected?: string,
+  ): ChapterHealth | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      if (!can(actor, 'see-chapter-health')) return undefined;
+      return chapterHealthFor(tx, actor.id, startedAs, now);
     });
   }
 

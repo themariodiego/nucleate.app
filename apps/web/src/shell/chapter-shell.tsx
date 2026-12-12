@@ -1,5 +1,6 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
-import { Outlet, useLocation } from '@tanstack/react-router';
+import { Link, Outlet, useLocation } from '@tanstack/react-router';
+import { MessageSquare } from 'lucide-react';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import {
   lazy,
@@ -16,11 +17,9 @@ import { onRecipientDenial } from '../notifications/recipient-check';
 import { ChapterRoute } from './chapter-route';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
-import { WaitingForOnboarding } from '../onboarding-card';
-import { feedWaitingShape } from '../feed/feed-card';
+import { homeWaiting as waiting } from './home-waiting';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { BellLink, NotificationBell } from '../notifications/notifications-screen';
-import { WaitingForNotifications } from '../notifications/notifications-card';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Page } from '../ui/page';
@@ -29,29 +28,10 @@ import { NotLoaded } from '../ui/not-loaded';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
-import { PlaceCard } from './places';
 
 const FirstSignIn = lazy(async () => ({
   default: (await import('../profile/profile-screens')).FirstSignIn,
 }));
-
-/**
- * While the chapter is asked who the member is, Home's four cards unseen: they take the room Home
- * will take, the screen most often opened, so that nothing moves when the answer comes.
- */
-const waiting = (
-  <>
-    <div aria-hidden className="invisible grid grid-cols-1 gap-16">
-      <PlaceCard place="home" onFirstStep={() => undefined}>
-        <p className="min-h-two-lines text-body" />
-      </PlaceCard>
-      <WaitingForOnboarding />
-      <WaitingForNotifications />
-      {feedWaitingShape}
-    </div>
-    <p className="sr-only">{text.load.waiting}</p>
-  </>
-);
 
 function focusRecovery(card: HTMLDivElement | null) {
   if (keyboardIsOnPage()) card?.querySelector<HTMLElement>('[data-member-focus]')?.focus();
@@ -117,6 +97,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           route === '/$chapter/week' ||
           route === '/$chapter/xp' ||
           route === '/$chapter/growth/one-on-ones/$id' ||
+          route === '/$chapter/health' ||
+          route === '/$chapter/partners' ||
+          route === '/$chapter/partners/$id' ||
           place === 'playbooks'
         ? 'max-w-reading'
         : 'max-w-form';
@@ -230,23 +213,37 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       >
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
         {!alone && (
-          <header className="chapter-header relative flex w-full max-w-form flex-col items-center sm:h-control sm:flex-row sm:justify-end">
-            <div className="sm:hidden">
-              <Logo />
-            </div>
-            {ready ? (
-              <NotificationBell
-                key={ready.member.id}
-                chapter={chapter}
-                member={ready.member.id}
-                bellRef={trackBell}
-              />
-            ) : expected.current ? (
-              <BellLink chapter={chapter} bellRef={trackBell} />
-            ) : (
-              <span aria-hidden className="h-control-dense sm:hidden" />
+          <div className="relative isolate w-full max-w-form">
+            {navigation && (
+              <Link
+                to="/$chapter/feedback"
+                params={{ chapter }}
+                search={route === '/$chapter/feedback' ? { from: undefined } : { from: pathname }}
+                state={{ pressed: true }}
+                className="absolute bottom-0 left-0 z-10 inline-flex min-h-control-dense items-center gap-8 rounded-control px-12 text-body-sm text-ink-soft ease-brand hover:bg-line hover:text-ink motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
+              >
+                <MessageSquare aria-hidden className="size-16 shrink-0" strokeWidth={1.5} />
+                {text.shell.feedback}
+              </Link>
             )}
-          </header>
+            <header className="relative flex w-full flex-col items-center sm:h-control sm:flex-row sm:justify-end">
+              <div className="sm:hidden">
+                <Logo />
+              </div>
+              {ready ? (
+                <NotificationBell
+                  key={ready.member.id}
+                  chapter={chapter}
+                  member={ready.member.id}
+                  bellRef={trackBell}
+                />
+              ) : expected.current ? (
+                <BellLink chapter={chapter} bellRef={trackBell} />
+              ) : (
+                <span aria-hidden className="h-control-dense sm:hidden" />
+              )}
+            </header>
+          </div>
         )}
         <ChapterRoute
           // Only routes with a member-verified editor or route-specific recovery keep local state.
@@ -254,7 +251,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           retain={
             place === 'home' ||
             place === 'board' ||
-            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$)/.test(
+            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$|feedback$)/.test(
               route ?? '',
             )
           }

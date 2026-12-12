@@ -4,7 +4,9 @@ import type { Transaction } from './chapter-store';
 import { eventNotices } from './event-reminders';
 import { queueNotice } from './mail';
 import { suggestionNotices } from './playbooks';
+import { feedbackStatusNotices } from './app-feedback';
 import { feedbackNotices } from './feedback';
+import { partnerNotices } from './partner-reminders';
 import { questionOf } from './quiet';
 import { members, notifications, tasks } from './schema';
 
@@ -106,8 +108,10 @@ export function notificationsFor(tx: Transaction, actor: Member, unread = false)
     notifications: [
       ...taskNotices,
       ...eventNotices(tx, actor.id, most, unread),
+      ...partnerNotices(tx, actor, most, unread),
       ...suggestionNotices(tx, actor.id, most, unread),
       ...feedbackNotices(tx, actor.id, most, unread),
+      ...feedbackStatusNotices(tx, actor.id, most, unread),
     ]
       .sort((a, b) => b.at.localeCompare(a.at))
       .slice(0, most),

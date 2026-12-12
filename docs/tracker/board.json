@@ -11735,13 +11735,207 @@
       "story": "10.1",
       "title": "Send feedback about the app",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-101-send-feedback-about-the-app",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T04:18",
+      "updates": 22,
+      "comments": [
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 68900dd."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T21:42",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for NA-64 (Story 10.1: Send feedback about the app) at b660bf9. Built in parallel worktree + addressed all pre-merge code review findings: feedback table (0051_feedback.sql) with per-member (member_id, client_id) idempotency, sender-only GET/POST /api/c/:chapter/feedback, quiet footer Feedback link on every standard chapter screen carrying ?from=<pathname> + app version, lazy-loaded Feedback screen (3.8 KB, shell 179.7/180 KB). Checks: typecheck pass, lint pass, db:check pass (52 tables), 286/286 isolation+API tests pass, e2e/na-64.spec.ts 10/10 pass."
+        },
+        {
+          "at": "2026-12-11T21:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1 sent back (design approved with 0 must-fix; 1 code must-fix — see docs/reviews/na-64-review.md): apps/web/src/feedback/feedback-screen.tsx:85-91 headingRef depends on unstable [heading] object from useTitleTakesKeyboard(), stealing focus on every re-render after arriving via the Feedback link. Also take the AC1 step 4 closeUp split (so e2e:evidence gets 0 no close-up annotations) and the keyboard/draft/inset-border should-fixes."
+        },
+        {
+          "at": "2026-12-11T22:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-11T22:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Review 1 fixes hand-over for NA-64 at c9c2a25 (1 factory-loop round, all green). Must-fix: destructured useTitleTakesKeyboard() in apps/web/src/feedback/feedback-screen.tsx so headingRef depends on [titleRef] instead of [heading] and never steals focus on re-renders after arriving via the footer Feedback link. Should-fixes & nits: split AC1 step 4 into separate Problem and Praise steps with single-row closeUp(), navigated via feedbackLink(page).click() in the form/focus test and asserted focus stays on Message during/after in-flight submit, added focus-moved-away async retry test in e2e/na-64.spec.ts; constrained feedbackDraftSchema.submissionId to '' | UUID with unit test (packages/shared/src/feedback.ts, feedback.test.ts); stored server-generated feedback item id in ofBeta.feedback (apps/worker/src/isolation.test.ts); changed messageHint to 'Up to 2000 letters.' (apps/web/src/text/feedback.ts); added border border-line on Attached automatically (feedback-form.tsx) and Reply from leads (feedback-screen.tsx) and shaped loading skeleton closer to the loaded form; added Q135 (maintainer-name opt-in checkbox + alone focus session shell exception) to docs/handoff/questions.md. Checks: tsc (. & apps/worker) pass, eslint+prettier pass, vitest 291/291 pass (5 shared + 3 feedback API + 283 isolation), check:budgets pass (shell 179.7/180 KB, feedback-screen 4.0 KB), e2e/na-64.spec.ts 10/10 pass (verify + phone), e2e:evidence AC1-3 3/3 pass with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-11T22:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-11T22:08",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "Review 2 approved by fresh-eyes code reviewer (0 must-fix, 0 should-fix; design reviewer approved with 0 must-fix; see docs/reviews/na-64-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-11T22:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — On every screen I can open Feedback, choose problem, idea or praise, and write: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "On every screen I can open Feedback, choose problem, idea or praise, and write",
+              "path": "evidence/NA-64/ac1.webm",
+              "bytes": 1913274
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The page I was on and the app version are attached for me: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The page I was on and the app version are attached for me",
+              "path": "evidence/NA-64/ac2.webm",
+              "bytes": 1157275
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can see my past feedback and its status: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can see my past feedback and its status",
+              "path": "evidence/NA-64/ac3.webm",
+              "bytes": 721935
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:16",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (3/3 passed, 0 no close-up notes; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show the footer Feedback link across Home, Events, and Board, opening Feedback to choose Problem, Idea, or Praise, sending all three with the 'Feedback sent.' confirmation, and keeping them saved after reload.\n- AC2 (pass): Frames show opening Feedback from Events attaches the Events page path and app version 0.1.0 in the 'Attached automatically' inset, preserves them on the submitted item after reload, and attaches the Growth page path when opened from Growth.\n- AC3 (pass): Frames show 'Your past feedback' listing Nora's items newest first with their New status, while another member sees only 'You have not sent any feedback yet.' and never Nora's items.\nGallery: https://nucleate-app-evidence.pages.dev/na-64/\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-64.spec.ts --grep \"AC[1-3]:\""
+        },
+        {
+          "at": "2026-12-11T22:16",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-12T04:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Epic 10 gate Checks (48914916317): footer Feedback link intercepted Tab from <main> in 25 tests and lazy SignInLinkScreen stalled na-22. Fixed in 5c73693."
+        },
+        {
+          "at": "2026-12-12T04:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Moved Feedback link to top utility bar before <main> and restored eager SignInLinkScreen (5c73693); 125/125 affected + regression E2E pass, shell 172.6/180 KB."
+        },
+        {
+          "at": "2026-12-12T04:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes delta Code and Design reviews of 5c73693 approved (0 must-fix, 0 should-fix on code; 0 must-fix on design). Moving to In QA to refresh NA-64 videos showing the top-bar Feedback link."
+        },
+        {
+          "at": "2026-12-12T04:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — On every screen I can open Feedback, choose problem, idea or praise, and write: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "On every screen I can open Feedback, choose problem, idea or praise, and write",
+              "path": "evidence/NA-64/ac1.webm",
+              "bytes": 2767223
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T04:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The page I was on and the app version are attached for me: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The page I was on and the app version are attached for me",
+              "path": "evidence/NA-64/ac2.webm",
+              "bytes": 1592370
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T04:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can see my past feedback and its status: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can see my past feedback and its status",
+              "path": "evidence/NA-64/ac3.webm",
+              "bytes": 848542
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T04:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence refreshed on demo data after 5c73693 (3/3 passed, 0 no close-up notes; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show the top utility bar Feedback link across Home, Events, Growth, and Board (clear close-up with no cut logotype), opening Feedback to choose Problem, Idea, or Praise, sending all three with the 'Feedback sent.' confirmation, and keeping them saved after reload.\n- AC2 (pass): Frames show opening Feedback from Events attaches the Events page path and app version 0.1.0 in the 'Attached automatically' inset, preserves them on the submitted item after reload, and attaches the Growth page path when opened from Growth.\n- AC3 (pass): Frames show 'Your past feedback' listing Nora's items newest first with their New status, while another member sees only 'You have not sent any feedback yet.' and never Nora's items.\nGallery: https://nucleate-app-evidence.pages.dev/na-64/\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-64.spec.ts --grep \"AC[1-3]:\""
+        },
+        {
+          "at": "2026-12-12T04:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-64/"
     },
     {
       "key": "NA-65",
@@ -11749,13 +11943,93 @@
       "story": "10.2",
       "title": "Handle feedback",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-102-handle-feedback",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T01:08",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-12T00:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.2 Handle feedback (fc749ec -> f37229b)."
+        },
+        {
+          "at": "2026-12-12T00:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (f37229b); 0053_feedback_notifications.sql clean, shell 171.0/180 KB, 335 unit/worker + 301 isolation + 54/54 E2E pass, 3/3 evidence videos with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R1 + Delta) and Design Review approved with 0 must-fix (docs/reviews/na-65-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-12T01:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — As a lead, I see feedback newest first and can mark an item new, planned, done or not now, with a reply: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "As a lead, I see feedback newest first and can mark an item new, planned, done or not now, with a reply",
+              "path": "evidence/NA-65/ac1.webm",
+              "bytes": 2024387
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The sender is notified when the status changes: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The sender is notified when the status changes",
+              "path": "evidence/NA-65/ac2.webm",
+              "bytes": 1639983
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can pass an item to the app's maintainers in one click, without the sender's name unless they agreed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can pass an item to the app's maintainers in one click, without the sender's name unless they agreed",
+              "path": "evidence/NA-65/ac3.webm",
+              "bytes": 1734555
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (3/3 passed, 0 no close-up annotations; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show lead Greta Example opening the Feedback inbox with newest items first (Carl Example's Idea \"Add a keyboard shortcut for Focus.\" above Nora Example's Problem \"Board filter resets after switching tabs.\"), marking Carl's idea Planned with reply \"Scheduled for next month's release.\" (\"Feedback updated.\" toast), and moving Nora's problem to Done then Not now with reply \"Reopened for later review.\" persisting after reload in readable 390px close-ups.\n- AC2 (pass): Frames show Greta Example marking Nora Example's feedback \"Show event rooms on the mobile card.\" Planned with reply \"Adding room names to event cards soon.\", Nora receiving an Unread notification (\"Greta Example marked your feedback Planned: \\\"Show event rooms on the mobile card\\\".\") clearly readable in 390px close-ups, and opening it to view the updated feedback and reply with the unread badge cleared.\n- AC3 (pass): Frames show Greta passing Nora Example's item to maintainers in one click (\"Passed to maintainers.\" toast and \"Passed to maintainers on Sat 12 Dec without sender's name.\" in 390px close-ups) and passing Carl Example's opted-in item in one click (\"Passed to maintainers on Sat 12 Dec with sender's name.\"), with the maintainer outbox omitting Nora's name and including Carl's name and persisting after reload.\nGallery: https://nucleate-app-evidence.pages.dev/na-65/ (HTTP 200; ac1-ac3.mp4 verified Range HTTP 206 and clean H.264 1280x720 decode)\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-65.spec.ts --grep \"AC[1-3]:\""
+        },
+        {
+          "at": "2026-12-12T01:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. In QA -> In Acceptance. All 3 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-65/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-65/"
     },
     {
       "key": "NA-66",
@@ -11763,13 +12037,109 @@
       "story": "10.3",
       "title": "See chapter health",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-103-see-chapter-health",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-11T23:01",
+      "updates": 9,
+      "comments": [
+        {
+          "at": "2026-12-11T22:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.3 Chapter health (520944b -> 7159423)."
+        },
+        {
+          "at": "2026-12-11T22:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (7159423); shell 179.9/180 KB, 309 unit tests, 285 isolation tests, 43 E2E pass, 4/4 evidence videos with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-11T22:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review approved with 0 must-fix (docs/reviews/na-66-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — As a lead, I see active members in the last 14 days, tasks opened and done per week, time from Open to claimed, time in review, onboarding completion and event sign-ups against attendance: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "As a lead, I see active members in the last 14 days, tasks opened and done per week, time from Open to claimed, time in review, onboarding completion and event sign-ups against attendance",
+              "path": "evidence/NA-66/ac1.webm",
+              "bytes": 6531958
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Each number says how it is counted: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Each number says how it is counted",
+              "path": "evidence/NA-66/ac2.webm",
+              "bytes": 4986660
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can export the numbers as a file: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can export the numbers as a file",
+              "path": "evidence/NA-66/ac3.webm",
+              "bytes": 1994118
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T22:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — The page ranks no one and shows no one's focus time: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "The page ranks no one and shows no one's focus time",
+              "path": "evidence/NA-66/ac4.webm",
+              "bytes": 1292860
+            }
+          ]
+        },
+        {
+          "at": "2026-12-11T23:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (4/4 passed, 0 no close-up annotations; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show lead Greta opening Chapter health from More and viewing all six numbers cleanly with readable close-ups: Active members (last 14 days) 3 of 3, Onboarding completion 33% (1 of 3 active members), Time from Open to claimed 24 hours, Time in review 2 days, Tasks opened and done per week (2 opened · 1 done), and Event sign-ups against attendance 100% (1 attended of 1 sign-up, Chapter workshop Wrap-up).\n- AC2 (pass): Frames show plain-English counting definitions below all six metrics in readable 390px close-ups, covering activity criteria (excluding focus sessions), enabled onboarding steps, medians excluding example tasks, chapter-week grouping, and wrap-up/door check-in attendance.\n- AC3 (pass): Frames show Greta exporting the CSV on Chapter health with the 'Health numbers exported.' confirmation toast (all 6 metrics and definitions, no member names) and a clear 'Export failed. Try again.' toast on simulated failure.\n- AC4 (pass): Frames show Active members (last 14 days) at 0 of 3 after 16 quiet days despite Nora's 25-minute private focus session and weekly goal, with zero member names, rankings, or focus time and the clear header statement 'No member rankings and no focus time.'\nGallery: https://nucleate-app-evidence.pages.dev/na-66/ (HTTP 200; ac1–ac4.mp4 verified Range HTTP 206 and clean H.264 1280×720 decode)\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-66.spec.ts --grep \"AC[1-4]:\""
+        },
+        {
+          "at": "2026-12-11T23:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 4 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-66/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-66/"
     },
     {
       "key": "NA-67",
@@ -11777,13 +12147,149 @@
       "story": "10.4",
       "title": "Track partners and sponsors",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-104-track-partners-and-sponsors",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T04:10",
+      "updates": 14,
+      "comments": [
+        {
+          "at": "2026-12-12T00:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.4 Partners & sponsors (f89c20f -> 43f8d60)."
+        },
+        {
+          "at": "2026-12-12T00:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (43f8d60); 0052_partners.sql clean, shell 170.5/180 KB, 329 unit/worker + 296 isolation + 55/55 E2E pass, 5/5 evidence videos with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T00:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review approved with 0 must-fix (docs/reviews/na-67-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-12T00:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — I can add an organisation with its contacts, what we are asking for and an owner: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "I can add an organisation with its contacts, what we are asking for and an owner",
+              "path": "evidence/NA-67/ac1.webm",
+              "bytes": 2168133
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T00:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — I can move it through the stages Lead, Contacted, In conversation, Proposal, Committed and Lost: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "I can move it through the stages Lead, Contacted, In conversation, Proposal, Committed and Lost",
+              "path": "evidence/NA-67/ac2.webm",
+              "bytes": 1903029
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T00:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can import organisations and contacts from a spreadsheet file and see a preview before anything is saved: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can import organisations and contacts from a spreadsheet file and see a preview before anything is saved",
+              "path": "evidence/NA-67/ac3.webm",
+              "bytes": 2535189
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T00:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Each contact shows where we got their details, and I can delete a contact completely: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Each contact shows where we got their details, and I can delete a contact completely",
+              "path": "evidence/NA-67/ac4.webm",
+              "bytes": 1371439
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T00:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Members outside the partnerships team cannot open Partners: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "Members outside the partnerships team cannot open Partners",
+              "path": "evidence/NA-67/ac5.webm",
+              "bytes": 1223096
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T00:21",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (5/5 passed, 0 no close-up annotations; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show Partnerships member Petra opening Partners from More, adding Nordic BioLabs Example with contact Soren Example (soren@example.org, source \"Met at Copenhagen Bio Summit\"), ask \"Venue sponsor for the winter symposium\", and owner Greta Example, then seeing the \"Organisation added.\" toast and the saved row with ask, owner, and \"1 contact\" in clear 390px close-ups.\n- AC2 (pass): Frames show Scandi Diagnostics Example starting in Lead and moving through Contacted, In conversation, Proposal, Committed, and Lost with \"Stage updated.\" toasts and updated stage filter counts, and persisting as Lost on the organisation detail page after reload in clear 390px close-ups.\n- AC3 (pass): Frames show Petra choosing sponsors-list.csv, seeing the preview \"Ready to import: 2 organisations, 3 contacts.\" and default contact source before anything is saved, confirming \"Import organisations\" for the \"Partners imported.\" toast, and seeing Fjord Therapeutics Example (2 contacts) and Baltic MedTech Example (1 contact) in readable 390px close-ups.\n- AC4 (pass): Frames show each contact on Nordic Genomics Example visibly displaying provenance (\"Source: Referred by chapter alumni\" on Oskar Example and \"Source: Met at Copenhagen Biotech Mixer\" on Ida Example), deleting Ida Example for the \"Contact deleted.\" toast, and confirming Ida Example is gone from screen and server after reload while Oskar Example remains.\n- AC5 (pass): Frames show Nora Example (outside Partnerships) seeing no Partners entry in More and receiving the clear refusal \"Partners is for the partnerships team — Only chapter leads and members of the Partnerships team can open Partners.\" with zero partner data exposed on both /partners and direct detail/API routes.\nGallery: https://nucleate-app-evidence.pages.dev/na-67/ (HTTP 200; ac1–ac5.mp4 verified Range HTTP 206 and clean H.264 1280×720 decode)\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-67.spec.ts --grep \"AC[1-5]:\""
+        },
+        {
+          "at": "2026-12-12T00:21",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 5 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-67/."
+        },
+        {
+          "at": "2026-12-12T04:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Epic 10 gate Checks (48914916317): lazy SignInScreen broke na-14 short-window toast and na-15 loading placement. Fixed in 5c73693."
+        },
+        {
+          "at": "2026-12-12T04:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Restored eager SignInScreen while keeping home-page lazy (5c73693); na-14, na-15, and 125/125 regression E2E pass, shell 172.6/180 KB."
+        },
+        {
+          "at": "2026-12-12T04:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes delta Code review of 5c73693 approved (0 must-fix); eager SignInScreen restores na-14/na-15 with 0 changes to Partners UI."
+        },
+        {
+          "at": "2026-12-12T04:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Confirmed NA-67 UI and all 5 published videos (https://nucleate-app-evidence.pages.dev/na-67/) unchanged; 125/125 affected and regression E2E pass (5c73693)."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-67/"
     },
     {
       "key": "NA-68",
@@ -11791,13 +12297,109 @@
       "story": "10.5",
       "title": "Keep promises to partners",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-105-keep-promises-to-partners",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T01:44",
+      "updates": 9,
+      "comments": [
+        {
+          "at": "2026-12-12T01:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.5 Keep promises to partners (63479e1 -> a8dc734 -> 1d30cbc -> c4a8508)."
+        },
+        {
+          "at": "2026-12-12T01:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (c4a8508); 0054_partner_promises.sql clean, shell 171.2/180 KB, 292 unit + 49 worker + 303 isolation + 74/74 E2E pass, 4/4 evidence videos with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T01:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R2 + Delta) and Design Review (R2) approved with 0 must-fix, 0 should-fix, 0 nits (docs/reviews/na-68-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-12T01:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — For a committed partner I can record the tier, the support given in money or in kind, what we promised and the renewal date: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "For a committed partner I can record the tier, the support given in money or in kind, what we promised and the renewal date",
+              "path": "evidence/NA-68/ac1.webm",
+              "bytes": 1655258
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Each partner has a next step with a date; overdue next steps are listed first and I am notified: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Each partner has a next step with a date; overdue next steps are listed first and I am notified",
+              "path": "evidence/NA-68/ac2.webm",
+              "bytes": 1916011
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I am reminded 60 days before a renewal date: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I am reminded 60 days before a renewal date",
+              "path": "evidence/NA-68/ac3.webm",
+              "bytes": 1250414
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — I can log each contact we had, with its date: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "I can log each contact we had, with its date",
+              "path": "evidence/NA-68/ac4.webm",
+              "bytes": 1499488
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (4/4 passed, 0 no close-up annotations; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show Petra Example opening the commitment details form on committed partner Nordic BioLabs Example, saving tier Gold, monetary support DKK 25,000.00, in-kind support \"Main symposium venue for 100 people\", promise \"Logo on event banners and two keynote slots\", and renewal date Thu 10 Jun 2027 (\"Commitment saved.\" toast), with all fields clearly readable in 390px close-ups after reload.\n- AC2 (pass): Frames show Petra Example setting an overdue next step (\"Confirm workshop speaker\", due Thu 10 Dec) on Baltic MedTech Example while Fjord Bio Example has a future next step (Tue 22 Dec); Partners lists Baltic MedTech Example first with red \"Overdue (Thu 10 Dec): Confirm workshop speaker\", Notifications shows an Unread alert (\"Overdue next step for \\\"Baltic MedTech Example\\\".\"), and opening it navigates directly to Baltic MedTech Example — all readable in 390px close-ups.\n- AC3 (pass): Frames show Notifications empty (\"You're all caught up.\") at 61 days before Scandi Diagnostics Example's renewal, then 1 day later (60 days before renewal) delivering an Unread reminder (\"Renewal due Wed 10 Feb 2027 for \\\"Scandi Diagnostics Example\\\".\") whose link opens the partner page showing \"Renewal: Wed 10 Feb 2027\" and red \"Renewal coming up within 60 days.\" in readable 390px close-ups.\n- AC4 (pass): Frames show Petra Example logging an earlier contact (Mon 7 Dec, \"Intro call about fall symposium sponsorship\") and a newer contact (Sat 12 Dec, \"Sent revised sponsorship deck and timeline\") on Nordic Genomics Example (\"Contact logged.\" toast), with both entries ordered newest date first and persisting after reload in readable 390px close-ups.\nGallery: https://nucleate-app-evidence.pages.dev/na-68/ (HTTP 200; ac1-ac4.mp4 verified Range HTTP 206 and clean H.264 1280x720 decode)\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-68.spec.ts --grep \"AC[1-4]:\""
+        },
+        {
+          "at": "2026-12-12T01:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 4 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-68/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-68/"
     },
     {
       "key": "NA-11",

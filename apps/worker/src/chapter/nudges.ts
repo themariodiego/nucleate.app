@@ -39,6 +39,13 @@ import {
   goalTasks,
   opportunities,
   opportunitySaves,
+  partners,
+  partnerContacts,
+  partnerContactLogs,
+  partnerReminders,
+  partnerRequests,
+  feedback,
+  feedbackNotifications,
   xpLedger,
 } from './schema';
 import { settingsForTasks } from './settings';
@@ -211,6 +218,32 @@ const aged: { table: SQLiteTable; moments: SQLiteColumn[]; days?: SQLiteColumn[]
   { table: goalTasks, moments: [goalTasks.createdAt] },
   { table: opportunities, moments: [opportunities.createdAt], days: [opportunities.closingDate] },
   { table: opportunitySaves, moments: [opportunitySaves.createdAt] },
+  {
+    table: partners,
+    moments: [partners.createdAt, partners.updatedAt],
+    days: [partners.nextStepDate, partners.renewalDate],
+  },
+  {
+    table: partnerContacts,
+    moments: [partnerContacts.createdAt, partnerContacts.updatedAt],
+    days: [partnerContacts.lastContactedAt],
+  },
+  {
+    table: partnerContactLogs,
+    moments: [partnerContactLogs.createdAt],
+    days: [partnerContactLogs.contactDate],
+  },
+  {
+    table: partnerReminders,
+    moments: [partnerReminders.createdAt],
+    days: [partnerReminders.targetDate],
+  },
+  { table: partnerRequests, moments: [partnerRequests.createdAt] },
+  {
+    table: feedback,
+    moments: [feedback.createdAt, feedback.repliedAt, feedback.passedToMaintainersAt],
+  },
+  { table: feedbackNotifications, moments: [feedbackNotifications.createdAt] },
   {
     table: focusSessions,
     moments: [focusSessions.startedAt, focusSessions.pausedAt, focusSessions.endedAt],

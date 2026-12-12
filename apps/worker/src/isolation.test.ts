@@ -254,6 +254,54 @@ const taken: Record<string, () => unknown> = {
     closingDate: addDays(dateIn(new Date(), 'UTC'), 14),
   }),
   'PUT /api/c/:chapter/opportunities/:id/save': () => ({ saved: true }),
+  // Partners pipeline (story 10.4): create, import, update, add contact.
+  'POST /api/c/:chapter/partners': () => ({
+    requestId: crypto.randomUUID(),
+    name: 'Beta Biotech Example',
+    ask: 'Annual venue support',
+    ownerId: ofBeta.members,
+    stage: 'lead',
+    contacts: [
+      {
+        name: 'Soren Example',
+        role: 'Partner Lead',
+        email: 'soren@example.org',
+        source: 'Nordic Summit',
+      },
+    ],
+  }),
+  'POST /api/c/:chapter/partners/import': () => ({
+    requestId: crypto.randomUUID(),
+    defaultSource: 'Imported from beta.csv',
+    rows: [{ organisation: 'Beta Imported Org', ownerId: ofBeta.members }],
+  }),
+  'PATCH /api/c/:chapter/partners/:id': () => ({ stage: 'contacted' }),
+  'POST /api/c/:chapter/partners/:id/contacts': () => ({
+    requestId: crypto.randomUUID(),
+    name: 'Freja Example',
+    role: 'Director',
+    email: 'freja@example.org',
+    source: 'Warm intro',
+  }),
+  'POST /api/c/:chapter/partners/:id/contact-logs': () => ({
+    requestId: crypto.randomUUID(),
+    contactDate: dateIn(new Date(), 'UTC'),
+    summary: 'Follow-up call on sponsorship',
+  }),
+  // App feedback (stories 10.1 and 10.2).
+  'POST /api/c/:chapter/feedback': () => ({
+    clientId: crypto.randomUUID(),
+    kind: 'idea',
+    body: 'Isolation test feedback.',
+    page: '/beta/board',
+    appVersion: '0.1.0',
+    shareNameWithMaintainers: false,
+  }),
+  'PATCH /api/c/:chapter/feedback/:id': () => ({
+    status: 'planned',
+    reply: 'Planned in isolation test.',
+  }),
+  'POST /api/c/:chapter/feedback/:id/pass': () => ({}),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -472,6 +520,31 @@ beforeAll(async () => {
   const linkedGoalTask = await asked(birk, 'POST', `/api/c/beta/goals/${ofBeta.goals}/tasks`, {
     taskId: 'demo-beta-task-1',
   });
+  // Beta's lead adds a partner organisation with a business contact (story 10.4): both must stand.
+  const betaPartner = await asked(betasLead, 'POST', '/api/c/beta/partners', {
+    requestId: crypto.randomUUID(),
+    name: 'Beta Sponsor Org',
+    ask: 'Sponsor Beta symposium',
+    ownerId: 'member-demo-beta.lead',
+    stage: 'proposal',
+    contacts: [
+      {
+        name: 'Henrik Sample',
+        role: 'VP',
+        email: 'henrik@example.org',
+        source: 'Beta conference',
+      },
+    ],
+  });
+  // Birk sends app feedback in Beta (stories 10.1 and 10.2): it must stand private to Beta.
+  const feedbackSent = await asked(birk, 'POST', '/api/c/beta/feedback', {
+    clientId: crypto.randomUUID(),
+    kind: 'idea',
+    body: 'Beta’s private feedback note.',
+    page: '/beta/board',
+    appVersion: '0.1.0',
+    shareNameWithMaintainers: false,
+  });
   expect(
     [
       photo,
@@ -495,11 +568,18 @@ beforeAll(async () => {
       recordShare,
       seasonGoal,
       linkedGoalTask,
+      betaPartner,
+      feedbackSent,
     ].map(({ status }) => status),
   ).toEqual([
     200, 200, 201, 201, 201, 201, 201, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200,
-    200, 200,
+    200, 200, 200, 200,
   ]);
+  const betaPartnerBody = await betaPartner.json<{
+    partner: { id: string; contacts: { id: string }[] };
+  }>();
+  ofBeta.partners = betaPartnerBody.partner.id;
+  ofBeta.contacts = betaPartnerBody.partner.contacts[0]?.id ?? '';
   ofBeta.steps = crypto.randomUUID();
   expect(
     (
@@ -524,6 +604,7 @@ beforeAll(async () => {
   ofBeta.tasks = (await draft.json<{ id: string }>()).id;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
+  ofBeta.feedback = (await feedbackSent.json<{ items: { id: string }[] }>()).items[0]?.id ?? '';
   await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
   await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();
@@ -731,6 +812,21 @@ it('asks the routes of every story so far, and a tool', () => {
       'GET /api/c/:chapter/opportunities',
       'POST /api/c/:chapter/opportunities',
       'PUT /api/c/:chapter/opportunities/:id/save',
+      'GET /api/c/:chapter/feedback',
+      'POST /api/c/:chapter/feedback',
+      'GET /api/c/:chapter/feedback/inbox',
+      'PATCH /api/c/:chapter/feedback/:id',
+      'POST /api/c/:chapter/feedback/:id/pass',
+      'GET /api/c/:chapter/health',
+      'GET /api/c/:chapter/health/export',
+      'GET /api/c/:chapter/partners',
+      'POST /api/c/:chapter/partners',
+      'POST /api/c/:chapter/partners/import',
+      'GET /api/c/:chapter/partners/:id',
+      'PATCH /api/c/:chapter/partners/:id',
+      'POST /api/c/:chapter/partners/:id/contacts',
+      'DELETE /api/c/:chapter/partners/:id/contacts/:contactId',
+      'POST /api/c/:chapter/partners/:id/contact-logs',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

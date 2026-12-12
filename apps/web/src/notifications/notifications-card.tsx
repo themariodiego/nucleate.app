@@ -1,5 +1,6 @@
 import {
   dayOf,
+  dayOfDate,
   timeOfDay,
   timeZoneOrDevice,
   type Notification,
@@ -13,7 +14,7 @@ import { useMemberFocus } from '../ui/member-focus';
 import { api, useLive } from '../api';
 import { useRecipient } from './use-recipient';
 import { recipientFocus, RecipientRefused } from './recipient-refused';
-import { Bar } from '../ui/skeleton';
+import { WaitingForNotifications } from '../shell/home-waiting';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -40,7 +41,13 @@ export function ToldDetails({ told, title, zone }: RowDetails) {
             ? text.feed.activityOn(told.cheers, told.comments)
             : told.kind === 'suggestion'
               ? text.playbooks.suggestedBy(told.by)
-              : words.told[told.kind](told.by)}{' '}
+              : told.kind === 'partner-next-step-overdue' || told.kind === 'partner-renewal-soon'
+                ? told.kind === 'partner-next-step-overdue'
+                  ? words.partnerOverdue
+                  : words.partnerRenewal(dayOfDate(told.dueDate, zone))
+                : told.kind === 'feedback-status'
+                  ? words.feedbackStatus(told.by, told.status)
+                  : words.told[told.kind](told.by)}{' '}
         “{title}”{'subject' in told ? '.' : words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
@@ -81,14 +88,25 @@ function Told({ told, zone }: { told: Notice; zone: string }) {
           ? '/$chapter/task/$id'
           : subject.kind === 'playbook'
             ? '/$chapter/playbooks/$id'
-            : subject.kind === 'member'
-              ? '/$chapter/people/$id'
-              : '/$chapter/publications/$id';
-  const link = useLinkProps({
-    to,
-    params: { chapter: chapter.slug, id: subject.id },
-    state: { pressed: true, notification: told.id, notificationMember: member.id },
-  });
+            : subject.kind === 'partner'
+              ? '/$chapter/partners/$id'
+              : subject.kind === 'member'
+                ? '/$chapter/people/$id'
+                : '/$chapter/publications/$id';
+  const link = useLinkProps(
+    subject.kind === 'feedback'
+      ? {
+          to: '/$chapter/feedback',
+          params: { chapter: chapter.slug },
+          search: { from: undefined },
+          state: { pressed: true, notification: told.id, notificationMember: member.id },
+        }
+      : {
+          to,
+          params: { chapter: chapter.slug, id: subject.id },
+          state: { pressed: true, notification: told.id, notificationMember: member.id },
+        },
+  );
   // The router carries state for an in-tab press. A browser opening or copying the address
   // only carries its href. Keep the binding in the fragment, outside HTTP requests and referrers.
   const binding = new URLSearchParams({ notice: told.id, recipient: member.id });
@@ -117,26 +135,6 @@ function Told({ told, zone }: { told: Notice; zone: string }) {
 
 /** What a member who has been told nothing finds: one line, since Home's own card has the spheres. */
 const nothingYet = <p className="text-body-sm text-ink-soft">{words.none}</p>;
-
-/**
- * The card while the notifications are on their way: its title in grey over the room of the empty
- * state, which is what most members find there, so that a member who has been told nothing sees
- * nothing move when the answer comes. The chapter's shell draws the same shape, unseen, while it
- * asks who the member is (`chapter-shell.tsx`), so that Home stands where its skeleton stood.
- */
-export function WaitingForNotifications({ busy }: { busy?: boolean }) {
-  return (
-    <Card aria-busy={busy} className="grid grid-cols-1 gap-16">
-      <p aria-hidden className="text-title-sm">
-        <Bar>{words.title}</Bar>
-      </p>
-      <p aria-hidden className="text-body-sm">
-        <Bar>{words.none}</Bar>
-      </p>
-      {busy && <p className="sr-only">{text.load.waiting}</p>}
-    </Card>
-  );
-}
 
 const readHistory = async (chapter: string, memberId: string) => ({
   memberId,

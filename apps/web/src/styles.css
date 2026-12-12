@@ -137,18 +137,6 @@
   }
 }
 
-/* At 390px the centred 228px wordmark, its 32px clear space, and a 44px bell fit
- * on one line. On smaller phones the bell takes the next line below the clear space. */
-@media (390px <= width < 480px) {
-  .chapter-header > :last-child {
-    position: absolute;
-    inset-inline-end: calc(-1 * var(--spacing-12));
-    top: 50%;
-    transform: translateY(-50%);
-    width: var(--spacing-control-dense);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .feed-actions[data-touched] button[aria-pressed='true'] svg {
     animation: cheer var(--transition-duration-base) var(--ease-brand);
@@ -191,9 +179,14 @@
   scale: 0.98;
 }
 
-/* A form sheet stays within the window so its heading and actions stay in view while fields scroll. */
+/* A form sheet stays within the window so its heading and actions stay in view while fields scroll.
+ * In a short window (< 664px high, e.g. 320x568), give the sheet down to a 48px dimmed backdrop
+ * band so two fields and pinned actions stay in view without clipping. */
 @utility max-h-sheet {
   max-height: calc(85dvh - 2 * var(--spacing-card));
+  @media (height < 664px) {
+    max-height: calc(100dvh - var(--spacing-48) - 2 * var(--spacing-card));
+  }
 }
 
 /*

@@ -14,12 +14,14 @@ import { reviews, drafts } from './event-planning';
 import { events } from './events';
 import { focus } from './focus';
 import { goals } from './goals';
+import { health } from './health';
 import { proposals } from './proposals';
 import { feed } from './feed';
 import { invitations } from './invitations';
 import { live } from './live';
 import { notifications } from './notifications';
 import { oneOnOnes } from './one-on-ones';
+import { partners } from './partners';
 import { people } from './people';
 import { playbooks } from './playbooks';
 import { profiles } from './profiles';
@@ -29,6 +31,7 @@ import { teams } from './teams';
 import { templates } from './templates';
 import { perks } from './perks';
 import { opportunities } from './opportunities';
+import { feedback } from './feedback';
 import { rank } from './rank';
 import { record } from './record';
 import { xp } from './xp';
@@ -128,6 +131,7 @@ const chapter = new Hono<InChapter>()
   .route('/', perks)
   .route('/', record)
   .route('/', opportunities)
+  .route('/', feedback)
   .route('/connector', consent)
   .route('/events', events)
   .route('/proposal-reviews', reviews)
@@ -139,9 +143,11 @@ const chapter = new Hono<InChapter>()
   .route('/live', live)
   .route('/notifications', notifications)
   .route('/one-on-ones', oneOnOnes)
+  .route('/partners', partners)
   .route('/settings', settings)
   .route('/tasks', tasks)
   .route('/goals', goals)
+  .route('/health', health)
   .route('/teams', teams)
   .route('/templates', templates);
 

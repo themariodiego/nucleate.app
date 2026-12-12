@@ -51,6 +51,7 @@ export const words = {
       mention: 'Mentions',
       review: 'Review results',
       digest: 'Weekly digest',
+      'maintainer-feedback': 'Maintainer feedback',
     },
     open: {
       'sign-in': 'Open sign-in link',
@@ -58,6 +59,7 @@ export const words = {
       mention: 'Open task',
       review: 'Open task',
       digest: 'Open board',
+      'maintainer-feedback': 'Open feedback',
     },
     stop: {
       mention: 'Stop mention emails',
