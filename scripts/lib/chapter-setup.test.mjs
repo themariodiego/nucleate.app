@@ -18,6 +18,11 @@ test('docs/CHAPTER_SETUP.md covers both setup paths, time budget and exact chapt
     timeBudgetUnder30Min: true,
   });
   expect(chapterCreateFlags()).toEqual(['--name', '--slug', '--country', '--lead']);
+  expect(
+    chapterCreateFlags(
+      "parseArgs({ options: { name: { type: 'string', short: 'n' }, slug: { type: 'string' } } })",
+    ),
+  ).toEqual(['--name', '--slug']);
   expect(audit.cliFlags.missing).toEqual([]);
 });
 
@@ -60,6 +65,7 @@ test('docs/CHAPTER_SETUP.md includes EU residency, security checklist and no rea
   expect(audit.security).toEqual({
     euResidency: true,
     separateAccountA24: true,
+    domainPlanA25: true,
     domainNoteQ60: true,
     resendUsNoteQ19: true,
     productionDemoCheck: true,

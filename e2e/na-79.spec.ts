@@ -120,6 +120,7 @@ test('AC2: the guide names every account and setting needed and what each costs'
   expect(audit.security).toEqual({
     euResidency: true,
     separateAccountA24: true,
+    domainPlanA25: true,
     domainNoteQ60: true,
     resendUsNoteQ19: true,
     productionDemoCheck: true,
@@ -133,34 +134,25 @@ test('AC2: the guide names every account and setting needed and what each costs'
       page,
       'Setup paths & CLI flags verified',
       [
-        'README.md → docs/CHAPTER_SETUP.md: linked',
-        'Path 1 (shared deployment): ~5 minutes',
-        'Path 2 (own deployment): 28-minute time budget',
+        'README → docs/CHAPTER_SETUP.md: linked',
+        'Path 1 (shared deploy): ~5 minutes',
+        'Path 2 (own deploy): 28-min budget',
         `Flags: ${audit.cliFlags.required.join(' ')}`,
       ].join('\n'),
     );
   });
 
   await test.step('Every account and transparent cost is documented', async () => {
-    await show(
-      page,
-      'Accounts & costs verified',
-      [
-        'GitHub: Free ($0/mo; Pro $4/mo optional)',
-        'Cloudflare Workers Paid: $5/mo (EU D1 + DO SQLite)',
-        'Resend: $0/mo Free (3,000/mo) / $20/mo Pro',
-        'Domain registrar: ~$10–$15/yr ($0 existing zone)',
-        'Claude & Slack (optional): $0/mo extra',
-        'Total: ~$5/month + domain',
-      ].join('\n'),
-    );
+    const accountLines = audit.accounts.map(({ name, cost }) => `${name}: ${cost}`);
+    for (const line of accountLines) expect(line.length).toBeLessThanOrEqual(40);
+    await show(page, 'Accounts & costs verified', accountLines.join('\n'));
   });
 
   await test.step('Every Worker binding, variable and secret matches the codebase', async () => {
     await show(
       page,
       `${audit.settings.required.length} settings verified (0 missing)`,
-      `${audit.settings.required.join(', ')}\nSecurity: EU residency, A24 account split, pnpm check`,
+      `${audit.settings.required.join(', ')}\nSecurity: EU, A24, A25, Q60, pnpm check`,
     );
   });
 });
@@ -189,6 +181,29 @@ test('AC3: the chapter’s starter content is there and ready to edit', async ({
     for (const step of starterSteps) {
       await expect(checklist.getByText(step, { exact: true })).toBeVisible();
     }
+  });
+
+  await test.step('Edit the starter onboarding checklist', async () => {
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('link', { name: 'Manage onboarding' }).click();
+    await expect(page).toHaveURL(`/${chapter.slug}/onboarding`);
+    await expect(page.getByRole('heading', { name: 'Chapter onboarding' })).toBeVisible();
+
+    await page.locator('summary').filter({ hasText: 'Edit checklist' }).click();
+    const form = page.getByRole('group', { name: 'Edit checklist' });
+    const customStep = 'Meet your chapter buddy';
+    await page.getByLabel('New custom step').fill(customStep);
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' && response.url().endsWith('/onboarding/manage'),
+    );
+    await page.getByRole('button', { name: 'Add step', exact: true }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(form).not.toHaveAttribute('aria-busy', 'true');
+
+    const added = form.getByText(customStep, { exact: true });
+    await added.scrollIntoViewIfNeeded();
+    await expect(closeUp(added)).toBeVisible();
   });
 
   await test.step('Playbooks has the welcome guide, ready to edit and publish', async () => {
