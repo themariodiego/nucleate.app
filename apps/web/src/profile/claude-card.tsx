@@ -1,14 +1,14 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
 import { connectorStatusSchema, type ConnectorStatus } from '@nucleate/shared/connector';
 import { useCallback, useRef, useState } from 'react';
-import { ask, requiresAccessCheck } from '../api';
+import { ask, requiresAccessCheck, wasAnswered } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { claudeSettingsWords as words } from '../text/connector';
 import { AskSheet } from '../ui/ask-sheet';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
+import { giveKeyboardTo, keyboardIsOnPage, oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingLine } from '../ui/skeleton';
@@ -65,23 +65,29 @@ export function ClaudeCard() {
       'X-Expected-Member': member.id,
     })
       .then(
-        () => {
-          if (!ticket.current()) return;
-          ticket.update({
-            memberId: member.id,
-            data: { connected: false, approvalCount: 0, lastUsedAt: null },
-          });
-          showToast({ message: words.disconnected });
-          // The Disconnect button unmounts once disconnected; place keyboard on the card heading.
-          giveKeyboardTo(title.current);
-        },
+        () =>
+          ticket.resume((sameVisit) => {
+            if (sameVisit) {
+              ticket.update({
+                memberId: member.id,
+                data: { connected: false, approvalCount: 0, lastUsedAt: null },
+              });
+            }
+            showToast({ message: words.disconnected });
+            // The Disconnect button unmounts once disconnected; place keyboard on the card heading
+            // only if focus did not move to another control while the request was in flight.
+            if (sameVisit && keyboardIsOnPage()) giveKeyboardTo(title.current);
+          }, true),
         (error: unknown) => {
-          if (!ticket.current()) return;
           if (requiresAccessCheck(error)) {
-            loaded.guard.deny(error);
+            if (ticket.current()) loaded.guard.deny(error);
             return;
           }
-          showToast({ message: words.disconnectFailed });
+          const answered = wasAnswered(error);
+          return ticket.resume((sameVisit) => {
+            showToast({ message: words.disconnectFailed });
+            if (sameVisit && !answered) loaded.refresh();
+          }, !answered);
         },
       )
       .finally(() => {
@@ -107,7 +113,8 @@ export function ClaudeCard() {
       {loaded.state === 'ready' && (
         <div className="grid grid-cols-1 justify-items-start gap-16">
           <div
-            data-testid="claude-connection-status"
+            role="group"
+            aria-label={words.statusLabel}
             className="grid w-fit max-w-form grid-cols-1 gap-4"
           >
             <p className="text-body">
