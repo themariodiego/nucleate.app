@@ -12421,13 +12421,26 @@
       "story": "11.1",
       "title": "Use my chapter's context in Claude",
       "parent": "NA-11",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-111-use-my-chapters-context-in-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T08:22",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-12T08:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 11.1 Claude context tools (b400780 -> 95ccd87)."
+        },
+        {
+          "at": "2026-12-12T08:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated and polished on story/na-69 (95ccd87); 0 DB migrations, shell 172.6/180 KB, 370/370 Vitest, 314/314 isolation, 19/19 E2E (na-69 + na-18), 3/3 evidence with 0 no close-up annotations."
+        }
+      ]
     },
     {
       "key": "NA-70",
