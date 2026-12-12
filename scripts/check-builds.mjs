@@ -20,6 +20,7 @@ import {
   forbidsChange,
   notIndexed,
   pageHeaders,
+  pwaFileHeaders,
 } from '../packages/shared/src/headers.ts';
 import {
   build,
@@ -89,7 +90,11 @@ function addressesWithTheirHeaders() {
         wanted: ofAPage,
       }),
     ),
-    ...files.map((path) => ({ path, as: /** @type {const} */ ('a file'), wanted: ofAFile })),
+    ...files.map((path) => ({
+      path,
+      as: /** @type {const} */ ('a file'),
+      wanted: { ...ofAFile, ...pwaFileHeaders[path] },
+    })),
     {
       path: '/api/health',
       as: /** @type {const} */ ('an answer of the API'),

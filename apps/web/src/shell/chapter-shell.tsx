@@ -27,6 +27,7 @@ import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
+import { clearLastPlace, rememberLastPlace } from '../pwa/last-place';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 
 const FirstSignIn = lazy(async () => ({
@@ -153,8 +154,28 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   );
   const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
   useEffect(() => {
-    if (signedOut) location.replace('/');
+    if (signedOut) {
+      clearLastPlace();
+      location.replace('/');
+    }
   }, [signedOut]);
+
+  const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
+  const chapterNow = me.state === 'ready' ? { ...me.data.chapter, ...keptOfChapter } : undefined;
+  const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
+  const navigation = withheld || !member?.name ? undefined : ready;
+  const navChapter = navigation?.chapter.slug;
+  const navMember = navigation?.member.id;
+  const accessLost =
+    Boolean(withheld) ||
+    (me.state === 'refused' &&
+      (me.refusal === 'not-found' ||
+        me.refusal === 'not-allowed' ||
+        requiresAccessCheck(me.error)));
+  useEffect(() => {
+    if (accessLost) clearLastPlace();
+    else if (navChapter && navMember) rememberLastPlace(navChapter, navMember, pathname);
+  }, [accessLost, navChapter, navMember, pathname]);
 
   const recovering = expected.current && me.state === 'refused' && !signedOut;
   const recovery = recovering ? (
@@ -179,7 +200,6 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       <NothingHere />
     );
   }
-  const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
   if (me.state === 'ready' && !member?.name) {
     const onSaved = (profile: OwnProfile) => {
       keep(profile);
@@ -197,9 +217,6 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       </ChapterLive>
     );
   }
-  const chapterNow = me.state === 'ready' && { ...me.data.chapter, ...keptOfChapter };
-  const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
-  const navigation = withheld ? undefined : ready;
   const mainClass = `grid w-full ${width} grid-cols-1 gap-16`;
   const shell = (
     <div data-accent={ready?.chapter.accent} className="contents">

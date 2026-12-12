@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app';
 import { loadBrandFont } from './brand-font';
+import { initPwa } from './pwa/boot';
 import { ToastProvider } from './ui/toast';
 
 // The components page and the demo page are for the local app and the preview. Any other build
@@ -23,6 +24,7 @@ const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root element.');
 
 loadBrandFont();
+initPwa();
 // A page the browser keeps when it is left, and shows again as it was, on Back after Sign out for
 // one, asks everything anew: what it showed may be of a session that has ended since. It hides
 // what it shows as it is kept, so that nothing of it is painted again before it is loaded anew.
