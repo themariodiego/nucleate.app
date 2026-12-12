@@ -21,7 +21,7 @@ import {
 } from '@nucleate/shared';
 import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
 import { opportunityKinds } from '@nucleate/shared/opportunities';
-import { partnerStages } from '@nucleate/shared/partners';
+import { partnerStages, partnerSupportKinds } from '@nucleate/shared/partners';
 import { sql } from 'drizzle-orm';
 import {
   customType,
@@ -1012,8 +1012,8 @@ export const feedback = sqliteTable(
 );
 
 /**
- * A chapter's partner or sponsor organisation in the partnerships pipeline (story 10.4; R24).
- * Accessible only to chapter leads and active members of the chapter's Partnerships team.
+ * A chapter's partner or sponsor organisation in the partnerships pipeline (stories 10.4 & 10.5;
+ * R24). Accessible only to chapter leads and active members of the chapter's Partnerships team.
  */
 export const partners = sqliteTable(
   'partners',
@@ -1024,6 +1024,15 @@ export const partners = sqliteTable(
     stage: text({ enum: partnerStages }).notNull().default('lead'),
     ask: text().notNull().default(''),
     ownerId: text().references(() => members.id, { onDelete: 'set null' }),
+    tier: text().notNull().default(''),
+    supportKind: text({ enum: partnerSupportKinds }),
+    supportAmountMinor: integer(),
+    supportCurrency: text(),
+    supportInKind: text().notNull().default(''),
+    promises: text().notNull().default(''),
+    renewalDate: text(),
+    nextStep: text().notNull().default(''),
+    nextStepDate: text(),
     createdById: text()
       .notNull()
       .references(() => members.id),
@@ -1060,8 +1069,61 @@ export const partnerContacts = sqliteTable(
 );
 
 /**
- * Per-actor idempotency keys for partner writes (create, add contact, import), avoiding client
- * entity UUIDs and cross-caller UUID oracles while keeping retries safe.
+ * A logged contact interaction with a partner organisation (story 10.5; AC4). Kept independent of
+ * `partner_contacts` so deleting a personal contact never breaks contact history or leaks PII.
+ */
+export const partnerContactLogs = sqliteTable(
+  'partner_contact_logs',
+  {
+    id,
+    partnerId: text()
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    contactDate: text().notNull(),
+    summary: text().notNull(),
+    loggedByMemberId: text()
+      .notNull()
+      .references(() => members.id),
+    createdAt,
+  },
+  (row) => [
+    index('partner_contact_logs_by_partner').on(row.partnerId, row.contactDate, row.createdAt),
+  ],
+);
+
+export const partnerReminderKinds = ['next_step_overdue', 'renewal_soon'] as const;
+export type PartnerReminderKind = (typeof partnerReminderKinds)[number];
+
+/**
+ * Deduplicated in-app reminders for partner owners: overdue next steps (AC2) and 60-day renewal
+ * reminders for committed partners (AC3). Unique on `(partnerId, memberId, kind, targetDate)` so
+ * repeated reads or alarms never duplicate the same notice while updating the target date fires
+ * fresh reminders when due.
+ */
+export const partnerReminders = sqliteTable(
+  'partner_reminders',
+  {
+    id,
+    partnerId: text()
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    kind: text({ enum: partnerReminderKinds }).notNull(),
+    targetDate: text().notNull(),
+    createdAt,
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+  (row) => [
+    uniqueIndex('partner_reminders_once').on(row.partnerId, row.memberId, row.kind, row.targetDate),
+    index('partner_reminders_by_member').on(row.memberId, row.createdAt),
+  ],
+);
+
+/**
+ * Per-actor idempotency keys for partner writes (create, add contact, contact log, import),
+ * avoiding client entity UUIDs and cross-caller UUID oracles while keeping retries safe.
  */
 export const partnerRequests = sqliteTable(
   'partner_requests',

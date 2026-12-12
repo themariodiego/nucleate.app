@@ -283,6 +283,11 @@ const taken: Record<string, () => unknown> = {
     email: 'freja@example.org',
     source: 'Warm intro',
   }),
+  'POST /api/c/:chapter/partners/:id/contact-logs': () => ({
+    requestId: crypto.randomUUID(),
+    contactDate: dateIn(new Date(), 'UTC'),
+    summary: 'Follow-up call on sponsorship',
+  }),
   // App feedback (stories 10.1 and 10.2).
   'POST /api/c/:chapter/feedback': () => ({
     clientId: crypto.randomUUID(),
@@ -821,6 +826,7 @@ it('asks the routes of every story so far, and a tool', () => {
       'PATCH /api/c/:chapter/partners/:id',
       'POST /api/c/:chapter/partners/:id/contacts',
       'DELETE /api/c/:chapter/partners/:id/contacts/:contactId',
+      'POST /api/c/:chapter/partners/:id/contact-logs',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

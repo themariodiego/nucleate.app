@@ -25,8 +25,8 @@ const answersAPress = 'motion-safe:enabled:active:scale-pressed';
 interface ButtonProps extends Omit<ComponentProps<'button'>, 'className'> {
   /** Primary is the one main action of a screen. Secondary stands beside it. Quiet is text only. */
   variant?: keyof typeof variants;
-  /** 44 pixels high instead of 52, for rows of controls. */
-  dense?: boolean;
+  /** 44 pixels high instead of 52, for rows of controls, or only in short windows (< 664px high). */
+  dense?: boolean | 'short';
   /** A chapter or other member-supplied label can take several lines inside its control. */
   wrapLabel?: boolean;
   /** The action is under way: a spinner takes the label's place, and the button keeps still until it is done. */
@@ -48,9 +48,21 @@ export function Button({
   const { look, answers } = variants[variant];
   const blocked = ariaDisabled === true || ariaDisabled === 'true';
   const interaction = blocked ? '' : `${answers} ${answersAPress}`;
+  const height =
+    dense === true
+      ? wrapLabel
+        ? 'min-h-control-dense'
+        : 'h-control-dense'
+      : dense === 'short'
+        ? wrapLabel
+          ? 'min-h-control short:min-h-control-dense'
+          : 'h-control short:h-control-dense'
+        : wrapLabel
+          ? 'min-h-control'
+          : 'h-control';
   const size = wrapLabel
-    ? `${dense ? 'min-h-control-dense' : 'min-h-control'} max-w-full min-w-0 shrink py-8 whitespace-normal wrap-anywhere`
-    : `${dense ? 'h-control-dense' : 'h-control'} shrink-0 whitespace-nowrap`;
+    ? `${height} max-w-full min-w-0 shrink py-8 whitespace-normal wrap-anywhere`
+    : `${height} shrink-0 whitespace-nowrap`;
   return (
     <button
       type={type}

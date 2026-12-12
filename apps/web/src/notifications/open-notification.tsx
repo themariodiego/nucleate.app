@@ -125,9 +125,11 @@ export default function OpenNotification({
           ? '/$chapter/task/$id'
           : target?.kind === 'playbook'
             ? '/$chapter/playbooks/$id'
-            : target?.kind === 'member'
-              ? '/$chapter/people/$id'
-              : '/$chapter/publications/$id';
+            : target?.kind === 'partner'
+              ? '/$chapter/partners/$id'
+              : target?.kind === 'member'
+                ? '/$chapter/people/$id'
+                : '/$chapter/publications/$id';
   const sameRecord =
     children !== undefined &&
     target !== null &&

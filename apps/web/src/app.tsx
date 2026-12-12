@@ -807,9 +807,11 @@ const partnerDetailRoute = createRoute({
   component: () => {
     const { id } = getRouteApi('/$chapter/partners/$id').useParams();
     return (
-      <Suspense fallback={<LoadingCard />}>
-        <PartnerDetailScreen key={id} id={id} />
-      </Suspense>
+      <NotificationDestination kind="partner" id={id}>
+        <Suspense fallback={<LoadingCard />}>
+          <PartnerDetailScreen key={id} id={id} />
+        </Suspense>
+      </NotificationDestination>
     );
   },
 });
