@@ -5,7 +5,7 @@ import type { SpreadsheetRowError } from '@nucleate/shared/partners-csv';
 export const partnerWords = {
   title: 'Partners',
   subtitle: 'Track sponsors and partners, their contacts and where each conversation stands.',
-  backToPartners: 'Back to partners',
+  backToPartners: 'Back to Partners',
   addButton: 'Add organisation',
   importButton: 'Import spreadsheet',
   listLabel: 'Partners',

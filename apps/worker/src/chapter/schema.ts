@@ -19,6 +19,7 @@ import {
   xpKinds,
   type SettingChanged,
 } from '@nucleate/shared';
+import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
 import { opportunityKinds } from '@nucleate/shared/opportunities';
 import { partnerStages, partnerSupportKinds } from '@nucleate/shared/partners';
 import { sql } from 'drizzle-orm';
@@ -979,6 +980,38 @@ export const opportunitySaves = sqliteTable(
 );
 
 /**
+ * App feedback sent by a chapter member (story 10.1; R22) and triaged by chapter leads in story
+ * 10.2. Server-generated `id` plus unique `(member_id, client_id)` idempotency prevents any
+ * cross-member UUID collision oracle while keeping retries idempotent.
+ */
+export const feedback = sqliteTable(
+  'feedback',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    clientId: text().notNull(),
+    kind: text({ enum: feedbackKinds }).notNull(),
+    body: text().notNull(),
+    page: text().notNull(),
+    appVersion: text().notNull(),
+    status: text({ enum: feedbackStatuses }).notNull().default('new'),
+    reply: text(),
+    repliedAt: integer({ mode: 'timestamp_ms' }),
+    repliedBy: text().references(() => members.id, { onDelete: 'set null' }),
+    shareNameWithMaintainers: integer({ mode: 'boolean' }).notNull().default(false),
+    passedToMaintainersAt: integer({ mode: 'timestamp_ms' }),
+    createdAt,
+  },
+  (row) => [
+    uniqueIndex('feedback_by_member_client').on(row.memberId, row.clientId),
+    index('feedback_by_member_created').on(row.memberId, row.createdAt),
+    index('feedback_by_created').on(row.createdAt),
+  ],
+);
+
+/**
  * A chapter's partner or sponsor organisation in the partnerships pipeline (stories 10.4 & 10.5;
  * R24). Accessible only to chapter leads and active members of the chapter's Partnerships team.
  */
@@ -1105,4 +1138,29 @@ export const partnerRequests = sqliteTable(
     createdAt,
   },
   (row) => [primaryKey({ columns: [row.actorId, row.kind, row.requestId] })],
+);
+
+/**
+ * Notifications sent to a feedback item's sender when a chapter lead changes its status
+ * (story 10.2; R22). Separate from task `notifications` (which require a task FK) and cleared
+ * when the feedback item or sender is deleted.
+ */
+export const feedbackNotifications = sqliteTable(
+  'feedback_notifications',
+  {
+    id,
+    feedbackId: text()
+      .notNull()
+      .references(() => feedback.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    byId: text()
+      .notNull()
+      .references(() => members.id),
+    status: text({ enum: feedbackStatuses }).notNull(),
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+    createdAt,
+  },
+  (row) => [index('feedback_notifications_by_member').on(row.memberId, row.read, row.createdAt)],
 );

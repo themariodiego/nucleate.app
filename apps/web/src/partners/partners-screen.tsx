@@ -90,7 +90,9 @@ function PartnerRow({
             </Link>
             {item.stage === 'committed' && item.tier && <Tag>{item.tier}</Tag>}
           </div>
-          {item.ask && <p className="text-body-sm text-ink-soft wrap-anywhere">{item.ask}</p>}
+          {item.ask && (
+            <p className="w-fit max-w-full text-body-sm text-ink-soft wrap-anywhere">{item.ask}</p>
+          )}
           {item.nextStep && item.nextStepDate && (
             <p
               className={`w-fit max-w-full text-body-sm wrap-anywhere ${
@@ -119,27 +121,28 @@ function PartnerRow({
           />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-12 text-body-sm text-ink-soft">
-        {item.owner ? (
-          <span className="inline-flex min-w-0 items-center gap-8">
-            <Avatar
-              size="small"
-              name={item.owner.name}
-              src={photoAt(chapterSlug, item.owner.photo)}
-              alt=""
-            />
-            <span className="wrap-anywhere">{item.owner.name}</span>
-          </span>
-        ) : (
-          <span>{words.unassigned}</span>
-        )}
-        <span aria-hidden>·</span>
-        <span>{words.contactsCount(item.contactCount)}</span>
+      <div className="grid grid-cols-1 gap-4">
+        <div className="flex flex-wrap items-center gap-12 text-body-sm text-ink-soft">
+          {item.owner ? (
+            <span className="inline-flex min-w-0 items-center gap-8">
+              <Avatar
+                size="small"
+                name={item.owner.name}
+                src={photoAt(chapterSlug, item.owner.photo)}
+                alt=""
+              />
+              <span className="wrap-anywhere">{item.owner.name}</span>
+            </span>
+          ) : (
+            <span>{words.unassigned}</span>
+          )}
+          <span aria-hidden>·</span>
+          <span>{words.contactsCount(item.contactCount)}</span>
+        </div>
         {item.staleContactCount > 0 && (
-          <>
-            <span aria-hidden>·</span>
-            <span className="text-red-ink">{words.staleBadge(item.staleContactCount)}</span>
-          </>
+          <p className="w-fit max-w-full text-caption text-red-ink">
+            {words.staleBadge(item.staleContactCount)}
+          </p>
         )}
       </div>
     </li>
@@ -317,8 +320,14 @@ export function PartnersScreen() {
       (error: unknown) => {
         if (!ticket.current()) return;
         const status = responseStatus(error);
-        const revoked = memberChanged(error) || status === 401 || status === 403 || status === 404;
-        if (stageSeq.current.get(item.id) === seq && !revoked) {
+        const revoked =
+          memberChanged(error) ||
+          status === 401 ||
+          status === 403 ||
+          status === 404 ||
+          status === 412;
+        const isLatest = stageSeq.current.get(item.id) === seq;
+        if (isLatest && !revoked) {
           const latest = guard.snapshot();
           if (latest.kind === 'ready') {
             ticket.update({
@@ -350,7 +359,7 @@ export function PartnersScreen() {
           }
           refreshQuiet();
         }
-        void handleWriteError(error, ticket);
+        if (revoked || isLatest) void handleWriteError(error, ticket);
       },
     );
   };
@@ -387,7 +396,7 @@ export function PartnersScreen() {
         <h1 {...heading} className={titleType}>
           {words.refusedTitle}
         </h1>
-        <p className="text-body-sm text-ink-soft">{words.refusedSays}</p>
+        <p className="w-fit max-w-form text-body-sm text-ink-soft">{words.refusedSays}</p>
       </div>
     ) : state.kind === 'refused' ? (
       <div className="grid grid-cols-1 gap-16">

@@ -341,10 +341,11 @@ export type Outbox = z.infer<typeof outboxSchema>;
  * first. A link is an address inside the app, token and all, and never one of another site.
  */
 export * from './mail';
-import { notificationEmailSchema } from './mail';
+import { maintainerFeedbackEmailSchema, notificationEmailSchema } from './mail';
 export const demoInboxSchema = z.array(
   z.union([
     notificationEmailSchema,
+    maintainerFeedbackEmailSchema,
     z.object({
       to: z.string(),
       kind: z.enum(['sign-in', 'invitation']),
@@ -380,10 +381,12 @@ export {
 } from './events';
 
 export type { Crew, CrewChange } from './crew';
-// Season goals (story 9.2), 1:1s (story 9.3), and opportunities (story 9.4) load with their screens:
-// runtime values come from `@nucleate/shared/goals`, `@nucleate/shared/one-on-ones`, and `@nucleate/shared/opportunities`.
+// Season goals (story 9.2), 1:1s (story 9.3), opportunities (story 9.4), app feedback (story 10.1), chapter health (story 10.3), and partners (story 10.4) load with their screens:
+// runtime values come from `@nucleate/shared/goals`, `@nucleate/shared/one-on-ones`, `@nucleate/shared/opportunities`, `@nucleate/shared/feedback`, `@nucleate/shared/health`, `@nucleate/shared/partners`, and `@nucleate/shared/partners-csv`.
 export type * from './goals';
 export type * from './one-on-ones';
 export type * from './opportunities';
+export type * from './feedback';
+export type * from './health';
 export type * from './partners';
 export type * from './partners-csv';

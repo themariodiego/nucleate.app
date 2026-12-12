@@ -85,3 +85,19 @@ it('enforces file size, row count and required organisation column limits', () =
   ].join('\n');
   expect(parsePartnersSpreadsheet(many).fileError).toBe('tooManyRows');
 });
+
+it('recognizes snake_case last_contacted_at headers after normalization', () => {
+  const csv = [
+    'Organisation,Contact name,Source,last_contacted_at',
+    'Nordic BioLabs,Soren Example,Bio Summit,2026-03-14',
+  ].join('\n');
+  const parsed = parsePartnersSpreadsheet(csv);
+  expect(parsed.ok).toBe(true);
+  expect(parsed.rows[0]).toMatchObject({
+    organisation: 'Nordic BioLabs',
+    contactName: 'Soren Example',
+    contactSource: 'Bio Summit',
+    lastContactedAt: '2026-03-14',
+    errors: [],
+  });
+});
