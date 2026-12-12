@@ -16,7 +16,7 @@ import { useTabMember } from '../use-tab-member';
 import { MemberChanged } from '../ui/member-changed';
 import { useMemberFocus } from '../ui/member-focus';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
+import { importWords, text } from '../text';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { NotLoaded } from '../ui/not-loaded';
@@ -66,6 +66,11 @@ function Rows({
               >
                 {event.title}
               </Link>
+              {event.attended !== undefined && (
+                <p className="w-fit text-body-sm text-ink-soft">
+                  {importWords.eventAttendance(event.attended)}
+                </p>
+              )}
             </li>
           ))}
         </ul>
@@ -135,14 +140,29 @@ function EventMetadata({ event }: { event: ScheduledEventDetail }) {
           {startZone === endZone ? startZone : words.zoneChange(startZone, endZone)}
         </dd>
       </div>
-      <div>
-        <dt className="text-body-sm text-ink-soft">{words.where}</dt>
-        <dd className="w-fit">{event.location}</dd>
-      </div>
-      <div>
-        <dt className="text-body-sm text-ink-soft">{words.audience}</dt>
-        <dd className="w-fit">{event.audience}</dd>
-      </div>
+      {event.location && (
+        <div>
+          <dt className="text-body-sm text-ink-soft">{words.where}</dt>
+          <dd className="w-fit">{event.location}</dd>
+        </div>
+      )}
+      {event.audience && (
+        <div>
+          <dt className="text-body-sm text-ink-soft">{words.audience}</dt>
+          <dd className="w-fit">{event.audience}</dd>
+        </div>
+      )}
+      {event.importedAttendance !== undefined && (
+        <div>
+          <dt className="text-body-sm text-ink-soft">{importWords.eventAttendanceLabel}</dt>
+          <dd className="w-fit">
+            {importWords.eventAttendanceWithSignups(
+              event.importedAttendance,
+              event.importedSignups,
+            )}
+          </dd>
+        </div>
+      )}
       {event.signupOpen && (
         <div>
           <dt className="sr-only">{words.availability}</dt>

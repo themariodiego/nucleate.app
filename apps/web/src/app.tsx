@@ -73,6 +73,9 @@ function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
 const SettingsScreen = lazy(async () => ({
   default: (await import('./settings/settings-screen')).SettingsScreen,
 }));
+const ImportScreen = lazy(async () => ({
+  default: (await import('./imports/import-screen')).ImportScreen,
+}));
 const HealthScreen = lazy(async () => ({
   default: (await import('./health/health-screen')).HealthScreen,
 }));
@@ -485,6 +488,15 @@ const settings = createRoute({
     </Suspense>
   ),
 });
+const settingsImport = createRoute({
+  getParentRoute: () => chapter,
+  path: 'settings/import',
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <ImportScreen />
+    </Suspense>
+  ),
+});
 const health = createRoute({
   getParentRoute: () => chapter,
   path: 'health',
@@ -826,6 +838,7 @@ const routes = root.addChildren([
     profile,
     invitations,
     settings,
+    settingsImport,
     health,
     onboarding,
     session,

@@ -1,4 +1,5 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useRecipient } from '../notifications/use-recipient';
 import { denyRecipient, recipientDenied } from '../notifications/recipient-check';
@@ -10,11 +11,12 @@ import { ClosedHere, NoEmailHere } from '../demo-door/demo-link';
 import { Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { text } from '../text';
+import { importWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardIsOnPage, keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
+import { titleLink } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
 
@@ -241,6 +243,14 @@ function Invitations({
     <>
       <TitleCard says={words.whatFor(chapter.name)}>
         {__LOCAL_OR_PREVIEW__ && closed > 0 && <ClosedHere times={closed} />}
+        <Link
+          to="/$chapter/settings/import"
+          params={{ chapter: chapter.slug }}
+          state={{ pressed: 'ifUnclaimed' }}
+          className={`${titleLink} w-fit`}
+        >
+          {importWords.invitationsLink}
+        </Link>
         <InviteForm
           chapter={chapter.slug}
           onInvited={(pending) => {

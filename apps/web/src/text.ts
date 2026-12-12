@@ -11,6 +11,7 @@ export { focusWords } from './text/focus';
 export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
 export { healthWords } from './text/health';
+export { importWords } from './text/imports';
 export { oneOnOneWords } from './text/one-on-ones';
 export { perkWords } from './text/perks';
 export { opportunityWords } from './text/opportunities';
@@ -426,6 +427,7 @@ export const text = {
       'send-feedback': 'send feedback',
       'handle-feedback': 'handle feedback',
       'see-chapter-health': 'see chapter health',
+      'import-data': 'import members and past events',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
