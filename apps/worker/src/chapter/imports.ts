@@ -52,7 +52,7 @@ export function membersImportFingerprint(
   people: Pick<MemberImportCandidate, 'email' | 'role'>[],
 ): Promise<string> {
   const canonical = [...people]
-    .sort((a, b) => a.email.localeCompare(b.email))
+    .sort((a, b) => (a.email < b.email ? -1 : a.email > b.email ? 1 : 0))
     .map(({ email, role }) => [email, role]);
   return hashOf(JSON.stringify(canonical));
 }

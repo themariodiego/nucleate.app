@@ -181,6 +181,7 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/profile' ||
   route === '/$chapter/invitations' ||
   route === '/$chapter/settings' ||
+  route === '/$chapter/settings/import' ||
   route === '/$chapter/health' ||
   route === '/$chapter/onboarding' ||
   route === '/$chapter/partners' ||

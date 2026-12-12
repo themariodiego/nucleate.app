@@ -138,6 +138,7 @@ test('AC2: I can upload past events with their dates and attendance @phone', asy
   });
 
   await test.step('Uploading a past events CSV previews valid events and marks problems', async () => {
+    await page.getByRole('tab', { name: 'Past events', exact: true }).click();
     const fileInput = page.getByLabel('Past events file', { exact: true });
     await fileInput.scrollIntoViewIfNeeded();
     await fileInput.setInputFiles({
@@ -154,6 +155,7 @@ test('AC2: I can upload past events with their dates and attendance @phone', asy
 
     const preview = page.getByRole('list', { name: 'Past events preview', exact: true });
     await expect(preview).toContainText('Autumn Bio Founders Mixer');
+    await expect(preview).toContainText('Tue 14 Oct 2025');
     await expect(preview).toContainText('48 attended · 60 signed up');
     await expect(preview).toContainText('Problem: Date must be today or earlier.');
     await expect(preview).toContainText('Problem: Attendance must be a whole number (0 or more).');

@@ -11,7 +11,8 @@ import { importWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
-import { titleLink } from '../ui/title-link';
+import { KeyboardPlace } from '../ui/keyboard-place';
+import { inSentence } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { useVerifiedTickets } from '../ui/verified-panel';
 import { importsApi } from './imports-api';
@@ -36,6 +37,7 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
   const showToast = useToast();
   const getTicket = useVerifiedTickets();
   const fileRef = useRef<HTMLInputElement>(null);
+  const doneLinkRef = useRef<HTMLAnchorElement>(null);
   const readSeq = useRef(0);
   const previewingFor = useRef<ParsedMembersSpreadsheet | null>(null);
   const confirmingRef = useRef(false);
@@ -245,23 +247,6 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
               <p className="text-body-sm text-ink-soft">{words.fileHint}</p>
             </div>
 
-            {doneCount !== null && (
-              <div
-                role="status"
-                className="grid grid-cols-1 justify-items-start gap-8 rounded-field bg-canvas p-12"
-              >
-                <p className="w-fit max-w-form text-body-sm">{words.doneSummary(doneCount)}</p>
-                <Link
-                  to="/$chapter/invitations"
-                  params={{ chapter: chapterSlug }}
-                  state={{ pressed: 'ifUnclaimed' }}
-                  className={titleLink}
-                >
-                  {words.viewPending}
-                </Link>
-              </div>
-            )}
-
             {parsed?.fileError && (
               <p role="alert" className="w-fit max-w-form text-body-sm text-red-ink">
                 {words.fileErrors[parsed.fileError]}
@@ -280,59 +265,95 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
               </p>
             )}
 
-            {parsed && !parsed.fileError && !checking && !previewError && (
-              <>
-                <div className="grid grid-cols-1 gap-8 rounded-field bg-canvas p-12">
-                  <p className="w-fit max-w-form text-body-sm">
-                    {readyPeople.length > 0 ? words.summary(readyPeople.length) : words.noneReady}
-                  </p>
-                  {problemCount > 0 && (
-                    <p role="alert" className="w-fit max-w-form text-body-sm text-red-ink">
-                      {words.skipped(problemCount)}
-                    </p>
-                  )}
-                </div>
-
-                <ul
-                  aria-label={words.previewLabel}
-                  className="grid grid-cols-1 divide-y divide-line rounded-field border border-line px-12"
-                >
-                  {rows.map((row) => {
-                    const problems = rowProblems(row);
-                    return (
-                      <li key={row.rowNumber} className="grid grid-cols-1 gap-4 py-12">
-                        <div className="flex flex-wrap items-baseline justify-between gap-8">
-                          <span className="text-body-sm wrap-anywhere">
-                            {row.email || row.rawEmail || importWords.rowLabel(row.rowNumber)}
-                          </span>
-                          <span className="text-caption text-ink-soft">
-                            {text.roleName[row.role]} ·{' '}
-                            {problems.length === 0
-                              ? importWords.readyBadge
-                              : importWords.rowLabel(row.rowNumber)}
-                          </span>
-                        </div>
-                        {problems.length > 0 && (
-                          <p className="w-fit max-w-form text-caption text-red-ink">
-                            {importWords.problemPrefix(problems.join(' '))}
-                          </p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                <div className="grid justify-items-start">
-                  <Button
-                    type="button"
-                    loading={confirming}
-                    aria-disabled={!canConfirm}
-                    {...oncePerGesture(() => void confirm())}
+            {(doneCount !== null ||
+              (parsed && !parsed.fileError && !checking && !previewError)) && (
+              <KeyboardPlace elseTo={doneLinkRef}>
+                {doneCount !== null && (
+                  <div
+                    role="status"
+                    className="grid grid-cols-1 justify-items-start gap-8 rounded-field bg-canvas p-12"
                   >
-                    {words.confirm}
-                  </Button>
-                </div>
-              </>
+                    <p className="w-fit max-w-form text-body-sm">{words.doneSummary(doneCount)}</p>
+                    <Link
+                      ref={doneLinkRef}
+                      to="/$chapter/invitations"
+                      params={{ chapter: chapterSlug }}
+                      state={{ pressed: 'ifUnclaimed' }}
+                      className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+                    >
+                      {words.viewPending}
+                    </Link>
+                  </div>
+                )}
+
+                {parsed && !parsed.fileError && !checking && !previewError && (
+                  <div className="grid grid-cols-1 gap-16">
+                    <div className="grid grid-cols-1 gap-8 rounded-field bg-canvas p-12">
+                      <p className="w-fit max-w-form text-body-sm">
+                        {readyPeople.length > 0
+                          ? words.summary(readyPeople.length)
+                          : words.noneReady}
+                      </p>
+                      {problemCount > 0 && (
+                        <p role="alert" className="w-fit max-w-form text-body-sm text-red-ink">
+                          {words.skipped(problemCount)}
+                        </p>
+                      )}
+                    </div>
+
+                    <ul
+                      aria-label={words.previewLabel}
+                      className="grid grid-cols-1 divide-y divide-line rounded-field border border-line px-12"
+                    >
+                      {rows.map((row) => {
+                        const problems = rowProblems(row);
+                        const hasInvalidRole = row.errors.some(
+                          (error) => error.code === 'invalidRole',
+                        );
+                        const hasEmailText = Boolean(row.email || row.rawEmail);
+                        const statusLabel =
+                          problems.length === 0
+                            ? importWords.readyBadge
+                            : hasEmailText
+                              ? importWords.rowLabel(row.rowNumber)
+                              : undefined;
+                        const meta = [
+                          hasInvalidRole ? undefined : text.roleName[row.role],
+                          statusLabel,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ');
+                        return (
+                          <li key={row.rowNumber} className="grid grid-cols-1 gap-4 py-12">
+                            <div className="flex flex-wrap items-baseline justify-between gap-8">
+                              <span className="text-body-sm wrap-anywhere">
+                                {row.email || row.rawEmail || importWords.rowLabel(row.rowNumber)}
+                              </span>
+                              {meta && <span className="text-caption text-ink-soft">{meta}</span>}
+                            </div>
+                            {problems.length > 0 && (
+                              <p className="w-fit max-w-form text-caption text-red-ink">
+                                {importWords.problemPrefix(problems.join(' '))}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+
+                    <div className="grid justify-items-start">
+                      <Button
+                        type="button"
+                        loading={confirming}
+                        aria-disabled={!canConfirm}
+                        {...oncePerGesture(() => void confirm())}
+                      >
+                        {words.confirm}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </KeyboardPlace>
             )}
           </>
         )}

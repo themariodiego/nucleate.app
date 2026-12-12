@@ -2842,7 +2842,7 @@ export class ChapterStore extends DurableObject<Env> {
     auditId: string | null,
   ): void {
     this.#db.transaction((tx) => {
-      const actor = this.#actor(tx, userId);
+      const actor = tx.select().from(members).where(eq(members.userId, userId)).get();
       if (!actor) return;
       rollbackMembersImport(tx, actor.id, requestId, invitationIds, auditId);
     });

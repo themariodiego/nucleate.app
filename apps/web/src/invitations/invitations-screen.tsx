@@ -16,7 +16,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardIsOnPage, keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
-import { titleLink } from '../ui/title-link';
+import { inSentence } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
 
@@ -243,14 +243,6 @@ function Invitations({
     <>
       <TitleCard says={words.whatFor(chapter.name)}>
         {__LOCAL_OR_PREVIEW__ && closed > 0 && <ClosedHere times={closed} />}
-        <Link
-          to="/$chapter/settings/import"
-          params={{ chapter: chapter.slug }}
-          state={{ pressed: 'ifUnclaimed' }}
-          className={`${titleLink} w-fit`}
-        >
-          {importWords.invitationsLink}
-        </Link>
         <InviteForm
           chapter={chapter.slug}
           onInvited={(pending) => {
@@ -266,6 +258,19 @@ function Invitations({
           }}
         />
       </TitleCard>
+      <Card className="grid grid-cols-1 justify-items-start gap-8">
+        <p className="w-fit max-w-form text-body-sm text-ink-soft">
+          {importWords.invitationsCardWhatFor}
+        </p>
+        <Link
+          to="/$chapter/settings/import"
+          params={{ chapter: chapter.slug }}
+          state={{ pressed: 'ifUnclaimed' }}
+          className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+        >
+          {importWords.invitationsLink}
+        </Link>
+      </Card>
       <section aria-labelledby={headingId}>
         <Card className="grid grid-cols-1 gap-16">
           <h2 id={headingId} ref={heading} tabIndex={-1} className="text-title-sm">

@@ -1,3 +1,4 @@
+import { dayOfDate } from '@nucleate/shared';
 import {
   importLimits,
   parsePastEventsSpreadsheet,
@@ -10,7 +11,8 @@ import { importWords } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
-import { titleLink } from '../ui/title-link';
+import { KeyboardPlace } from '../ui/keyboard-place';
+import { inSentence } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { useVerifiedTickets } from '../ui/verified-panel';
 import { importsApi } from './imports-api';
@@ -21,6 +23,7 @@ interface Props {
   chapterSlug: string;
   memberId: string;
   today: string;
+  timeZone: string;
   onAccessDenied: (error: unknown) => void;
   onDirtyChange: (dirty: boolean) => void;
 }
@@ -34,6 +37,7 @@ export function EventsImportCard({
   chapterSlug,
   memberId,
   today,
+  timeZone,
   onAccessDenied,
   onDirtyChange,
 }: Props) {
@@ -42,6 +46,7 @@ export function EventsImportCard({
   const showToast = useToast();
   const getTicket = useVerifiedTickets();
   const fileRef = useRef<HTMLInputElement>(null);
+  const doneLinkRef = useRef<HTMLAnchorElement>(null);
   const readSeq = useRef(0);
   const importingRef = useRef(false);
 
@@ -159,23 +164,6 @@ export function EventsImportCard({
           <p className="text-body-sm text-ink-soft">{words.fileHint}</p>
         </div>
 
-        {doneCount !== null && (
-          <div
-            role="status"
-            className="grid grid-cols-1 justify-items-start gap-8 rounded-field bg-canvas p-12"
-          >
-            <p className="w-fit max-w-form text-body-sm">{words.doneSummary(doneCount)}</p>
-            <Link
-              to="/$chapter/$place"
-              params={{ chapter: chapterSlug, place: 'events' }}
-              state={{ pressed: 'ifUnclaimed' }}
-              className={titleLink}
-            >
-              {words.viewPastEvents}
-            </Link>
-          </div>
-        )}
-
         {parsed?.fileError && (
           <p role="alert" className="w-fit max-w-form text-body-sm text-red-ink">
             {parsed.fileError === 'missingRequiredColumns' && parsed.missingColumns?.length
@@ -184,69 +172,96 @@ export function EventsImportCard({
           </p>
         )}
 
-        {parsed && !parsed.fileError && (
-          <>
-            <div className="grid grid-cols-1 gap-8 rounded-field bg-canvas p-12">
-              <p className="w-fit max-w-form text-body-sm">
-                {parsed.validCount > 0 ? words.summary(parsed.validCount) : words.noneReady}
-              </p>
-              {parsed.errorCount > 0 && (
-                <p role="alert" className="w-fit max-w-form text-body-sm text-red-ink">
-                  {words.skipped(parsed.errorCount)}
-                </p>
-              )}
-            </div>
-
-            <ul
-              aria-label={words.previewLabel}
-              className="grid grid-cols-1 divide-y divide-line rounded-field border border-line px-12"
-            >
-              {shownRows.map((row) => (
-                <li key={row.rowNumber} className="grid grid-cols-1 gap-4 py-12">
-                  <div className="flex flex-wrap items-baseline justify-between gap-8">
-                    <span className="text-body-sm wrap-anywhere">
-                      {row.title || importWords.rowLabel(row.rowNumber)}
-                    </span>
-                    <span className="text-caption text-ink-soft">
-                      {row.date || importWords.rowLabel(row.rowNumber)} ·{' '}
-                      {row.errors.length === 0
-                        ? importWords.readyBadge
-                        : importWords.rowLabel(row.rowNumber)}
-                    </span>
-                  </div>
-                  {row.attendance !== null && (
-                    <p className="w-fit max-w-form text-body-sm text-ink-soft">
-                      {importWords.eventAttendanceWithSignups(
-                        row.attendance,
-                        row.signups ?? undefined,
-                      )}
-                      {row.location ? ` · ${row.location}` : ''}
-                    </p>
-                  )}
-                  {row.errors.length > 0 && (
-                    <p className="w-fit max-w-form text-caption text-red-ink">
-                      {importWords.problemPrefix(row.errors.map(words.rowError).join(' '))}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-
-            {hiddenCount > 0 && (
-              <p className="text-body-sm text-ink-soft">{importWords.moreRows(hiddenCount)}</p>
+        {(doneCount !== null || (parsed && !parsed.fileError)) && (
+          <KeyboardPlace elseTo={doneLinkRef}>
+            {doneCount !== null && (
+              <div
+                role="status"
+                className="grid grid-cols-1 justify-items-start gap-8 rounded-field bg-canvas p-12"
+              >
+                <p className="w-fit max-w-form text-body-sm">{words.doneSummary(doneCount)}</p>
+                <Link
+                  ref={doneLinkRef}
+                  to="/$chapter/$place"
+                  params={{ chapter: chapterSlug, place: 'events' }}
+                  state={{ pressed: 'ifUnclaimed' }}
+                  className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+                >
+                  {words.viewPastEvents}
+                </Link>
+              </div>
             )}
 
-            <div className="grid justify-items-start">
-              <Button
-                type="button"
-                loading={importing}
-                aria-disabled={!canConfirm}
-                {...oncePerGesture(() => void confirm())}
-              >
-                {words.confirm}
-              </Button>
-            </div>
-          </>
+            {parsed && !parsed.fileError && (
+              <div className="grid grid-cols-1 gap-16">
+                <div className="grid grid-cols-1 gap-8 rounded-field bg-canvas p-12">
+                  <p className="w-fit max-w-form text-body-sm">
+                    {parsed.validCount > 0 ? words.summary(parsed.validCount) : words.noneReady}
+                  </p>
+                  {parsed.errorCount > 0 && (
+                    <p role="alert" className="w-fit max-w-form text-body-sm text-red-ink">
+                      {words.skipped(parsed.errorCount)}
+                    </p>
+                  )}
+                </div>
+
+                <ul
+                  aria-label={words.previewLabel}
+                  className="grid grid-cols-1 divide-y divide-line rounded-field border border-line px-12"
+                >
+                  {shownRows.map((row) => {
+                    const dateLabel = row.date ? dayOfDate(row.date, timeZone) : undefined;
+                    const statusLabel =
+                      row.errors.length === 0
+                        ? importWords.readyBadge
+                        : row.title
+                          ? importWords.rowLabel(row.rowNumber)
+                          : undefined;
+                    const meta = [dateLabel, statusLabel].filter(Boolean).join(' · ');
+                    return (
+                      <li key={row.rowNumber} className="grid grid-cols-1 gap-4 py-12">
+                        <div className="flex flex-wrap items-baseline justify-between gap-8">
+                          <span className="text-body-sm wrap-anywhere">
+                            {row.title || importWords.rowLabel(row.rowNumber)}
+                          </span>
+                          {meta && <span className="text-caption text-ink-soft">{meta}</span>}
+                        </div>
+                        {row.attendance !== null && (
+                          <p className="w-fit max-w-form text-body-sm text-ink-soft">
+                            {importWords.eventAttendanceWithSignups(
+                              row.attendance,
+                              row.signups ?? undefined,
+                            )}
+                            {row.location ? ` · ${row.location}` : ''}
+                          </p>
+                        )}
+                        {row.errors.length > 0 && (
+                          <p className="w-fit max-w-form text-caption text-red-ink">
+                            {importWords.problemPrefix(row.errors.map(words.rowError).join(' '))}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {hiddenCount > 0 && (
+                  <p className="text-body-sm text-ink-soft">{importWords.moreRows(hiddenCount)}</p>
+                )}
+
+                <div className="grid justify-items-start">
+                  <Button
+                    type="button"
+                    loading={importing}
+                    aria-disabled={!canConfirm}
+                    {...oncePerGesture(() => void confirm())}
+                  >
+                    {words.confirm}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </KeyboardPlace>
         )}
       </Card>
     </section>
