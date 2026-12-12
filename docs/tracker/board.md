@@ -112,7 +112,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 11: Claude and integrations (0/6 done)
 
-**Waiting for you: NA-69 ([watch](https://nucleate-app-evidence.pages.dev/na-69/)), NA-72 ([watch](https://nucleate-app-evidence.pages.dev/na-72/)) and NA-74 ([watch](https://nucleate-app-evidence.pages.dev/na-74/)).** Merge this epic’s pull request to accept them, or comment `send back NA-69: your reason` on it to return one.
+**Waiting for you: NA-69 ([watch](https://nucleate-app-evidence.pages.dev/na-69/)), NA-72 ([watch](https://nucleate-app-evidence.pages.dev/na-72/)), NA-73 ([watch](https://nucleate-app-evidence.pages.dev/na-73/)) and NA-74 ([watch](https://nucleate-app-evidence.pages.dev/na-74/)).** Merge this epic’s pull request to accept them, or comment `send back NA-69: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
@@ -120,7 +120,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-70 | 11.2 Act on tasks from Claude | New |  |
 | NA-71 | 11.3 Connect Claude from the app | New |  |
 | NA-72 | 11.4 Post chapter updates to Slack | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-72/) |
-| NA-73 | 11.5 Bring in members and past events | New |  |
+| NA-73 | 11.5 Bring in members and past events | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-73/) |
 | NA-74 | 11.6 Attach files by link | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-74/) |
 
 ## Epic 12: Install, release and trust (0/10 done)

@@ -60,6 +60,17 @@ import {
   deleteComment,
   type CommentAnswer,
 } from './comments';
+import {
+  commitMembersImport,
+  eventsImportFingerprint,
+  importContextFor,
+  importPastEvents,
+  membersImportFingerprint,
+  previewMembersImport,
+  rollbackMembersImport,
+  type CommitMembersImportResult,
+  type MemberImportCandidate,
+} from './imports';
 import { changed, isActive, seen, seenColumns } from './members';
 import {
   attachFileLink,
@@ -95,6 +106,7 @@ import {
   feedFeedback,
   comments,
   focusSessions,
+  importRequests,
   invitations,
   joinRequests,
   members,
@@ -331,6 +343,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    importRequests,
     fileLinks,
     feedbackNotifications,
     partnerRequests,
@@ -1032,6 +1045,7 @@ export class ChapterStore extends DurableObject<Env> {
           .run();
         removeOneOnOnesOfMember(tx, memberId);
         unassignPartnersOfMember(tx, memberId);
+        tx.delete(importRequests).where(eq(importRequests.actorId, memberId)).run();
         clearFileLinkAuthor(tx, memberId);
       }
       // The private removal receipt can include the unnamed row after its contact details were erased.
@@ -2949,6 +2963,81 @@ export class ChapterStore extends DurableObject<Env> {
       if (expected !== undefined && actor.id !== expected) return 'member-changed';
       if (!can(actor, 'see-chapter-health')) return undefined;
       return chapterHealthFor(tx, actor.id, startedAs, now);
+    });
+  }
+
+  /** Chapter context (time zone and today) for the lead-only Import screen (story 11.5; N4). */
+  importContextFor(userId: string, startedAs: string, now: Date, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return importContextFor(tx, actor, startedAs, now);
+    });
+  }
+
+  /** Chapter-local readiness preview for a members import batch (story 11.5; AC1). */
+  previewMembersImport(
+    userId: string,
+    people: MemberImportCandidate[],
+    barred: InviteRefused['refused'] = [],
+    expected?: string,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return previewMembersImport(tx, actor, people, barred);
+    });
+  }
+
+  /** Idempotently writes confirmed member invitations and count-only audit entry (story 11.5; AC1). */
+  async commitMembersImport(
+    userId: string,
+    requestId: string,
+    people: MemberImportCandidate[],
+    now: Date,
+    barred: InviteRefused['refused'] = [],
+    expected?: string,
+  ): Promise<CommitMembersImportResult | 'member-changed' | undefined> {
+    if (!this.memberOf(userId)) return undefined;
+    const fingerprint = await membersImportFingerprint(people);
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return commitMembersImport(tx, actor, requestId, fingerprint, people, now, barred);
+    });
+  }
+
+  /** Rolls back a members import if writing invitation links in the directory fails. */
+  rollbackMembersImport(
+    userId: string,
+    requestId: string,
+    invitationIds: string[],
+    auditId: string | null,
+  ): void {
+    this.#db.transaction((tx) => {
+      const actor = tx.select().from(members).where(eq(members.userId, userId)).get();
+      if (!actor) return;
+      rollbackMembersImport(tx, actor.id, requestId, invitationIds, auditId);
+    });
+  }
+
+  /** Idempotently imports past events with their dates and attendance (story 11.5; AC2). */
+  async importPastEvents(
+    userId: string,
+    asked: Parameters<typeof importPastEvents>[2],
+    now: Date,
+    expected?: string,
+  ) {
+    if (!this.memberOf(userId)) return undefined;
+    const fingerprint = await eventsImportFingerprint(asked.events);
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return importPastEvents(tx, actor, asked, fingerprint, now);
     });
   }
 

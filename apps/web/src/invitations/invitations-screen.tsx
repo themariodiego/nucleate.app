@@ -1,4 +1,5 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useRecipient } from '../notifications/use-recipient';
 import { denyRecipient, recipientDenied } from '../notifications/recipient-check';
@@ -10,11 +11,12 @@ import { ClosedHere, NoEmailHere } from '../demo-door/demo-link';
 import { Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { text } from '../text';
+import { importWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardIsOnPage, keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
+import { inSentence } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
 
@@ -256,6 +258,19 @@ function Invitations({
           }}
         />
       </TitleCard>
+      <Card className="grid grid-cols-1 justify-items-start gap-8">
+        <p className="w-fit max-w-form text-body-sm text-ink-soft">
+          {importWords.invitationsCardWhatFor}
+        </p>
+        <Link
+          to="/$chapter/settings/import"
+          params={{ chapter: chapter.slug }}
+          state={{ pressed: 'ifUnclaimed' }}
+          className={`inline-flex min-h-control-dense w-fit items-center text-body-sm ${inSentence}`}
+        >
+          {importWords.invitationsLink}
+        </Link>
+      </Card>
       <section aria-labelledby={headingId}>
         <Card className="grid grid-cols-1 gap-16">
           <h2 id={headingId} ref={heading} tabIndex={-1} className="text-title-sm">

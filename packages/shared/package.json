@@ -24,7 +24,8 @@
     "./partners-csv": "./src/partners-csv.ts",
     "./connector": "./src/connector.ts",
     "./slack": "./src/slack.ts",
-    "./file-links": "./src/file-links.ts"
+    "./file-links": "./src/file-links.ts",
+    "./imports": "./src/imports.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

@@ -116,7 +116,7 @@ function toldEntry(
   tx: Transaction,
   entry: { id: string; by: string; at: Date; kind: string; detail: AuditDetail },
 ): HistoryEntry {
-  const { id, by, at, detail } = entry;
+  const { id, by, at, kind, detail } = entry;
   const told = { id, by, at: at.toISOString() };
   if ('setting' in detail) return { ...told, ...detail };
   if ('correctionId' in detail) {
@@ -125,6 +125,10 @@ function toldEntry(
     if (!made) throw new Error('A listed correction is not in the ledger.');
     const { memberId, amount: xp, reason } = made;
     return { ...told, kind: 'xp-corrected', member: nameOf(tx, memberId), xp, reason };
+  }
+  if (kind === 'members-imported' || kind === 'events-imported') {
+    if (!('count' in detail)) throw new Error('Unexpected entry in settings history.');
+    return { ...told, kind, count: detail.count };
   }
   if ('slackAction' in detail) {
     return { ...told, kind: 'slack-changed', action: detail.slackAction, updates: detail.updates };

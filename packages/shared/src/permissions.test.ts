@@ -67,6 +67,7 @@ it('decides every action for every role, as the table says', () => {
     'manage-slack': [true, false, false],
     'attach-file-links': [true, true, true],
     'manage-file-links': [true, true, false],
+    'import-data': [true, false, false],
   });
 });
 
@@ -75,6 +76,13 @@ it('lets only leads manage Slack updates (story 11.4)', () => {
   expect(can({ role: 'coordinator' }, 'manage-slack')).toBe(false);
   expect(can({ role: 'member' }, 'manage-slack')).toBe(false);
   expect(whoMay('manage-slack')).toEqual(['lead']);
+});
+
+it('lets only leads import members and past events (story 11.5)', () => {
+  expect(can({ role: 'lead' }, 'import-data')).toBe(true);
+  expect(can({ role: 'coordinator' }, 'import-data')).toBe(false);
+  expect(can({ role: 'member' }, 'import-data')).toBe(false);
+  expect(whoMay('import-data')).toEqual(['lead']);
 });
 
 it('lets only leads see chapter health (story 10.3)', () => {

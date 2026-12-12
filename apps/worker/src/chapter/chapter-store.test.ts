@@ -80,6 +80,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'slack_config',
       'slack_posts',
       'file_links',
+      'import_requests',
     ]),
   );
   // Migration 0038 identifies each unfinished membership by its own redemption.
@@ -95,9 +96,10 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 10.4 partners pipeline, contacts and idempotency keys (0052),
   // story 10.2 feedback status notifications (0053),
   // story 10.5 partner promises, contact logs and reminders (0054), and
-  // story 11.4 Slack webhook config and outbox posts (0055), and
-  // story 11.6 attached file links on tasks, playbooks and events (0056).
-  expect(first.applied).toHaveLength(57);
+  // story 11.4 Slack webhook config and outbox posts (0055),
+  // story 11.6 attached file links on tasks, playbooks and events (0056), and
+  // story 11.5 chapter data imports and imported event attendance/signups (0057).
+  expect(first.applied).toHaveLength(58);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -240,7 +242,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 61 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 62 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 

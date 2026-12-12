@@ -324,6 +324,18 @@ const taken: Record<string, () => unknown> = {
     title: 'Isolation event folder',
   }),
   'PATCH /api/c/:chapter/links/:id': () => ({ title: 'Renamed in isolation test' }),
+  // Chapter data imports (story 11.5; N4).
+  'POST /api/c/:chapter/imports/members/preview': () => ({
+    people: [{ email: 'import.guest@nucleate.test', role: 'member' }],
+  }),
+  'POST /api/c/:chapter/imports/members': () => ({
+    requestId: crypto.randomUUID(),
+    people: [{ email: 'import.guest@nucleate.test', role: 'member' }],
+  }),
+  'POST /api/c/:chapter/imports/events': () => ({
+    requestId: crypto.randomUUID(),
+    events: [{ title: 'Past Beta Mixer', date: '2025-10-10', attendance: 25 }],
+  }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -864,6 +876,10 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/feedback/:id/pass',
       'GET /api/c/:chapter/health',
       'GET /api/c/:chapter/health/export',
+      'GET /api/c/:chapter/imports',
+      'POST /api/c/:chapter/imports/members/preview',
+      'POST /api/c/:chapter/imports/members',
+      'POST /api/c/:chapter/imports/events',
       'GET /api/c/:chapter/partners',
       'POST /api/c/:chapter/partners',
       'POST /api/c/:chapter/partners/import',

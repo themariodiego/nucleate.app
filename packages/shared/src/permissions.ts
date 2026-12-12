@@ -117,6 +117,7 @@ const allowed = {
   'manage-slack': { roles: ['lead'] },
   'attach-file-links': { roles: ['lead', 'coordinator', 'member'] },
   'manage-file-links': { roles: ['lead', 'coordinator'], author: true },
+  'import-data': { roles: ['lead'] },
 } as const satisfies Record<
   string,
   {

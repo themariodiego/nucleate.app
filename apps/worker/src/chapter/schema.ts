@@ -518,7 +518,8 @@ export type AuditDetail =
   | { taskId: string; authorId: string }
   | { targetId: string; reference: string }
   | { correctionId: string }
-  | { slackAction: SlackAuditAction; updates: SlackUpdateKind[] };
+  | { slackAction: SlackAuditAction; updates: SlackUpdateKind[] }
+  | { importKind: 'members' | 'events'; count: number };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
@@ -532,7 +533,15 @@ export const auditLog = sqliteTable('audit_log', {
     .notNull()
     .references(() => members.id),
   kind: text({
-    enum: ['setting', 'comment-deleted', 'membership-removed', 'xp-corrected', 'slack-changed'],
+    enum: [
+      'setting',
+      'comment-deleted',
+      'membership-removed',
+      'xp-corrected',
+      'slack-changed',
+      'members-imported',
+      'events-imported',
+    ],
   }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
@@ -596,6 +605,8 @@ export const events = sqliteTable('events', {
   endsAt: integer({ mode: 'timestamp_ms' }).notNull(),
   publishedAt: integer({ mode: 'timestamp_ms' }),
   capacity: integer().notNull(),
+  importedAttendance: integer(),
+  importedSignups: integer(),
 });
 
 export const signups = sqliteTable(
@@ -1234,4 +1245,38 @@ export const fileLinks = sqliteTable(
     uniqueIndex('file_links_by_member_client').on(row.addedByMemberId, row.clientId),
     index('file_links_by_target').on(row.targetKind, row.targetId, row.createdAt),
   ],
+);
+
+/** Stored idempotent response for a confirmed members or past-events import (story 11.5; N4). */
+export type ImportRequestResult =
+  | { kind: 'members'; fingerprint: string; invitedCount: number }
+  | {
+      kind: 'events';
+      fingerprint: string;
+      importedCount: number;
+      events: {
+        id: string;
+        title: string;
+        date: string;
+        attendance: number;
+        signups: number | null;
+      }[];
+    };
+
+/**
+ * Per-actor idempotency keys for chapter data imports (story 11.5; N4), preventing duplicate
+ * invitations or duplicate historical events on retry without any cross-user UUID oracle.
+ */
+export const importRequests = sqliteTable(
+  'import_requests',
+  {
+    actorId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    kind: text({ enum: ['members', 'events'] }).notNull(),
+    requestId: text().notNull(),
+    result: text({ mode: 'json' }).$type<ImportRequestResult>().notNull(),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.actorId, row.kind, row.requestId] })],
 );

@@ -15,6 +15,7 @@ import { events } from './events';
 import { focus } from './focus';
 import { goals } from './goals';
 import { health } from './health';
+import { imports } from './imports';
 import { proposals } from './proposals';
 import { feed } from './feed';
 import { invitations } from './invitations';
@@ -152,6 +153,7 @@ const chapter = new Hono<InChapter>()
   .route('/tasks', tasks)
   .route('/goals', goals)
   .route('/health', health)
+  .route('/imports', imports)
   .route('/teams', teams)
   .route('/templates', templates);
 

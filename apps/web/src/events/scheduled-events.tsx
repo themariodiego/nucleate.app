@@ -16,7 +16,7 @@ import { useTabMember } from '../use-tab-member';
 import { MemberChanged } from '../ui/member-changed';
 import { useMemberFocus } from '../ui/member-focus';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
+import { importWords, text } from '../text';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { NotLoaded } from '../ui/not-loaded';
@@ -31,8 +31,19 @@ import { FileLinksCard } from '../links/file-links-card';
 
 const words = text.events;
 
-function When({ at, zone, timeOnly = false }: { at: string; zone: string; timeOnly?: boolean }) {
+function When({
+  at,
+  zone,
+  timeOnly = false,
+  dateOnly = false,
+}: {
+  at: string;
+  zone: string;
+  timeOnly?: boolean;
+  dateOnly?: boolean;
+}) {
   const moment = new Date(at);
+  if (dateOnly) return <time dateTime={at}>{dayOf(moment, zone)}</time>;
   const time = timeOfDay(moment, zone);
   return <time dateTime={at}>{timeOnly ? time : text.when(dayOf(moment, zone), time)}</time>;
 }
@@ -56,7 +67,7 @@ function Rows({
           {events.map((event) => (
             <li key={event.id} className="grid justify-items-start py-8">
               <p className="text-body-sm text-ink-soft">
-                <When at={event.startsAt} zone={zone} />
+                <When at={event.startsAt} zone={zone} dateOnly={event.attended !== undefined} />
               </p>
               <Link
                 data-member-focus={'event-' + event.id}
@@ -67,6 +78,11 @@ function Rows({
               >
                 {event.title}
               </Link>
+              {event.attended !== undefined && (
+                <p className="w-fit text-body-sm text-ink-soft">
+                  {importWords.eventAttendance(event.attended)}
+                </p>
+              )}
             </li>
           ))}
         </ul>
@@ -119,6 +135,7 @@ export function EventList() {
 function EventMetadata({ event }: { event: ScheduledEventDetail }) {
   const { member } = useMe();
   const zone = timeZoneOrDevice(member.timeZone);
+  const imported = event.importedAttendance !== undefined;
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
   const sameDay = dateIn(start, zone) === dateIn(end, zone);
@@ -128,22 +145,45 @@ function EventMetadata({ event }: { event: ScheduledEventDetail }) {
     <dl className="grid w-full grid-cols-1 gap-16 wrap-anywhere">
       <div>
         <dt className="text-body-sm text-ink-soft">{words.when}</dt>
-        <dd>
-          <When at={event.startsAt} zone={zone} /> –{' '}
-          <When at={event.endsAt} zone={zone} timeOnly={sameDay} />
-        </dd>
-        <dd className="text-body-sm text-ink-soft">
-          {startZone === endZone ? startZone : words.zoneChange(startZone, endZone)}
-        </dd>
+        {imported ? (
+          <dd>
+            <When at={event.startsAt} zone={zone} dateOnly />
+          </dd>
+        ) : (
+          <>
+            <dd>
+              <When at={event.startsAt} zone={zone} /> –{' '}
+              <When at={event.endsAt} zone={zone} timeOnly={sameDay} />
+            </dd>
+            <dd className="text-body-sm text-ink-soft">
+              {startZone === endZone ? startZone : words.zoneChange(startZone, endZone)}
+            </dd>
+          </>
+        )}
       </div>
-      <div>
-        <dt className="text-body-sm text-ink-soft">{words.where}</dt>
-        <dd className="w-fit">{event.location}</dd>
-      </div>
-      <div>
-        <dt className="text-body-sm text-ink-soft">{words.audience}</dt>
-        <dd className="w-fit">{event.audience}</dd>
-      </div>
+      {event.location && (
+        <div>
+          <dt className="text-body-sm text-ink-soft">{words.where}</dt>
+          <dd className="w-fit">{event.location}</dd>
+        </div>
+      )}
+      {event.audience && (
+        <div>
+          <dt className="text-body-sm text-ink-soft">{words.audience}</dt>
+          <dd className="w-fit">{event.audience}</dd>
+        </div>
+      )}
+      {event.importedAttendance !== undefined && (
+        <div>
+          <dt className="text-body-sm text-ink-soft">{importWords.eventAttendanceLabel}</dt>
+          <dd className="w-fit">
+            {importWords.eventAttendanceWithSignups(
+              event.importedAttendance,
+              event.importedSignups,
+            )}
+          </dd>
+        </div>
+      )}
       {event.signupOpen && (
         <div>
           <dt className="sr-only">{words.availability}</dt>
@@ -196,13 +236,18 @@ function MemberEvent({ id }: { id: string }) {
   const calendar = useEventCalendar(chapter.slug, id, member.id, guard, recoverFocus);
   const checking = guard.snapshot().kind !== 'ready';
   const recovery = useChapterRecovery(checking || result.state === 'refused');
+  const backRef =
+    (result.state === 'refused' && result.refusal === 'not-found') ||
+    (result.state === 'ready' && result.data.importedAttendance !== undefined)
+      ? recoverFocus
+      : undefined;
   const back = (
     <Link
       to="/$chapter/$place"
       params={{ chapter: chapter.slug, place: 'events' }}
       state={{ pressed: 'ifUnclaimed' }}
       className={titleLink}
-      ref={result.state === 'refused' && result.refusal === 'not-found' ? recoverFocus : undefined}
+      ref={backRef}
     >
       {words.all}
     </Link>
@@ -265,6 +310,7 @@ function MemberEvent({ id }: { id: string }) {
     );
   // The signup controls keep their keyboard position while the guard replaces the facts.
   const event = result.data;
+  const imported = event.importedAttendance !== undefined;
   const rosterHeading = event.signupOpen ? words.attendees : words.signedUp;
   const roster = attendees;
   return recovery(
@@ -280,70 +326,76 @@ function MemberEvent({ id }: { id: string }) {
             <h1 {...titleRef} className="text-title wrap-anywhere sm:text-title-lg">
               {checking ? <Bar>{words.upcoming}</Bar> : event.title}
             </h1>
-            <p className="leading-reading whitespace-pre-wrap wrap-anywhere">
-              {checking ? <Bar>{words.failed}</Bar> : event.description}
-            </p>
+            {(checking || event.description) && (
+              <p className="leading-reading whitespace-pre-wrap wrap-anywhere">
+                {checking ? <Bar>{words.failed}</Bar> : event.description}
+              </p>
+            )}
           </div>
           {checking ? <EventMetadataWaiting /> : <EventMetadata event={event} />}
         </div>
-        <section aria-label={words.registration} className="grid justify-items-start gap-8">
-          <p
-            role="status"
-            className="w-fit text-body-sm"
-            ref={!event.signupOpen ? recoverFocus : undefined}
-            tabIndex={!event.signupOpen ? -1 : undefined}
-          >
-            {checking ? words.checkingSignup : signupStatus(event, message)}
-          </p>
-          {event.signupOpen && (
+        {!imported && (
+          <section aria-label={words.registration} className="grid justify-items-start gap-8">
             <p
-              role={!checking && message === 'check' ? 'alert' : undefined}
-              aria-hidden={checking || message !== 'check' || undefined}
-              className={
-                !checking && message === 'check' ? 'text-body-sm' : 'invisible text-body-sm'
-              }
+              role="status"
+              className="w-fit text-body-sm"
+              ref={!event.signupOpen ? recoverFocus : undefined}
+              tabIndex={!event.signupOpen ? -1 : undefined}
             >
-              {words.checked}
+              {checking ? words.checkingSignup : signupStatus(event, message)}
             </p>
-          )}
-          {event.signupOpen && (
-            <Button
-              ref={(node) => {
-                signupButton.current = node;
-                recoverFocus(node);
-              }}
-              style={checking ? { width: coveredWidth.current } : undefined}
-              aria-label={checking ? words.checkingSignup : undefined}
-              variant={checking || event.signup ? 'secondary' : 'primary'}
-              aria-disabled={checking}
-              loading={checking || pending}
-              {...oncePerGesture(() => void change(!event.signup))}
-            >
-              {checking
-                ? null
-                : event.signup === 'confirmed'
-                  ? words.cancel
-                  : event.signup === 'waiting'
-                    ? words.leave
-                    : event.placesLeft
-                      ? words.join
-                      : words.wait}
-            </Button>
-          )}
-        </section>
-        <Link
-          disabled={checking}
-          tabIndex={0}
-          to="/$chapter/events/$id/crew"
-          params={{ chapter: chapter.slug, id }}
-          state={{ pressed: 'ifUnclaimed' }}
-          className={titleLink}
-        >
-          {words.crew}
-        </Link>
-        {calendar.control}
+            {event.signupOpen && (
+              <p
+                role={!checking && message === 'check' ? 'alert' : undefined}
+                aria-hidden={checking || message !== 'check' || undefined}
+                className={
+                  !checking && message === 'check' ? 'text-body-sm' : 'invisible text-body-sm'
+                }
+              >
+                {words.checked}
+              </p>
+            )}
+            {event.signupOpen && (
+              <Button
+                ref={(node) => {
+                  signupButton.current = node;
+                  recoverFocus(node);
+                }}
+                style={checking ? { width: coveredWidth.current } : undefined}
+                aria-label={checking ? words.checkingSignup : undefined}
+                variant={checking || event.signup ? 'secondary' : 'primary'}
+                aria-disabled={checking}
+                loading={checking || pending}
+                {...oncePerGesture(() => void change(!event.signup))}
+              >
+                {checking
+                  ? null
+                  : event.signup === 'confirmed'
+                    ? words.cancel
+                    : event.signup === 'waiting'
+                      ? words.leave
+                      : event.placesLeft
+                        ? words.join
+                        : words.wait}
+              </Button>
+            )}
+          </section>
+        )}
+        {!imported && (
+          <Link
+            disabled={checking}
+            tabIndex={0}
+            to="/$chapter/events/$id/crew"
+            params={{ chapter: chapter.slug, id }}
+            state={{ pressed: 'ifUnclaimed' }}
+            className={titleLink}
+          >
+            {words.crew}
+          </Link>
+        )}
+        {!imported && calendar.control}
         {back}
-        {roster && (
+        {!imported && roster && (
           <section
             aria-hidden={checking || undefined}
             className={`grid gap-8 ${checking ? 'invisible' : ''}`}

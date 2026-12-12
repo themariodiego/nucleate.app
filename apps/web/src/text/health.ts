@@ -61,6 +61,7 @@ export const healthWords = {
     source: {
       'wrap-up': 'Wrap-up',
       'check-in': 'Check-in',
+      imported: 'Imported',
     },
   },
 } as const;
