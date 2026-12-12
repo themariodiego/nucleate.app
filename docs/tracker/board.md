@@ -112,9 +112,11 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 11: Claude and integrations (0/6 done)
 
+**Waiting for you: NA-69 ([watch](https://nucleate-app-evidence.pages.dev/na-69/)).** Merge this epic’s pull request to accept it, or comment `send back NA-69: your reason` on it to return it.
+
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-69 | 11.1 Use my chapter's context in Claude | In QA |  |
+| NA-69 | 11.1 Use my chapter's context in Claude | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-69/) |
 | NA-70 | 11.2 Act on tasks from Claude | New |  |
 | NA-71 | 11.3 Connect Claude from the app | New |  |
 | NA-72 | 11.4 Post chapter updates to Slack | New |  |
