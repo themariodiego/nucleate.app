@@ -27,7 +27,7 @@ export function FileLinkRow({
   onStartEdit: () => void;
   onCancelEdit: () => void;
   onSaveEdit: (nextTitle: string) => Promise<boolean>;
-  onRemove: () => void;
+  onRemove: (pressed: HTMLElement) => void;
   editButtonRef: (node: HTMLButtonElement | null) => void;
 }) {
   const [titleValue, setTitleValue] = useState(link.title);

@@ -69,6 +69,8 @@ function trackOf(guard: LoadedFileLinks['guard']): MutationTrack {
   return track;
 }
 
+export type FileLinkMutationResult = 'ok' | 'changed' | 'failed';
+
 /**
  * Sends a file-link mutation with optimistic update and rollback on failure.
  * Keeps `guard.deny` strictly for 401/412; object-scoped 403/404 refusals call `ticket.report`
@@ -84,9 +86,9 @@ export function useFileLinkChange(loaded: LoadedFileLinks) {
     send: () => Promise<FileLinks>;
     done: string;
     optimistic?: (current: FileLinks) => FileLinks;
-  }): Promise<boolean> => {
+  }): Promise<FileLinkMutationResult> => {
     const ticket = loaded.guard.ticket();
-    if (!ticket) return false;
+    if (!ticket) return 'failed';
     const track = trackOf(loaded.guard);
     if (track.inFlight > 0) track.overlapped = true;
     track.inFlight += 1;
@@ -99,22 +101,22 @@ export function useFileLinkChange(loaded: LoadedFileLinks) {
     try {
       const data = await send();
       track.inFlight = Math.max(0, track.inFlight - 1);
-      if (!ticket.current()) return false;
+      if (!ticket.current()) return 'failed';
       const needRefresh = order !== track.seq || track.overlapped;
       if (track.inFlight === 0) track.overlapped = false;
       if (order === track.seq) {
-        if (!ticket.update({ memberId: data.memberId, data })) return false;
+        if (!ticket.update({ memberId: data.memberId, data })) return 'failed';
       }
       showToast({ message: done });
       if (needRefresh && track.inFlight === 0) loaded.refresh();
-      return true;
+      return 'ok';
     } catch (error) {
       track.inFlight = Math.max(0, track.inFlight - 1);
       if (track.inFlight === 0) track.overlapped = false;
-      if (!ticket.current()) return false;
+      if (!ticket.current()) return 'failed';
       if (memberChanged(error) || responseStatus(error) === 401) {
         loaded.guard.deny(error);
-        return false;
+        return 'failed';
       }
       if (before && optimistic) {
         ticket.update({ memberId: before.memberId, data: before });
@@ -124,18 +126,18 @@ export function useFileLinkChange(loaded: LoadedFileLinks) {
         ticket.report(error);
         showToast({ message: status === 403 ? words.notAllowed : words.notSaved });
         loaded.refresh();
-        return false;
+        return 'failed';
       }
       const refused = await fileLinksApi.refused(error);
       if (refused === 'changed') {
         showToast({ message: words.changedToast });
         loaded.refresh();
-        return false;
+        return 'changed';
       }
       const answered = wasAnswered(error);
       showToast({ message: answered ? words.notSaved : words.noAnswer });
       loaded.refresh();
-      return false;
+      return 'failed';
     }
   };
 }

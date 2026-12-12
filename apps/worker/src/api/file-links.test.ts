@@ -175,11 +175,12 @@ it('rejects unsafe URLs, control chars, empty titles and extra keys with 400', a
 });
 
 it('enforces rename/remove permissions across adder, other member, coordinator, lead and event owner', async () => {
-  const [lead, coord, member1, member2] = await Promise.all([
+  const [lead, coord, member1, member2, member3] = await Promise.all([
     signedIn('alpha.lead'),
     signedIn('alpha.coordinator'),
     signedIn('alpha.member1'),
     signedIn('alpha.member2'),
+    signedIn('alpha.member3'),
   ]);
 
   const created = await member1.send('/tasks/demo-alpha-task-1/links', sample());
@@ -210,6 +211,97 @@ it('enforces rename/remove permissions across adder, other member, coordinator, 
   const deletedByLead = await lead.send(`/links/${linkId}`, undefined, 'DELETE');
   expect(deletedByLead.status).toBe(200);
   expect(fileLinksSchema.parse(await deletedByLead.json()).links).toEqual([]);
+
+  // A non-lead, non-coordinator event owner (alpha.member1 owns alpha-poster) can rename and remove
+  // another member's link attached to their event, while an unrelated member still gets 403.
+  const onEvent = await member2.send(
+    '/events/alpha-poster/links',
+    sample({
+      url: 'https://docs.google.com/presentation/d/poster-deck/edit',
+      title: 'Poster deck',
+    }),
+  );
+  expect(onEvent.status).toBe(200);
+  const eventLinkId = fileLinksSchema.parse(await onEvent.json()).links[0]?.id ?? '';
+
+  const seenByUnrelated = await member3.list('/events/alpha-poster/links');
+  expect(seenByUnrelated.status).toBe(200);
+  expect(seenByUnrelated.data?.links[0]?.canEdit).toBe(false);
+  expect((await member3.send(`/links/${eventLinkId}`, { title: 'Nope' }, 'PATCH')).status).toBe(
+    403,
+  );
+  expect((await member3.send(`/links/${eventLinkId}`, undefined, 'DELETE')).status).toBe(403);
+
+  const seenByOwner = await member1.list('/events/alpha-poster/links');
+  expect(seenByOwner.status).toBe(200);
+  expect(seenByOwner.data?.links[0]?.canEdit).toBe(true);
+
+  const renamedByOwner = await member1.send(
+    `/links/${eventLinkId}`,
+    { title: 'Owner renamed deck' },
+    'PATCH',
+  );
+  expect(renamedByOwner.status).toBe(200);
+  expect(fileLinksSchema.parse(await renamedByOwner.json()).links[0]?.title).toBe(
+    'Owner renamed deck',
+  );
+
+  const removedByOwner = await member1.send(`/links/${eventLinkId}`, undefined, 'DELETE');
+  expect(removedByOwner.status).toBe(200);
+  expect(fileLinksSchema.parse(await removedByOwner.json()).links).toEqual([]);
+});
+
+it('handles concurrent attaches atomically and isolates clientId per member', async () => {
+  const [member1, member2] = await Promise.all([
+    signedIn('alpha.member1'),
+    signedIn('alpha.member2'),
+  ]);
+
+  // Concurrent identical attaches from the same member deduplicate to a single link.
+  const sameDraft = sample({
+    url: 'https://docs.google.com/document/d/concurrent-notes/edit',
+    title: 'Concurrent notes',
+  });
+  const duplicateResults = await Promise.all([
+    member1.send('/tasks/demo-alpha-task-1/links', sameDraft),
+    member1.send('/tasks/demo-alpha-task-1/links', sameDraft),
+  ]);
+  for (const res of duplicateResults) {
+    expect(res.status).toBe(200);
+    expect(fileLinksSchema.parse(await res.json()).links).toHaveLength(1);
+  }
+
+  // Concurrent distinct attaches from two members both persist cleanly, even when reusing a clientId
+  // already used by another member.
+  const sharedClientId = sameDraft.clientId;
+  const distinctResults = await Promise.all([
+    member2.send(
+      '/tasks/demo-alpha-task-1/links',
+      sample({
+        clientId: sharedClientId,
+        url: 'https://docs.google.com/spreadsheets/d/other-budget/edit',
+        title: 'Member 2 budget',
+      }),
+    ),
+    member1.send(
+      '/tasks/demo-alpha-task-1/links',
+      sample({
+        url: 'https://drive.google.com/drive/folders/shared-folder',
+        title: 'Shared folder',
+      }),
+    ),
+  ]);
+  for (const res of distinctResults) {
+    expect(res.status).toBe(200);
+  }
+
+  const listed = await member1.list('/tasks/demo-alpha-task-1/links');
+  expect(listed.status).toBe(200);
+  expect(listed.data?.links.map((one) => one.title).sort()).toEqual([
+    'Concurrent notes',
+    'Member 2 budget',
+    'Shared folder',
+  ]);
 });
 
 it('returns 404 for missing or invisible targets and 412 on X-Expected-Member mismatch', async () => {

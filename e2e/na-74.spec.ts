@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { addDays, dateIn, eventsSchema, meSchema, playbooksSchema } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { test as base, closeUp } from './support/evidence';
-import { stopClock, title } from './support/focus';
+import { test as base, closeUp, hold } from './support/evidence';
+import { title } from './support/focus';
 import { gammaWith } from './support/gamma';
 
 // Story 11.6 (NA-74), "Attach files by link" (covers R5):
@@ -103,7 +103,6 @@ test('AC1: on tasks, playbooks and events I can paste a link with the right Goog
     await card.scrollIntoViewIfNeeded();
     await expect(card.getByText('No links attached yet.')).toBeVisible();
 
-    await stopClock(page);
     await pasteAndAttach(card, docsUrl, 'Google Doc', 'Google Doc', 'Meeting notes');
     const row = linkRow(card, 'Meeting notes');
     await row.scrollIntoViewIfNeeded();
@@ -128,9 +127,7 @@ test('AC1: on tasks, playbooks and events I can paste a link with the right Goog
 
     const renamedRow = linkRow(card, 'Venue budget sheet');
     await renamedRow.scrollIntoViewIfNeeded();
-    await expect(closeUp(renamedRow.getByTestId('link-row-summary'))).toContainText(
-      'Venue budget sheet',
-    );
+    await expect(renamedRow.getByTestId('link-row-summary')).toContainText('Venue budget sheet');
     await expect(renamedRow.getByTestId('link-row-summary')).toContainText('Google Sheet');
 
     // Unsafe javascript: links are refused with an inline message and never attached.
@@ -146,8 +143,13 @@ test('AC1: on tasks, playbooks and events I can paste a link with the right Goog
     // Reload confirms links and edited titles persist.
     await page.reload();
     await expect(title(page, task.title)).toBeVisible();
-    await expect(linkRow(linksCard(page), 'Venue budget sheet')).toBeVisible();
-    await expect(linkRow(linksCard(page), 'Meeting notes')).toBeVisible();
+    const reloadedCard = linksCard(page);
+    const reloadedRow = linkRow(reloadedCard, 'Venue budget sheet');
+    await reloadedRow.scrollIntoViewIfNeeded();
+    await expect(closeUp(reloadedRow.getByTestId('link-row-summary'))).toContainText(
+      'Venue budget sheet',
+    );
+    await expect(linkRow(reloadedCard, 'Meeting notes')).toBeVisible();
   });
 
   await test.step('Nora attaches a Google Slides link to a playbook', async () => {
@@ -234,7 +236,7 @@ test('AC2: a link opens in a new tab and the app never asks for access to my Dri
       await route.fulfill({
         status: 200,
         contentType: 'text/html',
-        body: '<!doctype html><title>Demo Google Doc</title><h1>Demo Google Doc</h1>',
+        body: '<!doctype html><title>Demo Google Doc</title><style>body{margin:220px 32px 32px;font:24px/1.3 sans-serif}h1{margin:0;width:fit-content}</style><h1>Demo Google Doc</h1>',
       });
     });
 
@@ -244,7 +246,8 @@ test('AC2: a link opens in a new tab and the app never asks for access to my Dri
     const [popup] = await Promise.all([page.waitForEvent('popup'), anchor.click()]);
     await popup.waitForLoadState('domcontentloaded');
     expect(popup.url()).toBe(docsUrl);
-    await expect(popup.getByRole('heading', { name: 'Demo Google Doc' })).toBeVisible();
+    await expect(closeUp(popup.getByRole('heading', { name: 'Demo Google Doc' }))).toBeVisible();
+    await hold(popup);
     // Original tab stays on the task page and never asks for Drive access.
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/task/${task.id}$`));
     await popup.close();

@@ -195,14 +195,3 @@ export function clearFileLinkAuthor(tx: Transaction, memberId: string): void {
     .where(eq(fileLinks.addedByMemberId, memberId))
     .run();
 }
-
-/** Removes all links attached to a deleted task, playbook or event. */
-export function deleteLinksForTarget(
-  tx: Transaction,
-  targetKind: FileLinkTargetKind,
-  targetId: string,
-): void {
-  tx.delete(fileLinks)
-    .where(and(eq(fileLinks.targetKind, targetKind), eq(fileLinks.targetId, targetId)))
-    .run();
-}

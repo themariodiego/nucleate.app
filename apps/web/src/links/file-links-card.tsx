@@ -1,37 +1,26 @@
 import { can } from '@nucleate/shared';
 import {
   classifyFileLink,
-  defaultFileLinkTitle,
-  fileLinkLimits,
-  isSafeFileLink,
   type FileLink,
   type FileLinks,
   type FileLinkTargetKind,
+  type NewFileLink,
 } from '@nucleate/shared/file-links';
 import { Plus } from 'lucide-react';
-import {
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type SubmitEvent,
-} from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import { useMe } from '../shell/chapter';
 import { fileLinkWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { Field } from '../ui/field';
 import { Icon } from '../ui/icon';
+import { keyboardToNeighbourOf } from '../ui/keyboard';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingLine } from '../ui/skeleton';
 import { VerifiedPanel } from '../ui/verified-panel';
 import { useMemberRows } from '../use-member-rows';
+import { FileLinkAddForm } from './file-link-add-form';
 import { FileLinkRow } from './file-link-row';
 import { fileLinksApi, useFileLinkChange } from './file-links-api';
-import { titleErrorOf, urlErrorOf } from './file-links-validation';
-import { LinkKindBadge } from './link-icon';
 
 const waiting: ReactNode = (
   <>
@@ -59,143 +48,61 @@ export function FileLinksCard({
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  const urlInputRef = useRef<HTMLInputElement>(null);
   const editButtonsRef = useRef(new Map<string, HTMLButtonElement>());
-  const listRef = useRef<HTMLUListElement>(null);
-  const focusAfterRemove = useRef<number | null>(null);
 
   const read = useCallback(
     (slug: string, memberId: string) => fileLinksApi.read(slug, memberId, targetKind, targetId),
     [targetKind, targetId],
   );
-  const loaded = useMemberRows(chapter.slug, member.id, read);
+  const loaded = useMemberRows(chapter.slug, member.id, read, false);
   const mutate = useFileLinkChange(loaded);
   const data = loaded.state === 'ready' ? loaded.data : undefined;
 
   const [adding, setAdding] = useState(false);
-  const [draftClientId, setDraftClientId] = useState(() => crypto.randomUUID());
-  const [urlValue, setUrlValue] = useState('');
-  const [titleValue, setTitleValue] = useState('');
-  const [titleTouched, setTitleTouched] = useState(false);
-  const [urlError, setUrlError] = useState<string>();
-  const [titleError, setTitleError] = useState<string>();
-  const [errorCount, setErrorCount] = useState(0);
-  const [attaching, setAttaching] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [removingIds, setRemovingIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  const linkCount = data?.links.length ?? 0;
-
-  useLayoutEffect(() => {
-    const removedAt = focusAfterRemove.current;
-    if (removedAt === null) return;
-    focusAfterRemove.current = null;
-    if (document.activeElement !== document.body) return;
-    const focusables = listRef.current?.querySelectorAll<HTMLElement>('li a, li button');
-    if (focusables && focusables.length > 0) {
-      focusables[Math.min(removedAt, focusables.length - 1)]?.focus();
-    } else if (addButtonRef.current) {
-      addButtonRef.current.focus();
-    } else {
-      headingRef.current?.focus();
-    }
-  }, [linkCount]);
-
-  const openAdd = () => {
-    setEditingId(null);
-    setAdding(true);
-    setUrlError(undefined);
-    setTitleError(undefined);
+  const closeAdd = () => {
+    setAdding(false);
     requestAnimationFrame(() => {
-      urlInputRef.current?.focus();
+      addButtonRef.current?.focus();
     });
   };
 
-  const closeAdd = (returnFocus = true) => {
-    setAdding(false);
-    setUrlValue('');
-    setTitleValue('');
-    setTitleTouched(false);
-    setUrlError(undefined);
-    setTitleError(undefined);
-    setDraftClientId(crypto.randomUUID());
-    if (returnFocus) {
-      requestAnimationFrame(() => {
-        addButtonRef.current?.focus();
-      });
-    }
-  };
-
-  const onUrlChange = (nextUrl: string) => {
-    setUrlValue(nextUrl);
-    if (urlError && isSafeFileLink(nextUrl)) setUrlError(undefined);
-    if (!titleTouched) {
-      const suggested = defaultFileLinkTitle(nextUrl);
-      setTitleValue(suggested);
-      if (suggested && titleError) setTitleError(undefined);
-    }
-  };
-
-  const onTitleChange = (nextTitle: string) => {
-    setTitleValue(nextTitle);
-    setTitleTouched(nextTitle.trim().length > 0);
-    if (titleError && !titleErrorOf(nextTitle)) setTitleError(undefined);
-  };
-
-  const handleAttach = async (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (attaching) return;
-    const trimmedUrl = urlValue.trim();
-    const badUrl = urlErrorOf(trimmedUrl);
-    const badTitle = titleErrorOf(titleValue);
-    if (badUrl || badTitle) {
-      setUrlError(badUrl);
-      setTitleError(badTitle);
-      setErrorCount((n) => n + 1);
-      if (badUrl) urlInputRef.current?.focus();
-      return;
-    }
-    const cleanTitle = titleValue.trim().replace(/\s+/g, ' ');
-    const clientId = draftClientId;
+  const handleAttach = ({ clientId, url, title }: NewFileLink) => {
     const nowIso = new Date().toISOString();
-    const kind = classifyFileLink(trimmedUrl);
-    setAttaching(true);
-    try {
-      const ok = await mutate({
-        send: () =>
-          fileLinksApi.attach(chapter.slug, member.id, targetKind, targetId, {
-            clientId,
-            url: trimmedUrl,
-            title: cleanTitle,
-          }),
-        done: words.added,
-        optimistic: (current: FileLinks) => ({
-          ...current,
-          links: [
-            ...current.links,
-            {
-              id: `pending-${clientId}`,
-              targetKind,
-              targetId,
-              url: trimmedUrl,
-              title: cleanTitle,
-              kind,
-              addedBy: { id: member.id, name: member.name },
-              canEdit: true,
-              createdAt: nowIso,
-              updatedAt: nowIso,
-            },
-          ],
+    const kind = classifyFileLink(url);
+    return mutate({
+      send: () =>
+        fileLinksApi.attach(chapter.slug, member.id, targetKind, targetId, {
+          clientId,
+          url,
+          title,
         }),
-      });
-      if (ok) closeAdd(true);
-    } finally {
-      setAttaching(false);
-    }
+      done: words.added,
+      optimistic: (current: FileLinks) => ({
+        ...current,
+        links: [
+          ...current.links,
+          {
+            id: `pending-${clientId}`,
+            targetKind,
+            targetId,
+            url,
+            title,
+            kind,
+            addedBy: { id: member.id, name: member.name },
+            canEdit: false,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          },
+        ],
+      }),
+    });
   };
 
-  const handleRename = (link: FileLink, nextTitle: string) =>
-    mutate({
+  const handleRename = async (link: FileLink, nextTitle: string) =>
+    (await mutate({
       send: () => fileLinksApi.rename(chapter.slug, member.id, link.id, { title: nextTitle }),
       done: words.renamed,
       optimistic: (current: FileLinks) => ({
@@ -204,11 +111,17 @@ export function FileLinksCard({
           one.id === link.id ? { ...one, title: nextTitle } : one,
         ),
       }),
-    });
+    })) === 'ok';
 
-  const handleRemove = async (link: FileLink, index: number) => {
+  const handleRemove = async (link: FileLink, pressed: HTMLElement) => {
     if (removingIds.has(link.id)) return;
-    focusAfterRemove.current = index;
+    if (!keyboardToNeighbourOf(pressed)) {
+      const row = pressed.closest('li');
+      const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
+      const fallback = neighbour?.querySelector<HTMLElement>('a, button');
+      if (fallback) fallback.focus({ preventScroll: true });
+      else (addButtonRef.current ?? headingRef.current)?.focus();
+    }
     setRemovingIds((prev) => new Set(prev).add(link.id));
     try {
       await mutate({
@@ -228,7 +141,6 @@ export function FileLinksCard({
     }
   };
 
-  const previewKind = isSafeFileLink(urlValue) ? classifyFileLink(urlValue) : null;
   const mayAttach = can(member, 'attach-file-links');
 
   return (
@@ -251,12 +163,8 @@ export function FileLinksCard({
             {linksData.links.length === 0 ? (
               <p className="text-body-sm text-ink-soft">{words.empty}</p>
             ) : (
-              <ul
-                ref={listRef}
-                aria-label={words.listLabel}
-                className="grid grid-cols-1 divide-y divide-line"
-              >
-                {linksData.links.map((link, index) => (
+              <ul aria-label={words.listLabel} className="grid grid-cols-1 divide-y divide-line">
+                {linksData.links.map((link) => (
                   <FileLinkRow
                     key={link.id}
                     link={link}
@@ -273,7 +181,7 @@ export function FileLinksCard({
                       });
                     }}
                     onSaveEdit={(nextTitle) => handleRename(link, nextTitle)}
-                    onRemove={() => void handleRemove(link, index)}
+                    onRemove={(pressed) => void handleRemove(link, pressed)}
                     editButtonRef={(node) => {
                       if (node) editButtonsRef.current.set(link.id, node);
                       else editButtonsRef.current.delete(link.id);
@@ -285,68 +193,18 @@ export function FileLinksCard({
 
             {mayAttach &&
               (adding ? (
-                <form
-                  noValidate
-                  onSubmit={(e) => void handleAttach(e)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      e.preventDefault();
-                      closeAdd(true);
-                    }
-                  }}
-                  className="grid w-full max-w-form grid-cols-1 gap-16 border-t border-line pt-16"
-                >
-                  <Field
-                    ref={urlInputRef}
-                    type="text"
-                    inputMode="url"
-                    autoComplete="off"
-                    label={words.urlLabel}
-                    hint={words.urlHint}
-                    value={urlValue}
-                    maxLength={fileLinkLimits.url}
-                    error={urlError}
-                    errorNumber={errorCount}
-                    onChange={(e) => {
-                      onUrlChange(e.target.value);
-                    }}
-                  />
-                  {previewKind && (
-                    <div data-testid="link-kind-preview" className="w-fit max-w-form">
-                      <LinkKindBadge kind={previewKind} />
-                    </div>
-                  )}
-                  <Field
-                    type="text"
-                    label={words.titleLabel}
-                    hint={words.titleHint}
-                    value={titleValue}
-                    maxLength={fileLinkLimits.title}
-                    error={titleError}
-                    errorNumber={errorCount}
-                    onChange={(e) => {
-                      onTitleChange(e.target.value);
-                    }}
-                  />
-                  <div className="flex flex-wrap gap-8">
-                    <Button type="submit" dense loading={attaching}>
-                      {words.attach}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      dense
-                      onClick={() => {
-                        closeAdd(true);
-                      }}
-                    >
-                      {words.cancel}
-                    </Button>
-                  </div>
-                </form>
+                <FileLinkAddForm onAttach={handleAttach} onCancel={closeAdd} />
               ) : (
                 <div className="w-fit">
-                  <Button ref={addButtonRef} variant="secondary" dense onClick={openAdd}>
+                  <Button
+                    ref={addButtonRef}
+                    variant="secondary"
+                    dense
+                    onClick={() => {
+                      setEditingId(null);
+                      setAdding(true);
+                    }}
+                  >
                     <Icon icon={Plus} />
                     {words.add}
                   </Button>
