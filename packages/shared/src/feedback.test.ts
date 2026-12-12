@@ -5,6 +5,8 @@ import {
   feedbackLimits,
   feedbackPageSchema,
   feedbackStatuses,
+  handleFeedbackSchema,
+  leadFeedbackListSchema,
   newFeedbackSchema,
   normalizeFeedbackPage,
 } from './feedback';
@@ -97,5 +99,60 @@ describe('feedback schemas (story 10.1)', () => {
     expect(feedbackDraftSchema.safeParse({ ...base, submissionId: 'not-a-uuid' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('lead feedback triage schemas (story 10.2)', () => {
+  it('accepts all four statuses, trims replies, turns blank replies into null, and rejects extras or overlong replies', () => {
+    for (const status of feedbackStatuses) {
+      expect(handleFeedbackSchema.parse({ status, reply: '  Thanks for sharing!  ' })).toEqual({
+        status,
+        reply: 'Thanks for sharing!',
+      });
+      expect(handleFeedbackSchema.parse({ status, reply: '   ' })).toEqual({
+        status,
+        reply: null,
+      });
+      expect(handleFeedbackSchema.parse({ status, reply: null })).toEqual({
+        status,
+        reply: null,
+      });
+    }
+    expect(handleFeedbackSchema.safeParse({ status: 'archived', reply: null }).success).toBe(false);
+    expect(
+      handleFeedbackSchema.safeParse({
+        status: 'planned',
+        reply: 'x'.repeat(feedbackLimits.reply + 1),
+      }).success,
+    ).toBe(false);
+    expect(
+      handleFeedbackSchema.safeParse({ status: 'done', reply: null, extra: 'no' }).success,
+    ).toBe(false);
+  });
+
+  it('validates lead feedback inbox list items with sender and maintainer fields', () => {
+    const parsed = leadFeedbackListSchema.parse({
+      memberId: 'member-1',
+      timeZone: 'Europe/Copenhagen',
+      items: [
+        {
+          id: 'fb-1',
+          kind: 'problem',
+          body: 'Button overlaps on phone.',
+          page: '/alpha/board',
+          appVersion: '0.1.0',
+          status: 'planned',
+          reply: 'Fixing this week.',
+          repliedAt: '2037-03-26T12:05:00.000Z',
+          repliedByName: 'Greta Example',
+          senderName: 'Nora Example',
+          shareNameWithMaintainers: false,
+          passedToMaintainersAt: null,
+          createdAt: '2037-03-26T12:00:00.000Z',
+        },
+      ],
+    });
+    expect(parsed.items[0]?.senderName).toBe('Nora Example');
+    expect(parsed.items[0]?.passedToMaintainersAt).toBeNull();
   });
 });

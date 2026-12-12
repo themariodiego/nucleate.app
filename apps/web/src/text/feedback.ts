@@ -1,4 +1,4 @@
-// Wording for Feedback (story 10.1; R22). Loaded lazily with the Feedback screen.
+// Wording for Feedback (stories 10.1 and 10.2; R22). Loaded lazily with the Feedback screen.
 
 export const feedbackWords = {
   title: 'Feedback',
@@ -28,6 +28,34 @@ export const feedbackWords = {
   versionLabel: 'App version',
   itemMeta: (page: string, version: string) => `${page} · Version ${version}`,
   replyLabel: 'Reply from leads',
+  tabs: {
+    label: 'Feedback view',
+    inbox: 'Inbox',
+    mine: 'My feedback',
+  },
+  inbox: {
+    list: 'Feedback inbox',
+    empty: 'No feedback in this chapter yet.',
+    senderFallback: 'Chapter member',
+    update: 'Update status',
+    status: 'Status',
+    reply: 'Reply',
+    replyHint: (letters: number) => `Optional reply to the sender. Up to ${letters} letters.`,
+    save: 'Save update',
+    cancel: 'Cancel',
+    updated: 'Feedback updated.',
+    notSaved: 'Not saved. Try again.',
+    noAnswer: 'No answer. Check the inbox.',
+    pass: 'Pass to maintainers',
+    passed: 'Passed to maintainers.',
+    notPassed: 'Not passed. Try again.',
+    passNoAnswer: 'No answer. Check the inbox.',
+    shareAgreed: 'Sender agreed to share their name with maintainers.',
+    shareOmitted: 'Sender’s name will not be shared with maintainers.',
+    passedWithName: (day: string) => `Passed to maintainers on ${day} with sender’s name.`,
+    passedWithoutName: (day: string) => `Passed to maintainers on ${day} without sender’s name.`,
+    repliedBy: (name: string) => `Reply from ${name}`,
+  },
   form: {
     kind: 'Kind',
     kinds: {

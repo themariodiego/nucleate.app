@@ -283,7 +283,7 @@ const taken: Record<string, () => unknown> = {
     email: 'freja@example.org',
     source: 'Warm intro',
   }),
-  // App feedback (story 10.1).
+  // App feedback (stories 10.1 and 10.2).
   'POST /api/c/:chapter/feedback': () => ({
     clientId: crypto.randomUUID(),
     kind: 'idea',
@@ -292,6 +292,11 @@ const taken: Record<string, () => unknown> = {
     appVersion: '0.1.0',
     shareNameWithMaintainers: false,
   }),
+  'PATCH /api/c/:chapter/feedback/:id': () => ({
+    status: 'planned',
+    reply: 'Planned in isolation test.',
+  }),
+  'POST /api/c/:chapter/feedback/:id/pass': () => ({}),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -526,7 +531,7 @@ beforeAll(async () => {
       },
     ],
   });
-  // Birk sends app feedback in Beta (story 10.1): it must stand private to Birk and Beta.
+  // Birk sends app feedback in Beta (stories 10.1 and 10.2): it must stand private to Beta.
   const feedbackSent = await asked(birk, 'POST', '/api/c/beta/feedback', {
     clientId: crypto.randomUUID(),
     kind: 'idea',
@@ -804,6 +809,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'PUT /api/c/:chapter/opportunities/:id/save',
       'GET /api/c/:chapter/feedback',
       'POST /api/c/:chapter/feedback',
+      'GET /api/c/:chapter/feedback/inbox',
+      'PATCH /api/c/:chapter/feedback/:id',
+      'POST /api/c/:chapter/feedback/:id/pass',
       'GET /api/c/:chapter/health',
       'GET /api/c/:chapter/health/export',
       'GET /api/c/:chapter/partners',

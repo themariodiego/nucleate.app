@@ -341,10 +341,11 @@ export type Outbox = z.infer<typeof outboxSchema>;
  * first. A link is an address inside the app, token and all, and never one of another site.
  */
 export * from './mail';
-import { notificationEmailSchema } from './mail';
+import { maintainerFeedbackEmailSchema, notificationEmailSchema } from './mail';
 export const demoInboxSchema = z.array(
   z.union([
     notificationEmailSchema,
+    maintainerFeedbackEmailSchema,
     z.object({
       to: z.string(),
       kind: z.enum(['sign-in', 'invitation']),

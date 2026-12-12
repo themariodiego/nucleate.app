@@ -52,6 +52,7 @@ import m0049 from './0049_one_on_ones.sql';
 import m0050 from './0050_opportunities.sql';
 import m0051 from './0051_feedback.sql';
 import m0052 from './0052_partners.sql';
+import m0053 from './0053_feedback_notifications.sql';
 
   export default {
     journal,
@@ -108,7 +109,8 @@ m0048,
 m0049,
 m0050,
 m0051,
-m0052
+m0052,
+m0053
     }
   }
   

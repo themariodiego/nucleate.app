@@ -110,6 +110,7 @@ const allowed = {
   'open-one-on-one': { roles: [], participants: true },
   'post-opportunities': { roles: ['lead', 'coordinator', 'member'] },
   'send-feedback': { roles: ['lead', 'coordinator', 'member'] },
+  'handle-feedback': { roles: ['lead'] },
   'see-chapter-health': { roles: ['lead'] },
   'see-partners': { roles: ['lead'], partnershipsTeam: true },
   'manage-partners': { roles: ['lead'], partnershipsTeam: true },

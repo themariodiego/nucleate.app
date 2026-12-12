@@ -43,6 +43,7 @@ import {
   partnerContacts,
   partnerRequests,
   feedback,
+  feedbackNotifications,
   xpLedger,
 } from './schema';
 import { settingsForTasks } from './settings';
@@ -226,6 +227,7 @@ const aged: { table: SQLiteTable; moments: SQLiteColumn[]; days?: SQLiteColumn[]
     table: feedback,
     moments: [feedback.createdAt, feedback.repliedAt, feedback.passedToMaintainersAt],
   },
+  { table: feedbackNotifications, moments: [feedbackNotifications.createdAt] },
   {
     table: focusSessions,
     moments: [focusSessions.startedAt, focusSessions.pausedAt, focusSessions.endedAt],

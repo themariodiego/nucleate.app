@@ -1,6 +1,7 @@
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Bar } from '../ui/skeleton';
+import { PlaceCard } from './places';
 
 /** The shell borrows the onboarding shape while it loads membership. Only the live card is busy. */
 export function WaitingForOnboarding({ busy }: { busy?: boolean }) {
@@ -69,4 +70,22 @@ export const feedWaitingShape = (
     </p>
     {waitingNews}
   </Card>
+);
+
+/**
+ * Home's four cards unseen: they take the room Home will take while the shell checks membership or
+ * loads the lazy HomeScreen chunk, so nothing shifts vertically on cold load.
+ */
+export const homeWaiting = (
+  <>
+    <div aria-hidden className="invisible grid grid-cols-1 gap-16">
+      <PlaceCard place="home" onFirstStep={() => undefined}>
+        <p className="min-h-two-lines text-body" />
+      </PlaceCard>
+      <WaitingForOnboarding />
+      <WaitingForNotifications />
+      {feedWaitingShape}
+    </div>
+    <p className="sr-only">{text.load.waiting}</p>
+  </>
 );

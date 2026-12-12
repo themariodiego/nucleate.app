@@ -11841,13 +11841,93 @@
       "story": "10.2",
       "title": "Handle feedback",
       "parent": "NA-10",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-10-stories.md#story-102-handle-feedback",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T01:08",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-12T00:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built Story 10.2 Handle feedback (fc749ec -> f37229b)."
+        },
+        {
+          "at": "2026-12-12T00:57",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Integrated on epic/10-leading-the-chapter (f37229b); 0053_feedback_notifications.sql clean, shell 171.0/180 KB, 335 unit/worker + 301 isolation + 54/54 E2E pass, 3/3 evidence videos with 0 no close-up annotations."
+        },
+        {
+          "at": "2026-12-12T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes Code Review (R1 + Delta) and Design Review approved with 0 must-fix (docs/reviews/na-65-review.md). Moving to In QA."
+        },
+        {
+          "at": "2026-12-12T01:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — As a lead, I see feedback newest first and can mark an item new, planned, done or not now, with a reply: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "As a lead, I see feedback newest first and can mark an item new, planned, done or not now, with a reply",
+              "path": "evidence/NA-65/ac1.webm",
+              "bytes": 2024387
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The sender is notified when the status changes: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The sender is notified when the status changes",
+              "path": "evidence/NA-65/ac2.webm",
+              "bytes": 1639983
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — I can pass an item to the app's maintainers in one click, without the sender's name unless they agreed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "I can pass an item to the app's maintainers in one click, without the sender's name unless they agreed",
+              "path": "evidence/NA-65/ac3.webm",
+              "bytes": 1734555
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T01:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (3/3 passed, 0 no close-up annotations; all proving close-ups inspected at full size and 390px wide and readable for 2+ seconds):\n- AC1 (pass): Frames show lead Greta Example opening the Feedback inbox with newest items first (Carl Example's Idea \"Add a keyboard shortcut for Focus.\" above Nora Example's Problem \"Board filter resets after switching tabs.\"), marking Carl's idea Planned with reply \"Scheduled for next month's release.\" (\"Feedback updated.\" toast), and moving Nora's problem to Done then Not now with reply \"Reopened for later review.\" persisting after reload in readable 390px close-ups.\n- AC2 (pass): Frames show Greta Example marking Nora Example's feedback \"Show event rooms on the mobile card.\" Planned with reply \"Adding room names to event cards soon.\", Nora receiving an Unread notification (\"Greta Example marked your feedback Planned: \\\"Show event rooms on the mobile card\\\".\") clearly readable in 390px close-ups, and opening it to view the updated feedback and reply with the unread badge cleared.\n- AC3 (pass): Frames show Greta passing Nora Example's item to maintainers in one click (\"Passed to maintainers.\" toast and \"Passed to maintainers on Sat 12 Dec without sender's name.\" in 390px close-ups) and passing Carl Example's opted-in item in one click (\"Passed to maintainers on Sat 12 Dec with sender's name.\"), with the maintainer outbox omitting Nora's name and including Carl's name and persisting after reload.\nGallery: https://nucleate-app-evidence.pages.dev/na-65/ (HTTP 200; ac1-ac3.mp4 verified Range HTTP 206 and clean H.264 1280x720 decode)\nRe-record: pnpm seed && pnpm e2e:evidence e2e/na-65.spec.ts --grep \"AC[1-3]:\""
+        },
+        {
+          "at": "2026-12-12T01:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. In QA -> In Acceptance. All 3 AC evidence videos passed with 0 no close-up annotations, verified visually at full size and 390px wide, and published to https://nucleate-app-evidence.pages.dev/na-65/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-65/"
     },
     {
       "key": "NA-66",

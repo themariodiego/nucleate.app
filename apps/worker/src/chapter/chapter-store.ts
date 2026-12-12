@@ -129,6 +129,7 @@ import {
   opportunities,
   opportunitySaves,
   feedback,
+  feedbackNotifications,
   partnerContacts,
   partnerRequests,
   partners,
@@ -152,7 +153,7 @@ import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft, EndFocus, StartFocus } from '@nucleate/shared';
 import type { GoalRefusal, NewGoal, UpdateGoal } from '@nucleate/shared/goals';
-import type { FeedbackRefusal, NewFeedback } from '@nucleate/shared/feedback';
+import type { FeedbackRefusal, HandleFeedback, NewFeedback } from '@nucleate/shared/feedback';
 import type { NewOpportunity, OpportunityRefusal } from '@nucleate/shared/opportunities';
 import type {
   AddPartnerContact,
@@ -205,7 +206,15 @@ import {
   unlinkGoalTask,
   updateGoal,
 } from './goals';
-import { ownFeedbackFor, sendFeedback } from './app-feedback';
+import {
+  handleFeedback,
+  leadFeedbackFor,
+  openFeedbackStatusNotice,
+  ownFeedbackFor,
+  passFeedbackToMaintainers,
+  sendFeedback,
+  unreadFeedbackStatusCount,
+} from './app-feedback';
 import { chapterHealthFor } from './health';
 import { opportunitiesFor, postOpportunity, setOpportunitySaved } from './opportunities';
 import {
@@ -283,6 +292,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    feedbackNotifications,
     partnerRequests,
     partnerContacts,
     partners,
@@ -957,6 +967,7 @@ export class ChapterStore extends DurableObject<Env> {
           weeklyGoals,
           rankChoices,
           opportunitySaves,
+          feedbackNotifications,
           feedback,
           recordEntries,
           recordShares,
@@ -1891,6 +1902,42 @@ export class ChapterStore extends DurableObject<Env> {
     );
   }
 
+  leadFeedbackFor(userId: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return leadFeedbackFor(tx, actor);
+    });
+  }
+
+  handleFeedback(userId: string, id: string, asked: HandleFeedback, expected?: string) {
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return handleFeedback(tx, actor, id, asked, clock.now());
+    });
+    if (
+      result &&
+      typeof result === 'object' &&
+      'notifyMemberId' in result &&
+      result.notifyMemberId
+    ) {
+      this.#notifyTabs(result.notifyMemberId);
+    }
+    return result && typeof result === 'object' && 'list' in result ? result.list : result;
+  }
+
+  passFeedbackToMaintainers(userId: string, id: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return passFeedbackToMaintainers(tx, actor, id, clock.now());
+    });
+  }
+
   /**
    * The signed-in member's own Growth contribution record (story 9.1), bound to the member the
    * tab opened as (`expected`, `'member-changed'` otherwise).
@@ -2329,6 +2376,7 @@ export class ChapterStore extends DurableObject<Env> {
           )
           .get()?.n ?? 0) +
         unreadFeedbackCount(tx, actor.id) +
+        unreadFeedbackStatusCount(tx, actor.id) +
         (tx
           .select({ n: count() })
           .from(eventReminders)
@@ -2392,6 +2440,10 @@ export class ChapterStore extends DurableObject<Env> {
       }
       if (id.startsWith('feed:')) {
         const subject = openFeedbackNotice(tx, actor.id, id.slice('feed:'.length));
+        return subject && { subject, recipient: actor.id };
+      }
+      if (id.startsWith('feedback:')) {
+        const subject = openFeedbackStatusNotice(tx, actor.id, id.slice('feedback:'.length));
         return subject && { subject, recipient: actor.id };
       }
       const [notice] = tx

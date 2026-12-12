@@ -86,11 +86,19 @@ export const invitations = sqliteTable('invitations', {
  * by each deploy's reset. Rows older than fifteen minutes go when the next sign-in link is asked
  * for, an invitation's row with them.
  */
+export type OutboxMessage =
+  | (MailMessage & { stop: string })
+  | {
+      kind: 'maintainer-feedback';
+      summary: string;
+      sections: { heading: string; lines: string[] }[];
+    };
+
 export const outbox = sqliteTable('outbox', {
   id: text().primaryKey(),
   to: text().notNull(),
   link: text().notNull(),
-  message: text({ mode: 'json' }).$type<MailMessage & { stop: string }>(),
+  message: text({ mode: 'json' }).$type<OutboxMessage>(),
   createdAt,
 });
 
