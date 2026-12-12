@@ -67,7 +67,11 @@ export function progressFor(tx: Transaction, event: Event, actor: Member, now: D
           .all()
           .map(({ id, name, recorded }) => ({ id, name, present: recorded !== null }))
       : null;
-  const writing = ended && !wrapUp && can(actor, 'manage-event-crew', { owner: event.ownerId });
+  const writing =
+    ended &&
+    !wrapUp &&
+    event.importedAttendance === null &&
+    can(actor, 'manage-event-crew', { owner: event.ownerId });
   const countAtDoor =
     writing || checkIn
       ? (tx

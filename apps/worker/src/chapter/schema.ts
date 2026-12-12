@@ -508,7 +508,8 @@ export type AuditDetail =
   | Pick<SettingChanged, 'setting' | 'from' | 'to'>
   | { taskId: string; authorId: string }
   | { targetId: string; reference: string }
-  | { correctionId: string };
+  | { correctionId: string }
+  | { importKind: 'members' | 'events'; count: number };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
@@ -522,7 +523,14 @@ export const auditLog = sqliteTable('audit_log', {
     .notNull()
     .references(() => members.id),
   kind: text({
-    enum: ['setting', 'comment-deleted', 'membership-removed', 'xp-corrected'],
+    enum: [
+      'setting',
+      'comment-deleted',
+      'membership-removed',
+      'xp-corrected',
+      'members-imported',
+      'events-imported',
+    ],
   }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
@@ -586,6 +594,8 @@ export const events = sqliteTable('events', {
   endsAt: integer({ mode: 'timestamp_ms' }).notNull(),
   publishedAt: integer({ mode: 'timestamp_ms' }),
   capacity: integer().notNull(),
+  importedAttendance: integer(),
+  importedSignups: integer(),
 });
 
 export const signups = sqliteTable(
@@ -1163,4 +1173,37 @@ export const feedbackNotifications = sqliteTable(
     createdAt,
   },
   (row) => [index('feedback_notifications_by_member').on(row.memberId, row.read, row.createdAt)],
+);
+
+/** Stored idempotent response for a confirmed members or past-events import (story 11.5; N4). */
+export type ImportRequestResult =
+  | { kind: 'members'; invitedCount: number }
+  | {
+      kind: 'events';
+      importedCount: number;
+      events: {
+        id: string;
+        title: string;
+        date: string;
+        attendance: number;
+        signups: number | null;
+      }[];
+    };
+
+/**
+ * Per-actor idempotency keys for chapter data imports (story 11.5; N4), preventing duplicate
+ * invitations or duplicate historical events on retry without any cross-user UUID oracle.
+ */
+export const importRequests = sqliteTable(
+  'import_requests',
+  {
+    actorId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    kind: text({ enum: ['members', 'events'] }).notNull(),
+    requestId: text().notNull(),
+    result: text({ mode: 'json' }).$type<ImportRequestResult>().notNull(),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.actorId, row.kind, row.requestId] })],
 );

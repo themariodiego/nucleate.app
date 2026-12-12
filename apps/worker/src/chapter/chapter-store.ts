@@ -59,6 +59,15 @@ import {
   deleteComment,
   type CommentAnswer,
 } from './comments';
+import {
+  commitMembersImport,
+  importContextFor,
+  importPastEvents,
+  previewMembersImport,
+  rollbackMembersImport,
+  type CommitMembersImportResult,
+  type MemberImportCandidate,
+} from './imports';
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { currentEventReminder, expireEventReminders, remindAboutEvents } from './event-reminders';
@@ -86,6 +95,7 @@ import {
   feedFeedback,
   comments,
   focusSessions,
+  importRequests,
   invitations,
   joinRequests,
   members,
@@ -302,6 +312,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    importRequests,
     feedbackNotifications,
     partnerRequests,
     partnerReminders,
@@ -2773,6 +2784,77 @@ export class ChapterStore extends DurableObject<Env> {
       if (expected !== undefined && actor.id !== expected) return 'member-changed';
       if (!can(actor, 'see-chapter-health')) return undefined;
       return chapterHealthFor(tx, actor.id, startedAs, now);
+    });
+  }
+
+  /** Chapter context (time zone and today) for the lead-only Import screen (story 11.5; N4). */
+  importContextFor(userId: string, startedAs: string, now: Date, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return importContextFor(tx, actor, startedAs, now);
+    });
+  }
+
+  /** Chapter-local readiness preview for a members import batch (story 11.5; AC1). */
+  previewMembersImport(
+    userId: string,
+    people: MemberImportCandidate[],
+    barred: InviteRefused['refused'] = [],
+    expected?: string,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return previewMembersImport(tx, actor, people, barred);
+    });
+  }
+
+  /** Idempotently writes confirmed member invitations and count-only audit entry (story 11.5; AC1). */
+  commitMembersImport(
+    userId: string,
+    requestId: string,
+    people: MemberImportCandidate[],
+    now: Date,
+    barred: InviteRefused['refused'] = [],
+    expected?: string,
+  ): CommitMembersImportResult | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return commitMembersImport(tx, actor, requestId, people, now, barred);
+    });
+  }
+
+  /** Rolls back a members import if writing invitation links in the directory fails. */
+  rollbackMembersImport(
+    userId: string,
+    requestId: string,
+    invitationIds: string[],
+    auditId: string | null,
+  ): void {
+    this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      rollbackMembersImport(tx, actor, requestId, invitationIds, auditId);
+    });
+  }
+
+  /** Idempotently imports past events with their dates and attendance (story 11.5; AC2). */
+  importPastEvents(
+    userId: string,
+    asked: Parameters<typeof importPastEvents>[2],
+    now: Date,
+    expected?: string,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return importPastEvents(tx, actor, asked, now);
     });
   }
 

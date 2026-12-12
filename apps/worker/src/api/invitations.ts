@@ -51,7 +51,7 @@ async function pendingIn(
  * They are refused as an address that cannot be invited, which says nothing of whose it is. The
  * switch is the build's: where the demo routes are left out, so are the demo data's names.
  */
-const ofTheDemo = (chapterId: string, emails: string[]): InviteRefused['refused'] =>
+export const ofTheDemo = (chapterId: string, emails: string[]): InviteRefused['refused'] =>
   __LOCAL_OR_PREVIEW__ && !demoChapters.some(({ id }) => id === chapterId)
     ? emails
         .filter((email) =>
