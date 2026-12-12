@@ -2,7 +2,7 @@ import { claudeTaskPrompt } from '@nucleate/shared/connector';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { atTheClient, connector, connectorClient } from './support/connector-client';
-import { closeUp, hold, test } from './support/evidence';
+import { closeUp, hold, isRecorded, test } from './support/evidence';
 import { gammaWith } from './support/gamma';
 import { misfits } from './support/measure';
 
@@ -62,6 +62,111 @@ function claudeStubPage(prompt: string): string {
     </main>
   </body>
 </html>`;
+}
+
+const claudePreviewOverlayId = 'na-71-claude-tab-preview';
+
+/**
+ * Mirrors the verified URL and prompt from the real Claude popup tab into a temporary full-screen
+ * frame on the primary recorded tab (`video.mp4`) during Step 2, because `scripts/publish-evidence.mjs`
+ * publishes only the primary tab's video. Removed right after Step 2 so Step 3 reveals the untouched
+ * live task tab underneath.
+ */
+async function showOpenedClaudeTab(page: Page, openedUrl: string, openedPrompt: string) {
+  await page.evaluate(
+    ({ id, url, prompt }) => {
+      document.getElementById(id)?.remove();
+      const overlay = document.createElement('div');
+      overlay.id = id;
+      Object.assign(overlay.style, {
+        position: 'fixed',
+        inset: '0',
+        zIndex: '2147483647',
+        background: '#f9fafc',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        font: '15px/1.3 Arial, Helvetica, sans-serif',
+        color: '#000000',
+      });
+
+      const card = document.createElement('div');
+      card.dataset.testid = 'claude-tab-preview-card';
+      Object.assign(card.style, {
+        boxSizing: 'border-box',
+        width: '432px',
+        background: '#ffffff',
+        border: '1px solid #d5d9e2',
+        borderRadius: '16px',
+        padding: '14px 16px',
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
+      });
+
+      const bar = document.createElement('div');
+      Object.assign(bar.style, {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        marginBottom: '8px',
+        fontSize: '13px',
+        lineHeight: '1.2',
+        color: '#474d57',
+      });
+
+      const badge = document.createElement('span');
+      badge.textContent = 'New tab';
+      Object.assign(badge.style, {
+        background: '#eef1f6',
+        color: '#000000',
+        padding: '2px 7px',
+        borderRadius: '999px',
+        fontWeight: '600',
+        flexShrink: '0',
+      });
+
+      const address = document.createElement('span');
+      address.textContent = url;
+      Object.assign(address.style, {
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      });
+
+      const heading = document.createElement('div');
+      heading.textContent = 'Claude';
+      Object.assign(heading.style, {
+        fontSize: '18px',
+        fontWeight: '600',
+        lineHeight: '1.15',
+        marginBottom: '6px',
+        color: '#000000',
+      });
+
+      const body = document.createElement('p');
+      body.textContent = prompt;
+      Object.assign(body.style, {
+        margin: '0',
+        fontSize: '15px',
+        lineHeight: '1.3',
+        color: '#000000',
+        overflowWrap: 'anywhere',
+      });
+
+      bar.append(badge, address);
+      card.append(bar, heading, body);
+      overlay.append(card);
+      document.body.append(overlay);
+    },
+    { id: claudePreviewOverlayId, url: openedUrl, prompt: openedPrompt },
+  );
+}
+
+async function removeOpenedClaudeTab(page: Page) {
+  if (page.isClosed()) return;
+  await page.evaluate((id) => {
+    document.getElementById(id)?.remove();
+  }, claudePreviewOverlayId);
 }
 
 /**
@@ -201,25 +306,44 @@ test(
       expect(await misfits(page)).toEqual([]);
     });
 
-    await test.step('Claude opens in a new tab with the task prompt', async () => {
-      const link = page.getByRole('link', { name: /Work on this with Claude/ });
-      const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
-      try {
-        await popup.waitForLoadState('domcontentloaded');
-        expect(popup.url().startsWith('https://claude.ai/new?q=')).toBe(true);
-        expect(new URL(popup.url()).searchParams.get('q')).toBe(expectedPrompt);
+    try {
+      await test.step('Claude opens in a new tab with the task prompt', async () => {
+        const link = page.getByRole('link', { name: /Work on this with Claude/ });
+        const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+        let openedUrl: string;
+        let openedPrompt: string;
+        try {
+          await popup.waitForLoadState('domcontentloaded');
+          openedUrl = popup.url();
+          expect(openedUrl.startsWith('https://claude.ai/new?q=')).toBe(true);
+          expect(new URL(openedUrl).searchParams.get('q')).toBe(expectedPrompt);
 
-        const promptText = popup.getByRole('main').getByRole('paragraph');
-        await expect(closeUp(promptText)).toContainText(task.title);
-        await expect(promptText).toContainText(task.id);
-        await expect(promptText).toContainText('Gamma');
-        await hold(popup);
-      } finally {
-        await popup.close();
+          const promptText = popup.getByRole('main').getByRole('paragraph');
+          await expect(promptText).toContainText(task.title);
+          await expect(promptText).toContainText(task.id);
+          await expect(promptText).toContainText('Gamma');
+          openedPrompt = (await promptText.textContent()) ?? '';
+          expect(openedPrompt).toBe(expectedPrompt);
+          await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/task/${task.id}$`));
+        } finally {
+          await popup.close();
+        }
+
+        if (isRecorded(test.info())) {
+          await showOpenedClaudeTab(page, openedUrl, openedPrompt);
+          const previewCard = page.getByTestId('claude-tab-preview-card');
+          await expect(closeUp(previewCard)).toContainText(task.title);
+          await hold(page);
+        }
+      });
+    } finally {
+      if (isRecorded(test.info())) {
+        await removeOpenedClaudeTab(page);
       }
-    });
+    }
 
     await test.step('The task tab stays open after closing Claude', async () => {
+      await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/task/${task.id}$`));
       await expect(page.getByRole('heading', { level: 1, name: task.title })).toBeVisible();
       const link = page.getByRole('link', { name: /Work on this with Claude/ });
       await link.scrollIntoViewIfNeeded();
