@@ -12621,12 +12621,12 @@
       "story": "11.5",
       "title": "Bring in members and past events",
       "parent": "NA-11",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-115-bring-in-members-and-past-events",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T10:29",
-      "updates": 3,
+      "updated": "2026-12-12T10:35",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-12-12T10:27",
@@ -12645,8 +12645,55 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-12T10:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Upload members CSV, preview with problems marked, and confirm: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Upload members CSV, preview with problems marked, and confirm",
+              "path": "evidence/NA-73/ac1.webm",
+              "bytes": 2425654,
+              "url": "https://nucleate-app-evidence.pages.dev/na-73/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T10:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Upload past events with dates and attendance: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Upload past events with dates and attendance",
+              "path": "evidence/NA-73/ac2.webm",
+              "bytes": 2173343,
+              "url": "https://nucleate-app-evidence.pages.dev/na-73/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T10:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified (2/2 criteria passed, 0 `no close-up` annotations).\n\n- **AC1 (pass):** Frames show Greta opening Import from Settings, uploading `chapter-members.csv` with a crisp preview marking 2 ready rows and 3 problem rows (invalid email, unknown role \"director\", already invited), confirming to send invitations (`Invitations sent.` / `Invited 2 members.`), seeing `astrid.example@nucleate.test` on Pending invitations, and Nora blocked with `This page is for leads`; all close-ups are readable at 390px wide. Video: https://nucleate-app-evidence.pages.dev/na-73/ac1.mp4\n- **AC2 (pass):** Frames show uploading `past-events.csv` with a preview marking 2 valid past events and 2 problem rows (future date, negative attendance), confirming (`Past events imported.` / `Imported 2 past events.`), viewing both events with dates and attendance on Past events, inspecting `Autumn Bio Founders Mixer` detail (`Tue 14 Oct 2025`, `48 attended · 60 signed up`), and verifying 320px/1440px fit without overflow; all close-ups are readable at 390px wide. Video: https://nucleate-app-evidence.pages.dev/na-73/ac2.mp4\n\nGallery: https://nucleate-app-evidence.pages.dev/na-73/ (HTTP 200; both MP4s verified HTTP 206 Range, H.264 1280×720, full ffmpeg decode OK).\nRe-record: `pnpm seed && pnpm e2e:evidence e2e/na-73.spec.ts --grep \"AC[1-2]:\"`"
+        },
+        {
+          "at": "2026-12-12T10:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-73/"
     },
     {
       "key": "NA-74",
