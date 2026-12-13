@@ -522,6 +522,7 @@ test('AC1: every screen passes the automated accessibility check and can be used
   await test.step('Skip link appears on first Tab', async () => {
     await page.goto(`/${gamma.slug}/home`);
     await expect(title(page, 'Home')).toBeVisible();
+    await expect(page.locator('main a[href], main button:enabled').nth(1)).toBeVisible();
 
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'Skip to main content', exact: true });

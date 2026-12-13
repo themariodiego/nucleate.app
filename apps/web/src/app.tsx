@@ -136,19 +136,66 @@ const HealthScreen = lazy(async () => ({
 }));
 const PlanningPage = lazy(() => import('./events/planning-page'));
 // The Focus place and the session screen come with their words when one of them is opened.
-const FocusScreen = lazy(async () => ({
-  default: (await import('./focus/focus-screen')).FocusScreen,
-}));
-const SessionScreen = lazy(async () => ({
-  default: (await import('./focus/session-screen')).SessionScreen,
-}));
+let focusLoaded: typeof import('./focus/focus-screen').FocusScreen | undefined;
+let focusPromise:
+  Promise<{ default: typeof import('./focus/focus-screen').FocusScreen }> | undefined;
+const loadFocusScreen = () =>
+  (focusPromise ??= import('./focus/focus-screen').then(
+    (mod) => {
+      focusLoaded = mod.FocusScreen;
+      return { default: mod.FocusScreen };
+    },
+    (error: unknown) => {
+      focusPromise = undefined;
+      throw error;
+    },
+  ));
+const LazyFocusScreen = lazy(loadFocusScreen);
+function FocusScreen() {
+  const [Loaded] = useState(() => focusLoaded);
+  return Loaded ? <Loaded /> : <LazyFocusScreen />;
+}
+let sessionLoaded: typeof import('./focus/session-screen').SessionScreen | undefined;
+let sessionPromise:
+  Promise<{ default: typeof import('./focus/session-screen').SessionScreen }> | undefined;
+const loadSessionScreen = () =>
+  (sessionPromise ??= import('./focus/session-screen').then(
+    (mod) => {
+      sessionLoaded = mod.SessionScreen;
+      return { default: mod.SessionScreen };
+    },
+    (error: unknown) => {
+      sessionPromise = undefined;
+      throw error;
+    },
+  ));
+const LazySessionScreen = lazy(loadSessionScreen);
+function SessionScreen() {
+  const [Loaded] = useState(() => sessionLoaded);
+  return Loaded ? <Loaded /> : <LazySessionScreen />;
+}
 const WeekScreen = lazy(async () => ({
   default: (await import('./focus/week-screen')).WeekScreen,
 }));
 // A member's XP history and a lead's correction (story 8.1) come with their words when opened.
-const RankScreen = lazy(async () => ({
-  default: (await import('./rank/rank-screen')).RankScreen,
-}));
+let rankLoaded: typeof import('./rank/rank-screen').RankScreen | undefined;
+let rankPromise: Promise<{ default: typeof import('./rank/rank-screen').RankScreen }> | undefined;
+const loadRankScreen = () =>
+  (rankPromise ??= import('./rank/rank-screen').then(
+    (mod) => {
+      rankLoaded = mod.RankScreen;
+      return { default: mod.RankScreen };
+    },
+    (error: unknown) => {
+      rankPromise = undefined;
+      throw error;
+    },
+  ));
+const LazyRankScreen = lazy(loadRankScreen);
+function RankScreen(props: ComponentProps<typeof LazyRankScreen>) {
+  const [Loaded] = useState(() => rankLoaded);
+  return Loaded ? <Loaded {...props} /> : <LazyRankScreen {...props} />;
+}
 const SeasonScreen = lazy(async () => ({
   default: (await import('./rank/season-form')).SeasonScreen,
 }));
@@ -348,18 +395,32 @@ const place = createRoute({
   getParentRoute: () => chapter,
   path: '$place',
   beforeLoad: ({ params }) => {
-    // Only public code loads alongside the chapter check so Home and Board avoid a /me -> chunk
-    // waterfall on 4G. Private data is still fetched only after ChapterShell verifies membership.
+    // Only public code loads alongside the chapter check so Home, Board, Focus and Rank avoid a
+    // /me -> chunk waterfall on 4G. Private data is still fetched only after ChapterShell verifies
+    // membership.
     if (params.place === 'home') void loadHomeScreen().catch(() => undefined);
     else if (params.place === 'board') void loadBoardScreen().catch(() => undefined);
+    else if (params.place === 'focus') void loadFocusScreen().catch(() => undefined);
+    else if (params.place === 'rank') void loadRankScreen().catch(() => undefined);
   },
-  loader: ({ params }) =>
-    params.place === 'home'
-      ? Promise.all([
-          loadHomeScreen().catch(() => undefined),
-          waitForPrefetchedChapterMe(params.chapter, 300),
-        ]).then(() => undefined)
-      : undefined,
+  loader: ({ params }) => {
+    if (params.place === 'home')
+      return Promise.all([
+        loadHomeScreen().catch(() => undefined),
+        waitForPrefetchedChapterMe(params.chapter, 300),
+      ]).then(() => undefined);
+    if (params.place === 'focus')
+      return loadFocusScreen().then(
+        () => undefined,
+        () => undefined,
+      );
+    if (params.place === 'rank')
+      return loadRankScreen().then(
+        () => undefined,
+        () => undefined,
+      );
+    return undefined;
+  },
   component: Place,
 });
 const person = createRoute({
@@ -651,6 +712,14 @@ const health = createRoute({
 const session = createRoute({
   getParentRoute: () => chapter,
   path: 'session',
+  beforeLoad: () => {
+    void loadSessionScreen().catch(() => undefined);
+  },
+  loader: () =>
+    loadSessionScreen().then(
+      () => undefined,
+      () => undefined,
+    ),
   component: () => (
     <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
       <SessionScreen />
