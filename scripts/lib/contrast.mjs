@@ -58,7 +58,6 @@ export function contrastRatio(one, other) {
  * @returns {{
  *   tokens: Record<string, string>;
  *   accents: Record<'green' | 'blue' | 'purple' | 'yellow', { accent: string; tint: string; ink: string }>;
- *   tintedBorderHex: string;
  *   tintedBorders: Record<string, string>;
  * }}
  */
@@ -125,7 +124,6 @@ export function parseThemeColors(cssSource) {
     yellow: readAccentBlock('yellow'),
   };
 
-  const defaultBorderHex = tokens['--color-line-strong'] ?? '';
   /** @type {Record<string, string>} */
   const tintedBorders = {};
   for (const match of cssSource.matchAll(
@@ -139,9 +137,8 @@ export function parseThemeColors(cssSource) {
       if (cls[1]) tintedBorders[cls[1]] = resolved;
     }
   }
-  const tintedBorderHex = tintedBorders['bg-accent-tint'] ?? defaultBorderHex;
 
-  return { tokens, accents, tintedBorderHex, tintedBorders };
+  return { tokens, accents, tintedBorders };
 }
 
 /**
