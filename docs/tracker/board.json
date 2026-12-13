@@ -13189,12 +13189,12 @@
       "story": "12.4",
       "title": "Take my data with me or delete it",
       "parent": "NA-12",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-124-take-my-data-with-me-or-delete-it",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T00:54",
-      "updates": 3,
+      "updated": "2026-12-13T01:00",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-13T00:54",
@@ -13213,8 +13213,89 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review passed (docs/reviews/na-78-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Download everything the app holds about me: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Download everything the app holds about me",
+              "path": "evidence/NA-78/ac1.webm",
+              "bytes": 1243028,
+              "url": "https://nucleate-app-evidence.pages.dev/na-78/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Delete account; past items stay as Former member without my name: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Delete account; past items stay as Former member without my name",
+              "path": "evidence/NA-78/ac2.webm",
+              "bytes": 1827621,
+              "url": "https://nucleate-app-evidence.pages.dev/na-78/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — As a lead, export the chapter's shared content: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "As a lead, export the chapter's shared content",
+              "path": "evidence/NA-78/ac3.webm",
+              "bytes": 586026,
+              "url": "https://nucleate-app-evidence.pages.dev/na-78/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Plain-English privacy page says what is stored, where and for how long: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Plain-English privacy page says what is stored, where and for how long",
+              "path": "evidence/NA-78/ac4.webm",
+              "bytes": 2694386,
+              "url": "https://nucleate-app-evidence.pages.dev/na-78/ac4.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (`pnpm seed && pnpm e2e:evidence e2e/na-78.spec.ts`): 4/4 passed, 0 `no close-up` annotations, frames extracted and visually inspected at 1280x720 and 390px phone width, and published live to https://nucleate-app-evidence.pages.dev/na-78/ (gallery HTTP 200; all 4 MP4s HTTP 206 Range, H.264 `avc1`, 1280x720, clean ffmpeg decode, SHA-256 verified).\n\n- **AC1 (pass):** Frames show crisp Nucleate title card, 2s+ close-up on `Your data` with `Download my data`, and 2s+ close-up on `Your data was downloaded.` confirmation toast readable at 390px wide (`https://nucleate-app-evidence.pages.dev/na-78/ac1.mp4`).\n- **AC2 (pass):** Frames show crisp Nucleate title card, 2s+ close-up on sole-lead refusal (`Make another member a lead before deleting your account.` + `Name another lead first.`), Nora confirming account deletion and landing signed out on `/` with intact Nucleate logotype and `Your account has been deleted.`, and 2s+ close-up on `Confirm auditorium audio` showing `Former member finished this task.` with Nora's name removed (`https://nucleate-app-evidence.pages.dev/na-78/ac2.mp4`).\n- **AC3 (pass):** Frames show crisp Nucleate title card, `Settings` -> `Export chapter content` card explaining included/excluded data, and 2s+ close-up on `Export chapter content` with `Chapter content exported.` toast readable at 390px wide (`https://nucleate-app-evidence.pages.dev/na-78/ac3.mp4`).\n- **AC4 (pass):** Frames show crisp Nucleate title card, signed-out `/privacy` navigation (`Back to sign in` + `Privacy`), plain-English `What is stored`, `Where it is stored` (European Union, Cloudflare D1/Durable Objects, Resend in United States), and `For how long` sections cleanly laid out across viewports, and signed-in navigation from `Your profile` (`Back to Gamma` + `Privacy`) readable at 390px wide (`https://nucleate-app-evidence.pages.dev/na-78/ac4.mp4`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-78.spec.ts`"
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 4 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, Nucleate logotypes intact) and published live at https://nucleate-app-evidence.pages.dev/na-78/."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-78/"
     },
     {
       "key": "NA-79",
