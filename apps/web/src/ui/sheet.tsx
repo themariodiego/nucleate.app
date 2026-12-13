@@ -37,7 +37,17 @@ export function Sheet({
     <dialog
       ref={sheet}
       aria-label={label}
-      // The browser closed it, on Escape: the caller is told, unless it closed it itself.
+      // Keep the dialog open on Escape until the caller's close settles (e.g. More's history.back()),
+      // so the sheet closes only once its state has updated. Ignore bubbling cancel events from
+      // nested inputs such as `<input type="file">`.
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        if (open) onClose();
+      }}
+      // Fallback for programmatic and non-cancelable closes (e.g. `directoryFocus`,
+      // `VerifiedPanel`, `<form method="dialog">`, or non-cancelable `CloseWatcher` closes):
+      // tell the caller.
       onClose={(event) => {
         if (open && !event.currentTarget.open) onClose(event.currentTarget.returnValue);
       }}
