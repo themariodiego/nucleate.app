@@ -93,7 +93,7 @@ export function HistoryWaiting() {
   );
   return (
     <div aria-hidden className="grid grid-cols-1 gap-4">
-      {line(change, 'text-body')}
+      {line(change, 'text-body leading-reading')}
       {line(text.when(dayOf(now), timeOfDay(now)))}
     </div>
   );

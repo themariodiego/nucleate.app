@@ -419,7 +419,8 @@ it('keeps the changes of two leads, to the same setting too, each under the name
   expect(large.map(({ by }) => by).sort()).toEqual(['Aksel Example', 'Asta Example']);
   expect(large.map(({ from }) => from)).toEqual([50, large[0]?.to]);
   expect(settings.xpLarge).toBe(large[1]?.to);
-  expect(history).toHaveLength(4);
+  expect(settingsIn(history)).toHaveLength(4);
+  expect(history.some((entry) => 'kind' in entry && entry.kind === 'role-changed')).toBe(true);
 });
 
 it('keeps a lead’s name in the history when they are paused, and when they are removed', async () => {
@@ -430,9 +431,18 @@ it('keeps a lead’s name in the history when they are paused, and when they are
 
   for (const status of ['paused', 'removed']) {
     expect((await asta.changeMember('alpha.coordinator', { status })).status, status).toBe(200);
-    expect((await asta.settings()).history, status).toMatchObject([
+    const listed = (await asta.settings()).history;
+    expect(settingsIn(listed), status).toMatchObject([
       { by: 'Aksel Example', setting: 'accent', from: 'green', to: 'blue' },
     ]);
+    expect(
+      listed.some(
+        (entry) =>
+          'kind' in entry &&
+          entry.kind === (status === 'paused' ? 'membership-paused' : 'member-removed'),
+      ),
+      status,
+    ).toBe(true);
     // And he changes nothing more, also asked of the store itself, whatever the directory says.
     expect((await aksel.change({ accent: 'yellow' })).status, status).toBe(404);
     const change: SettingsChange = { accent: 'yellow' };
@@ -506,10 +516,16 @@ it('binds a settings view and its edits to the authenticated chapter lead', asyn
     expect((await nora.change({ ...change, expectedMember: first })).status).toBe(412);
   }
   expect((await nora.change({ name: 'Stale name', expectedMember: first })).status).toBe(412);
-  expect(await nora.settings()).toMatchObject({
-    settings: { currency: 'DKK', budgetLimitMinor: null, name: 'Alpha' },
-    history: [],
+  const unchanged = await nora.settings();
+  expect(unchanged.settings).toMatchObject({
+    currency: 'DKK',
+    budgetLimitMinor: null,
+    name: 'Alpha',
   });
+  expect(settingsIn(unchanged.history)).toEqual([]);
+  expect(unchanged.history).toMatchObject([
+    { kind: 'role-changed', by: 'Asta Example', member: 'Aksel Example', to: 'lead' },
+  ]);
   const saved = await nora.change({
     currency: 'EUR',
     budgetLimitMinor: 12500,

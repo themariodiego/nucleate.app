@@ -6,6 +6,13 @@ import { openDirectory } from '../directory/directory';
 import { loginTokens, outbox, users } from '../directory/schema';
 import { reportOf } from '../report';
 import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from './outbox';
+import {
+  clientIpOf,
+  rateLimitBucket,
+  rateLimitRules,
+  takeRateLimit,
+  tooManyRequestsResponse,
+} from './rate-limit';
 import { hashOf, newId, startSession } from './session';
 
 /**
@@ -69,6 +76,22 @@ export const signIn = new Hono<{ Bindings: Env }>()
   .post('/links', mayHaveEmailWritten, async (c) => {
     const asked = signInRequestSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
+    // Rate-limit by client IP hash first, then normalized email hash, both before checking whether
+    // the email exists. Checking IP first stops an already-limited IP from draining a victim's quota.
+    const now = clock.now();
+    const ip = clientIpOf(c.req.raw, c.env);
+    const ipVerdict = await takeRateLimit(
+      c.env,
+      [await rateLimitBucket('sign-in:ip', ip, rateLimitRules.signInIp)],
+      now,
+    );
+    if (!ipVerdict.allowed) return tooManyRequestsResponse(ipVerdict.retryAfterSeconds);
+    const emailVerdict = await takeRateLimit(
+      c.env,
+      [await rateLimitBucket('sign-in:email', asked.data.email, rateLimitRules.signInEmail)],
+      now,
+    );
+    if (!emailVerdict.allowed) return tooManyRequestsResponse(emailVerdict.retryAfterSeconds);
     c.executionCtx.waitUntil(
       sendLink(c.env, asked.data.email, new URL(c.req.url).origin).catch((error: unknown) => {
         console.error(reportOf(error, 'sending a sign-in link'));
@@ -78,6 +101,11 @@ export const signIn = new Hono<{ Bindings: Env }>()
   })
   // Opening a link. One that was opened before, has run out or was never made is answered alike.
   .post('/', async (c) => {
+    const ip = clientIpOf(c.req.raw, c.env);
+    const verdict = await takeRateLimit(c.env, [
+      await rateLimitBucket('sign-in-open:ip', ip, rateLimitRules.signInOpenIp),
+    ]);
+    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const sent = signInLinkSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!sent.success) return c.notFound();
     const mine = eq(loginTokens.tokenHash, await hashOf(sent.data.token));

@@ -28,6 +28,7 @@ import {
   outbox,
   mailReceipts,
   mailPreferenceIntents,
+  rateLimits,
   sessions,
   users,
 } from '../directory/schema';
@@ -86,6 +87,7 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
     directory
       .delete(mailPreferenceIntents)
       .where(ofTheDemo(inArray(mailPreferenceIntents.chapterId, demoIds))),
+    directory.delete(rateLimits),
     ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
     directory.delete(invitations).where(ofTheDemo(inArray(invitations.chapterId, demoIds))),
     directory.delete(memberships).where(ofTheDemo(inArray(memberships.chapterId, demoIds))),

@@ -1,4 +1,4 @@
-import type { InviteRefused } from '@nucleate/shared';
+import { can, type InviteRefused } from '@nucleate/shared';
 import {
   confirmMembersImportSchema,
   importLimits,
@@ -16,6 +16,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { invitationTo } from '../auth/invitation';
 import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from '../auth/outbox';
+import { checkInviteRateLimit, tooManyRequestsResponse } from '../auth/rate-limit';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
@@ -85,6 +86,12 @@ export const imports = new Hono<InChapter>()
       chapterStore(c.env, c.var.chapter),
       clock.now(),
     ];
+    const expected = c.req.header('X-Expected-Member');
+    const actor = await store.profileOf(c.var.userId);
+    if (actor && expected !== undefined && actor.id !== expected) return c.body(null, 412);
+    if (!actor || !can(actor, 'import-data')) return c.body(null, 403);
+    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
+    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const known = await directory.select().from(users).where(inArray(users.email, emails));
     const withIds = people.map((person) => ({
       ...person,

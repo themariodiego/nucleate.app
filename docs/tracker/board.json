@@ -13591,13 +13591,168 @@
       "story": "12.8",
       "title": "Be safe by default",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-128-be-safe-by-default",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T04:06",
+      "updates": 15,
+      "comments": [
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built D1 rate limiting for sign-in, invitations, and connector, plus complete zero-PII audit history per A30 (706bbf7)."
+        },
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix), Design R2 approved (0 must-fix, 0 CLS), Whole-App Security Review passed (0 High, 2 Medium, 1 Low); 6/6 na-82 + 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review & whole-app security audit passed (docs/reviews/na-82-review.md, docs/reviews/na-82-security-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Security review and isolation boundaries block cross-chapter and private data: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Security review and isolation boundaries block cross-chapter and private data",
+              "path": "evidence/NA-82/ac1.webm",
+              "bytes": 561428
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Sign-in links, invitations and connector are rate-limited: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "Sign-in links, invitations and connector are rate-limited",
+              "path": "evidence/NA-82/ac2.webm",
+              "bytes": 960434
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Role, membership, XP correction, invitation and setting changes appear in History: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Role, membership, XP correction, invitation and setting changes appear in History",
+              "path": "evidence/NA-82/ac3.webm",
+              "bytes": 3768233
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review on story/na-82 (0aa6829); Playwright evidence run passed 3/3 with 0 no close-up annotations and whole-app independent security review passed with 0 High (2 Medium, 1 Low) in docs/reviews/na-82-security-review.md.\n- AC1: PASS (evidence/NA-82/ac1.mp4) — Whole-screen frames show an intact Nucleate logotype above 'There is no chapter here for you', settled close-ups clearly display the cross-chapter refusal and lead-only Settings refusal ('This page is for leads') at 390px width for >=2s, and API/export isolation checks pass.\n- AC2: FAIL (evidence/NA-82/ac2.mp4) — Visual inspection caught a logotype framing defect in step 'Invitation bursts hit the rate limit': for 4 full seconds (t=14s-17s, while gammaWith and 20 invitation POSTs run before navigating to /invitations), the browser remains on the '/' sign-in page while the top black caption bar slices off the top half of the Nucleate logotype (Step 1 avoided this with a bottom caption, and both 429 messages are otherwise readable at 390px).\n- AC3: PASS (evidence/NA-82/ac3.mp4) — Close-ups in Settings -> History clearly show setting change, member removal, XP correction with reason, membership resume, membership pause, role change, cancelled invitation, and sent invitation (zero invited email PII) at 390px width for >=2s each.\nVideos are saved locally in evidence/NA-82/ (not published to Cloudflare Pages due to AC2 failure). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-82.spec.ts"
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC2 video failed visual inspection: at t=14s-17s in 'Invitation bursts hit the rate limit' (e2e/na-82.spec.ts:117-133), the browser stays on '/' while gammaWith + 20 invitation POST requests run and the top caption bar slices off the top half of the Nucleate logotype for 4 seconds. Move invitation setup before entering the step (or navigate away / place the caption at bottom while on '/') and re-run QA evidence. AC1 and AC3 passed."
+        },
+        {
+          "at": "2026-12-13T03:56",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Fixed AC2 visual framing in e2e/na-82.spec.ts (26322bb, test-only: moved Step 2 setup before step so sign-in logotype is never clipped; 6/6 E2E + 3/3 evidence with 0 no close-up)."
+        },
+        {
+          "at": "2026-12-13T03:56",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Test-only AC2 framing fix verified at 26322bb; ready for QA re-inspection and publishing."
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Security review and isolation boundaries block cross-chapter and private data: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Security review and isolation boundaries block cross-chapter and private data",
+              "path": "evidence/NA-82/ac1.webm",
+              "bytes": 954430,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Sign-in links, invitations and connector are rate-limited: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Sign-in links, invitations and connector are rate-limited",
+              "path": "evidence/NA-82/ac2.webm",
+              "bytes": 1399285,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Role, membership, XP correction, invitation and setting changes appear in History: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Role, membership, XP correction, invitation and setting changes appear in History",
+              "path": "evidence/NA-82/ac3.webm",
+              "bytes": 5039968,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA Round 2 evidence review on story/na-82 (420f973 / AC2 framing fix 26322bb); Playwright evidence run passed 3/3 with 0 no close-up annotations, demo-only data confirmed on screen, and whole-app independent security review passed with 0 High (2 Medium, 1 Low) in docs/reviews/na-82-security-review.md.\n- AC1: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac1.mp4) — Whole-screen frames show an intact Nucleate logotype above 'There is no chapter here for you', settled close-ups clearly display the cross-chapter refusal and lead-only Settings refusal ('This page is for leads') at 390px width for >=2s, and cross-chapter API/private-data isolation checks pass.\n- AC2: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac2.mp4) — Framing fix verified second-by-second across Step 1 -> Step 2 with zero clipped Nucleate logotype on '/'; settled close-ups hold 'Too many requests. Wait a few minutes and try again.' (t=13s-19s) and 'Too many requests. Try later.' (t=34s-36s) crisply at 390px width for >=2s, and connector 429 limits pass.\n- AC3: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac3.mp4) — Close-ups in Settings -> History clearly show setting change, member removal, XP correction with reason, membership resume, membership pause, role change, cancelled invitation, and sent invitation (zero invited email PII) at 390px width for >=2s each.\nPublished gallery: https://nucleate-app-evidence.pages.dev/na-82/ (HTTP 200; ac1-ac3 MP4s verified HTTP 206 Range, H.264 avc1 1280x720, clean ffmpeg decode, and SHA-256 parity). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-82.spec.ts"
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Round 2 QA passed 3/3 ACs (0 no close-up, AC2 framing fix verified with zero clipped logotype, 390px readability confirmed, whole-app security review 0 High) and published live at https://nucleate-app-evidence.pages.dev/na-82/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-82/"
     },
     {
       "key": "NA-83",

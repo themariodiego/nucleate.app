@@ -595,9 +595,14 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     barred: InviteRefused['refused'] = [],
     expected?: string,
-  ): { invited: (typeof invitations.$inferSelect)[] } | InviteRefused | undefined {
+  ):
+    | { invited: (typeof invitations.$inferSelect)[]; auditIds: string[] }
+    | InviteRefused
+    | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead || (expected !== undefined && lead.id !== expected) || !can(lead, 'invite'))
+        return undefined;
       const [here, waiting] = [
         tx.select().from(members).where(ne(members.status, 'removed')).all(),
         tx.select().from(invitations).all(),
@@ -620,7 +625,24 @@ export class ChapterStore extends DurableObject<Env> {
       }));
       // One row to a statement: a statement binds at most 100 values.
       for (const row of invited) tx.insert(invitations).values(row).run();
-      return { invited };
+      // Record invitation audit rows by role and count only — never the invited email address (answer A30).
+      const byRole = new Map<Role, number>();
+      for (const { role } of invited) byRole.set(role, (byRole.get(role) ?? 0) + 1);
+      const auditIds: string[] = [];
+      for (const [role, count] of byRole) {
+        const auditId = crypto.randomUUID();
+        auditIds.push(auditId);
+        tx.insert(auditLog)
+          .values({
+            id: auditId,
+            memberId: lead.id,
+            kind: 'invitation-sent',
+            detail: { role, count },
+            createdAt: now,
+          })
+          .run();
+      }
+      return { invited, auditIds };
     });
   }
 
@@ -645,11 +667,44 @@ export class ChapterStore extends DurableObject<Env> {
    * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
    * its name.
    */
-  cancelInvitations(actor: string, ids: string[], expected?: string): string[] | undefined {
+  cancelInvitations(
+    actor: string,
+    ids: string[],
+    now: Date,
+    expected?: string,
+    rollbackAuditIds?: string[],
+  ): string[] | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead || (expected !== undefined && lead.id !== expected) || !can(lead, 'invite'))
+        return undefined;
       const named = (id: string) => eq(invitations.id, id);
-      return ids.filter((id) => tx.delete(invitations).where(named(id)).returning().get());
+      const removed: (typeof invitations.$inferSelect)[] = [];
+      for (const id of ids) {
+        const deleted = tx.delete(invitations).where(named(id)).returning().get();
+        if (deleted) removed.push(deleted);
+      }
+      if (rollbackAuditIds) {
+        for (const auditId of rollbackAuditIds) {
+          tx.delete(auditLog).where(eq(auditLog.id, auditId)).run();
+        }
+      } else if (removed.length > 0) {
+        // Record cancelled invitations by role and count only — never the email address (answer A30).
+        const byRole = new Map<Role, number>();
+        for (const { role } of removed) byRole.set(role, (byRole.get(role) ?? 0) + 1);
+        for (const [role, count] of byRole) {
+          tx.insert(auditLog)
+            .values({
+              id: crypto.randomUUID(),
+              memberId: lead.id,
+              kind: 'invitation-cancelled',
+              detail: { role, count },
+              createdAt: now,
+            })
+            .run();
+        }
+      }
+      return removed.map(({ id }) => id);
     });
   }
 
@@ -1022,9 +1077,51 @@ export class ChapterStore extends DurableObject<Env> {
             endedAt: now,
           })
           .run();
+        tx.insert(auditLog)
+          .values({
+            id: crypto.randomUUID(),
+            memberId: lead.id,
+            kind: 'role-changed',
+            detail: { targetId: memberId, from: member.role, to: change.role },
+            createdAt: now,
+          })
+          .run();
         // A demoted lead loses existing record shares so re-promotion never silently re-grants access.
         if (member.role === 'lead' && change.role !== 'lead') {
           tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();
+        }
+      }
+      if ('status' in change && change.status !== member.status) {
+        if (change.status === 'paused') {
+          tx.insert(auditLog)
+            .values({
+              id: crypto.randomUUID(),
+              memberId: lead.id,
+              kind: 'membership-paused',
+              detail: { targetId: memberId },
+              createdAt: now,
+            })
+            .run();
+        } else if (change.status === 'active') {
+          tx.insert(auditLog)
+            .values({
+              id: crypto.randomUUID(),
+              memberId: lead.id,
+              kind: 'membership-resumed',
+              detail: { targetId: memberId },
+              createdAt: now,
+            })
+            .run();
+        } else if (!pending) {
+          tx.insert(auditLog)
+            .values({
+              id: crypto.randomUUID(),
+              memberId: lead.id,
+              kind: 'member-removed',
+              detail: { targetId: memberId },
+              createdAt: now,
+            })
+            .run();
         }
       }
       // A member who is paused or removed leaves who is working now; resumed, they return (story 7.3).

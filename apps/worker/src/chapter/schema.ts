@@ -17,6 +17,7 @@ import {
   taskStates,
   weekDays,
   xpKinds,
+  type Role,
   type SettingChanged,
 } from '@nucleate/shared';
 import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
@@ -524,12 +525,16 @@ export type AuditDetail =
   | { slackAction: SlackAuditAction; updates: SlackUpdateKind[] }
   | { importKind: 'members' | 'events'; count: number }
   | { accountDeleted: true }
-  | { version: string; recipientCount: number };
+  | { version: string; recipientCount: number }
+  | { targetId: string; from: Role; to: Role }
+  | { targetId: string }
+  | { role: Role; count: number };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
- * identifies the action. Settings and moderation history can be shown to the chapter lead.
- * A removal receipt keeps the target member and redemption reference without a contact address.
+ * identifies the action. Settings, role/membership, invitation (without email), XP correction and
+ * moderation history are shown to chapter leads. A private `membership-removed` receipt keeps the
+ * target member and redemption reference without a contact address.
  * The actor's member row remains present after their membership changes.
  */
 export const auditLog = sqliteTable('audit_log', {
@@ -548,6 +553,12 @@ export const auditLog = sqliteTable('audit_log', {
       'events-imported',
       'account-deleted',
       'release-notes-sent',
+      'role-changed',
+      'membership-paused',
+      'membership-resumed',
+      'member-removed',
+      'invitation-sent',
+      'invitation-cancelled',
     ],
   }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),

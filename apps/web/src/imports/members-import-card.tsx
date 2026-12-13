@@ -6,7 +6,7 @@ import {
 } from '@nucleate/shared/imports';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
-import { requiresAccessCheck } from '../api';
+import { refusalOf, requiresAccessCheck } from '../api';
 import { importWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -185,12 +185,18 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
         showToast({ message: words.sentToast });
       });
     } catch (error) {
-      const refused = requiresAccessCheck(error)
-        ? undefined
-        : await importsApi.refusedMembers(error);
+      const rateLimited = refusalOf(error) === 'too-many-requests';
+      const refused =
+        requiresAccessCheck(error) || rateLimited
+          ? undefined
+          : await importsApi.refusedMembers(error);
       await ticket.resume(() => {
         if (requiresAccessCheck(error)) {
           onAccessDenied(error);
+          return;
+        }
+        if (rateLimited) {
+          showToast({ message: text.invitations.tooManyRequests });
           return;
         }
         if (refused && chapterStatuses) {
