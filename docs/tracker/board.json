@@ -13189,13 +13189,32 @@
       "story": "12.4",
       "title": "Take my data with me or delete it",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-124-take-my-data-with-me-or-delete-it",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T00:54",
+      "updates": 3,
+      "comments": [
+        {
+          "at": "2026-12-13T00:54",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built personal data export, atomic account deletion with Former member anonymization, lead chapter export, and /privacy page (3d7fc8c)."
+        },
+        {
+          "at": "2026-12-13T00:54",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix) and Design R2 approved (0 must-fix, 0 should-fix, 24/24 axe scans clean); 8/8 na-78 + 18/18 na-14 + 4/4 na-75 + 4/4 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-13T00:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-78-review.md). Ready for QA evidence recording and publishing."
+        }
+      ]
     },
     {
       "key": "NA-79",
