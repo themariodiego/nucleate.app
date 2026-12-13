@@ -1,5 +1,6 @@
 import { signInRequestSchema } from '@nucleate/shared';
-import { useState, type SubmitEvent } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { api, refusalOf } from './api';
 import { ClosedToVisitors, DemoLink, NoEmailHere } from './demo-door/demo-link';
 import { Notice } from './home-screen';
@@ -9,14 +10,36 @@ import { Centred } from './ui/centred';
 import { Field } from './ui/field';
 import { useToast } from './ui/toast';
 
+const privacyLinkClass =
+  'inline-flex min-h-control-dense min-w-control-dense items-center justify-self-start text-body-sm text-ink underline underline-offset-4 hover:no-underline active:text-ink-soft';
+
+/** Quiet link to the plain-English privacy page (story 12.4, AC4), rendered outside the sign-in card. */
+const privacyLink = (
+  <Link to="/privacy" className={privacyLinkClass}>
+    {text.signIn.privacy}
+  </Link>
+);
+
+/** Invisible room for the footer link while the session is being checked, so nothing shifts. */
+const privacyLinkSpace = (
+  <span aria-hidden className={`invisible ${privacyLinkClass}`}>
+    {text.signIn.privacy}
+  </span>
+);
+
 /** What the card says above its field: how signing in works, or that it is not switched on here. */
-function Words() {
+function Words({ deleted }: { deleted?: boolean }) {
   return (
     <div className="grid gap-8">
       <h1 className="text-title sm:text-title-lg">{text.signIn.title}</h1>
       <p className="text-body-sm text-ink-soft">
         {__SIGN_IN_LINKS__ ? text.signIn.howItWorks : text.signIn.notSwitchedOn}
       </p>
+      {deleted && (
+        <p role="status" className="text-body-sm text-ink-soft">
+          {text.signIn.accountDeleted}
+        </p>
+      )}
       {/* The way to the demo page, where a visitor chooses a demo person. Not in a production build. */}
       {__LOCAL_OR_PREVIEW__ && <DemoLink />}
     </div>
@@ -28,10 +51,10 @@ function Words() {
  * its button left open. There is no field and no button in it, seen or unseen, so nothing takes the
  * keyboard, or a key, before the form is there.
  */
-function RoomForTheForm() {
+function RoomForTheForm({ deleted = false }: { deleted?: boolean }) {
   return (
     <div aria-hidden className="invisible grid gap-24">
-      <Words />
+      <Words deleted={deleted} />
       {__SIGN_IN_LINKS__ && (
         <>
           <div className="grid gap-8">
@@ -67,19 +90,25 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   const [back, setBack] = useState<string>();
   /** The preview asks for its demo door's code before a link is made, and this browser has none. */
   const [closed, setClosed] = useState(false);
+  const [accountDeleted] = useState(() => location.search === '?deleted=1');
+  useEffect(() => {
+    if (accountDeleted && location.search === '?deleted=1') {
+      history.replaceState(null, '', '/');
+    }
+  }, [accountDeleted]);
 
   if (waiting) {
     return (
-      <Centred busy>
-        <RoomForTheForm />
+      <Centred busy footer={privacyLinkSpace}>
+        <RoomForTheForm deleted={accountDeleted} />
       </Centred>
     );
   }
   // Where no link can be sent, the screen promises none: its words, and no field to type into.
   if (!__SIGN_IN_LINKS__) {
     return (
-      <Centred>
-        <Words />
+      <Centred footer={privacyLink}>
+        <Words deleted={accountDeleted} />
       </Centred>
     );
   }
@@ -143,9 +172,9 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
       });
   };
   return (
-    <Centred>
+    <Centred footer={privacyLink}>
       <form noValidate onSubmit={send} className="grid gap-24">
-        <Words />
+        <Words deleted={accountDeleted} />
         <Field
           label={text.signIn.email}
           type="email"

@@ -102,6 +102,13 @@ import {
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
+  deleteMemberOwnAccount,
+  exportChapterContent,
+  exportMemberChapterData,
+  type ChapterMeta,
+  type MemberChapterExport,
+} from './privacy-data';
+import {
   auditLog,
   feedFeedback,
   comments,
@@ -3185,6 +3192,69 @@ export class ChapterStore extends DurableObject<Env> {
       if (!config) return undefined;
       const post = slackPostById(tx, queued.post.id) ?? queued.post;
       return { memberId: actor.id, post, config };
+    });
+  }
+
+  /**
+   * Exports everything this chapter store holds about the signed-in active member (story 12.4, AC1).
+   * Enforces `X-Expected-Member` (`member-changed` → 412) and returns nothing for non-members.
+   */
+  exportMyData(
+    userId: string,
+    chapter: ChapterMeta,
+    now: Date,
+    expected?: string,
+  ): MemberChapterExport | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return exportMemberChapterData(tx, actor, chapter, now);
+    });
+  }
+
+  /**
+   * Self-deletes the signed-in member's account inside this chapter (story 12.4, AC2).
+   * Refuses if they are the chapter's sole active lead (`lastLead` → 409). Otherwise scrubs PII,
+   * sets their name to `"Former member"`, erases all private member records, writes a zero-PII
+   * audit entry, and closes all open chapter tabs for this member.
+   */
+  async deleteMyAccount(
+    userId: string,
+    now: Date,
+    expected?: string,
+  ): Promise<
+    | { deleted: true; memberId: string; oldEmail: string | null }
+    | { refused: 'lastLead' | 'identity' }
+    | undefined
+  > {
+    const answer = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return { refused: 'identity' as const };
+      return deleteMemberOwnAccount(tx, actor, now);
+    });
+    if (!answer) return undefined;
+    if ('refused' in answer) return answer;
+    await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
+    if (answer.relisted) this.broadcast(liveEvents.working);
+    this.#closeTabsOf(answer.memberId);
+    if (answer.placesChanged) this.broadcast(liveEvents.events);
+    return { deleted: true, memberId: answer.memberId, oldEmail: answer.oldEmail };
+  }
+
+  /**
+   * Exports shared chapter content for an active chapter lead (story 12.4, AC3).
+   * Returns `forbidden` for non-leads, `member-changed` on `X-Expected-Member` mismatch, and
+   * `undefined` for non-members.
+   */
+  exportChapterData(userId: string, chapter: ChapterMeta, now: Date, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const exported = exportChapterContent(tx, actor, chapter, now);
+      return exported ?? ('forbidden' as const);
     });
   }
 

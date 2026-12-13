@@ -522,7 +522,8 @@ export type AuditDetail =
   | { targetId: string; reference: string }
   | { correctionId: string }
   | { slackAction: SlackAuditAction; updates: SlackUpdateKind[] }
-  | { importKind: 'members' | 'events'; count: number };
+  | { importKind: 'members' | 'events'; count: number }
+  | { accountDeleted: true };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
@@ -544,6 +545,7 @@ export const auditLog = sqliteTable('audit_log', {
       'slack-changed',
       'members-imported',
       'events-imported',
+      'account-deleted',
     ],
   }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),

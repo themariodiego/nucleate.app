@@ -16,6 +16,7 @@ import { ProfileForm } from './profile-form';
 import { ProgressCard } from './progress-card';
 import { ClaudeCard } from './claude-card';
 import { InstallCard } from './install-card';
+import { YourDataCard } from './your-data-card';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { VerifiedPanel } from '../ui/verified-panel';
@@ -62,7 +63,7 @@ function ProfileAccess({
 }: {
   me: Me;
   first?: boolean;
-  children: (verified: Me) => ReactNode;
+  children: (verified: Me, recheck: () => void) => ReactNode;
 }) {
   const profile = useContext(ShellProfile);
   const { state, guard } = useRecipient(
@@ -106,7 +107,7 @@ function ProfileAccess({
       recovery={state.kind === 'changed' || state.kind === 'refused'}
       ticket={guard.ticket}
     >
-      {children}
+      {(verified) => children(verified, guard.check)}
     </VerifiedPanel>
   );
 }
@@ -159,7 +160,7 @@ export function ProfileScreen() {
   };
   return (
     <ProfileAccess key={member.id} me={me}>
-      {({ chapter, member }) => (
+      {({ chapter, member }, recheck) => (
         <>
           <FormCard
             title={words.title}
@@ -179,6 +180,8 @@ export function ProfileScreen() {
           <ClaudeCard />
           {/* Optional browser install action and four-platform guide (story 12.1). */}
           <InstallCard />
+          {/* The member's own data download, privacy page link, and account deletion (story 12.4). */}
+          <YourDataCard chapter={chapter.slug} memberId={member.id} onMemberChanged={recheck} />
         </>
       )}
     </ProfileAccess>

@@ -10,6 +10,16 @@ export function sessionChannel() {
   }
 }
 
+let deletingAccount = false;
+
+export function setDeletingAccount(active: boolean) {
+  deletingAccount = active;
+}
+
+export function isDeletingAccount() {
+  return deletingAccount;
+}
+
 export function announceSessionChange() {
   clearLastPlace();
   const channel = sessionChannel();

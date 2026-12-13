@@ -119,6 +119,7 @@ export {
   type SettingsChange,
 } from './settings';
 export type * from './settings-history';
+export type * from './privacy-data';
 export {
   assignSchema,
   boardFilterSchema,

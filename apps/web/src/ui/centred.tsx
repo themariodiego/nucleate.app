@@ -14,10 +14,12 @@ import { Logo } from './logo';
 export function Centred({
   busy = false,
   tall = false,
+  footer,
   children,
 }: {
   busy?: boolean;
   tall?: boolean;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -38,6 +40,7 @@ export function Centred({
         {/* A screen reader hears that the card is on its way. Nothing is drawn for it. */}
         {busy && <p className="sr-only">{text.load.waiting}</p>}
       </Card>
+      {footer && <div className="grid w-full max-w-form">{footer}</div>}
     </main>
   );
 }

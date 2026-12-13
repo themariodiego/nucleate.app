@@ -78,6 +78,15 @@ export async function endSession(c: Context<{ Bindings: Env }>): Promise<void> {
   deleteCookie(c, name, kept);
 }
 
+/** Revokes every active session for one user across all browsers and clears the current cookie. */
+export async function endAllSessions<E extends { Bindings: Env }>(
+  c: Context<E>,
+  userId: string,
+): Promise<void> {
+  await openDirectory(c.env).delete(sessions).where(eq(sessions.userId, userId));
+  deleteCookie(c, name, kept);
+}
+
 /** Lets a request through only with a live session, and tells what follows whose it is. Otherwise 401. */
 export const signedIn = createMiddleware<{ Bindings: Env; Variables: { userId: string } }>(
   async (c, next) => {

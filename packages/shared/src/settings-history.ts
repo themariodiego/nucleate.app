@@ -75,13 +75,25 @@ export const slackChangedSchema = z.object({
 });
 export type SlackChanged = z.infer<typeof slackChangedSchema>;
 
-/** One entry of the chapter's history: a setting changed, a comment deleted, XP corrected, a batch import, or Slack changed. */
+/**
+ * A member deleted their own account (story 12.4): logged under "Former member" with zero email or name PII.
+ */
+export const accountDeletedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.literal('account-deleted'),
+});
+export type AccountDeleted = z.infer<typeof accountDeletedSchema>;
+
+/** One entry of the chapter's history: a setting changed, a comment deleted, XP corrected, a batch import, Slack changed, or an account deleted. */
 export const historyEntrySchema = z.union([
   settingChangedSchema,
   commentDeletedSchema,
   xpCorrectedSchema,
   dataImportedSchema,
   slackChangedSchema,
+  accountDeletedSchema,
 ]);
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 

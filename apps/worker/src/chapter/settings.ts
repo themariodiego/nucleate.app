@@ -59,7 +59,7 @@ function kept(tx: Transaction) {
  * with no row yet, what every chapter starts with, under the name the chapter was `startedAs`,
  * which the directory holds.
  */
-const settingsOf = (tx: Transaction, startedAs: string): Settings =>
+export const settingsOf = (tx: Transaction, startedAs: string): Settings =>
   kept(tx) ?? { ...startingSettings, name: startedAs };
 
 /** The accent the chapter's screens are drawn in. */
@@ -132,6 +132,9 @@ function toldEntry(
   }
   if ('slackAction' in detail) {
     return { ...told, kind: 'slack-changed', action: detail.slackAction, updates: detail.updates };
+  }
+  if ('accountDeleted' in detail || kind === 'account-deleted') {
+    return { ...told, kind: 'account-deleted' };
   }
   if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
