@@ -76,13 +76,22 @@ export const signIn = new Hono<{ Bindings: Env }>()
   .post('/links', mayHaveEmailWritten, async (c) => {
     const asked = signInRequestSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
-    // Rate-limit by normalized email hash and client IP hash before checking whether the email exists.
+    // Rate-limit by client IP hash first, then normalized email hash, both before checking whether
+    // the email exists. Checking IP first stops an already-limited IP from draining a victim's quota.
+    const now = clock.now();
     const ip = clientIpOf(c.req.raw, c.env);
-    const verdict = await takeRateLimit(c.env, [
-      await rateLimitBucket('sign-in:email', asked.data.email, rateLimitRules.signInEmail),
-      await rateLimitBucket('sign-in:ip', ip, rateLimitRules.signInIp),
-    ]);
-    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
+    const ipVerdict = await takeRateLimit(
+      c.env,
+      [await rateLimitBucket('sign-in:ip', ip, rateLimitRules.signInIp)],
+      now,
+    );
+    if (!ipVerdict.allowed) return tooManyRequestsResponse(ipVerdict.retryAfterSeconds);
+    const emailVerdict = await takeRateLimit(
+      c.env,
+      [await rateLimitBucket('sign-in:email', asked.data.email, rateLimitRules.signInEmail)],
+      now,
+    );
+    if (!emailVerdict.allowed) return tooManyRequestsResponse(emailVerdict.retryAfterSeconds);
     c.executionCtx.waitUntil(
       sendLink(c.env, asked.data.email, new URL(c.req.url).origin).catch((error: unknown) => {
         console.error(reportOf(error, 'sending a sign-in link'));

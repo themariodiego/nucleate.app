@@ -118,7 +118,7 @@ export function History({
             className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0"
           >
             {/* A name of any length, a person's or a chapter's, breaks inside the card. */}
-            <p className="wrap-anywhere">{sentenceOf(entry)}</p>
+            <p className="wrap-anywhere leading-reading">{sentenceOf(entry)}</p>
             <p className="text-body-sm text-ink-soft">
               <time dateTime={entry.at}>
                 {text.when(dayOf(new Date(entry.at), zone), timeOfDay(new Date(entry.at), zone))}

@@ -290,7 +290,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
     expect([
       await chapter.invite(actor, [as('lead', 'friend@nucleate.test')], now),
       await chapter.invitationsFor(actor),
-      await chapter.cancelInvitations(actor, [waiting[0]?.id ?? '']),
+      await chapter.cancelInvitations(actor, [waiting[0]?.id ?? ''], now),
     ]).toEqual([undefined, undefined, undefined]);
   }
   // Each address that cannot be invited is named, in the order asked, and the one that could is not.
@@ -310,8 +310,8 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
 
   // A cancelled invitation makes nobody a member, and is cancelled once.
   const ids = ['no-such-invitation', waiting[0]?.id ?? ''];
-  expect(await chapter.cancelInvitations(lead.userId, ids)).toEqual(ids.slice(1));
-  expect(await chapter.cancelInvitations(lead.userId, ids)).toEqual([]);
+  expect(await chapter.cancelInvitations(lead.userId, ids, now)).toEqual(ids.slice(1));
+  expect(await chapter.cancelInvitations(lead.userId, ids, now)).toEqual([]);
   expect(await chapter.join({ ...lead, userId: 'user-nora', email: nora ?? '' }, now)).toBe(false);
   expect(await chapter.invitationsFor(lead.userId)).toEqual([]);
 });
@@ -353,7 +353,7 @@ it('lets nobody in by an invitation that was cancelled, also once its address is
     return answer && 'invited' in answer ? (answer.invited[0]?.id ?? '') : '';
   };
   const cancelled = await invitedAs('lead');
-  await chapter.cancelInvitations(lead.userId, [cancelled]);
+  await chapter.cancelInvitations(lead.userId, [cancelled], now);
   const sentAfter = await invitedAs('member');
 
   // The directory may still hold the cancelled invitation's link: the store is what decides.
@@ -557,7 +557,7 @@ it.each(['paused', 'removed'] as const)(
     expect([
       await chapter.invite(aksel.userId, [invited], now),
       await chapter.invitationsFor(aksel.userId),
-      await chapter.cancelInvitations(aksel.userId, []),
+      await chapter.cancelInvitations(aksel.userId, [], now),
       await chapter.changeMember(aksel.userId, asta.id, { role: 'member' }, now),
     ]).toEqual([undefined, undefined, undefined, undefined]);
   },

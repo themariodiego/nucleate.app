@@ -140,8 +140,8 @@ export const invitations = new Hono<InChapter>()
       await store.cancelInvitations(
         c.var.userId,
         answer.invited.map(({ id }) => id),
-        undefined,
         now,
+        undefined,
         answer.auditIds,
       );
       throw error;
@@ -181,8 +181,8 @@ export const invitations = new Hono<InChapter>()
     const cancelled = await store.cancelInvitations(
       c.var.userId,
       [id],
-      c.req.header('X-Expected-Member'),
       clock.now(),
+      c.req.header('X-Expected-Member'),
     );
     if (!cancelled) return c.body(null, 403);
     if (cancelled.length === 0) return c.notFound();

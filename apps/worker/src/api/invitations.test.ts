@@ -302,7 +302,9 @@ it('opens nothing with the link of an invitation the store has cancelled, also w
   const [first, [cancelled]] = [await linkTo(), (await asta.pending()) as { id: string }[]];
   // Cancelled in the store alone, as when the directory's delete then fails: its row stays.
   const store = env.CHAPTER.get(env.CHAPTER.idFromName('demo-alpha'));
-  expect(await store.cancelInvitations('demo-alpha.lead', [cancelled?.id ?? ''])).toHaveLength(1);
+  expect(
+    await store.cancelInvitations('demo-alpha.lead', [cancelled?.id ?? ''], clock.now()),
+  ).toHaveLength(1);
   await asta.invite([address, 'member']);
   expect(await rows(`invitations WHERE email = '${address}'`)).toHaveLength(2);
 

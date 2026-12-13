@@ -670,8 +670,8 @@ export class ChapterStore extends DurableObject<Env> {
   cancelInvitations(
     actor: string,
     ids: string[],
+    now: Date,
     expected?: string,
-    now: Date = new Date(),
     rollbackAuditIds?: string[],
   ): string[] | undefined {
     return this.#db.transaction((tx) => {

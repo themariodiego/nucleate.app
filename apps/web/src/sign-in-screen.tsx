@@ -149,6 +149,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
       Object.fromEntries(new FormData(event.currentTarget)),
     );
     if (!typed.success) {
+      setRateLimited(false);
       setRefused(refused + 1);
       return;
     }
@@ -185,11 +186,14 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
           autoComplete="email"
           autoFocus={back !== undefined}
           defaultValue={back}
+          onChange={() => {
+            if (rateLimited) setRateLimited(false);
+          }}
           error={refused > 0 ? text.signIn.notAnEmail : undefined}
           errorNumber={refused}
         />
         {rateLimited && (
-          <p role="alert" className="w-fit max-w-full text-body-sm text-red-ink">
+          <p role="alert" className="w-fit max-w-full text-body-sm leading-reading text-red-ink">
             {text.signIn.tooManyRequests}
           </p>
         )}

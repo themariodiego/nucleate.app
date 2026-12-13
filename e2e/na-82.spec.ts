@@ -37,7 +37,7 @@ test('AC1: no way to read or change another chapter’s data or another member�
     sharedWithLeads: false,
   });
 
-  await test.step('A lead of chapter A cannot open chapter B’s workspace', async () => {
+  await test.step('Lead of chapter A cannot open chapter B', async () => {
     await gammaA.signInAs('greta');
     await page.goto(`/${gammaB.slug}/home`);
     await expect(
@@ -45,7 +45,7 @@ test('AC1: no way to read or change another chapter’s data or another member�
     ).toBeVisible();
   });
 
-  await test.step('Cross-chapter API reads and writes are refused with 404', async () => {
+  await test.step('Cross-chapter API calls return 404', async () => {
     for (const [method, path, data] of [
       ['GET', `${gammaB.at}/me`, undefined],
       ['GET', `${gammaB.at}/settings`, undefined],
@@ -58,7 +58,7 @@ test('AC1: no way to read or change another chapter’s data or another member�
     }
   });
 
-  await test.step('A lead cannot read another member’s private focus or goals', async () => {
+  await test.step('Lead cannot read member’s private data', async () => {
     const exportRes = await gammaA.send('GET', `${gammaA.at}/export`);
     const exportText = await exportRes.text();
     expect(exportText).not.toContain('Nora private focus block');
@@ -67,7 +67,7 @@ test('AC1: no way to read or change another chapter’s data or another member�
     expect(await goalsRes.text()).not.toContain('Nora private season goal');
   });
 
-  await test.step('A regular member is refused lead-only Settings and history', async () => {
+  await test.step('Member is refused lead-only Settings', async () => {
     await gammaA.signInAs('nora');
     const forbidden = await page.request.get(`${gammaA.at}/settings`, { headers: ownPage() });
     expect(forbidden.status()).toBe(403);
@@ -84,9 +84,10 @@ test('AC2: sign-in links, invitations and the connector are rate-limited @phone'
 }) => {
   const mark = freshMark();
   const uniqueEmail = `ratelimit.${mark}@nucleate.test`;
-  const isolatedIp = `198.51.100.${(parseInt(mark.slice(-4), 36) % 200) + 10}`;
+  const [h1, h2, h3] = [mark.slice(0, 4), mark.slice(4, 8), mark.slice(8, 12)];
+  const isolatedIp = `2001:db8:1:${h1}:${h2}:${h3}::1`;
 
-  await test.step('Repeated sign-in link requests are rate-limited with a calm message', async () => {
+  await test.step('Sign-in link bursts are rate-limited', async () => {
     for (let i = 0; i < 10; i += 1) {
       const res = await page.request.post('/api/sign-in/links', {
         headers: { ...ownPage(), 'X-Forwarded-For': isolatedIp },
@@ -111,7 +112,7 @@ test('AC2: sign-in links, invitations and the connector are rate-limited @phone'
     ).toBeVisible();
   });
 
-  await test.step('Repeated chapter invitations hit the rate limit with 429', async () => {
+  await test.step('Invitation bursts hit the rate limit', async () => {
     const gamma = await gammaWith(page);
     for (let i = 0; i < 20; i += 1) {
       const res = await page.request.post(`${gamma.at}/invitations`, {
@@ -133,11 +134,11 @@ test('AC2: sign-in links, invitations and the connector are rate-limited @phone'
     await page.getByLabel('Email addresses').fill(`burst-ui.${mark}@nucleate.test`);
     await page.getByRole('button', { name: 'Send invitations' }).click();
     await expect(closeUp(page.getByText('Too many requests. Try later.'))).toBeVisible();
-    await page.clock.resume();
   });
+  await page.clock.resume();
 
-  await test.step('Connector registration, token and MCP endpoints enforce 429 limits', async () => {
-    const regIp = `198.51.101.${(parseInt(mark.slice(-4), 36) % 200) + 10}`;
+  await test.step('Connector endpoints enforce 429 limits', async () => {
+    const regIp = `2001:db8:2:${h1}:${h2}:${h3}::1`;
     for (let i = 0; i < 40; i += 1) {
       const res = await page.request.post('/oauth/register', {
         headers: { 'X-Forwarded-For': regIp },
@@ -159,7 +160,7 @@ test('AC2: sign-in links, invitations and the connector are rate-limited @phone'
     expect(Number(regBlocked.headers()['retry-after'])).toBeGreaterThan(0);
     expect(await regBlocked.json()).toMatchObject({ error: 'too_many_requests' });
 
-    const tokIp = `198.51.102.${(parseInt(mark.slice(-4), 36) % 200) + 10}`;
+    const tokIp = `2001:db8:3:${h1}:${h2}:${h3}::1`;
     for (let i = 0; i < 60; i += 1) {
       const res = await page.request.post('/oauth/token', {
         headers: { 'X-Forwarded-For': tokIp },
@@ -174,7 +175,7 @@ test('AC2: sign-in links, invitations and the connector are rate-limited @phone'
     expect(tokBlocked.status()).toBe(429);
     expect(Number(tokBlocked.headers()['retry-after'])).toBeGreaterThan(0);
 
-    const mcpIp = `198.51.103.${(parseInt(mark.slice(-4), 36) % 200) + 10}`;
+    const mcpIp = `2001:db8:4:${h1}:${h2}:${h3}::1`;
     for (let i = 0; i < 120; i += 1) {
       const res = await page.request.post('/mcp', {
         headers: { 'X-Forwarded-For': mcpIp },
@@ -230,7 +231,7 @@ test('AC3: every change of role, membership, XP correction and setting is in the
 
   const entries = historyList(page).getByRole('listitem');
 
-  await test.step('Lead opens Settings and sees every audited change in History', async () => {
+  await test.step('Setting change appears in History', async () => {
     await page.goto(`/${gamma.slug}/settings`);
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     const settingRow = entries.filter({
@@ -240,13 +241,15 @@ test('AC3: every change of role, membership, XP correction and setting is in the
     await expect(closeUp(settingRow)).toBeVisible();
   });
 
-  await test.step('Removal and XP correction appear with who made them', async () => {
+  await test.step('Member removal appears in History', async () => {
     const removedRow = entries.filter({
       hasText: 'Greta Example removed Carl Example from the chapter.',
     });
     await removedRow.scrollIntoViewIfNeeded();
     await expect(closeUp(removedRow)).toBeVisible();
+  });
 
+  await test.step('XP correction appears with its reason', async () => {
     const xpRow = entries.filter({
       hasText: 'Greta Example added 15 XP to Nora Example: “Helped run orientation.”.',
     });
@@ -254,19 +257,23 @@ test('AC3: every change of role, membership, XP correction and setting is in the
     await expect(closeUp(xpRow)).toBeVisible();
   });
 
-  await test.step('Role change, pause and resume are listed by member name', async () => {
+  await test.step('Membership resume appears in History', async () => {
     const resumedRow = entries.filter({
       hasText: 'Greta Example resumed Nora Example’s membership.',
     });
     await resumedRow.scrollIntoViewIfNeeded();
     await expect(closeUp(resumedRow)).toBeVisible();
+  });
 
+  await test.step('Membership pause appears in History', async () => {
     const pausedRow = entries.filter({
       hasText: 'Greta Example paused Nora Example’s membership.',
     });
     await pausedRow.scrollIntoViewIfNeeded();
     await expect(closeUp(pausedRow)).toBeVisible();
+  });
 
+  await test.step('Role change appears in History', async () => {
     const roleRow = entries.filter({
       hasText: 'Greta Example changed Nora Example’s role from member to coordinator.',
     });
@@ -274,13 +281,15 @@ test('AC3: every change of role, membership, XP correction and setting is in the
     await expect(closeUp(roleRow)).toBeVisible();
   });
 
-  await test.step('Invitations appear by role without any invited email address', async () => {
+  await test.step('Cancelled invitation omits email address', async () => {
     const cancelledRow = entries.filter({
       hasText: 'Greta Example cancelled an invitation for a member.',
     });
     await cancelledRow.scrollIntoViewIfNeeded();
     await expect(closeUp(cancelledRow)).toBeVisible();
+  });
 
+  await test.step('Sent invitation omits email address', async () => {
     const sentRow = entries
       .filter({ hasText: 'Greta Example invited one person as a member.' })
       .first();
