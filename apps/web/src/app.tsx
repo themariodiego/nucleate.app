@@ -92,9 +92,6 @@ const loadHomeScreen = () =>
       throw error;
     },
   ));
-const SignInLink = lazy(async () => ({
-  default: (await import('./sign-in-link-screen')).SignInLinkScreen,
-}));
 // A full-document retry starts a fresh module map even in browsers that cache import failures.
 const LazyBoardScreen = lazy(() =>
   loadBoardScreen().then(
@@ -103,7 +100,7 @@ const LazyBoardScreen = lazy(() =>
   ),
 );
 function BoardScreen() {
-  const Loaded = boardLoaded;
+  const [Loaded] = useState(() => boardLoaded);
   return Loaded ? <Loaded /> : <LazyBoardScreen />;
 }
 const TeamsScreen = lazy(() =>
@@ -120,7 +117,7 @@ const TeamScreen = lazy(() =>
 );
 const LazyTaskDetail = lazy(loadTaskScreen);
 function TaskScreen(props: ComponentProps<typeof LazyTaskDetail>) {
-  const Loaded = taskLoaded;
+  const [Loaded] = useState(() => taskLoaded);
   if (Loaded) return <Loaded {...props} />;
   return (
     <Suspense fallback={<LoadingCard />}>
@@ -205,12 +202,9 @@ const PartnerDetailScreen = lazy(async () => ({
 }));
 const LazyHomeScreen = lazy(loadHomeScreen);
 function HomeScreen() {
-  const Loaded = homeLoaded;
+  const [Loaded] = useState(() => homeLoaded);
   return Loaded ? <Loaded /> : <LazyHomeScreen />;
 }
-const InvitationScreen = lazy(async () => ({
-  default: (await import('./invitation-screen')).InvitationScreen,
-}));
 const EventsScreen = lazy(async () => ({
   default: (await import('./events/events-screen')).EventsScreen,
 }));
@@ -519,20 +513,22 @@ const unsubscribe = createRoute({
 const signIn = createRoute({
   getParentRoute: () => root,
   path: 'sign-in',
-  component: () => (
-    <Suspense fallback={<SignInScreen waiting />}>
-      <SignInLink />
-    </Suspense>
-  ),
+  loader: () => import('./sign-in-link-screen'),
+  pendingComponent: () => <SignInScreen waiting />,
+  component: () => {
+    const { SignInLinkScreen } = getRouteApi('/sign-in').useLoaderData();
+    return <SignInLinkScreen />;
+  },
 });
 const invitation = createRoute({
   getParentRoute: () => root,
   path: 'invitation',
-  component: () => (
-    <Suspense fallback={<p className="sr-only">{text.load.waiting}</p>}>
-      <InvitationScreen />
-    </Suspense>
-  ),
+  loader: () => import('./invitation-screen'),
+  pendingComponent: () => <p className="sr-only">{text.load.waiting}</p>,
+  component: () => {
+    const { InvitationScreen } = getRouteApi('/invitation').useLoaderData();
+    return <InvitationScreen />;
+  },
 });
 const privacy = createRoute({
   getParentRoute: () => root,

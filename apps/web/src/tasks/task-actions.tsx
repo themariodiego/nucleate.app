@@ -58,7 +58,7 @@ function saidOf(refused: TaskRefused['refused'], move: TaskMove, holder: string)
 function useMoveTask(
   task: Task,
   onChanged: () => void,
-  onOptimistic?: (next: Task | undefined) => void,
+  onOptimistic?: (next: Task | undefined, confirmed?: boolean) => void,
 ) {
   const { chapter, member } = useMe();
   const refusedWrite = useContext(RecordWriteRefusal);
@@ -95,8 +95,9 @@ function useMoveTask(
       { id: member.id, name: member.name, photo: member.photo },
       asked,
     );
-    onOptimistic?.(optimisticNext);
-    if (isDeviceOffline()) {
+    const offline = isDeviceOffline();
+    onOptimistic?.(optimisticNext, offline);
+    if (offline) {
       queueOfflineMove(way, asked);
       return;
     }
@@ -109,7 +110,7 @@ function useMoveTask(
             onOptimistic?.(undefined);
             setRefused({ move: way, said: saidOf(answer.refused, way, holder) });
           } else {
-            onOptimistic?.(answer);
+            onOptimistic?.(answer, true);
             showToast({ message: said });
           }
           onChanged();
@@ -527,7 +528,7 @@ export function TaskActions({
   xp: number;
   onChanged: () => void;
   /** Shows a task move immediately and clears it on refusal. */
-  onOptimistic?: (next: Task | undefined) => void;
+  onOptimistic?: (next: Task | undefined, confirmed?: boolean) => void;
   /** The line that says who holds the task: where the keyboard goes when the controls leave. */
   elseTo: RefObject<HTMLElement | null>;
 }) {

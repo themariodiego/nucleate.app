@@ -147,10 +147,27 @@ function Standing({
  * the same word and asks anew as well (`heard`). Between the controls and the activity, for a
  * member who may publish (story 3.8), the way to keep the task's words as a template.
  */
-function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChanged: () => void }) {
+interface OptimisticTask {
+  base: Task;
+  task: Task;
+  confirmed: boolean;
+}
+
+function TaskRead({
+  task,
+  board,
+  optimistic,
+  onOptimistic,
+  onChanged,
+}: {
+  task: Task;
+  board: Tasks;
+  optimistic: OptimisticTask | undefined;
+  onOptimistic: (next: Task | undefined, confirmed?: boolean) => void;
+  onChanged: () => void;
+}) {
   const { chapter, member } = useMe();
   const [heard, setHeard] = useState(0);
-  const [optimistic, setOptimistic] = useState<{ base: Task; task: Task }>();
   const shown = optimistic?.base === task ? optimistic.task : task;
   const changed = useCallback(() => {
     onChanged();
@@ -165,16 +182,10 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
   useEffect(
     () =>
       onOfflineSynced(chapter.slug, member.id, () => {
-        setOptimistic(undefined);
+        onOptimistic(undefined);
         changed();
       }),
-    [chapter.slug, member.id, changed],
-  );
-  const setOptimisticTask = useCallback(
-    (next: Task | undefined) => {
-      setOptimistic(next ? { base: task, task: next } : undefined);
-    },
-    [task],
+    [chapter.slug, member.id, onOptimistic, changed],
   );
   const playbook = board.playbooks.find(({ id }) => id === shown.playbookId);
   const holderLine = useRef<HTMLDivElement>(null);
@@ -250,7 +261,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
           task={shown}
           xp={board.xp[shown.size]}
           onChanged={onChanged}
-          onOptimistic={setOptimisticTask}
+          onOptimistic={onOptimistic}
           elseTo={holderLine}
         />
         {isOnBoard(shown.state) && (
@@ -318,13 +329,33 @@ export function TaskScreen({ id }: { id?: string }) {
   const loaded = useMemberTasks(chapter.slug, member.id, parentEditor ? undefined : remember);
   const ticket = useVerifiedTickets();
   const onAttach = useContext(RecordResourceReady);
+  const [optimistic, setOptimistic] = useState<OptimisticTask>();
   const task =
     loaded.state === 'ready' ? loaded.data.tasks.find((one) => one.id === id) : undefined;
-  // Only an authorized collection can establish that this author no longer holds the task.
-  const release =
-    loaded.state === 'ready' && (task?.state !== 'in progress' || task.holder?.id !== member.id);
+  const activeOptimistic = task && optimistic?.base === task ? optimistic : undefined;
+  const shown = activeOptimistic?.task ?? task;
+  const setOptimisticTask = useCallback(
+    (next: Task | undefined, confirmed = false) => {
+      setOptimistic(next && task ? { base: task, task: next, confirmed } : undefined);
+    },
+    [task],
+  );
+  // Only an authorized collection (plus any active optimistic move on it) can establish whether
+  // this author holds the task. Keep the typed draft across an in-flight submit until confirmed so
+  // rollback restores it, while suppressing the leave guard once the page says it was sent.
+  const holding = shown?.state === 'in progress' && shown.holder?.id === member.id;
+  const serverHeld = task?.state === 'in progress' && task.holder?.id === member.id;
+  const pendingSubmit = Boolean(
+    activeOptimistic && !activeOptimistic.confirmed && serverHeld && !holding,
+  );
+  const release = loaded.state === 'ready' && !holding && !pendingSubmit;
+  const suppress = loaded.state === 'ready' && !holding;
   return (
-    <HandInDraft key={chapter.slug + '/' + member.id + '/' + (id ?? '')} release={release}>
+    <HandInDraft
+      key={chapter.slug + '/' + member.id + '/' + (id ?? '')}
+      release={release}
+      suppress={suppress}
+    >
       <TaskCommentMemory value={memory}>
         <VerifiedPanel
           data={loaded.state === 'ready' ? loaded : undefined}
@@ -347,6 +378,8 @@ export function TaskScreen({ id }: { id?: string }) {
               <TaskContents
                 id={id}
                 task={answer.data.tasks.find((one) => one.id === id)}
+                optimistic={optimistic}
+                onOptimistic={setOptimisticTask}
                 loaded={answer}
               />
             </RecordEditorReady>
@@ -360,10 +393,14 @@ export function TaskScreen({ id }: { id?: string }) {
 function TaskContents({
   id,
   task,
+  optimistic,
+  onOptimistic,
   loaded,
 }: {
   id: string | undefined;
   task: Task | undefined;
+  optimistic: OptimisticTask | undefined;
+  onOptimistic: (next: Task | undefined, confirmed?: boolean) => void;
   loaded: Extract<ReturnType<typeof useMemberTasks>, { state: 'ready' }>;
 }) {
   const { member } = useMe();
@@ -381,7 +418,15 @@ function TaskContents({
     );
   }
   if (task && !(isOffBoard(task.state) && mayPublish))
-    return <TaskRead task={task} board={board} onChanged={loaded.refresh} />;
+    return (
+      <TaskRead
+        task={task}
+        board={board}
+        optimistic={optimistic}
+        onOptimistic={onOptimistic}
+        onChanged={loaded.refresh}
+      />
+    );
   return (
     <TaskForm
       task={task}

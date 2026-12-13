@@ -68,6 +68,66 @@ const headersOfPages = (
   },
 });
 
+/**
+ * In Vite dev, `/<chapter>/home` loads `home-page.tsx` dynamically as an unbundled multi-hop ESM
+ * graph after `window.onload`. Adding it as a module script on Home HTML in dev only lets the
+ * browser finish its ESM graph before `load`, without touching the production bundle.
+ */
+const preloadHomeInDev = (): Plugin => ({
+  name: 'nucleate:preload-home-dev',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const path = (req.url ?? '').split('?', 1)[0] ?? '';
+      if (
+        req.method !== 'GET' ||
+        !/^\/[^/]+\/home$/.test(path) ||
+        !(req.headers.accept ?? '').includes('text/html')
+      ) {
+        next();
+        return;
+      }
+      const chunks: Buffer[] = [];
+      const toBuffer = (chunk: unknown) =>
+        chunk instanceof Uint8Array
+          ? Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+          : Buffer.from(String(chunk));
+      const originalWrite = res.write.bind(res);
+      const originalEnd = res.end.bind(res);
+      res.write = ((chunk: unknown, ...rest: unknown[]) => {
+        if (chunk !== undefined && chunk !== null) chunks.push(toBuffer(chunk));
+        const cb = rest.find((arg) => typeof arg === 'function') as (() => void) | undefined;
+        cb?.();
+        return true;
+      }) as typeof res.write;
+      res.end = ((chunk?: unknown, ...rest: unknown[]) => {
+        if (typeof chunk !== 'function' && chunk !== undefined && chunk !== null) {
+          chunks.push(toBuffer(chunk));
+        }
+        const cb = (
+          typeof chunk === 'function' ? chunk : rest.find((arg) => typeof arg === 'function')
+        ) as (() => void) | undefined;
+        let body = Buffer.concat(chunks);
+        const type = String(res.getHeader('content-type') ?? '');
+        if (type.includes('text/html')) {
+          const injected = body
+            .toString('utf8')
+            .replace(
+              '</body>',
+              '    <script type="module" src="/src/home-page.tsx"></script>\n  </body>',
+            );
+          body = Buffer.from(injected, 'utf8');
+          if (res.hasHeader('content-length')) res.setHeader('content-length', body.length);
+        }
+        res.write = originalWrite;
+        res.end = originalEnd;
+        return cb ? originalEnd(body, cb) : originalEnd(body);
+      }) as typeof res.end;
+      next();
+    });
+  },
+});
+
 export default defineConfig(({ command, mode }) => {
   // The app carries the brand's logotype as its file is (apps/web/src/ui/logo.tsx). So the file is
   // read whole here, before anything is built or served: one that holds more than a brand drawing,
@@ -97,6 +157,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      preloadHomeInDev(),
       // One process serves the web app and the Worker on one address, the one in the local settings.
       // State lives beside the Worker's configuration, where the Wrangler commands also keep it.
       cloudflare({
