@@ -48,9 +48,9 @@ export const partnerWords = {
     contactLogged: 'Contact logged.',
     imported: 'Partners imported.',
     notSaved: 'Could not save. Try again.',
-    duplicate: 'An organisation with this name already exists.',
-    noOwner: 'Choose an active owner on the partnerships team.',
-    notCommitted: 'Move this partner to Committed before saving commitment details.',
+    duplicate: 'Organisation already exists.',
+    noOwner: 'Choose a partnerships owner.',
+    notCommitted: 'Move to Committed first.',
   },
   form: {
     title: 'Add organisation',
