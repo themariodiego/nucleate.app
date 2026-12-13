@@ -121,6 +121,7 @@ function useMoveTask(
             return;
           }
           if (!wasAnswered(error) && isDeviceOffline()) {
+            onOptimistic?.(optimisticNext, true);
             queueOfflineMove(way, asked);
             return;
           }

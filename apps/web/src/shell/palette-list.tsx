@@ -137,9 +137,11 @@ export function PaletteList({
                             strokeWidth={1.5}
                           />
                           <span className="grid min-w-0 flex-1 grid-cols-1 gap-4">
-                            <span className="truncate text-body-sm text-ink">{item.label}</span>
+                            <span className="text-body-sm wrap-anywhere text-ink">
+                              {item.label}
+                            </span>
                             {item.meta && (
-                              <span className="truncate text-caption text-ink-soft">
+                              <span className="text-caption wrap-anywhere text-ink-soft">
                                 {item.meta}
                               </span>
                             )}

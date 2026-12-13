@@ -147,10 +147,22 @@ function Standing({
  * the same word and asks anew as well (`heard`). Between the controls and the activity, for a
  * member who may publish (story 3.8), the way to keep the task's words as a template.
  */
-interface OptimisticTask {
+interface OptimisticEntry {
   base: Task;
   task: Task;
-  confirmed: boolean;
+}
+
+interface OptimisticState {
+  confirmed: OptimisticEntry | undefined;
+  pending: OptimisticEntry | undefined;
+}
+
+const emptyOptimistic: OptimisticState = { confirmed: undefined, pending: undefined };
+
+function shownOf(task: Task, optimistic: OptimisticState): Task {
+  if (optimistic.pending?.base === task) return optimistic.pending.task;
+  if (optimistic.confirmed?.base === task) return optimistic.confirmed.task;
+  return task;
 }
 
 function TaskRead({
@@ -162,13 +174,13 @@ function TaskRead({
 }: {
   task: Task;
   board: Tasks;
-  optimistic: OptimisticTask | undefined;
+  optimistic: OptimisticState;
   onOptimistic: (next: Task | undefined, confirmed?: boolean) => void;
   onChanged: () => void;
 }) {
   const { chapter, member } = useMe();
   const [heard, setHeard] = useState(0);
-  const shown = optimistic?.base === task ? optimistic.task : task;
+  const shown = shownOf(task, optimistic);
   const changed = useCallback(() => {
     onChanged();
     setHeard((times) => times + 1);
@@ -182,7 +194,7 @@ function TaskRead({
   useEffect(
     () =>
       onOfflineSynced(chapter.slug, member.id, () => {
-        onOptimistic(undefined);
+        onOptimistic(undefined, true);
         changed();
       }),
     [chapter.slug, member.id, onOptimistic, changed],
@@ -329,26 +341,30 @@ export function TaskScreen({ id }: { id?: string }) {
   const loaded = useMemberTasks(chapter.slug, member.id, parentEditor ? undefined : remember);
   const ticket = useVerifiedTickets();
   const onAttach = useContext(RecordResourceReady);
-  const [optimistic, setOptimistic] = useState<OptimisticTask>();
+  const [optimistic, setOptimistic] = useState<OptimisticState>(emptyOptimistic);
   const task =
     loaded.state === 'ready' ? loaded.data.tasks.find((one) => one.id === id) : undefined;
-  const activeOptimistic = task && optimistic?.base === task ? optimistic : undefined;
-  const shown = activeOptimistic?.task ?? task;
-  const setOptimisticTask = useCallback(
-    (next: Task | undefined, confirmed = false) => {
-      setOptimistic(next && task ? { base: task, task: next, confirmed } : undefined);
-    },
-    [task],
-  );
+  const taskRef = useRef(task);
+  taskRef.current = task;
+  const activePending =
+    task && optimistic.pending?.base === task ? optimistic.pending.task : undefined;
+  const shown = task ? shownOf(task, optimistic) : undefined;
+  const setOptimisticTask = useCallback((next: Task | undefined, confirmed = false) => {
+    setOptimistic((current) => {
+      if (!next) {
+        return confirmed ? emptyOptimistic : { confirmed: current.confirmed, pending: undefined };
+      }
+      const base = taskRef.current;
+      if (!base) return confirmed ? emptyOptimistic : current;
+      if (confirmed) return { confirmed: { base, task: next }, pending: undefined };
+      return { confirmed: current.confirmed, pending: { base, task: next } };
+    });
+  }, []);
   // Only an authorized collection (plus any active optimistic move on it) can establish whether
-  // this author holds the task. Keep the typed draft across an in-flight submit until confirmed so
-  // rollback restores it, while suppressing the leave guard once the page says it was sent.
+  // this author holds the task. Keep the typed draft while any unconfirmed optimistic move is in
+  // flight so rollback restores it, while suppressing the leave guard once the page says it was sent.
   const holding = shown?.state === 'in progress' && shown.holder?.id === member.id;
-  const serverHeld = task?.state === 'in progress' && task.holder?.id === member.id;
-  const pendingSubmit = Boolean(
-    activeOptimistic && !activeOptimistic.confirmed && serverHeld && !holding,
-  );
-  const release = loaded.state === 'ready' && !holding && !pendingSubmit;
+  const release = loaded.state === 'ready' && !holding && !activePending;
   const suppress = loaded.state === 'ready' && !holding;
   return (
     <HandInDraft
@@ -399,7 +415,7 @@ function TaskContents({
 }: {
   id: string | undefined;
   task: Task | undefined;
-  optimistic: OptimisticTask | undefined;
+  optimistic: OptimisticState;
   onOptimistic: (next: Task | undefined, confirmed?: boolean) => void;
   loaded: Extract<ReturnType<typeof useMemberTasks>, { state: 'ready' }>;
 }) {
