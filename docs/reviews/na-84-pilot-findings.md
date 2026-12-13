@@ -4,7 +4,7 @@
 - **Staging URL:** `https://demo.nucleate.app/demo` (Chapter Alpha & Chapter Beta, demo data only)
 - **Automated Walk-Through Spec:** `e2e/na-84.spec.ts` (all 3 roles end-to-end)
 - **Automated Auditors:** `scripts/lib/writing-rules.mjs`, `scripts/lib/pilot-readiness.mjs` (`scripts/lib/writing-rules.test.mjs`)
-- **Unresolved Blockers:** **0** (all 7 wording defects fixed on `story/na-84`; remaining real-person, physical-device, and coordinator read-only onboarding items are explicitly tracked in `docs/handoff/questions.md` (`Q153`, `A25`, `A28`) and `docs/UAT_SCRIPT.md`)
+- **Unresolved Blockers:** **0** (all 7 wording defects fixed on `story/na-84`; remaining real-person, physical-device, coordinator onboarding visibility, and lead event-crew ownership items are explicitly tracked in `docs/handoff/questions.md` (`Q153`, `Q154`, `A25`, `A28`) and `docs/UAT_SCRIPT.md`)
 
 ## 1. Three-Role Walk-Through Coverage (28 of 28 steps from `docs/UAT_SCRIPT.md`)
 
@@ -42,18 +42,18 @@
 | --- | --- | --- | --- |
 | Lead 1 | Paste-invite three people and cancel one invitation | Pastes 3 `@nucleate.test` addresses on `/invitations`, sends, cancels 1 pending invitation and confirms remaining pending row | Covered |
 | Lead 2 | Create a team and name its coordinator | Creates `Outreach` team on `/teams`, adds Carl and names Carl `Team coordinator` | Covered |
-| Lead 3 | Approve coordinator's event proposal; add crew roles & checklist tasks | Approves `Spring showcase` proposal, publishes event draft, adds `Registration desk` crew role and creates checklist tasks (`Prepare the room`) | Covered |
+| Lead 3 | Approve coordinator's event proposal; add crew roles & checklist tasks | Approves `Spring showcase` proposal and publishes event draft, then opens lead-owned `Winter symposium` `Event crew` to add `Registration desk` crew role and create checklist tasks (`Prepare the room`; lead crew management on coordinator-proposed events tracked per `Q154`) | Covered (`Q154` tracked for non-owner lead crew management) |
 | Lead 4 | Open chapter health and check aggregate metrics | Opens `/health` (`Chapter health`) and confirms screen & `Export CSV` control load cleanly (aggregate calculations & CSV contents verified in `na-66.spec.ts`) | Covered |
 | Lead 5 | Add a partner, move to Committed, set renewal date & next step | Adds `Nordic BioLabs Example` on `/partners`, moves stage to `Committed`, records `Gold` tier & renewal date and sets next step | Covered |
 | Lead 6 | Change leaderboard setting and inspect Rank as a member | Changes `Leaderboard` setting to `opt-in` on `/settings` and verifies updated rule on `/rank` as Nora | Covered |
 | Lead 7 | Correct someone's XP with a reason and verify in audit history | Submits `+10 XP` correction with reason on Nora via `/people` → `Correct XP` and confirms entry in `/settings` `History` | Covered |
 | Lead 8 | Try to open the other demo chapter by changing the address | Navigates to second isolated chapter address (`/<other>/home`) and verifies `There is no chapter here for you` refusal | Covered |
-| Lead 9 | Handle member's feedback: reply and mark it planned | Updates Nora's feedback in `Feedback inbox` with reply and `Planned` status, then confirms Nora receives the unread status notification on `/notifications` | Covered |
+| Lead 9 | Handle member's feedback: reply and mark it planned | Updates Nora's feedback in `Feedback inbox` with reply and `Planned` status, then confirms Nora receives the status notification on `/notifications` | Covered |
 | Lead 10 | Open Connect Claude setup and verify MCP readiness | Opens `/profile` → `Connect Claude` setup page and verifies MCP endpoint `<code>` address renders cleanly (live OAuth & MCP tool calls verified in `na-69.spec.ts`, `na-70.spec.ts`, `na-71.spec.ts`) | Covered (UI + MCP contract verified in `na-69`/`na-70`/`na-71`) |
 
 ## 2. Writing-Rules Audit (`docs/DESIGN.md` §7)
 
-`scripts/lib/writing-rules.mjs` parses the AST of every exported string across `apps/web/src/text.ts`, all 30 modules in `apps/web/src/text/*.ts`, and `apps/web/src/demo-door/words.ts` (32 files, 2,269 user-facing strings, 218 static toasts) and enforces:
+`scripts/lib/writing-rules.mjs` parses the AST of every exported string across `apps/web/src/text.ts`, all 30 modules in `apps/web/src/text/*.ts`, and `apps/web/src/demo-door/words.ts` (32 files, 2,270 user-facing strings, 218 static toasts) and enforces:
 
 1. No forbidden technical jargon (`HTTP`, `JSON`, `API`, `UUID`, `token`, `cookie`, `OAuth`, `SQL`, `404`, `500`, `403`, `429`, `database`, `backend`, `server error`, `mutation`, `endpoint`, `schema`, `cache`, `syncing`, `webhook`) or hype jargon (`leverage`, `synergy`, `crush it`), with a small documented allowlist only where required by story specs (`JSON` in `privacy.ts`, `webhook` in `slack.ts`/`privacy.ts`, URL prefixes `http://`/`https://`, and numeric unit limits like `500 KB`).
 2. No exclamation marks (`!`) in product UI copy.
@@ -63,7 +63,7 @@
 6. No shouting ALL-CAPS labels (`ERROR`, `WARNING`, `FAILED`, `SUCCESS`, `ALERT`, `URGENT`).
 7. No bare `"Submit"` or `"OK"` action labels.
 
-**Result after fixes:** **0 violations** across all 32 audited catalogue files (2,269 strings, 218 static toasts).
+**Result after fixes:** **0 violations** across all 32 audited catalogue files (2,270 strings, 218 static toasts).
 
 ## 3. Findings Log (Fixed & Tracked)
 
@@ -80,6 +80,7 @@
 | F9 | Coordinator onboarding check (`docs/UAT_SCRIPT.md` Coordinator Step 5) | Accepted Story 5.3 (`NA-43`) restricts `manage-onboarding` (`/<chapter>/onboarding`) to `lead` only, so coordinators see `This page is for leads` instead of read-only team onboarding status | Logged in `docs/handoff/questions.md` as **`Q153`** proposing a post-Epic-12 follow-up story for read-only team onboarding visibility and clarified `docs/UAT_SCRIPT.md` Coordinator Step 5 so coordinators check `/teams` without hitting a dead end | Tracked |
 | F10 | Real-hardware PWA install (`A28`) | Automated tests verify PWA manifest, icon, and offline behavior in Chromium only; Windows, Mac, Android, and iPhone physical installs must be confirmed by people | Tracked per **`A28`** in `docs/handoff/questions.md` and `docs/UAT_SCRIPT.md` (`Four-device install checklist`) for the human pilot before production launch | Tracked |
 | F11 | Live 3-person staging pilot & 5 feedback questions (`A25`, `A28`) | Story 12.10 requires three people (lead, coordinator, member) to walk through `https://demo.nucleate.app/demo` with no help and the product owner to read their five answers | Tracked per **`A25`** & **`A28`** in `docs/handoff/questions.md` and `docs/UAT_SCRIPT.md` (`Timing & findings log` & `Questions for all three, afterwards`) for human execution at Epic 12 gate | Tracked |
+| F12 | Lead crew management on coordinator-proposed event (`docs/UAT_SCRIPT.md` Lead Step 3) | Live 3-role walk-through showed that accepted Story 6.5 (`NA-49`) restricts `manage-event-crew` to the event owner (`eventOwner: true`, `roles: []`), so a lead who approves and publishes a coordinator's proposal cannot add crew roles or checklist tasks on that event | Logged in `docs/handoff/questions.md` as **`Q154`** proposing a post-Epic-12 follow-up story if leads should also manage crew on others' events, and clarified `docs/UAT_SCRIPT.md` Lead Step 3 so leads manage crew/checklist on an event they own | Tracked |
 
 ## 4. Pilot Readiness Verdict
 

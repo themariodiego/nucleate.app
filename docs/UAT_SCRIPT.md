@@ -42,7 +42,7 @@ Allow 45 minutes each. Write down the time each part takes.
 
 1. Invite three people by pasting a list. Cancel one invitation.
 2. Create a team and name its coordinator.
-3. Approve the coordinator's event proposal. Add crew roles and create its tasks from the checklist.
+3. Approve the coordinator's event proposal and publish its draft; then add crew roles and create checklist tasks on an event you own (managing crew on someone else's proposed event is currently event-owner-only per Story 6.5 — see `Q154` — so either open an event you created or have the coordinator who proposed it add crew and checklist tasks).
 4. Open chapter health. Say in one sentence how the chapter is doing. Is anything on the page unclear?
 5. Add a partner, move it to Committed, set a renewal date and a next step.
 6. Change the leaderboard setting and look at Rank as a member would.

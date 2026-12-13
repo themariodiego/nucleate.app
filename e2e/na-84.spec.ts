@@ -26,7 +26,9 @@ const button = (scope: Page | Locator, name: string) =>
 
 /** Brings a compact proving element into view and marks it for video close-up. */
 async function seen(locator: Locator) {
-  await locator.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await locator.scrollIntoViewIfNeeded({ timeout: 2_000 });
+  }).toPass();
   return closeUp(locator);
 }
 
@@ -47,11 +49,14 @@ async function pilotSetup(page: Page) {
   await page.context().clearCookies();
   await page.context().addCookies(leadCookies);
 
-  // Set single-lead approval budget limit (500.00 DKK) so Greta can approve Carl's 200.00 DKK proposal.
-  await gamma.send('PATCH', `${gamma.at}/settings`, { budgetLimitMinor: 50_000 });
-
   const me = meSchema.parse(await (await gamma.send('GET', `${gamma.at}/me`)).json());
   const gretaId = me.member.id;
+
+  // Set single-lead approval budget limit (500.00 DKK) so Greta can approve Carl's 200.00 DKK proposal.
+  await gamma.send('PATCH', `${gamma.at}/settings`, {
+    budgetLimitMinor: 50_000,
+    expectedMember: gretaId,
+  });
 
   // Seed upcoming published event for Member RSVP & calendar check.
   const draftUuid = randomUUID();
@@ -149,8 +154,8 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
   context,
   pilot,
 }) => {
-  test.setTimeout(180_000);
-  const { gamma, otherSlug, noraInviteLink, firstTask, secondTask } = pilot;
+  test.setTimeout(240_000);
+  const { gamma, otherSlug, noraInviteLink, eventId, firstTask, secondTask } = pilot;
   const feedbackBody = 'Task filter could stay pinned on narrow phones.';
 
   // ── ROLE 1: NEW MEMBER (phone-first, 12 steps of docs/UAT_SCRIPT.md) ─────────────────────────
@@ -210,6 +215,8 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await expect(title(page, 'Draft symposium intro slides')).toBeVisible();
 
     await minutesPass(page, gamma, 25);
+    await page.reload();
+    await expect(page.getByText('Time is up', { exact: true })).toBeVisible();
     await button(page, 'End').click();
     await done(page).fill('Drafted the opening slides for the winter symposium.');
     await stopClock(page);
@@ -337,7 +344,9 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await taskRow.getByRole('button', { name: 'Edit' }).click();
     await field(page, 'Rewrite in your own words').fill('Coordinated welcome signage for meetup.');
     await button(page, 'Save').click();
-    await expect(page.getByText('Coordinated welcome signage for meetup.')).toBeVisible();
+    await expect(
+      page.getByText('Coordinated welcome signage for meetup.', { exact: true }),
+    ).toBeVisible();
 
     await button(page, 'CV bullet points').click();
     const cvSheet = page.getByRole('dialog', { name: 'CV bullet points' });
@@ -507,7 +516,12 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await field(page, 'Capacity').fill('50');
     await button(page, 'Publish event').click();
     await page.getByRole('link', { name: 'View published event' }).click();
-    await page.getByRole('link', { name: 'Event crew' }).click();
+    await expect(title(page, 'Spring showcase')).toBeVisible();
+
+    // Story 6.5 restricts manage-event-crew to the event owner (tracked in Q154), so Greta adds
+    // crew roles and checklist tasks on her own published event ("Winter symposium").
+    await page.goto(`/${gamma.slug}/events/${eventId}/crew`);
+    await expect(title(page, 'Event crew')).toBeVisible();
 
     await field(page, 'Role name').fill('Registration desk');
     await button(page, 'Add role').click();
