@@ -278,4 +278,36 @@ describe('release notes API (story 12.3)', () => {
     expect(memberList.canSend).toBe(false);
     expect(memberList.releases.find((r) => r.version === '1.3.0')?.sent).toBeNull();
   });
+
+  it('removes a member’s release_note_opt_ins row when they delete their own account', async () => {
+    const alphaLead = await signedInAs('alpha.lead');
+    const alphaMember1 = await signedInAs('alpha.member1');
+
+    expect(
+      (await asked(alphaMember1, 'PUT', '/api/c/alpha/releases/preference', { optedIn: true }))
+        .status,
+    ).toBe(200);
+
+    const beforeDelete = releaseEmailPreviewSchema.parse(
+      await (await asked(alphaLead, 'GET', '/api/c/alpha/releases/1.3.0/preview')).json(),
+    );
+    expect(beforeDelete.recipientCount).toBe(1);
+
+    const deleted = await asked(alphaMember1, 'DELETE', '/api/c/alpha/me');
+    expect(deleted.status).toBe(200);
+
+    const optIns = await runInDurableObject(
+      env.CHAPTER.getByName('demo-alpha'),
+      (_: ChapterStore, { storage }) =>
+        storage.sql
+          .exec<{ member_id: string }>('SELECT member_id FROM release_note_opt_ins')
+          .toArray(),
+    );
+    expect(optIns).toHaveLength(0);
+
+    const afterDelete = releaseEmailPreviewSchema.parse(
+      await (await asked(alphaLead, 'GET', '/api/c/alpha/releases/1.3.0/preview')).json(),
+    );
+    expect(afterDelete.recipientCount).toBe(0);
+  });
 });

@@ -33,6 +33,7 @@ import {
   rankChoices,
   recordEntries,
   recordShares,
+  releaseNoteOptIns,
   signups,
   tasks,
   teamMembers,
@@ -67,6 +68,7 @@ const privateMemberTables = [
   mailPreferenceRevisions,
   mailQueue,
   digestSchedule,
+  releaseNoteOptIns,
 ] as const;
 
 /**

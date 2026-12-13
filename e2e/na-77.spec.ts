@@ -156,6 +156,10 @@ test(
       const previewRegion = page.getByRole('region', { name: 'Email preview' });
       await expect(previewRegion).toBeVisible();
       const countLine = previewRegion.getByText('1 opted-in member will receive this email.');
+      await expect(countLine).toBeVisible();
+      await countLine.evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+      });
       await expect(closeUp(countLine)).toBeVisible();
 
       // Preview never exposes members' personal email addresses.
