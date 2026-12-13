@@ -151,6 +151,7 @@ Sign-in, chapter routing and mail delivery metadata. No chapter content.
 | `outbox` | Local and preview email transport. Sign-in and invitation rows contain their links. Notification rows also hold the message and its one-click unsubscribe link. The demo inbox shows demo-domain addresses for fifteen minutes, behind the preview door. A preview reset clears the inbox. |
 | `mail_receipts` | Delivery ID and unsubscribe token hash, scoped to the recipient, chapter and email kind. A receipt survives expiry of the visible email. A preview reset clears receipts. |
 | `mail_preference_intents` | The latest unapplied explicit choice for each chapter, recipient and email kind. Its internal generation orders preference saves and token stops and is never exposed as a product ID. Acknowledgement removes that exact intent; a preview reset clears demo intents. |
+| `rate_limits` | Fixed-window counters for sign-in links, invitations, and the Claude connector (story 12.8, migration `0012_rate_limits.sql`): SHA-256 hashed bucket keys only (never raw email addresses or IP addresses), count, and window reset timestamp. Cleared on demo reset; expired rows are pruned on write. |
 
 ### Chapter store (SQLite inside each chapter's object)
 
@@ -159,7 +160,7 @@ Grouped by area. Every table has `id`, `created_at` and, where edits happen, `up
 | Area | Tables |
 | --- | --- |
 | People | `members` (user id, name, photo, line, studies or work, skills, time zone, role, status, visibility choices), `teams`, `team_members`, `join_requests` |
-| Settings | `settings` (name, time zone, week start, accent, leaderboard mode, XP values, limits), `audit_log` (who did what, and when) |
+| Settings | `settings` (name, time zone, week start, accent, leaderboard mode, XP values, limits), `audit_log` (who did what, and when: settings, role changes, membership pauses/resumes/removals, zero-PII invitations sent/cancelled per answer A30, XP corrections, Slack changes, batch imports, comment deletions, account deletions) |
 | Tasks | `tasks` (title, why, done looks like, team, size, due, state, holder, playbook, event; the reviewer is read by the rule of answer A7 and is no column, story 3.4; a done task keeps its holder as who did the work, story 3.5), `task_events`, `submissions`, `comments` (story 3.6: plain words with each mention as a member's id, and when it was edited), `templates` (story 3.8: a task's words kept for the next task like it, one of each title), `links`; a task's row also keeps until when its holder snoozed the nudges about it (story 3.7) |
 | Feed | Approved tasks from `xp_ledger`, active named joins from `members`, and shared sessions and published events from `publications` (story 4.1). Each row has a stable source-prefixed ID. `feed_feedback` holds cheers and comments, keyed by item/member/submission, with contribution read state for the item’s author. |
 | Notifications | `notifications` (member, kind, target, read state, and once-per-day nudge index), `mail_off` (member and email kind), `mail_preference_revisions` (latest applied choice generation per member and kind), `mail_queue` (pending deliveries), `digest_schedule` (zone, next due time and last digest week) |
