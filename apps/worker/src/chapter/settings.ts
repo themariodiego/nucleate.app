@@ -147,6 +147,28 @@ function toldEntry(
       recipientCount: detail.recipientCount,
     };
   }
+  if (kind === 'role-changed' && 'targetId' in detail && 'from' in detail && 'to' in detail) {
+    return {
+      ...told,
+      kind: 'role-changed',
+      member: nameOf(tx, detail.targetId),
+      from: detail.from,
+      to: detail.to,
+    };
+  }
+  if (
+    (kind === 'membership-paused' || kind === 'membership-resumed' || kind === 'member-removed') &&
+    'targetId' in detail
+  ) {
+    return { ...told, kind, member: nameOf(tx, detail.targetId) };
+  }
+  if (
+    (kind === 'invitation-sent' || kind === 'invitation-cancelled') &&
+    'role' in detail &&
+    'count' in detail
+  ) {
+    return { ...told, kind, role: detail.role, count: detail.count };
+  }
   if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
   return { ...told, kind: 'comment-deleted', author: nameOf(tx, detail.authorId), task };

@@ -94,6 +94,19 @@ export const settingsWords = {
   accountDeleted: (who: string) => `${who} deleted their account.`,
   releaseNotesSent: (who: string, version: string, count: number) =>
     `${who} sent release notes for version ${version} to ${count} ${count === 1 ? 'member' : 'members'}.`,
+  roleChanged: (who: string, member: string, from: string, to: string) =>
+    `${who} changed ${member}’s role from ${from} to ${to}.`,
+  membershipPaused: (who: string, member: string) => `${who} paused ${member}’s membership.`,
+  membershipResumed: (who: string, member: string) => `${who} resumed ${member}’s membership.`,
+  memberRemoved: (who: string, member: string) => `${who} removed ${member} from the chapter.`,
+  invitationSent: (who: string, role: string, count: number) =>
+    count === 1
+      ? `${who} invited one person as a ${role}.`
+      : `${who} invited ${count} people as ${role}s.`,
+  invitationCancelled: (who: string, role: string, count: number) =>
+    count === 1
+      ? `${who} cancelled an invitation for a ${role}.`
+      : `${who} cancelled ${count} invitations for ${role}s.`,
   currency: 'Event budget currency',
   budgetLimit: (currency: string) => `Second approval above (${currency})`,
   budgetHint: 'Leave blank to require two leads for every positive estimate.',
