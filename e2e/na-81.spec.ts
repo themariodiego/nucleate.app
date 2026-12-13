@@ -32,6 +32,7 @@ import { caption, closeUp, openEvidencePage, show, test } from './support/eviden
 // bundle (`shell <= 180 KB`, `css <= 25 KB`, `initial-transfer <= 210 KB`, every lazy route
 // `<= 60 KB` gzip) and confirms live in Chromium that initial Home load only downloads the shell
 // plus the active Home route — never unrelated lazy routes.
+test.use({ serviceWorkers: 'allow' });
 
 const clientDirUrl = new URL('../apps/web/dist/client/', import.meta.url);
 const clientDirPath = fileURLToPath(clientDirUrl);

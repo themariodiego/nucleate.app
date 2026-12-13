@@ -204,6 +204,14 @@
 @utility max-h-sheet-preview {
   max-height: max(120px, calc(100dvh - 340px));
 }
+/* Balanced 3-row layout for Centred screens so an optional footer below the card never shifts the logo or card. */
+@utility grid-rows-centred {
+  grid-template-rows: 1fr auto 1fr;
+}
+/* Room for two wrapped dense control rows so async secondary actions never shift cards below. */
+@utility min-h-two-controls {
+  min-height: calc(2 * var(--spacing-control-dense) + var(--spacing-12));
+}
 
 @layer base {
   /* The canvas is the page itself: the first paint and the edge a phone shows on overscroll. */

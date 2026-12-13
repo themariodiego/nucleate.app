@@ -7,9 +7,9 @@ import { loginTokens, outbox, users } from '../directory/schema';
 import { reportOf } from '../report';
 import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from './outbox';
 import {
-  clientIpOf,
   rateLimitBucket,
   rateLimitRules,
+  takeIpRateLimit,
   takeRateLimit,
   tooManyRequestsResponse,
 } from './rate-limit';
@@ -79,10 +79,11 @@ export const signIn = new Hono<{ Bindings: Env }>()
     // Rate-limit by client IP hash first, then normalized email hash, both before checking whether
     // the email exists. Checking IP first stops an already-limited IP from draining a victim's quota.
     const now = clock.now();
-    const ip = clientIpOf(c.req.raw, c.env);
-    const ipVerdict = await takeRateLimit(
+    const ipVerdict = await takeIpRateLimit(
+      c.req.raw,
       c.env,
-      [await rateLimitBucket('sign-in:ip', ip, rateLimitRules.signInIp)],
+      'sign-in:ip',
+      rateLimitRules.signInIp,
       now,
     );
     if (!ipVerdict.allowed) return tooManyRequestsResponse(ipVerdict.retryAfterSeconds);
@@ -101,10 +102,12 @@ export const signIn = new Hono<{ Bindings: Env }>()
   })
   // Opening a link. One that was opened before, has run out or was never made is answered alike.
   .post('/', async (c) => {
-    const ip = clientIpOf(c.req.raw, c.env);
-    const verdict = await takeRateLimit(c.env, [
-      await rateLimitBucket('sign-in-open:ip', ip, rateLimitRules.signInOpenIp),
-    ]);
+    const verdict = await takeIpRateLimit(
+      c.req.raw,
+      c.env,
+      'sign-in-open:ip',
+      rateLimitRules.signInOpenIp,
+    );
     if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const sent = signInLinkSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!sent.success) return c.notFound();

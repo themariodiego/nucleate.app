@@ -14,6 +14,7 @@ import { gammaWith, names, welcomePlaybook } from './support/gamma';
 //        member with no help.
 // - AC2: All wording in the app follows the writing rules.
 // - AC3: Every problem found is either fixed or on the board as a new story.
+base.use({ serviceWorkers: 'allow' });
 
 const { SEED_TOKEN } = readSettings();
 const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });

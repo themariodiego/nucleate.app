@@ -30,6 +30,7 @@ export type RateLimitVerdict =
   { readonly allowed: true } | { readonly allowed: false; readonly retryAfterSeconds: number };
 
 const loopbackIps = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const localLoopbackIdentifiers = new Set([...loopbackIps, 'unknown']);
 
 /**
  * Reads the caller's IP address from Cloudflare's edge header. Falls back to `X-Forwarded-For`
@@ -58,6 +59,27 @@ export async function rateLimitBucket(
     limit: rule.limit,
     windowSeconds: rule.windowSeconds,
   };
+}
+
+/**
+ * Checks a per-IP rate-limit bucket. On `preview` and `production`, every request is enforced
+ * strictly against Cloudflare's edge IP. In `local`, unforwarded loopback requests (`127.0.0.1`,
+ * `::1`, `unknown`) bypass IP-keyed buckets so large localhost E2E suites do not exhaust shared
+ * IP windows, while email/member/chapter buckets and any explicit non-loopback `X-Forwarded-For`
+ * or `CF-Connecting-IP` remain strictly enforced.
+ */
+export async function takeIpRateLimit(
+  request: Request,
+  env: Env,
+  scope: string,
+  rule: RateLimitRule,
+  now: Date = clock.now(),
+): Promise<RateLimitVerdict> {
+  const ip = clientIpOf(request, env);
+  if (env.ENVIRONMENT === 'local' && localLoopbackIdentifiers.has(ip.toLowerCase())) {
+    return { allowed: true };
+  }
+  return takeRateLimit(env, [await rateLimitBucket(scope, ip, rule)], now);
 }
 
 /**

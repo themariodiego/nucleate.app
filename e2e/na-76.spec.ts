@@ -8,6 +8,7 @@ import { misfits } from './support/measure';
 // Proves offline reading of visited tasks and playbooks (including / offline boot) with the
 // offline banner, multi-item FIFO offline action queueing with reconnect replay and partial
 // refusal feedback in an isolated chapter, and immediate optimistic UI with rollback on refusal.
+test.use({ serviceWorkers: 'allow' });
 
 test(
   'AC1: With no connection I can open the app and read my tasks and the playbooks I opened before, and a banner says I am offline',

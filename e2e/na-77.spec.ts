@@ -7,6 +7,7 @@ import { gammaWith } from './support/gamma';
 import { misfits } from './support/measure';
 
 // Story 12.3 (NA-77): See what is new (R26, R27).
+test.use({ serviceWorkers: 'allow' });
 
 const { SEED_TOKEN } = readSettings();
 const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });

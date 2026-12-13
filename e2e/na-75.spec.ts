@@ -7,6 +7,7 @@ import { misfits } from './support/measure';
 // Real devices (Windows, Mac, Android, iPhone) are verified during the 12.10 walk-through (A28);
 // here Chromium proves the manifest, monochrome Nucleate PNG icons, active service worker,
 // optional Profile install flow, standalone resume, and sign-out cleanup.
+test.use({ serviceWorkers: 'allow' });
 
 interface WebManifest {
   name: string;

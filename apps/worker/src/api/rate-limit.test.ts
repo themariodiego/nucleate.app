@@ -2,7 +2,7 @@ import { connectorScopes, consentSchema } from '@nucleate/shared';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clientIpOf, rateLimitRules } from '../auth/rate-limit';
+import { clientIpOf, rateLimitRules, takeIpRateLimit } from '../auth/rate-limit';
 import { clock } from '../clock';
 import { resetDemoData } from '../demo/demo';
 import { openDirectory } from '../directory/directory';
@@ -58,6 +58,46 @@ describe('clientIpOf', () => {
     expect(clientIpOf(localLoopback, env)).toBe('2001:db8::9');
     expect(clientIpOf(localLoopback, { ...env, ENVIRONMENT: 'preview' })).toBe('::1');
     expect(clientIpOf(localLoopback, { ...env, ENVIRONMENT: 'production' })).toBe('::1');
+  });
+
+  it('bypasses IP buckets only for unforwarded loopback in local and enforces strictly in preview and production', async () => {
+    const base = new Date('2026-12-13T09:00:00.000Z');
+    const rule = { limit: 1, windowSeconds: 60 };
+    const unforwardedLoopback = new Request(origin, { headers: { 'CF-Connecting-IP': '::1' } });
+    const unforwardedNoHeader = new Request(origin);
+    const forwardedLocal = new Request(origin, {
+      headers: { 'CF-Connecting-IP': '::1', 'X-Forwarded-For': '198.51.100.77' },
+    });
+
+    // Unforwarded loopback never trips IP buckets in local.
+    for (let i = 0; i < 3; i += 1) {
+      expect(await takeIpRateLimit(unforwardedLoopback, env, 'test:ip', rule, base)).toEqual({
+        allowed: true,
+      });
+      expect(await takeIpRateLimit(unforwardedNoHeader, env, 'test:ip', rule, base)).toEqual({
+        allowed: true,
+      });
+    }
+
+    // Explicitly forwarded non-loopback IP IS enforced in local.
+    expect(await takeIpRateLimit(forwardedLocal, env, 'test:ip', rule, base)).toEqual({
+      allowed: true,
+    });
+    expect(await takeIpRateLimit(forwardedLocal, env, 'test:ip', rule, base)).toMatchObject({
+      allowed: false,
+    });
+
+    // Preview and production ALWAYS enforce loopback and unknown IPs strictly.
+    for (const environment of ['preview', 'production'] as const) {
+      const strictEnv = { ...env, ENVIRONMENT: environment };
+      const scope = `test:${environment}:ip`;
+      expect(await takeIpRateLimit(unforwardedLoopback, strictEnv, scope, rule, base)).toEqual({
+        allowed: true,
+      });
+      expect(
+        await takeIpRateLimit(unforwardedLoopback, strictEnv, scope, rule, base),
+      ).toMatchObject({ allowed: false });
+    }
   });
 });
 

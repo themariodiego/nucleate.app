@@ -588,7 +588,52 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   ) : null;
   const mainClass = `grid w-full ${width} grid-cols-1 gap-16`;
   const shell = (
-    <div data-accent={ready?.chapter.accent} className="contents">
+    <div
+      data-accent={ready?.chapter.accent}
+      className="contents"
+      onKeyDown={(event) => {
+        if (
+          alone ||
+          event.defaultPrevented ||
+          event.key !== 'Tab' ||
+          event.shiftKey ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey
+        ) {
+          return;
+        }
+        const active = document.activeElement;
+        const main = document.getElementById('main-content');
+        if (
+          !(active instanceof HTMLElement) ||
+          !main ||
+          !main.contains(active) ||
+          active.closest('dialog[open]')
+        ) {
+          return;
+        }
+        // On phones the bottom bar sits after <main>, so native Tab reaches it directly.
+        const bar = document.querySelector<HTMLElement>('nav[data-bar]');
+        if (bar && bar.getClientRects().length > 0) return;
+        const stops = [
+          ...main.querySelectorAll<HTMLElement>(
+            'a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, summary, [tabindex]:not([tabindex="-1"])',
+          ),
+        ].filter((stop) => !stop.closest('[inert]') && stop.getClientRects().length > 0);
+        const hasLaterStop =
+          active === main
+            ? stops.length > 0
+            : stops.some((stop) =>
+                Boolean(active.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING),
+              );
+        if (hasLaterStop) return;
+        const firstRailStop = document.querySelector<HTMLElement>('aside a[href]');
+        if (!firstRailStop || firstRailStop.getClientRects().length === 0) return;
+        event.preventDefault();
+        firstRailStop.focus();
+      }}
+    >
       {!alone && (
         <a
           href="#main-content"

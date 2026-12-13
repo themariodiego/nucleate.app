@@ -24,6 +24,10 @@ export default defineConfig({
   // workflow keeps both (.github/workflows/checks.yml).
   use: {
     baseURL: origin,
+    // Chromium's service worker `clients.claim()` detaches `page.route()` interception mid-load
+    // across network-mocking and delayed-module specs. PWA, offline, update, performance and pilot
+    // specs explicitly opt in with `test.use({ serviceWorkers: 'allow' })`.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     ...(proxy && { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } }),

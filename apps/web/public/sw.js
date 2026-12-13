@@ -8,7 +8,10 @@
  * without pulling in conflicting WebWorker global lib declarations.
  * @typedef {{ claim: () => Promise<void> }} SwClients
  * @typedef {{ active?: unknown }} SwRegistration
- * @typedef {{ waitUntil: (promise: Promise<unknown>) => void }} SwExtendableEvent
+ * @typedef {{
+ *   waitUntil: (promise: Promise<unknown>) => void,
+ *   addRoutes?: (rules: { condition: { urlPattern: { pathname: string } }; source: 'network' }[]) => Promise<void>,
+ * }} SwExtendableEvent
  * @typedef {{ data?: { type?: unknown; urls?: unknown } | null }} SwMessageEvent
  * @typedef {{
  *   request: Request,
@@ -102,6 +105,23 @@ async function handleStaticAsset(request) {
 
 sw.addEventListener('install', (event) => {
   const installEvent = /** @type {SwExtendableEvent} */ (event);
+  if (typeof installEvent.addRoutes === 'function') {
+    installEvent.waitUntil(
+      installEvent
+        .addRoutes(
+          bypassPrefixes
+            .map((prefix) => ({
+              condition: { urlPattern: { pathname: prefix.endsWith('/') ? `${prefix}*` : prefix } },
+              source: /** @type {const} */ ('network'),
+            }))
+            .concat({
+              condition: { urlPattern: { pathname: '/mcp' } },
+              source: /** @type {const} */ ('network'),
+            }),
+        )
+        .catch(() => undefined),
+    );
+  }
   installEvent.waitUntil(
     caches
       .open(SHELL_CACHE)

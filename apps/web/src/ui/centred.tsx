@@ -23,24 +23,29 @@ export function Centred({
   children: ReactNode;
 }) {
   return (
-    // The space under the card is the room a toast takes: in a short window the card scrolls clear of it.
+    // A balanced 3-row grid keeps the logo and card in the same vertical centre whether or not a
+    // quiet footer link sits below the card. The bottom padding leaves room for a toast.
     <main
       aria-busy={busy || undefined}
-      className={`flex min-h-dvh flex-col items-center justify-center gap-16 px-16 pb-96 ${tall ? 'short:pt-8' : ''}`}
+      className={`grid-rows-centred grid min-h-dvh grid-cols-1 justify-items-center px-16 pb-96 ${tall ? 'short:pt-8' : ''}`}
     >
-      {tall ? (
-        <div className="short:hidden">
+      <div className="row-start-2 flex w-full max-w-form flex-col items-center gap-16">
+        {tall ? (
+          <div className="short:hidden">
+            <Logo />
+          </div>
+        ) : (
           <Logo />
-        </div>
-      ) : (
-        <Logo />
+        )}
+        <Card className="w-full">
+          {children}
+          {/* A screen reader hears that the card is on its way. Nothing is drawn for it. */}
+          {busy && <p className="sr-only">{text.load.waiting}</p>}
+        </Card>
+      </div>
+      {footer && (
+        <div className="row-start-3 grid w-full max-w-form self-start pt-16">{footer}</div>
       )}
-      <Card className="w-full max-w-form">
-        {children}
-        {/* A screen reader hears that the card is on its way. Nothing is drawn for it. */}
-        {busy && <p className="sr-only">{text.load.waiting}</p>}
-      </Card>
-      {footer && <div className="grid w-full max-w-form">{footer}</div>}
     </main>
   );
 }

@@ -18,11 +18,11 @@ import {
 } from '@nucleate/shared';
 import { Hono } from 'hono';
 import {
-  clientIpOf,
   mcpTooManyRequestsResponse,
   oauthTooManyRequestsResponse,
   rateLimitBucket,
   rateLimitRules,
+  takeIpRateLimit,
   takeRateLimit,
 } from '../auth/rate-limit';
 import { chapterStore } from '../chapter/doors';
@@ -266,21 +266,29 @@ export const connector = new Hono<{ Bindings: Env }>()
   .use(servedIn('local', 'preview'))
   .all('*', async (c) => {
     const { pathname, origin } = new URL(c.req.url);
-    const ip = clientIpOf(c.req.raw, c.env);
     if (pathname === registration && c.req.method === 'POST') {
-      const verdict = await takeRateLimit(c.env, [
-        await rateLimitBucket('conn:reg:ip', ip, rateLimitRules.connectorRegisterIp),
-      ]);
+      const verdict = await takeIpRateLimit(
+        c.req.raw,
+        c.env,
+        'conn:reg:ip',
+        rateLimitRules.connectorRegisterIp,
+      );
       if (!verdict.allowed) return oauthTooManyRequestsResponse(verdict.retryAfterSeconds);
     } else if (pathname === '/oauth/token' && c.req.method === 'POST') {
-      const verdict = await takeRateLimit(c.env, [
-        await rateLimitBucket('conn:tok:ip', ip, rateLimitRules.connectorTokenIp),
-      ]);
+      const verdict = await takeIpRateLimit(
+        c.req.raw,
+        c.env,
+        'conn:tok:ip',
+        rateLimitRules.connectorTokenIp,
+      );
       if (!verdict.allowed) return oauthTooManyRequestsResponse(verdict.retryAfterSeconds);
     } else if (pathname === '/mcp') {
-      const verdict = await takeRateLimit(c.env, [
-        await rateLimitBucket('conn:mcp:ip', ip, rateLimitRules.connectorMcpIp),
-      ]);
+      const verdict = await takeIpRateLimit(
+        c.req.raw,
+        c.env,
+        'conn:mcp:ip',
+        rateLimitRules.connectorMcpIp,
+      );
       if (!verdict.allowed) return mcpTooManyRequestsResponse(verdict.retryAfterSeconds);
     }
     // A registration is weighed before the library reads any of it.
