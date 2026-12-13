@@ -34,14 +34,14 @@ export function PrivacyScreen() {
             </Link>
           )}
           <div className="grid grid-cols-1 gap-8">
-            <h1 className="text-title sm:text-title-lg">{words.title}</h1>
+            <h1 className="w-fit text-title sm:text-title-lg">{words.title}</h1>
             <p className="leading-reading text-body text-ink-soft">{words.intro}</p>
           </div>
         </Card>
         {words.sections.map((section) => (
           <section key={section.id} aria-labelledby={`privacy-${section.id}`}>
             <Card className="grid grid-cols-1 gap-12">
-              <h2 id={`privacy-${section.id}`} className="text-title-sm">
+              <h2 id={`privacy-${section.id}`} className="w-fit text-title-sm">
                 {section.heading}
               </h2>
               <ul className="grid grid-cols-1 gap-12">

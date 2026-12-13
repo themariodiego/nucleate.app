@@ -29,6 +29,7 @@ import { NotLoaded } from '../ui/not-loaded';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { clearLastPlace, rememberLastPlace } from '../pwa/last-place';
+import { isDeletingAccount } from '../session-change';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 
 const FirstSignIn = lazy(async () => ({
@@ -156,7 +157,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   );
   const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
   useEffect(() => {
-    if (signedOut) {
+    if (signedOut && !isDeletingAccount()) {
       clearLastPlace();
       location.replace('/');
     }

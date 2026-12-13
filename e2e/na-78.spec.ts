@@ -6,7 +6,7 @@ import {
 } from '@nucleate/shared/privacy-data';
 import { expect, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { closeUp, test } from './support/evidence';
+import { caption, closeUp, test } from './support/evidence';
 import { recorded, stopClock } from './support/focus';
 import { gammaWith, names } from './support/gamma';
 import { misfits } from './support/measure';
@@ -180,6 +180,7 @@ test('AC2: I can delete my account; my name is removed from past items, which st
     await expect(page).toHaveURL('/');
     const notice = page.getByRole('status').filter({ hasText: 'Your account has been deleted.' });
     await expect(closeUp(notice)).toBeVisible();
+    await caption(page, 'Nora deletes her account and lands signed out', 'bottom');
   });
 
   await test.step('Past work stays intact under Former member with Nora’s name removed', async () => {

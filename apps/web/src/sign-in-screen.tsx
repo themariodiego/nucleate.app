@@ -51,10 +51,10 @@ function Words({ deleted }: { deleted?: boolean }) {
  * its button left open. There is no field and no button in it, seen or unseen, so nothing takes the
  * keyboard, or a key, before the form is there.
  */
-function RoomForTheForm() {
+function RoomForTheForm({ deleted = false }: { deleted?: boolean }) {
   return (
     <div aria-hidden className="invisible grid gap-24">
-      <Words />
+      <Words deleted={deleted} />
       {__SIGN_IN_LINKS__ && (
         <>
           <div className="grid gap-8">
@@ -100,7 +100,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   if (waiting) {
     return (
       <Centred busy footer={privacyLinkSpace}>
-        <RoomForTheForm />
+        <RoomForTheForm deleted={accountDeleted} />
       </Centred>
     );
   }
