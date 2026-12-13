@@ -31,12 +31,10 @@ const bypassPrefixes = [
   '/oauth/',
   '/mcp/',
   '/.well-known/',
-  '/demo/',
   '/authorize',
   '/sign-in',
   '/invitation',
   '/settings/unsubscribe',
-  '/components',
 ];
 
 const staticPrefixes = [
@@ -53,11 +51,7 @@ const staticExact = new Set(['/manifest.webmanifest', '/favicon.ico', '/@react-r
 
 /** @param {string} pathname */
 function isBypassed(pathname) {
-  return (
-    pathname === '/mcp' ||
-    pathname === '/demo' ||
-    bypassPrefixes.some((prefix) => pathname.startsWith(prefix))
-  );
+  return pathname === '/mcp' || bypassPrefixes.some((prefix) => pathname.startsWith(prefix));
 }
 
 /** @param {string} pathname */

@@ -55,17 +55,16 @@ export default function OfflineStatus({
   onAccessLostRef.current = onAccessLost;
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
-  const scopeRef = useRef(`${chapter}:${memberId}`);
+  const mountTokenRef = useRef(0);
   const inFlightRef = useRef(false);
 
   useEffect(() => {
-    const scope = `${chapter}:${memberId}`;
-    scopeRef.current = scope;
+    mountTokenRef.current += 1;
     inFlightRef.current = false;
     setSyncing(false);
     setFailures([]);
     return () => {
-      if (scopeRef.current === scope) scopeRef.current = '';
+      mountTokenRef.current += 1;
     };
   }, [chapter, memberId]);
 
@@ -83,11 +82,11 @@ export default function OfflineStatus({
 
   useEffect(() => {
     if (offline || pendingCount === 0 || inFlightRef.current) return;
-    const scope = `${chapter}:${memberId}`;
+    const token = mountTokenRef.current;
     inFlightRef.current = true;
     setSyncing(true);
     void replayOfflineQueue(chapter, memberId).then((result) => {
-      if (scopeRef.current !== scope) return;
+      if (mountTokenRef.current !== token) return;
       inFlightRef.current = false;
       setSyncing(false);
       if (result.accessLost) {
@@ -96,7 +95,11 @@ export default function OfflineStatus({
         return;
       }
       if (result.failures.length > 0) {
-        setFailures((prev) => [...prev, ...result.failures]);
+        setFailures((prev) => {
+          const seen = new Set(prev.map((item) => item.action.id));
+          const fresh = result.failures.filter((item) => !seen.has(item.action.id));
+          return fresh.length > 0 ? [...prev, ...fresh] : prev;
+        });
         showToastRef.current({ message: words.refusedToast });
         return;
       }

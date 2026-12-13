@@ -24,10 +24,30 @@ test(
       await page.goto('/alpha/board');
       await expect(page.getByRole('heading', { name: 'Board', level: 1 })).toBeVisible();
 
-      // Wait for service worker activation so the app shell is cached for offline reloads.
+      // Wait for service worker activation and control so visited chunks are cached for offline reloads.
       await page.evaluate(async () => {
-        if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
+        if ('serviceWorker' in navigator) {
+          await navigator.serviceWorker.ready;
+          if (!navigator.serviceWorker.controller) {
+            await new Promise<void>((resolve) => {
+              navigator.serviceWorker.addEventListener(
+                'controllerchange',
+                () => {
+                  resolve();
+                },
+                { once: true },
+              );
+            });
+          }
+        }
       });
+
+      await page.getByRole('link', { name: 'Home', exact: true }).click();
+      await expect(page).toHaveURL(/\/alpha\/home$/);
+      await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+
+      await page.getByRole('link', { name: 'Board', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Board', level: 1 })).toBeVisible();
 
       const firstTask = page.getByRole('main').getByRole('listitem').getByRole('link').first();
       await expect(firstTask).toBeVisible();
@@ -66,7 +86,8 @@ test(
       });
 
       await test.step('Opening the board works offline', async () => {
-        await page.goto('/alpha/board');
+        await page.getByRole('link', { name: 'Board', exact: true }).click();
+        await expect(page).toHaveURL(/\/alpha\/board$/);
         await expect(page.getByText('You are offline', { exact: true })).toBeVisible();
         const boardLink = page.getByRole('link', { name: taskTitle });
         await expect(boardLink).toBeVisible();
@@ -74,11 +95,15 @@ test(
       });
 
       await test.step('Opening a visited task works offline', async () => {
-        await page.goto(taskPath);
+        await page.getByRole('link', { name: taskTitle }).click();
+        await expect(page).toHaveURL(taskPath);
         await expect(page.getByText('You are offline', { exact: true })).toBeVisible();
         const taskHeading = page.getByRole('heading', { name: taskTitle, level: 1 });
         await expect(taskHeading).toBeVisible();
-        await expect(closeUp(taskHeading)).toBeVisible();
+        const taskSummary = page
+          .getByRole('group', { name: 'About this task' })
+          .getByText(/\d+ XP/);
+        await expect(closeUp(taskSummary)).toBeVisible();
       });
 
       await test.step('Opening the app root works offline', async () => {
@@ -111,7 +136,12 @@ test(
   { tag: '@phone' },
   async ({ page, context }) => {
     const gamma = await gammaWith(page, { nora: 'member' });
-    const task = await gamma.task({ title: 'Book the autumn seminar room', state: 'open' });
+    const task = await gamma.task({
+      title: 'Book the autumn seminar room',
+      why: 'Members need a room booked for the autumn seminar.',
+      done: 'Room booking confirmed and shared on the board.',
+      state: 'open',
+    });
     await gamma.signInAs('nora');
 
     const offlineComment = 'Notes written on the train while offline.';
@@ -128,6 +158,7 @@ test(
       await expect(page.getByRole('button', { name: 'Claim task' })).toBeVisible();
     });
 
+    let claimRefused = false;
     await context.setOffline(true);
     try {
       await test.step('Queue a comment and a claim while offline', async () => {
@@ -141,20 +172,20 @@ test(
         await expect(page.getByText('You hold this task.')).toBeVisible();
         const waitingTwo = page.getByText('2 changes waiting to send when you are back.');
         await expect(waitingTwo).toBeVisible();
+        await waitingTwo.scrollIntoViewIfNeeded();
         await expect(closeUp(waitingTwo)).toBeVisible();
       });
     } finally {
       // Simulate another member claiming the task before reconnect while item 1 (comment) succeeds.
-      await page.route(
-        `**/api/c/${gamma.slug}/tasks/${task.id}/claim`,
-        (route) =>
-          route.fulfill({
-            status: 409,
-            contentType: 'application/json',
-            body: JSON.stringify({ refused: 'gone' }),
-          }),
-        { times: 1 },
-      );
+      await page.route(`**/api/c/${gamma.slug}/tasks/${task.id}/claim`, (route) => {
+        if (claimRefused) return route.fallback();
+        claimRefused = true;
+        return route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ refused: 'gone' }),
+        });
+      });
       await context.setOffline(false);
     }
 
@@ -163,17 +194,18 @@ test(
       const refusalHeading = page.getByText('An offline change did not go through');
       await expect(refusalHeading).toBeVisible();
       await expect(page.getByText('Someone else took this task.')).toBeVisible();
+      await refusalHeading.scrollIntoViewIfNeeded();
       await expect(closeUp(refusalHeading)).toBeVisible();
       // Optimistic hold rolled back to the open task state.
       await expect(page.getByRole('button', { name: 'Claim task' })).toBeVisible();
       await expectNoAccessibilityViolations(page);
+    });
 
+    await test.step('Dismissing the notice and reloading confirms the queued comment was saved', async () => {
+      const refusalHeading = page.getByText('An offline change did not go through');
       await page.getByRole('button', { name: 'Dismiss' }).click();
       await expect(refusalHeading).toHaveCount(0);
       expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('MAIN');
-    });
-
-    await test.step('Reloading confirms the queued comment was saved', async () => {
       await expect(page.getByText('Waiting to send')).toHaveCount(0);
       await page.reload();
       await expect(page).toHaveURL(taskPath);
@@ -204,23 +236,23 @@ test(
     const claimHeld = new Promise<void>((resolve) => {
       releaseClaim = resolve;
     });
-    await page.route(
-      '**/api/c/alpha/tasks/*/claim',
-      async (route) => {
-        await claimHeld;
-        await route.fulfill({
-          status: 409,
-          contentType: 'application/json',
-          body: JSON.stringify({ refused: 'gone' }),
-        });
-      },
-      { times: 1 },
-    );
+    let claimHandled = false;
+    await page.route('**/api/c/alpha/tasks/*/claim', async (route) => {
+      if (claimHandled) return route.fallback();
+      claimHandled = true;
+      await claimHeld;
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ refused: 'gone' }),
+      });
+    });
 
     await test.step('Claim shows at once before the server replies', async () => {
       await page.getByRole('button', { name: 'Claim task' }).click();
       const heldAtOnce = page.getByText('You hold this task.');
       await expect(heldAtOnce).toBeVisible();
+      await heldAtOnce.scrollIntoViewIfNeeded();
       await expect(closeUp(heldAtOnce)).toBeVisible();
     });
 
