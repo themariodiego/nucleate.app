@@ -9,7 +9,7 @@
  * @typedef {{ claim: () => Promise<void> }} SwClients
  * @typedef {{ active?: unknown }} SwRegistration
  * @typedef {{ waitUntil: (promise: Promise<unknown>) => void }} SwExtendableEvent
- * @typedef {{ data?: { type?: unknown } | null }} SwMessageEvent
+ * @typedef {{ data?: { type?: unknown; urls?: unknown } | null }} SwMessageEvent
  * @typedef {{
  *   request: Request,
  *   respondWith: (response: Promise<Response> | Response) => void,
@@ -94,7 +94,7 @@ async function handleStaticAsset(request) {
     if (canCache(fresh)) await cache.put(request, fresh.clone()).catch(() => undefined);
     return fresh;
   } catch {
-    const cached = await cache.match(request);
+    const cached = await cache.match(request, { ignoreVary: true });
     if (cached) return cached;
     throw new Error('Asset unavailable offline');
   }
@@ -129,6 +129,37 @@ sw.addEventListener('message', (event) => {
   const { data } = /** @type {SwMessageEvent} */ (event);
   if (data?.type === 'SKIP_WAITING') {
     void sw.skipWaiting();
+    return;
+  }
+  if (data?.type === 'WARM_ASSETS' && Array.isArray(data.urls)) {
+    const msgEvent = /** @type {SwExtendableEvent} */ (event);
+    const urls = /** @type {unknown[]} */ (data.urls);
+    const warm = caches.open(SHELL_CACHE).then((cache) =>
+      Promise.all(
+        urls.map(async (raw) => {
+          if (typeof raw !== 'string') return;
+          let url;
+          try {
+            url = new URL(raw, sw.location.origin);
+          } catch {
+            return;
+          }
+          if (
+            url.origin !== sw.location.origin ||
+            isBypassed(url.pathname) ||
+            !isStaticAsset(url.pathname)
+          ) {
+            return;
+          }
+          if (await cache.match(url.href, { ignoreVary: true })) return;
+          const response = await fetch(url.href).catch(() => undefined);
+          if (response && canCache(response)) {
+            await cache.put(url.href, response).catch(() => undefined);
+          }
+        }),
+      ),
+    );
+    if (typeof msgEvent.waitUntil === 'function') msgEvent.waitUntil(warm);
   }
 });
 

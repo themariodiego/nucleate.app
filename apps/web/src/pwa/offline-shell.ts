@@ -10,6 +10,23 @@ export const offlineGeneration = () => wipeGen;
 /** Whether the browser currently reports no network connection. */
 export const isDeviceOffline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
+/** Whether any queued offline action waits in localStorage for reconnect replay. */
+export function hasOfflineQueue(): boolean {
+  try {
+    const queuePrefix = `${OFFLINE_PREFIX}queue:`;
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(queuePrefix)) {
+        const raw = localStorage.getItem(key);
+        if (raw && raw !== '[]') return true;
+      }
+    }
+  } catch {
+    // Storage may be unavailable.
+  }
+  return false;
+}
+
 /** Announces local offline storage or queue changes within the current window. */
 export const notifyOfflineChange = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(OFFLINE_EVENT));

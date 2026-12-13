@@ -30,37 +30,250 @@ import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { hasSavedDrafts, pwaState, UPDATE_EVENT } from '../pwa/boot';
 import { clearLastPlace, rememberLastPlace } from '../pwa/last-place';
-import { isDeviceOffline, offlineGeneration } from '../pwa/offline-shell';
+import {
+  clearOfflineData,
+  hasOfflineQueue,
+  isDeviceOffline,
+  offlineGeneration,
+} from '../pwa/offline-shell';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 
 const FirstSignIn = lazy(async () => ({
   default: (await import('../profile/profile-screens')).FirstSignIn,
 }));
 const CommandPalette = lazy(() => import('./command-palette'));
-const loadOffline = () => import('../pwa/offline-status');
-const OfflineStatus = lazy(loadOffline);
+const loadOfflineBoot = () => import('../pwa/offline-boot');
+const OfflineStatus = lazy(() => import('../pwa/offline-status'));
 const UpdateBanner = lazy(() => import('../pwa/update-banner'));
 
 const bootOffline = <T,>(
   req: Promise<T>,
+  save: (mod: Awaited<ReturnType<typeof loadOfflineBoot>>, value: T) => void,
   finish: (
-    mod: Awaited<ReturnType<typeof loadOffline>>,
+    mod: Awaited<ReturnType<typeof loadOfflineBoot>>,
     req: Promise<T>,
     gen: number,
   ) => Promise<T>,
+  clearOnAccessCheck = false,
 ) => {
   const gen = offlineGeneration();
-  req.catch(() => undefined);
-  return loadOffline().then((mod) => finish(mod, req, gen));
+  return req.then(
+    (value) => {
+      // Persist offline boot metadata once the active screen has painted so online boot on 4G
+      // never competes with first paint for CPU or network slots.
+      setTimeout(() => {
+        if (offlineGeneration() !== gen) return;
+        void loadOfflineBoot()
+          .then((mod) => {
+            if (offlineGeneration() === gen) save(mod, value);
+          })
+          .catch(() => undefined);
+      }, 400);
+      return value;
+    },
+    (error: unknown) =>
+      loadOfflineBoot().then(
+        (mod) => finish(mod, req, gen),
+        () => {
+          if (clearOnAccessCheck && requiresAccessCheck(error) && offlineGeneration() === gen) {
+            clearOfflineData();
+          }
+          throw error;
+        },
+      ),
+  );
 };
 
 export const loadSession = () =>
-  bootOffline(api.session(), (mod, req, gen) => mod.finishOfflineSession(req, gen));
-
-export const loadChapterMe = (chapter: string, expected?: string) =>
-  bootOffline(api.me(chapter, expected), (mod, req, gen) =>
-    mod.finishOfflineMe(chapter, expected, req, gen),
+  bootOffline(
+    api.session(),
+    (mod, data) => {
+      if (data.chapters.length > 0) mod.saveOfflineSession(data.chapters);
+    },
+    (mod, req, gen) => mod.finishOfflineSession(req, gen),
   );
+
+const PREFETCH_ME_TTL_MS = 5_000;
+
+interface PrefetchedMeEntry {
+  chapter: string;
+  gen: number;
+  promise: Promise<Me>;
+  data?: Me;
+  settled: boolean;
+  expiresAt: number;
+  cleanup: () => void;
+}
+
+let activeChapter: string | undefined;
+let prefetchedMe: PrefetchedMeEntry | undefined;
+
+function clearPrefetchedMe(target?: PrefetchedMeEntry): void {
+  if (!prefetchedMe) return;
+  if (target && prefetchedMe !== target) return;
+  const current = prefetchedMe;
+  prefetchedMe = undefined;
+  current.cleanup();
+}
+
+function isPrefetchedMeValid(entry: PrefetchedMeEntry, chapter: string): boolean {
+  return (
+    entry.chapter === chapter && entry.gen === offlineGeneration() && Date.now() < entry.expiresAt
+  );
+}
+
+const readChapterMe = (chapter: string, expected?: string) =>
+  bootOffline(
+    api.me(chapter, expected),
+    (mod, data) => {
+      mod.saveOfflineMe(chapter, data);
+    },
+    (mod, req, gen) => mod.finishOfflineMe(chapter, expected, req, gen),
+    true,
+  );
+
+/**
+ * Starts the chapter membership check in `chapter.beforeLoad` when entering a chapter so `/me`
+ * runs in parallel with the active route's lazy chunk instead of waiting for `ChapterShell` to
+ * mount. One-shot, bounded by a short TTL, and invalidated on sign-out/switch, cross-tab session
+ * broadcasts, `pagehide`, `visibilitychange` (`hidden`), or rejection.
+ */
+export function prefetchChapterMe(chapter: string): void {
+  const gen = offlineGeneration();
+  if (activeChapter === chapter) return;
+  if (prefetchedMe && !prefetchedMe.settled && isPrefetchedMeValid(prefetchedMe, chapter)) return;
+  clearPrefetchedMe();
+  const promise = readChapterMe(chapter);
+  let cleaned = false;
+  const changes = sessionChannel();
+  const win = typeof window !== 'undefined' ? window : undefined;
+  const doc = typeof document !== 'undefined' ? document : undefined;
+  let ttlTimer: ReturnType<typeof setTimeout> | undefined;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (ttlTimer !== undefined) {
+      clearTimeout(ttlTimer);
+      ttlTimer = undefined;
+    }
+    changes?.removeEventListener('message', onSessionChange);
+    changes?.close();
+    if (typeof win?.removeEventListener === 'function') {
+      win.removeEventListener('pagehide', onPageHide);
+    }
+    if (typeof doc?.removeEventListener === 'function') {
+      doc.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+  };
+  const entry: PrefetchedMeEntry = {
+    chapter,
+    gen,
+    promise,
+    settled: false,
+    expiresAt: Date.now() + PREFETCH_ME_TTL_MS,
+    cleanup,
+  };
+  const onSessionChange = () => {
+    clearOfflineData();
+    clearPrefetchedMe(entry);
+  };
+  const onPageHide = () => {
+    clearPrefetchedMe(entry);
+  };
+  const onVisibilityChange = () => {
+    if (doc?.hidden) clearPrefetchedMe(entry);
+  };
+  changes?.addEventListener('message', onSessionChange);
+  if (typeof win?.addEventListener === 'function') win.addEventListener('pagehide', onPageHide);
+  if (typeof doc?.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', onVisibilityChange);
+  }
+  ttlTimer = setTimeout(() => {
+    clearPrefetchedMe(entry);
+  }, PREFETCH_ME_TTL_MS);
+
+  prefetchedMe = entry;
+  void promise.then(
+    (data) => {
+      entry.settled = true;
+      if (prefetchedMe === entry) {
+        if (offlineGeneration() === gen && Date.now() < entry.expiresAt) {
+          entry.data = data;
+        } else {
+          clearPrefetchedMe(entry);
+        }
+      }
+    },
+    () => {
+      entry.settled = true;
+      clearPrefetchedMe(entry);
+    },
+  );
+}
+
+/**
+ * Waits briefly (up to `maxWaitMs`) for an in-flight `prefetchChapterMe` so the shell can commit
+ * directly to the ready screen when `/me` arrives right alongside the route chunk, avoiding a
+ * redundant skeleton render and paint cycle while still showing the skeleton if `/me` is slow.
+ */
+export async function waitForPrefetchedChapterMe(
+  chapter: string,
+  maxWaitMs: number,
+): Promise<void> {
+  if (
+    prefetchedMe &&
+    (prefetchedMe.gen !== offlineGeneration() || Date.now() >= prefetchedMe.expiresAt)
+  ) {
+    clearPrefetchedMe(prefetchedMe);
+    return;
+  }
+  const pending =
+    prefetchedMe?.chapter === chapter && !prefetchedMe.settled ? prefetchedMe.promise : undefined;
+  if (!pending) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    pending.then(
+      () => undefined,
+      () => undefined,
+    ),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, maxWaitMs);
+    }),
+  ]);
+  if (timer !== undefined) clearTimeout(timer);
+}
+
+export function takePrefetchedChapterMe(chapter: string): Me | undefined {
+  if (prefetchedMe?.chapter !== chapter) return undefined;
+  if (!isPrefetchedMeValid(prefetchedMe, chapter)) {
+    clearPrefetchedMe(prefetchedMe);
+    return undefined;
+  }
+  if (prefetchedMe.data !== undefined) {
+    const data = prefetchedMe.data;
+    clearPrefetchedMe(prefetchedMe);
+    return data;
+  }
+  return undefined;
+}
+
+export const loadChapterMe = (chapter: string, expected?: string) => {
+  if (expected === undefined && prefetchedMe?.chapter === chapter) {
+    if (isPrefetchedMeValid(prefetchedMe, chapter)) {
+      const hit = prefetchedMe.promise;
+      clearPrefetchedMe(prefetchedMe);
+      return hit;
+    }
+    clearPrefetchedMe(prefetchedMe);
+  }
+  return readChapterMe(chapter, expected);
+};
+
+/** Clears any held chapter `/me` prefetch and detaches its listeners (for unit tests). */
+export function resetPrefetchedChapterMeForTest(): void {
+  clearPrefetchedMe();
+  activeChapter = undefined;
+}
 
 function focusRecovery(card: HTMLDivElement | null) {
   if (keyboardIsOnPage()) card?.querySelector<HTMLElement>('[data-member-focus]')?.focus();
@@ -98,9 +311,16 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     setKeptOfChapter(confirmed.chapter);
     setWithheld(undefined);
   }, []);
-  const profile = useProfileVisit(chapter, restoreIdentity, refuse, loadChapterMe);
+  const [initialMe] = useState(() => takePrefetchedChapterMe(chapter));
+  const profile = useProfileVisit(chapter, restoreIdentity, refuse, loadChapterMe, initialMe);
+  useLayoutEffect(() => {
+    activeChapter = chapter;
+    return () => {
+      if (activeChapter === chapter) activeChapter = undefined;
+    };
+  }, [chapter]);
   const expected = useRef<{ member: string; first: boolean }>(undefined);
-  const me = useAnswer(() => profile.load(expected.current?.member));
+  const me = useAnswer(() => profile.load(expected.current?.member), initialMe);
   const memberId = me.state === 'ready' ? me.data.member.id : undefined;
   const bellFocused = useRef(false);
   const trackBell = useCallback((node: HTMLAnchorElement | null) => {
@@ -202,6 +422,25 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         me.refusal === 'not-allowed' ||
         requiresAccessCheck(me.error)));
   const [updateReady, setUpdateReady] = useState(() => pwaState.updateReady);
+  const [offlineStatusReady, setOfflineStatusReady] = useState(
+    () => isDeviceOffline() || hasOfflineQueue(),
+  );
+  useEffect(() => {
+    if (offlineStatusReady || !navChapter || !navMember) return;
+    const enable = () => {
+      setOfflineStatusReady(true);
+    };
+    if (isDeviceOffline() || hasOfflineQueue()) {
+      enable();
+      return;
+    }
+    window.addEventListener('offline', enable, { once: true });
+    const timer = window.setTimeout(enable, 400);
+    return () => {
+      window.removeEventListener('offline', enable);
+      window.clearTimeout(timer);
+    };
+  }, [offlineStatusReady, navChapter, navMember]);
   useEffect(() => {
     const sync = () => {
       setUpdateReady(pwaState.updateReady);
@@ -393,7 +632,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           </div>
         )}
         {!alone &&
-          (navChapter && navMember && live ? (
+          (offlineStatusReady && navChapter && navMember && live ? (
             <Suspense fallback={offlineSlot}>
               <OfflineStatus
                 key={`${navChapter}:${navMember}`}

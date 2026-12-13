@@ -21,7 +21,7 @@ import { Bar } from '../ui/skeleton';
 import { RecordEditorReady, RecordResourceReady, useMemberFocus } from '../ui/member-focus';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { text } from '../text';
+import { taskWords as words, text } from '../text';
 import { taskClaudeWords } from '../text/connector';
 import { Card } from '../ui/card';
 import { ControlGroup } from '../ui/control-group';
@@ -37,8 +37,6 @@ import { TaskFormWaiting } from './task-waiting';
 import { TemplateGroup } from './templates';
 import { TaskGoalLink } from '../growth/task-goal-link';
 import { FileLinksCard } from '../links/file-links-card';
-
-const words = text.tasks;
 
 /**
  * One part of what a task says, under a heading of its own; what done looks like is set apart on

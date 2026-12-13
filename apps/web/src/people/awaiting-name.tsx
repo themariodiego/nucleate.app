@@ -1,7 +1,7 @@
 import { awaitingNameSchema } from '@nucleate/shared';
 import { useLayoutEffect, useState } from 'react';
 import { ask } from '../api';
-import { text } from '../text';
+import { peopleWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
@@ -11,7 +11,7 @@ import { MemberChanged } from '../ui/member-changed';
 import { useToast } from '../ui/toast';
 import { useTabMember } from '../use-tab-member';
 
-const words = text.people;
+const words = peopleWords;
 async function read(chapter: string, member: string) {
   const reply = await ask('/api/c/' + chapter + '/people?awaitingName=1', 'GET', undefined, {
     'X-Expected-Member': member,

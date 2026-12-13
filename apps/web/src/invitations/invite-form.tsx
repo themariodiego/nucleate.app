@@ -15,14 +15,14 @@ import {
   type SubmitEvent,
 } from 'react';
 import { api } from '../api';
-import { text } from '../text';
+import { invitationWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
 import { giveKeyboardTo, keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
 import { Select } from '../ui/select';
 import { useToast } from '../ui/toast';
 
-const words = text.invitations;
+const words = invitationWords;
 type Refusal = InviteRefused['refused'][number]['reason'];
 type Corrected = 'addresses only' | 'emptied';
 interface Person {

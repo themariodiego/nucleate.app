@@ -13,14 +13,14 @@ import {
 } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { UserRound } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from 'react';
 import { useMemberFocus } from '../ui/member-focus';
 import { useLive } from '../api';
 import { onOfflineSynced } from '../pwa/offline-queue';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
+import { taskWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Chip } from '../ui/chip';
@@ -31,7 +31,6 @@ import { BoardWaiting, Column, columnTitle, ShownColumn, TaskList } from './boar
 import { useKeptFilter } from './board-filter';
 import { standingOf } from './task-parts';
 
-const words = text.tasks;
 /** A choice of none: the first entry of a filter's menu. */
 const none = '';
 
@@ -80,22 +79,40 @@ export function BoardScreen() {
   const mayPublish = can(member, 'publish-tasks');
   const board = loaded.state === 'ready' ? loaded.data : undefined;
   const filtered = filter.team !== null || filter.size !== null || filter.mine;
-  const allIn = (state: BoardState) => board?.tasks.filter((task) => task.state === state) ?? [];
-  const inColumn = (state: BoardState) =>
-    allIn(state).filter((task) => passesFilter(task, filter, member.id));
-  // What is not on the board: drafts and suggestions for those who publish, a member's own
-  // suggestions for them. A suggestion that is published leaves the list; a notification on Home
-  // says so (story 3.3).
-  const offBoard = (board?.tasks ?? []).filter((task): task is Task & { state: OffBoardState } =>
-    isOffBoard(task.state),
-  );
+  // Pre-group columns once per board/filter change so tapping between columns on a phone is O(1).
+  const { allByState, shownByState, offBoard } = useMemo(() => {
+    const all: Record<BoardState, Task[]> = {
+      open: [],
+      'in progress': [],
+      'in review': [],
+      done: [],
+    };
+    const shownTasks: Record<BoardState, Task[]> = {
+      open: [],
+      'in progress': [],
+      'in review': [],
+      done: [],
+    };
+    const waiting: (Task & { state: OffBoardState })[] = [];
+    for (const task of board?.tasks ?? []) {
+      if (isOffBoard(task.state)) {
+        waiting.push(task as Task & { state: OffBoardState });
+      } else {
+        all[task.state].push(task);
+        if (!filtered || passesFilter(task, filter, member.id)) {
+          shownTasks[task.state].push(task);
+        }
+      }
+    }
+    return { allByState: all, shownByState: shownTasks, offBoard: waiting };
+  }, [board, filter, filtered, member.id]);
   const offBoardName = mayPublish ? words.offBoard : words.yourSuggestions;
   const columnOf = (ofBoard: Tasks, state: BoardState) => ({
     state,
-    tasks: inColumn(state),
+    tasks: shownByState[state],
     board: ofBoard,
     // While a filter is on, the count says what is shown of what the column holds: "1 of 4".
-    count: filtered ? words.ofAll(inColumn(state).length, allIn(state).length) : undefined,
+    count: filtered ? words.ofAll(shownByState[state].length, allByState[state].length) : undefined,
   });
   return (
     <>
@@ -210,7 +227,10 @@ export function BoardScreen() {
                 id={columnsId}
                 choices={boardStates.map((state) => ({
                   id: state,
-                  name: columnTitle(state, columnOf(board, state).count ?? inColumn(state).length),
+                  name: columnTitle(
+                    state,
+                    columnOf(board, state).count ?? shownByState[state].length,
+                  ),
                 }))}
                 chosen={shown}
                 onChoose={setShown}

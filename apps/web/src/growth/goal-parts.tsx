@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { photoAt } from '../api';
 import { useMe } from '../shell/chapter';
-import { goalWords as words, text } from '../text';
+import { goalWords as words, taskWords } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -215,7 +215,7 @@ export function SharedGoalsCard({ sharedGoals }: { sharedGoals: SharedGoal[] }) 
                       >
                         {task.title}
                       </Link>
-                      <Tag>{text.tasks.columns[task.state]}</Tag>
+                      <Tag>{taskWords.columns[task.state]}</Tag>
                     </li>
                   ))}
                 </ul>

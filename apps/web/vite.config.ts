@@ -121,6 +121,46 @@ export default defineConfig(({ command, mode }) => {
       __SIGN_IN_LINKS__: forLocalOrPreview,
       __APP_VERSION__: JSON.stringify(appVersion),
     },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                includeDependenciesRecursively: false,
+                groups: [
+                  {
+                    name: 'vendor-react',
+                    test: /node_modules\/(react|react-dom|scheduler|use-sync-external-store)\//,
+                    priority: 30,
+                  },
+                  {
+                    name: 'vendor-router',
+                    test: /node_modules\/@tanstack\//,
+                    priority: 25,
+                  },
+                  {
+                    name: 'vendor-zod',
+                    test: /node_modules\/zod\//,
+                    priority: 22,
+                  },
+                  {
+                    name: 'shell-core',
+                    test: /(?:brand\/nucleate\/logo\/Nucleate-Logotype-RGB-Positive\.svg(?:\?.*)?$|apps\/web\/src\/(?:(?:api|live|text|home-screen|tab-member|use-tab-member|session-change)\.(?:ts|tsx)|demo-door\/demo-link\.tsx|text\/time-worked\.ts|pwa\/(?:boot|last-place|offline-shell)\.ts|notifications\/recipient-check\.ts|shell\/(?:chapter|places)\.(?:ts|tsx)|ui\/(?:card|skeleton|keyboard|logo|centred|toast|field|member-focus|title-link|member-changed|not-loaded|verified-panel|empty-state|button)\.(?:ts|tsx))$)/,
+                    priority: 20,
+                  },
+                  {
+                    name: 'route-shared',
+                    test: /apps\/web\/src\/(?:use-comment-draft\.ts|xp\/award-line\.tsx|notifications\/(?:notifications-card|recipient-refused)\.tsx|ui\/(?:chip|icon|keyboard-place)\.(?:ts|tsx))$/,
+                    priority: 10,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
     server: { port: Number(new URL(appOrigin()).port), strictPort: true },
   };
 });

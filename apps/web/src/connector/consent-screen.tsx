@@ -6,6 +6,7 @@ import { api, refusalOf, useAnswer } from '../api';
 import { CouldNotLoad, Notice } from '../home-screen';
 import { Bar } from '../ui/skeleton';
 import { text } from '../text';
+import { consentWords } from '../text/connector';
 import { Button } from '../ui/button';
 import { Centred } from '../ui/centred';
 import { Icon } from '../ui/icon';
@@ -27,8 +28,8 @@ function previewScopesFromSearch(): ConnectorScope[] {
 
 const titleFor = (scopes: readonly ConnectorScope[]) =>
   scopes.includes('chapter:read') || scopes.includes('tasks:write')
-    ? text.connector.chapterTitle
-    : text.connector.title;
+    ? consentWords.chapterTitle
+    : consentWords.title;
 
 /** What the app that asks will be able to see and do, matching the exact scopes requested. */
 function WhatItAsks({ scopes }: { scopes: readonly ConnectorScope[] }) {
@@ -40,15 +41,15 @@ function WhatItAsks({ scopes }: { scopes: readonly ConnectorScope[] }) {
     const seen = [
       ...(hasIdentity
         ? [
-            { icon: User, what: text.connector.yourName },
-            { icon: Users, what: text.connector.yourChapter },
+            { icon: User, what: consentWords.yourName },
+            { icon: Users, what: consentWords.yourChapter },
           ]
         : []),
     ];
     return (
       <div className="grid gap-12 short:gap-8">
         <h2 id="it-will-see" className="text-body-sm text-ink-soft">
-          {text.connector.willSee}
+          {consentWords.willSee}
         </h2>
         <ul aria-labelledby="it-will-see" className="grid gap-8 short:gap-4">
           {seen.map(({ icon, what }) => (
@@ -60,7 +61,7 @@ function WhatItAsks({ scopes }: { scopes: readonly ConnectorScope[] }) {
             </li>
           ))}
         </ul>
-        <p className="text-body">{text.connector.nothingElse}</p>
+        <p className="text-body">{consentWords.nothingElse}</p>
       </div>
     );
   }
@@ -72,21 +73,21 @@ function WhatItAsks({ scopes }: { scopes: readonly ConnectorScope[] }) {
             icon: hasRead ? BookOpen : User,
             what:
               hasIdentity && hasRead
-                ? text.connector.seeChapterContext
+                ? consentWords.seeChapterContext
                 : hasRead
-                  ? text.connector.seeChapterOnly
-                  : text.connector.seeIdentityOnly,
+                  ? consentWords.seeChapterOnly
+                  : consentWords.seeIdentityOnly,
           },
         ]
       : []),
-    ...(hasWrite ? [{ icon: CheckSquare, what: text.connector.taskActions }] : []),
+    ...(hasWrite ? [{ icon: CheckSquare, what: consentWords.taskActions }] : []),
   ];
 
   return (
     <div className="grid gap-12 short:gap-8">
       <div className="grid gap-8 short:gap-4">
         <h2 id="it-will-access" className="text-body-sm text-ink-soft">
-          {text.connector.willAccess}
+          {consentWords.willAccess}
         </h2>
         <ul aria-labelledby="it-will-access" className="grid gap-8 short:gap-4">
           {items.map(({ icon, what }) => (
@@ -99,8 +100,8 @@ function WhatItAsks({ scopes }: { scopes: readonly ConnectorScope[] }) {
           ))}
         </ul>
       </div>
-      {!hasWrite && <p className="text-body-sm text-ink">{text.connector.readOnlyNote}</p>}
-      <p className="text-body-sm text-ink-soft text-pretty">{text.connector.neverSee}</p>
+      {!hasWrite && <p className="text-body-sm text-ink">{consentWords.readOnlyNote}</p>}
+      <p className="text-body-sm text-ink-soft text-pretty">{consentWords.neverSee}</p>
     </div>
   );
 }
@@ -124,7 +125,7 @@ function Waiting() {
         {/* The room of the sentence for Claude. The sentence for an app on the device takes the
             same lines at a desk's width, where such an app runs, and one more at a few widths of a phone. */}
         <p className="text-body text-pretty">
-          <Bar>{text.connector.sentTo.claude}</Bar>
+          <Bar>{consentWords.sentTo.claude}</Bar>
         </p>
         <div className="grid gap-8">
           <div className="h-control rounded-control bg-line" />
@@ -186,7 +187,7 @@ function ChapterConsent({
     return (
       <Centred>
         <div className="grid grid-cols-1 gap-16">
-          <h1 className="text-title">{text.connector.chooseChapter}</h1>
+          <h1 className="text-title">{consentWords.chooseChapter}</h1>
           {loaded.chapters.map((chapter) => (
             <Button
               key={chapter.slug}
@@ -210,11 +211,11 @@ function ChapterConsent({
     return (
       <Centred>
         <Notice
-          title={text.connector.signInFirst}
-          action={<Button onClick={signIn}>{text.connector.signIn}</Button>}
+          title={consentWords.signInFirst}
+          action={<Button onClick={signIn}>{consentWords.signIn}</Button>}
           takesKeyboard={answered}
         >
-          <p className="text-body-sm text-ink-soft">{text.connector.comeBack}</p>
+          <p className="text-body-sm text-ink-soft">{consentWords.comeBack}</p>
         </Notice>
       </Centred>
     );
@@ -231,11 +232,11 @@ function ChapterConsent({
     return (
       <Centred>
         <Notice
-          title={text.connector.unusable}
+          title={consentWords.unusable}
           action={<Button onClick={toChapter}>{text.home.toYourChapter}</Button>}
           takesKeyboard={answered}
         >
-          <p className="text-body-sm text-ink-soft">{text.connector.startAgain}</p>
+          <p className="text-body-sm text-ink-soft">{consentWords.startAgain}</p>
         </Notice>
       </Centred>
     );
@@ -254,7 +255,7 @@ function ChapterConsent({
         setAnswering(undefined);
         const refusal = refusalOf(error);
         if (refusal !== 'unusable' && refusal !== 'signed-out') {
-          showToast({ message: text.connector.notSent });
+          showToast({ message: consentWords.notSent });
           return;
         }
         setAnswered(true);
@@ -281,7 +282,7 @@ function ChapterConsent({
         <WhatItAsks scopes={scopes} />
         {/* What is known of the app, and what to hold the answer to: at the size of the screen's
             other sentences, and never in the softer grey. */}
-        <p className="text-body text-pretty text-ink">{text.connector.sentTo[client.sendsTo]}</p>
+        <p className="text-body text-pretty text-ink">{consentWords.sentTo[client.sendsTo]}</p>
         <div className="grid gap-8">
           {/* One answer at a time: while one is on its way, the other is switched off. */}
           <Button
@@ -291,7 +292,7 @@ function ChapterConsent({
               answer(true);
             }}
           >
-            {text.connector.allow}
+            {consentWords.allow}
           </Button>
           <Button
             variant="secondary"
@@ -301,7 +302,7 @@ function ChapterConsent({
               answer(false);
             }}
           >
-            {text.connector.refuse}
+            {consentWords.refuse}
           </Button>
         </div>
       </div>

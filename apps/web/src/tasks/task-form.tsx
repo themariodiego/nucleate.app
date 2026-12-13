@@ -14,7 +14,7 @@ import {
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
+import { taskWords as words } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
@@ -25,8 +25,6 @@ import { lacking, typedFrom, useSendTask, type Lacking } from './send-task';
 import { TaskButtons } from './task-buttons';
 import { standingOf } from './task-parts';
 import { StartFromTemplate, templateFromTyped, useSaveTemplate } from './templates';
-
-const words = text.tasks;
 
 /**
  * The form a task is written in: what is to be done, why it matters and what done looks like, its

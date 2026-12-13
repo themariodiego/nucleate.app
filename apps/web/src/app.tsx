@@ -30,13 +30,18 @@ import {
 } from './pwa/last-place';
 import { CouldNotLoad, CouldNotLoadNotice, invitedTo, Notice, SignOut } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
-import { SignInLinkScreen } from './sign-in-link-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { ReadingLayout, useReadingLayout } from './ui/reading-card';
 import { Card } from './ui/card';
-import { ChapterShell, loadChapterMe, loadSession } from './shell/chapter-shell';
+import {
+  ChapterShell,
+  loadChapterMe,
+  loadSession,
+  prefetchChapterMe,
+  waitForPrefetchedChapterMe,
+} from './shell/chapter-shell';
 import { homeWaiting } from './shell/home-waiting';
 import { isPlace } from './shell/navigation';
 import { NoPageHere } from './shell/places';
@@ -48,13 +53,59 @@ import { TitleTakesKeyboard, useMe } from './shell/chapter';
 
 const loadCrewScreen = () => import('./events/crew-screen');
 const CrewScreen = lazy(loadCrewScreen);
+let boardLoaded: typeof import('./tasks/board-screen').BoardScreen | undefined;
+let boardPromise: Promise<typeof import('./tasks/board-screen')> | undefined;
+const loadBoardScreen = () =>
+  (boardPromise ??= import('./tasks/board-screen').then(
+    (mod) => {
+      boardLoaded = mod.BoardScreen;
+      return mod;
+    },
+    (error: unknown) => {
+      boardPromise = undefined;
+      throw error;
+    },
+  ));
+let taskLoaded: typeof import('./tasks/task-screen').TaskScreen | undefined;
+let taskPromise: Promise<{ default: typeof import('./tasks/task-screen').TaskScreen }> | undefined;
+const loadTaskScreen = () =>
+  (taskPromise ??= import('./tasks/task-screen').then(
+    (mod) => {
+      taskLoaded = mod.TaskScreen;
+      return { default: mod.TaskScreen };
+    },
+    (error: unknown) => {
+      taskPromise = undefined;
+      throw error;
+    },
+  ));
+let homeLoaded: typeof import('./home-page').HomeScreen | undefined;
+let homePromise: Promise<{ default: typeof import('./home-page').HomeScreen }> | undefined;
+const loadHomeScreen = () =>
+  (homePromise ??= import('./home-page').then(
+    (mod) => {
+      homeLoaded = mod.HomeScreen;
+      return { default: mod.HomeScreen };
+    },
+    (error: unknown) => {
+      homePromise = undefined;
+      throw error;
+    },
+  ));
+const SignInLink = lazy(async () => ({
+  default: (await import('./sign-in-link-screen')).SignInLinkScreen,
+}));
 // A full-document retry starts a fresh module map even in browsers that cache import failures.
-const BoardScreen = lazy(() =>
-  import('./tasks/board-screen').then(
+const LazyBoardScreen = lazy(() =>
+  loadBoardScreen().then(
     ({ BoardScreen }) => ({ default: BoardScreen }),
     () => ({ default: () => <BoardOpening failed /> }),
   ),
 );
+function BoardScreen() {
+  const Loaded = boardLoaded;
+  return Loaded ? <Loaded /> : <LazyBoardScreen />;
+}
 const TeamsScreen = lazy(() =>
   import('./teams/teams-screen').then(
     ({ TeamsScreen }) => ({ default: TeamsScreen }),
@@ -67,13 +118,13 @@ const TeamScreen = lazy(() =>
     () => ({ default: ChapterDownloadFailed }),
   ),
 );
-const TaskDetail = lazy(async () => ({
-  default: (await import('./tasks/task-screen')).TaskScreen,
-}));
-function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
+const LazyTaskDetail = lazy(loadTaskScreen);
+function TaskScreen(props: ComponentProps<typeof LazyTaskDetail>) {
+  const Loaded = taskLoaded;
+  if (Loaded) return <Loaded {...props} />;
   return (
     <Suspense fallback={<LoadingCard />}>
-      <TaskDetail {...props} />
+      <LazyTaskDetail {...props} />
     </Suspense>
   );
 }
@@ -152,9 +203,11 @@ const PartnersScreen = lazy(async () => ({
 const PartnerDetailScreen = lazy(async () => ({
   default: (await import('./partners/partner-detail-screen')).PartnerDetailScreen,
 }));
-const HomeScreen = lazy(async () => ({
-  default: (await import('./home-page')).HomeScreen,
-}));
+const LazyHomeScreen = lazy(loadHomeScreen);
+function HomeScreen() {
+  const Loaded = homeLoaded;
+  return Loaded ? <Loaded /> : <LazyHomeScreen />;
+}
 const InvitationScreen = lazy(async () => ({
   default: (await import('./invitation-screen')).InvitationScreen,
 }));
@@ -291,10 +344,30 @@ const root = createRootRoute();
 const chapter = createRoute({
   getParentRoute: () => root,
   path: '$chapter',
+  beforeLoad: ({ params }) => {
+    prefetchChapterMe(params.chapter);
+  },
   component: Chapter,
   notFoundComponent: NoPageHere,
 });
-const place = createRoute({ getParentRoute: () => chapter, path: '$place', component: Place });
+const place = createRoute({
+  getParentRoute: () => chapter,
+  path: '$place',
+  beforeLoad: ({ params }) => {
+    // Only public code loads alongside the chapter check so Home and Board avoid a /me -> chunk
+    // waterfall on 4G. Private data is still fetched only after ChapterShell verifies membership.
+    if (params.place === 'home') void loadHomeScreen().catch(() => undefined);
+    else if (params.place === 'board') void loadBoardScreen().catch(() => undefined);
+  },
+  loader: ({ params }) =>
+    params.place === 'home'
+      ? Promise.all([
+          loadHomeScreen().catch(() => undefined),
+          waitForPrefetchedChapterMe(params.chapter, 300),
+        ]).then(() => undefined)
+      : undefined,
+  component: Place,
+});
 const person = createRoute({
   getParentRoute: () => chapter,
   path: 'people/$id',
@@ -446,7 +519,11 @@ const unsubscribe = createRoute({
 const signIn = createRoute({
   getParentRoute: () => root,
   path: 'sign-in',
-  component: SignInLinkScreen,
+  component: () => (
+    <Suspense fallback={<SignInScreen waiting />}>
+      <SignInLink />
+    </Suspense>
+  ),
 });
 const invitation = createRoute({
   getParentRoute: () => root,
@@ -742,9 +819,20 @@ const team = createRoute({
 const newTask = createRoute({
   getParentRoute: () => chapter,
   path: 'task/new',
+  beforeLoad: () => {
+    void loadTaskScreen().catch(() => undefined);
+  },
   component: () => <TaskScreen />,
 });
-const task = createRoute({ getParentRoute: () => chapter, path: 'task/$id', component: Task });
+const task = createRoute({
+  getParentRoute: () => chapter,
+  path: 'task/$id',
+  beforeLoad: () => {
+    // Public task screen code downloads in parallel with /me; task data still waits for membership.
+    void loadTaskScreen().catch(() => undefined);
+  },
+  component: Task,
+});
 const playbook = createRoute({
   getParentRoute: () => chapter,
   path: 'playbooks/$id',
@@ -979,6 +1067,11 @@ declare module '@tanstack/react-router' {
     /** Focus opens ready to type what to work on: the command palette's Start a focus session led here (story 12.9). */
     startSession?: number;
   }
+}
+
+/** Starts initial route matching and prefetches before React mounts the tree. */
+export function startRouter(): void {
+  void router.load();
 }
 
 /** The app: the screen of the address, and every way from one screen to the next in the page. */

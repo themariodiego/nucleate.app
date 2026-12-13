@@ -10,11 +10,9 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api, refusalOf, wasAnswered } from '../api';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { taskWords as words } from '../text';
 import { giveKeyboardTo } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
-
-const words = text.tasks;
 
 /** What the form holds, as its controls hold it: no team, no day and no playbook are empty words. */
 export const typedFrom = (task?: Task) => ({

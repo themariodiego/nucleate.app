@@ -263,4 +263,48 @@ describe('service worker update detection & refresh controller (story 12.3)', ()
     expect(pwaState.updating).toBe(false);
     expect(pwaState.waitingWorker).toBeNull();
   });
+
+  it('warms only strict same-origin static assets and never sends /api or lookalike origins to the SW', () => {
+    vi.useFakeTimers();
+    const win = Object.assign(new EventTarget(), {
+      location: { origin: 'https://app.nucleate.test' },
+    });
+    const swContainer = new FakeServiceWorkerContainer();
+    const reg = new FakeRegistration();
+    swContainer.register.mockResolvedValue(reg);
+
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('navigator', { serviceWorker: swContainer });
+    vi.stubGlobal('performance', {
+      getEntriesByType: () => [
+        { name: 'https://app.nucleate.test/assets/index-123.js' },
+        { name: 'https://app.nucleate.test/assets/index-123.js' },
+        { name: 'https://app.nucleate.test/icons/icon-192.png' },
+        { name: 'https://app.nucleate.test/manifest.webmanifest' },
+        { name: 'https://app.nucleate.test/favicon.ico' },
+        { name: 'https://app.nucleate.test/api/c/alpha/me' },
+        { name: 'https://app.nucleate.test/oauth/token' },
+        { name: 'https://app.nucleate.test.evil.example/assets/index-123.js' },
+        { name: 'https://other.example/assets/index-123.js' },
+        { name: 'not a valid url' },
+      ],
+    });
+
+    registerServiceWorker();
+    const controller = new FakeServiceWorker('activated');
+    swContainer.controller = controller;
+    swContainer.dispatchEvent(new Event('controllerchange'));
+    vi.advanceTimersByTime(1200);
+
+    expect(controller.postMessage).toHaveBeenCalledTimes(1);
+    expect(controller.postMessage).toHaveBeenCalledWith({
+      type: 'WARM_ASSETS',
+      urls: [
+        'https://app.nucleate.test/assets/index-123.js',
+        'https://app.nucleate.test/icons/icon-192.png',
+        'https://app.nucleate.test/manifest.webmanifest',
+        'https://app.nucleate.test/favicon.ico',
+      ],
+    });
+  });
 });

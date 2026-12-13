@@ -84,7 +84,77 @@ export function registerServiceWorker(): void {
       });
     });
   };
+  const warmInitialAssets = () => {
+    const controller = navigator.serviceWorker.controller;
+    if (
+      !controller ||
+      typeof controller.postMessage !== 'function' ||
+      typeof performance === 'undefined' ||
+      typeof performance.getEntriesByType !== 'function'
+    ) {
+      return;
+    }
+    const origin = (window as { location?: Location }).location?.origin ?? '';
+    if (!origin) return;
+    const isWarmablePath = (pathname: string) => {
+      if (
+        pathname.startsWith('/assets/') ||
+        pathname.startsWith('/icons/') ||
+        pathname === '/manifest.webmanifest' ||
+        pathname === '/favicon.ico'
+      ) {
+        return true;
+      }
+      return (
+        import.meta.env.DEV &&
+        (pathname.startsWith('/src/') ||
+          pathname.startsWith('/@vite/') ||
+          pathname.startsWith('/@fs/') ||
+          pathname.startsWith('/@id/') ||
+          pathname.startsWith('/node_modules/') ||
+          pathname === '/@react-refresh')
+      );
+    };
+    const seen = new Set<string>();
+    const urls: string[] = [];
+    for (const entry of performance.getEntriesByType('resource')) {
+      try {
+        const url = new URL(entry.name);
+        if (url.origin === origin && isWarmablePath(url.pathname) && !seen.has(url.href)) {
+          seen.add(url.href);
+          urls.push(url.href);
+        }
+      } catch {
+        // Ignore malformed resource timing URLs.
+      }
+    }
+    if (urls.length > 0) controller.postMessage({ type: 'WARM_ASSETS', urls });
+  };
   const run = () => {
+    let warmed = false;
+    const warmOnce = () => {
+      if (warmed) return;
+      warmed = true;
+      warmInitialAssets();
+    };
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    if (!hadController && typeof navigator.serviceWorker.addEventListener === 'function') {
+      navigator.serviceWorker.addEventListener(
+        'controllerchange',
+        () => {
+          const timer = setTimeout(warmOnce, 1200);
+          window.addEventListener(
+            'pagehide',
+            () => {
+              clearTimeout(timer);
+              warmOnce();
+            },
+            { once: true },
+          );
+        },
+        { once: true },
+      );
+    }
     void navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then(watch)

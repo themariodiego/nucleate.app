@@ -4,14 +4,12 @@ import { useId } from 'react';
 import { photoAt } from '../api';
 import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { taskWords as words } from '../text';
 import { EmptyState } from '../ui/empty-state';
 import { waitingBlock as block, waitingLine as line } from '../ui/skeleton';
 import { Tag } from '../ui/tag';
 import { titleLink } from '../ui/title-link';
 import { HolderLine, TaskFacts } from './task-parts';
-
-const words = text.tasks;
 
 /**
  * Tasks as a list of rows: each title leads to the task, with its facts or where it stands under
