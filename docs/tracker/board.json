@@ -13591,12 +13591,12 @@
       "story": "12.8",
       "title": "Be safe by default",
       "parent": "NA-12",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-128-be-safe-by-default",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T03:56",
-      "updates": 10,
+      "updated": "2026-12-13T04:06",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-12-13T03:17",
@@ -13687,8 +13687,72 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Test-only AC2 framing fix verified at 26322bb; ready for QA re-inspection and publishing."
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Security review and isolation boundaries block cross-chapter and private data: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Security review and isolation boundaries block cross-chapter and private data",
+              "path": "evidence/NA-82/ac1.webm",
+              "bytes": 954430,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Sign-in links, invitations and connector are rate-limited: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Sign-in links, invitations and connector are rate-limited",
+              "path": "evidence/NA-82/ac2.webm",
+              "bytes": 1399285,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Role, membership, XP correction, invitation and setting changes appear in History: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Role, membership, XP correction, invitation and setting changes appear in History",
+              "path": "evidence/NA-82/ac3.webm",
+              "bytes": 5039968,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA Round 2 evidence review on story/na-82 (420f973 / AC2 framing fix 26322bb); Playwright evidence run passed 3/3 with 0 no close-up annotations, demo-only data confirmed on screen, and whole-app independent security review passed with 0 High (2 Medium, 1 Low) in docs/reviews/na-82-security-review.md.\n- AC1: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac1.mp4) — Whole-screen frames show an intact Nucleate logotype above 'There is no chapter here for you', settled close-ups clearly display the cross-chapter refusal and lead-only Settings refusal ('This page is for leads') at 390px width for >=2s, and cross-chapter API/private-data isolation checks pass.\n- AC2: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac2.mp4) — Framing fix verified second-by-second across Step 1 -> Step 2 with zero clipped Nucleate logotype on '/'; settled close-ups hold 'Too many requests. Wait a few minutes and try again.' (t=13s-19s) and 'Too many requests. Try later.' (t=34s-36s) crisply at 390px width for >=2s, and connector 429 limits pass.\n- AC3: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac3.mp4) — Close-ups in Settings -> History clearly show setting change, member removal, XP correction with reason, membership resume, membership pause, role change, cancelled invitation, and sent invitation (zero invited email PII) at 390px width for >=2s each.\nPublished gallery: https://nucleate-app-evidence.pages.dev/na-82/ (HTTP 200; ac1-ac3 MP4s verified HTTP 206 Range, H.264 avc1 1280x720, clean ffmpeg decode, and SHA-256 parity). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-82.spec.ts"
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Round 2 QA passed 3/3 ACs (0 no close-up, AC2 framing fix verified with zero clipped logotype, 390px readability confirmed, whole-app security review 0 High) and published live at https://nucleate-app-evidence.pages.dev/na-82/."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-82/"
     },
     {
       "key": "NA-83",
