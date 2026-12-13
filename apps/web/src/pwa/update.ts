@@ -3,6 +3,7 @@
  * Saves unsaved form drafts strictly scoped to `(chapter, memberId, pathname)` before asking a
  * waiting service worker to take over and reloading the page.
  */
+import { pwaState } from './boot';
 import { captureDrafts } from './draft-preserve';
 
 const RELOAD_FALLBACK_MS = 600;
@@ -21,6 +22,7 @@ export function triggerAppUpdate(
     window.location.reload();
   },
 ): void {
+  pwaState.updating = true;
   captureDrafts(chapter, memberId, pathname);
 
   if (!waiting || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {

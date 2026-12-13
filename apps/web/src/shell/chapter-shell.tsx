@@ -39,9 +39,7 @@ const FirstSignIn = lazy(async () => ({
 const CommandPalette = lazy(() => import('./command-palette'));
 const loadOffline = () => import('../pwa/offline-status');
 const OfflineStatus = lazy(loadOffline);
-const UpdateBanner = lazy(async () => ({
-  default: (await import('../whats-new/whats-new-screen')).UpdateBanner,
-}));
+const UpdateBanner = lazy(() => import('../pwa/update-banner'));
 
 const bootOffline = <T,>(
   req: Promise<T>,

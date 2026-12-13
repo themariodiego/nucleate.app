@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { requiresAccessCheck, wasAnswered } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -16,11 +16,14 @@ const words = whatsNewWords.profileCard;
 
 const waiting = (
   <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
-    <div className="flex min-h-control items-center gap-12">
-      <span className="size-16 rounded-field bg-line" />
-      {waitingLine(words.emailLabel, 'text-body')}
+    <div className="grid w-fit max-w-form grid-cols-1 gap-4">
+      <div className="flex min-h-control-dense items-center gap-12">
+        <span className="size-16 shrink-0 rounded-field bg-line" />
+        {waitingLine(words.emailLabel, 'text-body')}
+      </div>
+      {waitingLine(words.emailHint, 'text-body-sm leading-reading')}
     </div>
-    <div className="inline-flex h-control-dense items-center rounded-control bg-line px-24 text-body">
+    <div className="inline-flex min-h-control-dense items-center rounded-control border border-transparent bg-line px-24 py-8 text-body">
       <span className="invisible">{words.openWhatsNew}</span>
     </div>
   </div>
@@ -33,6 +36,8 @@ const waiting = (
 export function ReleasesCard() {
   const { chapter, member } = useMe();
   const showToast = useToast();
+  const emailHintId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [saving, setSaving] = useState(false);
   const [optimistic, setOptimistic] = useState<boolean>();
   const busy = useRef(false);
@@ -78,8 +83,10 @@ export function ReleasesCard() {
   return (
     <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-8">
-        <h2 className="text-title-sm">{words.title}</h2>
-        <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
+        <h2 ref={headingRef} tabIndex={-1} className="text-title-sm">
+          {words.title}
+        </h2>
+        <p className="text-body-sm leading-reading text-ink-soft">{words.whatFor}</p>
       </div>
 
       {loaded.state === 'loading' && (
@@ -100,15 +107,20 @@ export function ReleasesCard() {
               <input
                 type="checkbox"
                 checked={optedIn}
-                disabled={saving}
+                aria-disabled={saving || undefined}
+                aria-busy={saving || undefined}
+                aria-describedby={emailHintId}
                 onChange={(event) => {
+                  if (saving) return;
                   onToggle(event.currentTarget.checked);
                 }}
-                className="size-16 accent-ink"
+                className="size-16 shrink-0 accent-ink"
               />
               <span className="text-body">{words.emailLabel}</span>
             </label>
-            <p className="text-body-sm text-ink-soft">{words.emailHint}</p>
+            <p id={emailHintId} className="text-body-sm leading-reading text-ink-soft">
+              {words.emailHint}
+            </p>
           </div>
 
           <Link
@@ -122,7 +134,9 @@ export function ReleasesCard() {
         </div>
       )}
 
-      {loaded.state === 'refused' && <NotLoaded says={words.loadFailed} retry={loaded.retry} />}
+      {loaded.state === 'refused' && (
+        <NotLoaded says={words.loadFailed} retry={loaded.retry} returnFocus={headingRef} />
+      )}
     </Card>
   );
 }

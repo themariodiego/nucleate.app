@@ -14,21 +14,25 @@ const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });
 test(
   'AC1: When a new version is ready I am asked to refresh, and nothing I was writing is lost',
   { tag: '@phone' },
-  async ({ page, as }) => {
-    await as('alpha.member1');
-    await page.goto('/alpha/feedback');
+  async ({ page }) => {
+    const chapter = await gammaWith(page, { nora: 'member' });
+    await chapter.signInAs('nora');
+    await page.goto(`/${chapter.slug}/task/new`);
 
-    const draftText = 'Keep the event schedule visible during check-in.';
-    const messageField = page.getByRole('textbox', { name: 'What happened or what would help?' });
-    await expect(messageField).toBeVisible();
+    const draftTitle = 'Check welcome desk signs before doors open';
+    const draftWhy = 'Guests find check-in right away.';
+    const titleField = page.getByLabel('Title');
+    const whyField = page.getByLabel('Why it matters');
+    await expect(titleField).toBeVisible();
 
-    await test.step('Member writes a draft before a new version arrives', async () => {
-      await messageField.fill(draftText);
-      await expect(closeUp(messageField)).toHaveValue(draftText);
+    await test.step('Member writes a task draft before an update arrives', async () => {
+      await titleField.fill(draftTitle);
+      await whyField.fill(draftWhy);
+      await expect(closeUp(titleField)).toHaveValue(draftTitle);
       await expect(page.getByText('A new version is ready.')).toHaveCount(0);
     });
 
-    await test.step('A calm notice asks to refresh when an update is ready', async () => {
+    await test.step('Calm notice asks to refresh when an update is ready', async () => {
       await page.evaluate(() => {
         window.dispatchEvent(new Event('nucleate-app-update-ready'));
       });
@@ -40,28 +44,34 @@ test(
       await expectNoAccessibilityViolations(page);
     });
 
-    await test.step('Refreshing reloads the app and restores the unsent draft', async () => {
+    await test.step('Refreshing reloads and restores the unsaved draft', async () => {
       await Promise.all([
         page.waitForEvent('load'),
         page.getByRole('button', { name: 'Refresh' }).click(),
       ]);
-      const restoredField = page.getByRole('textbox', {
-        name: 'What happened or what would help?',
-      });
-      await expect(closeUp(restoredField)).toHaveValue(draftText);
+      await expect(closeUp(titleField)).toHaveValue(draftTitle);
+      await expect(whyField).toHaveValue(draftWhy);
       // Saved draft must be cleared immediately after restore.
       const remaining = await page.evaluate(() => sessionStorage.getItem('nucleate:update-drafts'));
       expect(remaining).toBeNull();
     });
 
-    await test.step('Choosing Later dismisses the notice and keeps the draft', async () => {
+    await test.step('Choosing Later hides the notice and keeps the draft', async () => {
       await page.evaluate(() => {
         window.dispatchEvent(new Event('nucleate-app-update-ready'));
       });
       await expect(page.getByText('A new version is ready.')).toBeVisible();
       await page.getByRole('button', { name: 'Later' }).click();
       await expect(page.getByText('A new version is ready.')).toHaveCount(0);
-      await expect(closeUp(messageField)).toHaveValue(draftText);
+      await expect(closeUp(titleField)).toHaveValue(draftTitle);
+    });
+
+    await test.step('Restored draft submits cleanly from React state', async () => {
+      await page.getByRole('button', { name: 'Suggest a task' }).click();
+      await expect(page).toHaveURL(new RegExp(`/${chapter.slug}/board$`));
+      const suggestedLink = page.getByRole('link', { name: draftTitle });
+      await suggestedLink.scrollIntoViewIfNeeded();
+      await expect(closeUp(suggestedLink)).toBeVisible();
     });
   },
 );
@@ -76,9 +86,10 @@ test(
     await test.step('Member opens What’s new from their profile', async () => {
       const link = page.getByRole('link', { name: 'See what’s new' });
       await link.scrollIntoViewIfNeeded();
-      await expect(closeUp(link)).toBeVisible();
       await link.click();
       await expect(page).toHaveURL(/\/alpha\/whats-new$/);
+      const heading = page.getByRole('heading', { name: 'What’s new', level: 1 });
+      await expect(closeUp(heading)).toBeVisible();
     });
 
     await test.step('Releases appear newest first in plain English', async () => {
@@ -115,7 +126,7 @@ test(
   async ({ page }) => {
     const chapter = await gammaWith(page, { nora: 'member', carl: 'member' });
 
-    await test.step('Member opts in to release notes by email (off by default)', async () => {
+    await test.step('Member opts in to release emails (off by default)', async () => {
       await chapter.signInAs('nora');
       await page.goto(`/${chapter.slug}/profile`);
 
@@ -132,7 +143,7 @@ test(
       await expect(afterReload).toBeChecked();
     });
 
-    await test.step('Lead previews the release email with recipient count before sending', async () => {
+    await test.step('Lead previews email and recipient count before send', async () => {
       await chapter.signInAs('greta');
       await page.goto(`/${chapter.slug}/whats-new`);
       await expect(page.getByRole('heading', { name: 'What’s new', level: 1 })).toBeVisible();
@@ -155,7 +166,7 @@ test(
       await expectNoAccessibilityViolations(page);
     });
 
-    await test.step('Lead sends release notes and only opted-in members receive the email', async () => {
+    await test.step('Lead sends notes; only opted-in members get email', async () => {
       await page.getByRole('button', { name: 'Send release notes' }).click();
 
       const sentStatus = page.getByText(/Sent .* to 1 member\./);

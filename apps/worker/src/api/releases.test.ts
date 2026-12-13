@@ -1,4 +1,5 @@
 import { demoInboxSchema } from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
 import {
   releaseEmailPreviewSchema,
   releasePreferenceSchema,
@@ -239,6 +240,20 @@ describe('release notes API (story 12.3)', () => {
     expect(audits).toHaveLength(1);
     expect(audits[0]?.detail).not.toContain('@nucleate.test');
     expect(JSON.parse(audits[0]?.detail ?? '{}')).toEqual({ version: '1.3.0', recipientCount: 1 });
+
+    // Settings history endpoint must parse and return the release-notes-sent entry without emails.
+    const settingsRes = await asked(alphaLead, 'GET', '/api/c/alpha/settings');
+    expect(settingsRes.status).toBe(200);
+    const settingsText = await settingsRes.text();
+    expect(settingsText).not.toContain('@nucleate.test');
+    const settingsData = chapterSettingsSchema.parse(JSON.parse(settingsText));
+    expect(settingsData.history).toContainEqual(
+      expect.objectContaining({
+        kind: 'release-notes-sent',
+        version: '1.3.0',
+        recipientCount: 1,
+      }),
+    );
 
     // Duplicate send is refused with 409 alreadySent.
     const duplicate = await asked(alphaLead, 'POST', '/api/c/alpha/releases/1.3.0/send', {

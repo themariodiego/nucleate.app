@@ -86,7 +86,21 @@ export const accountDeletedSchema = z.object({
 });
 export type AccountDeleted = z.infer<typeof accountDeletedSchema>;
 
-/** One entry of the chapter's history: a setting changed, a comment deleted, XP corrected, a batch import, Slack changed, or an account deleted. */
+/**
+ * A lead's send of chapter release notes by email (story 12.3): records only the release version
+ * and recipient count — never member email addresses.
+ */
+export const releaseNotesSentSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.literal('release-notes-sent'),
+  version: z.string(),
+  recipientCount: z.int().nonnegative(),
+});
+export type ReleaseNotesSent = z.infer<typeof releaseNotesSentSchema>;
+
+/** One entry of the chapter's history: a setting changed, a comment deleted, XP corrected, a batch import, Slack changed, an account deleted, or release notes sent. */
 export const historyEntrySchema = z.union([
   settingChangedSchema,
   commentDeletedSchema,
@@ -94,6 +108,7 @@ export const historyEntrySchema = z.union([
   dataImportedSchema,
   slackChangedSchema,
   accountDeletedSchema,
+  releaseNotesSentSchema,
 ]);
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 

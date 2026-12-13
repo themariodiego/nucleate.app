@@ -19,11 +19,13 @@ export const pwaState: {
   installed: boolean;
   updateReady: boolean;
   waitingWorker: ServiceWorker | null;
+  updating: boolean;
 } = {
   prompt: null,
   installed: false,
   updateReady: false,
   waitingWorker: null,
+  updating: false,
 };
 
 let started = false;
@@ -129,5 +131,6 @@ export function resetPwaBootForTest(): void {
   pwaState.installed = false;
   pwaState.updateReady = false;
   pwaState.waitingWorker = null;
+  pwaState.updating = false;
   started = false;
 }

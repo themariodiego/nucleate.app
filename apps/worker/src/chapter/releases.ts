@@ -12,6 +12,7 @@ import {
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { auditLog, members, releaseNoteOptIns, releaseNoteSends } from './schema';
+import { nameKept } from './settings';
 
 export interface ReleaseActor {
   id: string;
@@ -155,7 +156,7 @@ export function releasePreviewFor(
   const release = findRelease(version);
   if (!release) return undefined;
   const recipients = activeOptedInRecipients(tx);
-  const formatted = formatReleaseEmail(release, chapterName);
+  const formatted = formatReleaseEmail(release, nameKept(tx) ?? chapterName);
   return {
     version: release.version,
     ...formatted,
@@ -208,7 +209,7 @@ export function sendReleaseNotes(
       sentByName: actor.name.trim() || 'Chapter lead',
       recipientCount: recipients.length,
     },
-    email: formatReleaseEmail(release, chapterName),
+    email: formatReleaseEmail(release, nameKept(tx) ?? chapterName),
     recipients,
   };
 }

@@ -5,6 +5,7 @@ import { text } from '../text';
 import { whatsNewWords as words } from '../text/whats-new';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
 import { triggerAppUpdate } from './update';
 
 const copy = words.banner;
@@ -26,6 +27,8 @@ export default function UpdateBanner({
   const [refreshing, setRefreshing] = useState(false);
   const busy = useRef(false);
   const bannerRef = useRef<HTMLDivElement>(null);
+  const onWhatsNew =
+    pathname === `/${chapter.slug}/whats-new` || pathname === `/${chapter.slug}/whats-new/`;
 
   const onRefresh = () => {
     if (busy.current) return;
@@ -41,39 +44,50 @@ export default function UpdateBanner({
     onDismiss();
     if (focusInside) {
       requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>('main')?.focus();
+        giveKeyboardTo(null);
       });
     }
   };
 
   return (
-    <div ref={bannerRef} className="w-full max-w-form">
-      <Card
-        role="status"
-        aria-live="polite"
-        data-update-banner
-        className="grid grid-cols-1 gap-16 border border-line-strong"
-      >
-        <div className="grid grid-cols-1 gap-4">
+    <div
+      ref={bannerRef}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onLater();
+        }
+      }}
+      className={`w-full ${onWhatsNew ? 'max-w-reading' : 'max-w-form'}`}
+    >
+      <Card data-update-banner className="grid grid-cols-1 gap-16">
+        <div role="status" aria-live="polite" className="grid grid-cols-1 gap-4">
           <p className="text-body text-ink">{copy.heading}</p>
-          <p className="text-body-sm text-ink-soft">{copy.hint}</p>
+          <p className="text-body-sm leading-reading text-ink-soft">{copy.hint}</p>
           {refreshing && <span className="sr-only">{text.load.waiting}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-12">
-          <Button variant="primary" dense loading={refreshing} onClick={onRefresh}>
+          <Button variant="secondary" dense loading={refreshing} {...oncePerGesture(onRefresh)}>
             {copy.refresh}
           </Button>
-          <Button variant="secondary" dense disabled={refreshing} onClick={onLater}>
+          <Button
+            variant="quiet"
+            dense
+            aria-disabled={refreshing || undefined}
+            {...oncePerGesture(onLater)}
+          >
             {copy.later}
           </Button>
-          <Link
-            to="/$chapter/whats-new"
-            params={{ chapter: chapter.slug }}
-            state={{ pressed: true }}
-            className="inline-flex min-h-control-dense items-center text-body-sm text-ink underline underline-offset-4 hover:no-underline"
-          >
-            {copy.whatsNew}
-          </Link>
+          {!onWhatsNew && (
+            <Link
+              to="/$chapter/whats-new"
+              params={{ chapter: chapter.slug }}
+              state={{ pressed: true }}
+              className="inline-flex min-h-control-dense items-center text-body-sm text-ink underline underline-offset-4 hover:no-underline"
+            >
+              {copy.whatsNew}
+            </Link>
+          )}
         </div>
       </Card>
     </div>

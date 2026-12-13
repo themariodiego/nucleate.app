@@ -1,13 +1,6 @@
-export const DRAFT_STORAGE_KEY = 'nucleate:update-drafts';
+import { clearSavedDrafts, DRAFT_STORAGE_KEY } from './boot';
 
-/** Clears any saved refresh drafts immediately. */
-export function clearSavedDrafts(): void {
-  try {
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-  } catch {
-    // Storage may be unavailable.
-  }
-}
+export { clearSavedDrafts, DRAFT_STORAGE_KEY };
 
 /** Maximum lifetime (5 minutes) for a refresh draft snapshot so stale drafts never linger. */
 const DRAFT_TTL_MS = 5 * 60 * 1000;
