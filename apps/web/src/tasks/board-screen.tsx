@@ -13,9 +13,10 @@ import {
 } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { UserRound } from 'lucide-react';
-import { useId, useLayoutEffect, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { useMemberFocus } from '../ui/member-focus';
 import { useLive } from '../api';
+import { onOfflineSynced } from '../pwa/offline-queue';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -66,6 +67,10 @@ export function BoardScreen() {
     },
     onReopen: loaded.refresh,
   });
+  useEffect(
+    () => onOfflineSynced(chapter.slug, member.id, loaded.refresh),
+    [chapter.slug, member.id, loaded.refresh],
+  );
   const navigate = useNavigate();
   const title = useTitleTakesKeyboard();
   const wide = useWideWindow();

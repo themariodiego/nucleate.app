@@ -19,7 +19,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { api, useAnswer } from './api';
+import { useAnswer } from './api';
 import { requestKept } from './connector/pending';
 import { isStandalone } from './pwa/boot';
 import {
@@ -36,7 +36,7 @@ import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { ReadingLayout, useReadingLayout } from './ui/reading-card';
 import { Card } from './ui/card';
-import { ChapterShell } from './shell/chapter-shell';
+import { ChapterShell, loadChapterMe, loadSession } from './shell/chapter-shell';
 import { homeWaiting } from './shell/home-waiting';
 import { isPlace } from './shell/navigation';
 import { NoPageHere } from './shell/places';
@@ -206,7 +206,7 @@ function PlaybookScreen(props: ComponentProps<typeof Playbooks>) {
  * that they signed in for; anyone else gets the sign-in screen.
  */
 function Start() {
-  const session = useAnswer(api.session);
+  const session = useAnswer(loadSession);
   const navigate = useNavigate();
   const signedOut = session.state === 'refused' && session.refusal === 'signed-out';
   const chapters = session.state === 'ready' ? session.data.chapters : undefined;
@@ -242,7 +242,7 @@ function Start() {
       const saved = readLastPlaceFor(list.map(({ slug }) => slug));
       if (saved) {
         let cancelled = false;
-        void verifyLastPlace(saved, api.me, () => cancelled).then((path) => {
+        void verifyLastPlace(saved, loadChapterMe, () => cancelled).then((path) => {
           if (cancelled) return;
           if (path) void router.navigate({ href: path, replace: true });
           else goHome();

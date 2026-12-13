@@ -6,6 +6,7 @@ import { ExternalLink } from 'lucide-react';
 import {
   useCallback,
   useContext,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -13,6 +14,7 @@ import {
   type RefObject,
 } from 'react';
 import { photoAt, useLive } from '../api';
+import { onOfflineSynced } from '../pwa/offline-queue';
 import { CouldNotLoadNotice, Notice } from '../home-screen';
 import { TaskCommentMemory, type CommentDraftMemory } from '../use-comment-draft';
 import { Bar } from '../ui/skeleton';
@@ -150,39 +152,58 @@ function Standing({
 function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChanged: () => void }) {
   const { chapter, member } = useMe();
   const [heard, setHeard] = useState(0);
-  const changed = () => {
+  const [optimistic, setOptimistic] = useState<{ base: Task; task: Task }>();
+  const shown = optimistic?.base === task ? optimistic.task : task;
+  const changed = useCallback(() => {
     onChanged();
     setHeard((times) => times + 1);
-  };
+  }, [onChanged]);
   useLive(chapter.slug, {
     onEvent: (event) => {
       if (event === liveEvents.tasks) changed();
     },
     onReopen: changed,
   });
-  const playbook = board.playbooks.find(({ id }) => id === task.playbookId);
+  useEffect(
+    () =>
+      onOfflineSynced(chapter.slug, member.id, () => {
+        setOptimistic(undefined);
+        changed();
+      }),
+    [chapter.slug, member.id, changed],
+  );
+  const setOptimisticTask = useCallback(
+    (next: Task | undefined) => {
+      setOptimistic(next ? { base: task, task: next } : undefined);
+    },
+    [task],
+  );
+  const playbook = board.playbooks.find(({ id }) => id === shown.playbookId);
   const holderLine = useRef<HTMLDivElement>(null);
   return (
     <>
       <Card className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-12">
-          <h1 {...useTitleTakesKeyboard()} className="text-title wrap-anywhere sm:text-title-lg">
-            {task.title}
+          <h1
+            {...useTitleTakesKeyboard()}
+            className="w-fit max-w-full text-title wrap-anywhere sm:text-title-lg"
+          >
+            {shown.title}
           </h1>
           <div role="group" aria-label={words.about} className="grid grid-cols-1 gap-12">
-            <TaskFacts task={task} board={board} full />
-            <Standing task={task} holderLine={holderLine} />
+            <TaskFacts task={shown} board={board} full />
+            <Standing task={shown} holderLine={holderLine} />
           </div>
         </div>
-        {task.sentBack && (
-          <Part title={words.changesAskedBy(task.sentBack.by)} apart>
-            {task.sentBack.comment}
+        {shown.sentBack && (
+          <Part title={words.changesAskedBy(shown.sentBack.by)} apart>
+            {shown.sentBack.comment}
           </Part>
         )}
-        {task.why && <Part title={words.why}>{task.why}</Part>}
-        {task.done && (
+        {shown.why && <Part title={words.why}>{shown.why}</Part>}
+        {shown.done && (
           <Part title={words.done} apart>
-            {task.done}
+            {shown.done}
           </Part>
         )}
         {playbook && (
@@ -197,14 +218,14 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
             </Link>
           </Part>
         )}
-        {task.submission && (
+        {shown.submission && (
           <>
             <Part title={words.whatWasDone}>
               <div className="grid grid-cols-1 gap-8">
                 <p className="text-body leading-reading wrap-anywhere whitespace-pre-line">
-                  {task.submission.note}
+                  {shown.submission.note}
                 </p>
-                {task.submission.viaClaude && (
+                {shown.submission.viaClaude && (
                   <p className="w-fit max-w-form text-body-sm text-ink-soft">
                     {words.submittedViaClaude}
                   </p>
@@ -216,7 +237,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
                 aria-label={words.proof}
                 className="grid grid-cols-1 gap-8 text-body leading-reading"
               >
-                {task.submission.links.map((link, at) => (
+                {shown.submission.links.map((link, at) => (
                   <li key={`${at}-${link}`} className="wrap-anywhere">
                     <a href={link} target="_blank" rel="noopener noreferrer" className={inSentence}>
                       {breakable(link)}
@@ -228,18 +249,19 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
           </>
         )}
         <TaskActions
-          task={task}
-          xp={board.xp[task.size]}
+          task={shown}
+          xp={board.xp[shown.size]}
           onChanged={onChanged}
+          onOptimistic={setOptimisticTask}
           elseTo={holderLine}
         />
-        {isOnBoard(task.state) && (
+        {isOnBoard(shown.state) && (
           <ControlGroup title={taskClaudeWords.group}>
             <a
               href={claudeTaskUrl({
                 chapterName: chapter.name,
-                taskId: task.id,
-                taskTitle: task.title,
+                taskId: shown.id,
+                taskTitle: shown.title,
               })}
               target="_blank"
               rel="noopener noreferrer"
@@ -251,11 +273,13 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
             </a>
           </ControlGroup>
         )}
-        {isOnBoard(task.state) && can(member, 'publish-tasks') && <TemplateGroup task={task} />}
-        {isOnBoard(task.state) && <Activity taskId={task.id} heard={heard} />}
+        {isOnBoard(shown.state) && can(member, 'publish-tasks') && <TemplateGroup task={shown} />}
+        {isOnBoard(shown.state) && (
+          <Activity taskId={shown.id} taskTitle={shown.title} heard={heard} />
+        )}
       </Card>
-      {isOnBoard(task.state) && <FileLinksCard targetKind="task" targetId={task.id} />}
-      {isOnBoard(task.state) && <TaskGoalLink taskId={task.id} />}
+      {isOnBoard(shown.state) && <FileLinksCard targetKind="task" targetId={shown.id} />}
+      {isOnBoard(shown.state) && <TaskGoalLink taskId={shown.id} />}
     </>
   );
 }

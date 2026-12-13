@@ -19,10 +19,14 @@ import {
 import { useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
 import { RecordWriteRefusal } from '../notifications/recipient-check';
+import { applyTaskMoveOptimistically } from '../pwa/offline-overlays';
+import { enqueueOfflineAction } from '../pwa/offline-queue';
+import { isDeviceOffline } from '../pwa/offline-shell';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe } from '../shell/chapter';
 import { ChooseMember } from '../teams/team-parts';
 import { text } from '../text';
+import { offlineWords } from '../text/offline';
 import { Button } from '../ui/button';
 import { ControlGroup } from '../ui/control-group';
 import { Field, TextArea } from '../ui/field';
@@ -53,13 +57,32 @@ function saidOf(refused: TaskRefused['refused'], move: TaskMove, holder: string)
  * be read: it has gone to somebody else, or whoever is to hold it holds three already. One move at
  * a time: a press while one is under way does nothing.
  */
-function useMoveTask(task: Task, onChanged: () => void) {
+function useMoveTask(
+  task: Task,
+  onChanged: () => void,
+  onOptimistic?: (next: Task | undefined) => void,
+) {
   const { chapter, member } = useMe();
   const refusedWrite = useContext(RecordWriteRefusal);
   const [moving, setMoving] = useState<TaskMove>();
   // What was refused, and which move it was, so that it is said near the press.
   const [refused, setRefused] = useState<{ move: TaskMove; said: string }>();
   const showToast = useToast();
+  const queueOfflineMove = (way: TaskMove, asked?: GiveBack | Assign | Submit | SendBack) => {
+    enqueueOfflineAction({
+      kind: 'task-move',
+      chapter: chapter.slug,
+      memberId: member.id,
+      memberName: member.name,
+      memberPhoto: member.photo,
+      taskId: task.id,
+      taskTitle: task.title,
+      move: way,
+      payload: asked,
+    });
+    showToast({ message: offlineWords.queuedToast });
+    onChanged();
+  };
   const move = (
     way: TaskMove,
     said: string,
@@ -67,19 +90,42 @@ function useMoveTask(task: Task, onChanged: () => void) {
     holder = '',
   ) => {
     if (moving) return;
-    setMoving(way);
     setRefused(undefined);
+    const optimisticNext = applyTaskMoveOptimistically(
+      task,
+      way,
+      { id: member.id, name: member.name, photo: member.photo },
+      asked,
+    );
+    onOptimistic?.(optimisticNext);
+    if (isDeviceOffline()) {
+      queueOfflineMove(way, asked);
+      return;
+    }
+    setMoving(way);
     api
       .moveTask(chapter.slug, task.id, way, asked, member.id)
       .then(
         (answer) => {
           if ('refused' in answer) {
+            onOptimistic?.(undefined);
             setRefused({ move: way, said: saidOf(answer.refused, way, holder) });
-          } else showToast({ message: said });
+          } else {
+            onOptimistic?.(answer);
+            showToast({ message: said });
+          }
           onChanged();
         },
         async (error: unknown) => {
-          if (await refusedWrite(error)) return;
+          if (await refusedWrite(error)) {
+            onOptimistic?.(undefined);
+            return;
+          }
+          if (!wasAnswered(error) && isDeviceOffline()) {
+            queueOfflineMove(way, asked);
+            return;
+          }
+          onOptimistic?.(undefined);
           // Not theirs to move any more, or not their role's: the task is shown as it is now.
           if (refusalOf(error) === 'not-allowed') {
             setRefused({ move: way, said: words.changed });
@@ -179,7 +225,7 @@ function whenOn(moment: Date, zone: string) {
 /** A refused move said on the page, where it stays to be read. */
 export function Refused({ said }: { said: string }) {
   return (
-    <p role="alert" className="text-body-sm leading-reading text-red-ink">
+    <p role="alert" className="w-fit max-w-full text-body-sm leading-reading text-red-ink">
       {said}
     </p>
   );
@@ -475,17 +521,20 @@ export function TaskActions({
   task,
   xp,
   onChanged,
+  onOptimistic,
   elseTo,
 }: {
   task: Task;
   /** What the task earns once it is done: its size's XP, from the chapter's settings. */
   xp: number;
   onChanged: () => void;
+  /** Shows a task move immediately and clears it on refusal. */
+  onOptimistic?: (next: Task | undefined) => void;
   /** The line that says who holds the task: where the keyboard goes when the controls leave. */
   elseTo: RefObject<HTMLElement | null>;
 }) {
   const { member } = useMe();
-  const { moving, refused, move } = useMoveTask(task, onChanged);
+  const { moving, refused, move } = useMoveTask(task, onChanged, onOptimistic);
   const sendButton = useRef<HTMLButtonElement>(null);
   if (!isOnBoard(task.state)) return null;
   const open = task.state === 'open';

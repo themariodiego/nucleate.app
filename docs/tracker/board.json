@@ -13161,13 +13161,96 @@
       "story": "12.2",
       "title": "Keep working on a weak connection",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-122-keep-working-on-a-weak-connection",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T01:57",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-13T01:48",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built offline shell SW, member-scoped task/playbook cache, offline status banner, FIFO replay queue, and optimistic UI with rollback (3b570e9)."
+        },
+        {
+          "at": "2026-12-13T01:48",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix) and Design R2 approved (0 must-fix, 0 should-fix, 24/24 axe scans clean, 0 offline CLS); 6/6 na-76 + 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-13T01:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-76-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Offline reading of cached tasks and playbooks with offline banner: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Offline reading of cached tasks and playbooks with offline banner",
+              "path": "evidence/NA-76/ac1.webm",
+              "bytes": 2820117,
+              "url": "https://nucleate-app-evidence.pages.dev/na-76/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Offline actions replay on reconnect or show plain refusal notice: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Offline actions replay on reconnect or show plain refusal notice",
+              "path": "evidence/NA-76/ac2.webm",
+              "bytes": 2054585,
+              "url": "https://nucleate-app-evidence.pages.dev/na-76/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Actions show at once and undo with a plain message if refused: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Actions show at once and undo with a plain message if refused",
+              "path": "evidence/NA-76/ac3.webm",
+              "bytes": 1348544,
+              "url": "https://nucleate-app-evidence.pages.dev/na-76/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on fresh demo data (`pnpm seed && pnpm e2e:evidence e2e/na-76.spec.ts`): 3/3 passed, 0 `no close-up` annotations, frames visually inspected at 1280x720 and 390px phone width, and published live to https://nucleate-app-evidence.pages.dev/na-76/ (gallery HTTP 200; all 3 MP4s HTTP 206 Range, H.264 `avc1`, 1280x720, clean ffmpeg decode, SHA-256 verified).\n\n- **AC1 (pass):** Frames show crisp Nucleate title card, mint `You are offline` banner on connection drop, offline reload of the cached playbook (`Prepare a meetup room`), offline board and visited task (`Write a welcome post for new members`, `10 XP`), offline `/` root boot to `Home` with the offline banner, and sign-out clearing offline caches back to `Sign in to your chapter` with intact logotype, all readable for >=2s at 390px (`https://nucleate-app-evidence.pages.dev/na-76/ac1.mp4`).\n- **AC2 (pass):** Frames show queuing a comment and claim offline (`2 changes waiting to send when you are back.` with `Saved offline. Sends later.`), reconnecting to display the crimson refusal notice (`An offline change did not go through` — `\"Book the autumn seminar room\": Someone else took this task.`) with rolled-back `Claim task` button, and dismissing + reloading to confirm Nora Example's queued comment (`Notes written on the train while offline.`) persisted cleanly, all readable at 390px (`https://nucleate-app-evidence.pages.dev/na-76/ac2.mp4`).\n- **AC3 (pass):** Frames show claiming an open task (`Write a welcome post for new members`) displaying `You hold this task.` immediately before the server responds, then undoing back to `Claim task` with the plain crimson alert `It has gone. Somebody claimed it a moment ago.` upon server 409 refusal, held crisply for >=2s at 390px (`https://nucleate-app-evidence.pages.dev/na-76/ac3.mp4`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-76.spec.ts`"
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 3 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, intact Nucleate logotypes, demo data only) and published live at https://nucleate-app-evidence.pages.dev/na-76/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-76/"
     },
     {
       "key": "NA-77",
