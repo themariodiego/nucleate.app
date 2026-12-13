@@ -103,7 +103,7 @@ export function ChapterRoute({
   );
   const temporary = denial && !requiresAccessCheck(denial.error);
   const fallback = (
-    <main className={className}>
+    <main id="main-content" tabIndex={-1} className={className}>
       <div className="contents" ref={attach} />
       {(!claimed || temporary) && (
         <Card className="grid gap-16">
@@ -134,7 +134,7 @@ export function ChapterRoute({
     <Recovery value={denial && !temporary ? slot : null}>
       <VerifiedPanel data={denial ? undefined : true} ticket={noTicket} fallback={fallback}>
         {() => (
-          <main className={className} aria-busy={busy || undefined}>
+          <main id="main-content" tabIndex={-1} className={className} aria-busy={busy || undefined}>
             <ChapterCovered value={Boolean(denial)}>
               {denial && !retain ? null : children}
             </ChapterCovered>

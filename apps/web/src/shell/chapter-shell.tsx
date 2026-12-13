@@ -589,6 +589,21 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const mainClass = `grid w-full ${width} grid-cols-1 gap-16`;
   const shell = (
     <div data-accent={ready?.chapter.accent} className="contents">
+      {!alone && (
+        <a
+          href="#main-content"
+          onClick={(event) => {
+            const main = document.getElementById('main-content');
+            if (!main) return;
+            event.preventDefault();
+            main.focus();
+            main.scrollIntoView({ block: 'start' });
+          }}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-16 focus:left-16 focus:z-20 focus:inline-flex focus:min-h-control-dense focus:items-center focus:rounded-control focus:border focus:border-line-strong focus:bg-surface focus:px-16 focus:text-body-sm focus:text-ink focus:shadow-card"
+        >
+          {text.shell.skipToMain}
+        </a>
+      )}
       {!alone && <Rail me={navigation} />}
       <div
         className={

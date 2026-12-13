@@ -325,6 +325,7 @@ export const text = {
   // What stands around every screen of a chapter: the rail on a computer, the bar on a phone, and
   // the sheet behind More.
   shell: {
+    skipToMain: 'Skip to main content',
     places: 'Places',
     more: 'More',
     close: 'Close',
