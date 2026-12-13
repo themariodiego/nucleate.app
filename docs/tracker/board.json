@@ -13969,13 +13969,32 @@
       "story": "12.10",
       "title": "Pilot with a demo chapter",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-1210-pilot-with-a-demo-chapter",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T06:59",
+      "updates": 3,
+      "comments": [
+        {
+          "at": "2026-12-13T06:59",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Prepared 3-role pilot walk-through & A28 4-device checklist, audited 2,270 strings / 218 toasts (fixing 7 wording defects), ran live 28-step walk-through, and logged findings F1-F12 (3fc40db)."
+        },
+        {
+          "at": "2026-12-13T06:59",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix, 0 nits); 988/988 Vitest + 3/3 na-84 + 3/3 evidence (0 no close-up) green on :5173."
+        },
+        {
+          "at": "2026-12-13T06:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-84-review.md). Ready for QA evidence recording and publishing."
+        }
+      ]
     }
   ]
 }

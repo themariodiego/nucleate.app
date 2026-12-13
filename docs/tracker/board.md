@@ -138,4 +138,4 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-81 | 12.7 Stay fast on a mid-range phone | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-81/) |
 | NA-82 | 12.8 Be safe by default | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-82/) |
 | NA-83 | 12.9 Do anything from the keyboard | In Acceptance | 1/1 pass · [watch](https://nucleate-app-evidence.pages.dev/na-83/) |
-| NA-84 | 12.10 Pilot with a demo chapter | New |  |
+| NA-84 | 12.10 Pilot with a demo chapter | In QA |  |
