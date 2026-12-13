@@ -1,8 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
-  MAX_TOAST_LENGTH,
   auditPilotReadiness,
+  extractKnownQuestionRefs,
+  inspectFindingsTable,
+} from './pilot-readiness.mjs';
+import {
+  KNOWN_TOAST_PATHS,
+  MAX_TOAST_LENGTH,
   auditWritingRules,
+  catalogueFiles,
   checkStringRules,
   extractStringsFromSource,
 } from './writing-rules.mjs';
@@ -11,9 +18,20 @@ test('all wording across apps/web/src/text*.ts and demo-door/words.ts follows do
   const report = auditWritingRules();
   expect(report.filesAudited).toBeGreaterThanOrEqual(30);
   expect(report.stringsAudited).toBeGreaterThanOrEqual(2000);
-  expect(report.toastsAudited).toBeGreaterThanOrEqual(100);
+  expect(report.toastsAudited).toBeGreaterThanOrEqual(200);
   expect(report.violations).toEqual([]);
   expect(report.ok).toBe(true);
+});
+
+test('every entry in KNOWN_TOAST_PATHS resolves to a real catalogue path', () => {
+  const extractedPaths = new Set();
+  for (const file of catalogueFiles()) {
+    for (const entry of extractStringsFromSource(file, readFileSync(file, 'utf8'))) {
+      extractedPaths.add(entry.path);
+    }
+  }
+  const stale = Array.from(KNOWN_TOAST_PATHS).filter((path) => !extractedPaths.has(path));
+  expect(stale).toEqual([]);
 });
 
 test('checkStringRules catches technical jargon, hype jargon, exclamations, emoji, tickets, shouting, bare actions and long toasts', () => {
@@ -97,6 +115,26 @@ test('docs/UAT_SCRIPT.md and docs/reviews/na-84-pilot-findings.md cover all 3 ro
   expect(audit.findings.fixedCount).toBeGreaterThanOrEqual(7);
   expect(audit.findings.trackedCount).toBeGreaterThanOrEqual(1);
   expect(audit.unresolvedFindings).toEqual([]);
+  expect(audit.invalidTrackedFindings).toEqual([]);
   expect(audit.leakedPersonalData).toEqual([]);
   expect(audit.ok).toBe(true);
+});
+
+test('inspectFindingsTable rejects Tracked findings without a real Q<n> or A<n> reference', () => {
+  const knownRefs = extractKnownQuestionRefs(
+    ['### Q153 · NA-84 · 2026-12-13', '### A28 · NA-75 · 2026-11-23'].join('\n'),
+  );
+  const sample = [
+    '## 3. Findings Log (Fixed & Tracked)',
+    '| ID | Area | Finding | Resolution | Status |',
+    '| --- | --- | --- | --- | --- |',
+    '| F1 | Copy | Fixed typo | Shortened | Fixed |',
+    '| F2 | Onboarding | Lead-only | Logged as Q153 | Tracked |',
+    '| F3 | Missing ref | Something open | Hand-waved without ID | Tracked |',
+    '| F4 | Bogus ref | Something open | Cites nonexistent Q999 | Tracked |',
+  ].join('\n');
+
+  const result = inspectFindingsTable(sample, knownRefs);
+  expect(result.unresolvedFindings).toEqual([]);
+  expect(result.invalidTrackedFindings.map((item) => item.id)).toEqual(['F3', 'F4']);
 });

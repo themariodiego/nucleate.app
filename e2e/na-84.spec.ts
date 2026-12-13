@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { addDays, dayOfDate, meSchema, outboxSchema, teamsSchema } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
-import { auditPilotReadiness, auditWritingRules } from '../scripts/lib/writing-rules.mjs';
+import { auditPilotReadiness } from '../scripts/lib/pilot-readiness.mjs';
+import { auditWritingRules } from '../scripts/lib/writing-rules.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { test as base, caption, closeUp, openEvidencePage, show } from './support/evidence';
-import { end, minutesPass, start, title } from './support/focus';
-import { gammaWith, names } from './support/gamma';
+import { done, minutesPass, start, stopClock, title } from './support/focus';
+import { gammaWith, names, welcomePlaybook } from './support/gamma';
 
 // Story 12.10, "Pilot with a demo chapter" (NA-84, covers R1, NF8):
 // - AC1: On the staging site, the test script can be completed by a lead, a coordinator and a
@@ -155,7 +156,7 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
   // ── ROLE 1: NEW MEMBER (phone-first, 12 steps of docs/UAT_SCRIPT.md) ─────────────────────────
   await page.setViewportSize(phone);
 
-  await test.step('Member opens invite, sets profile and onboarding', async () => {
+  await test.step('Member opens invite and sets up profile', async () => {
     await context.clearCookies();
     await page.goto(noraInviteLink);
     await expect(page).toHaveURL(`/${gamma.slug}/home`);
@@ -164,12 +165,15 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await button(page, 'Save and continue').click();
 
     const checklist = page.getByRole('region', { name: 'Your first steps' });
-    await expect(await seen(checklist.getByRole('heading'))).toHaveText('Your first steps');
+    await expect(checklist.getByText('1 of 5 complete')).toBeVisible();
 
     await page.goto(`/${gamma.slug}/profile`);
     await expect(title(page, 'Your profile')).toBeVisible();
-    await field(page, 'A line about you').fill('Helping run chapter events.');
+    const aboutLine = field(page, 'A line about you');
+    await aboutLine.fill('Helping run chapter events.');
     await button(page, 'Save changes').click();
+    await expect(page.getByText('Profile saved.')).toBeVisible();
+    await expect(await seen(aboutLine)).toHaveValue('Helping run chapter events.');
   });
 
   const noraCookies = await context.cookies();
@@ -177,6 +181,19 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await context.clearCookies();
     await context.addCookies(noraCookies);
   };
+
+  await test.step('Member completes an onboarding checklist step', async () => {
+    await page.goto(`/${gamma.slug}/home`);
+    const checklist = page.getByRole('region', { name: 'Your first steps' });
+    await expect(checklist.getByText('1 of 5 complete')).toBeVisible();
+    await checklist.getByRole('link', { name: 'Read the welcome playbook' }).click();
+    await expect(page.getByRole('heading', { name: welcomePlaybook })).toBeVisible();
+    await page.getByRole('link', { name: 'Home', exact: true }).click();
+    await expect(
+      checklist.getByRole('listitem').filter({ hasText: 'Read the welcome playbook' }),
+    ).toContainText('Complete');
+    await expect(await seen(checklist.getByText('2 of 5 complete'))).toBeVisible();
+  });
 
   await test.step('Member claims task and finishes focus session', async () => {
     await page.goto(`/${gamma.slug}/board`);
@@ -193,10 +210,14 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await expect(title(page, 'Draft symposium intro slides')).toBeVisible();
 
     await minutesPass(page, gamma, 25);
-    await end(page, 'Drafted the opening slides for the winter symposium.');
-    await expect(await seen(title(page, 'Focus'))).toBeVisible();
-    await caption(page, 'Member claims task and finishes focus session', 'bottom');
+    await button(page, 'End').click();
+    await done(page).fill('Drafted the opening slides for the winter symposium.');
+    await stopClock(page);
+    await button(page, 'End session').click();
+    await expect(start(page)).toBeVisible();
+    await expect(await seen(page.getByText('Session recorded.', { exact: true }))).toBeVisible();
   });
+  await page.clock.resume();
 
   await test.step('Member submits task with link and checks XP', async () => {
     await page.goto(`/${gamma.slug}/task/${firstTask.id}`);
@@ -255,23 +276,56 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await page.goto(`/${gamma.slug}/events`);
     await page.getByRole('link', { name: 'Winter symposium' }).click();
     await button(page, 'Sign up').click();
+    await expect(page.getByText('You’re going.', { exact: true })).toBeVisible();
+    const downloading = page.waitForEvent('download');
+    await button(page, 'Add to calendar').click();
+    const calendarFile = await downloading;
+    expect(calendarFile.suggestedFilename()).toBe('event.ics');
     await expect(await seen(page.getByText('You’re going.', { exact: true }))).toBeVisible();
-    await expect(button(page, 'Add to calendar')).toBeVisible();
   });
 
-  await test.step('Member checks install card and offline banner', async () => {
-    await page.goto(`/${gamma.slug}/profile`);
-    await expect(page.getByRole('heading', { name: 'Install app' })).toBeVisible();
+  await test.step('Member checks install card and web manifest', async () => {
+    const manifestRes = await page.request.get('/manifest.webmanifest');
+    expect(manifestRes.status()).toBe(200);
+    const manifest = (await manifestRes.json()) as { name?: string; display?: string };
+    expect(manifest).toMatchObject({ name: 'nucleate.app', display: 'standalone' });
 
-    await context.setOffline(true);
-    try {
-      const offlineBanner = page.getByText('You are offline', { exact: true });
-      await expect(await seen(offlineBanner)).toBeVisible();
-      await caption(page, 'Member checks install card and offline banner', 'bottom');
-    } finally {
-      await context.setOffline(false);
+    await page.goto(`/${gamma.slug}/profile`);
+    await expect(await seen(page.getByRole('heading', { name: 'Install app' }))).toBeVisible();
+  });
+
+  // Ensure the service worker controls the page and caches the visited task before going offline.
+  await page.evaluate(async () => {
+    if ('serviceWorker' in navigator) {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener(
+            'controllerchange',
+            () => {
+              resolve();
+            },
+            { once: true },
+          );
+        });
+      }
     }
   });
+  await page.goto(`/${gamma.slug}/task/${firstTask.id}`);
+  await expect(title(page, firstTask.title)).toBeVisible();
+
+  await context.setOffline(true);
+  try {
+    await test.step('Member reads visited task offline with banner', async () => {
+      await page.reload();
+      await expect(title(page, firstTask.title)).toBeVisible();
+      const offlineBanner = page.getByText('You are offline', { exact: true });
+      await expect(await seen(offlineBanner)).toBeVisible();
+      await caption(page, 'Member reads visited task offline with banner', 'bottom');
+    });
+  } finally {
+    await context.setOffline(false);
+  }
 
   await test.step('Member rewrites Growth record and sends feedback', async () => {
     await page.goto(`/${gamma.slug}/growth`);
@@ -313,14 +367,15 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await field(page, 'Start from a template').selectOption({ label: 'Book a venue for an event' });
     await field(page, 'What done looks like').fill('');
     await button(page, 'Publish task').click();
-    await expect(
-      await seen(page.getByText('Say what done looks like before you publish.')),
-    ).toBeVisible();
+    await expect(page.getByText('Say what done looks like before you publish.')).toBeVisible();
 
     await field(page, 'Title').fill('Book hall for spring showcase');
     await field(page, 'What done looks like').fill('Room booking confirmation linked on task.');
     await button(page, 'Publish task').click();
     await expect(title(page, 'Board')).toBeVisible();
+    await expect(
+      await seen(page.getByRole('link', { name: 'Book hall for spring showcase' })),
+    ).toBeVisible();
   });
 
   await test.step('Coordinator asks for changes and approves work', async () => {
@@ -547,6 +602,16 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
     await button(item, 'Save update').click();
     await expect(item).toContainText('Planned');
 
+    // Confirm Nora receives the feedback status notification before returning to Greta.
+    await signInAsNora();
+    await page.goto(`/${gamma.slug}/notifications`);
+    await expect(
+      page.getByRole('link', {
+        name: /Greta Example marked your feedback Planned: “Task filter could stay pinned on narrow phones/,
+      }),
+    ).toBeVisible();
+    await gamma.signInAs('greta');
+
     await page.goto(`/${gamma.slug}/profile`);
     await page.getByRole('link', { name: 'Connect Claude' }).click();
     await expect(title(page, 'Connect Claude')).toBeVisible();
@@ -559,7 +624,7 @@ test('AC2: all wording in the app follows the writing rules', async ({ page, as 
   const report = auditWritingRules();
   expect(report.filesAudited).toBeGreaterThanOrEqual(30);
   expect(report.stringsAudited).toBeGreaterThanOrEqual(2000);
-  expect(report.toastsAudited).toBeGreaterThanOrEqual(100);
+  expect(report.toastsAudited).toBeGreaterThanOrEqual(200);
   expect(report.violations).toEqual([]);
   expect(report.ok).toBe(true);
 
@@ -601,6 +666,7 @@ test('AC3: every problem found is either fixed or on the board as a new story', 
   expect(audit.findings.missingStepRows).toEqual([]);
   expect(audit.findings.totalStepsCovered).toBe(28);
   expect(audit.unresolvedFindings).toEqual([]);
+  expect(audit.invalidTrackedFindings).toEqual([]);
   expect(audit.leakedPersonalData).toEqual([]);
   expect(audit.ok).toBe(true);
 

@@ -35,7 +35,7 @@ Allow 45 minutes each. Write down the time each part takes.
 2. Review the member's submitted task. Ask for changes on one, approve another.
 3. Write a short playbook and publish it. Change it and compare the two versions.
 4. Propose an event with a budget estimate.
-5. Check who in your team has not finished onboarding.
+5. Check your team roster on **Teams** (viewing onboarding progress is currently lead-only per Story 5.3 — see `Q153` — so ask a lead if needed and note via **Feedback** whether you want read-only onboarding visibility for your team).
 6. Comment on a task and mention someone. Check they were notified.
 
 ## As a lead
@@ -60,7 +60,7 @@ Run once across all four real devices during the pilot (automated tests prove in
 | Windows | Edge or Chrome | Address bar install icon (or **Your profile → Install app**) | Nucleate symbol icon; no browser bars; reopens where you left it; offline banner shows in flight mode |
 | Mac | Chrome or Safari | Chrome address bar install icon, or Safari **File → Add to Dock** | Nucleate symbol icon; no browser bars; reopens where you left it; offline banner shows offline |
 | Android | Chrome | **Install app** prompt or Chrome menu **Add to Home screen** | Nucleate symbol icon on home screen; no browser bars; reopens where you left it; opens tasks/playbooks in flight mode |
-| iPhone | Safari | Share button → **Add to Home Screen** (steps shown in **Your profile → Install the app**) | Nucleate symbol icon on home screen; no browser bars; reopens where you left it; opens tasks/playbooks in flight mode |
+| iPhone | Safari | Share button → **Add to Home Screen** (steps shown in **Your profile → Install app**) | Nucleate symbol icon on home screen; no browser bars; reopens where you left it; opens tasks/playbooks in flight mode |
 
 ## Timing & findings log
 

@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { preview } from './published.mjs';
 
 const defaultRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -49,109 +48,51 @@ export const LEGACY_TOAST_ALLOWLIST = new Set([
  * Catalogue paths rendered inside `showToast` / `toast` calls whose property names do not end
  * with `Toast` or live under `.toasts.`.
  */
-const KNOWN_TOAST_PATHS = new Set([
-  'text.signIn.notSent',
-  'text.home.stillSignedIn',
-  'text.teams.created',
-  'text.teams.notCreated',
-  'text.teams.noAnswer',
-  'text.teams.askedToJoin',
-  'text.teams.left',
-  'text.teams.added',
-  'text.teams.removed',
-  'text.teams.coordinatorNamed',
-  'text.teams.accepted',
-  'text.teams.declinedIt',
-  'text.teams.notChanged',
-  'text.teams.answered',
-  'text.teams.changedMeanwhile',
-  'text.profile.saved',
-  'text.profile.notSaved',
-  'text.profile.noAnswer',
-  'text.profile.photoNotSaved',
-  'text.profile.photoAsKept',
-  'text.profile.photoUnknown',
-  'settingsWords.saved',
-  'settingsWords.nothingChanged',
-  'settingsWords.notChecked',
-  'settingsWords.notSaved',
-  'settingsWords.xpRefused',
-  'settingsWords.noAnswer',
-  'settingsWords.currencyChanged',
-  'claudeSettingsWords.disconnected',
-  'claudeSettingsWords.disconnectFailed',
-  'connectClaudeWords.copiedAddress',
-  'connectClaudeWords.copyFailed',
-  'connectClaudeWords.checkedConnected',
-  'connectClaudeWords.checkedNotConnected',
-  'connectClaudeWords.checkFailed',
-  'consentWords.notSent',
-  'feedbackWords.sent',
-  'feedbackWords.sentBefore',
-  'feedbackWords.notSent',
-  'feedbackWords.noAnswer',
-  'feedbackWords.inbox.updated',
-  'feedbackWords.inbox.notSaved',
-  'feedbackWords.inbox.noAnswer',
-  'feedbackWords.inbox.passed',
-  'feedbackWords.inbox.notPassed',
-  'feedbackWords.inbox.passNoAnswer',
-  'growthWords.lineUpdated',
-  'growthWords.lineReset',
-  'growthWords.lineHidden',
-  'growthWords.lineShown',
-  'growthWords.pdfDownloaded',
-  'growthWords.pdfEmpty',
-  'growthWords.pdfFailed',
-  'growthWords.bulletsCopied',
-  'growthWords.bulletsDownloaded',
-  'growthWords.notSaved',
-  'growthWords.noAnswer',
-  'growthWords.recordShared',
-  'growthWords.sharingStopped',
-  'healthWords.exported',
-  'healthWords.exportFailed',
-  'invitationWords.sent',
-  'invitationWords.noneSent',
-  'invitationWords.notSent',
-  'invitationWords.tooManyRequests',
-  'invitationWords.sentAgain',
-  'invitationWords.cancelled',
-  'invitationWords.notChanged',
-  'invitationWords.gone',
-  'yourDataWords.downloaded',
-  'yourDataWords.downloadFailed',
-  'yourDataWords.deleteFailed',
-  'chapterExportWords.exported',
-  'chapterExportWords.exportFailed',
-  'rankWords.joined',
-  'rankWords.left',
-  'rankWords.notSaved',
-  'rankWords.noAnswer',
-  'rankWords.ended',
-  'rankWords.endNoAnswer',
-  'rankWords.started',
-  'rankWords.running',
-  'slackWords.saved',
-  'slackWords.disconnected',
-  'slackWords.testSent',
-  'slackWords.noWebhook',
-  'slackWords.notSaved',
-  'slackWords.testFailed',
-  'taskWords.templates.saved',
-  'taskWords.templates.exists',
-  'taskWords.templates.deleted',
-  'taskWords.templates.gone',
-  'taskWords.templates.noAnswer',
-  'taskWords.changed',
-  'taskWords.teamGone',
-  'taskWords.playbookGone',
-  'taskWords.notSaved',
-  'taskWords.noAnswer',
-  'words.offline',
-  'words.noSuchPerson',
-  'words.failed',
-]);
+const TOAST_PATHS_BY_PREFIX = {
+  'text.signIn': 'notSent',
+  'text.home': 'stillSignedIn',
+  'text.teams':
+    'created notCreated noAnswer askedToJoin left added removed coordinatorNamed accepted declinedIt notChanged answered changedMeanwhile',
+  'text.profile': 'saved notSaved noAnswer photoNotSaved photoAsKept photoUnknown',
+  settingsWords: 'saved nothingChanged notChecked notSaved xpRefused noAnswer currencyChanged',
+  claudeSettingsWords: 'disconnected disconnectFailed',
+  connectClaudeWords: 'copiedAddress copyFailed checkedConnected checkedNotConnected checkFailed',
+  consentWords: 'notSent',
+  feedbackWords: 'sent sentBefore notSent noAnswer',
+  'feedbackWords.inbox': 'updated notSaved noAnswer passed notPassed passNoAnswer',
+  fileLinkWords: 'added renamed removed notSaved noAnswer notAllowed',
+  'focusWords.ended': 'recorded shared short',
+  'focusWords.week': 'goalSaved goalNotSaved',
+  goalWords: 'added updated deleted taskLinked taskUnlinked notSaved noAnswer',
+  growthWords:
+    'lineUpdated lineReset lineHidden lineShown pdfDownloaded pdfEmpty pdfFailed bulletsCopied bulletsDownloaded notSaved noAnswer recordShared sharingStopped',
+  healthWords: 'exported exportFailed',
+  invitationWords: 'sent noneSent notSent tooManyRequests sentAgain cancelled notChanged gone',
+  oneOnOneWords: 'notSaved plannedBefore alreadyTask holdLimit notLead',
+  opportunityWords: 'posted postedBefore closingPast notSaved noAnswer',
+  peopleWords: 'membershipRemoved lastLead gone notALead notChanged noAnswer',
+  'peopleWords.changed': 'role paused active removed',
+  perkWords: 'confirmed notQualified notSaved noAnswer',
+  'perkWords.form': 'listed noAnswer listedBefore',
+  yourDataWords: 'downloaded downloadFailed deleteFailed',
+  chapterExportWords: 'exported exportFailed',
+  rankWords: 'joined left notSaved noAnswer ended endNoAnswer',
+  'rankWords.start': 'started noAnswer running',
+  slackWords: 'saved disconnected testSent noWebhook notSaved testFailed',
+  taskWords:
+    'claimed givenBack sent approved sentBack notMoved published draftSaved suggested declined changed teamGone playbookGone notSaved noAnswer',
+  'taskWords.nudge': 'kept snoozed',
+  'taskWords.templates': 'saved exists deleted gone noAnswer',
+  'taskWords.activity': 'added saved savedEarlier deleted notKept noAnswer gone',
+  'xpWords.correct': 'notSaved noAnswer alreadySaved',
+  words: 'offline noSuchPerson failed',
+};
+
+export const KNOWN_TOAST_PATHS = new Set(
+  Object.entries(TOAST_PATHS_BY_PREFIX).flatMap(([prefix, keys]) =>
+    keys.split(' ').map((key) => `${prefix}.${key}`),
+  ),
+);
 
 const TECHNICAL_JARGON =
   /\b(HTTP|JSON|API|UUID|token|cookie|OAuth|SQL|404|500|403|429|database|backend|server(?:\s+error)?|mutation|endpoint|schema|cache|syncing|webhooks?|leverage|synergy|crush it)\b/gi;
@@ -159,6 +100,7 @@ const TICKET_ID_PATTERN = /\b(NA-\d+|Epic\s+\d+|PR\s*#\d+)\b/i;
 const SHOUTING_PATTERN = /\b(ERROR|WARNING|FAILED|SUCCESS|ALERT|URGENT)\b/;
 const EMOJI_PATTERN = /\p{Extended_Pictographic}/u;
 const BARE_ACTION_PATTERN = /^(Submit|OK)$/i;
+const MEANINGFUL_TEXT = /[A-Za-z0-9\p{Extended_Pictographic}!]/u;
 
 /**
  * Lists every user-facing wording catalogue file in the web app.
@@ -196,13 +138,27 @@ export function catalogueFiles(rootDir = defaultRoot) {
  * }} WordingViolation
  */
 
-/**
- * Determines whether a catalogue property path holds a toast message.
- * @param {string} path
- */
+/** @param {string} path */
 function isToastPath(path) {
   const leaf = path.split('.').pop() ?? '';
   return /toast$/i.test(leaf) || path.includes('.toasts.') || KNOWN_TOAST_PATHS.has(path);
+}
+
+/**
+ * Builds a catalogue entry for a literal or template string node.
+ * @param {ts.SourceFile} sourceFile
+ * @param {ts.Node} node
+ * @param {string} file
+ * @param {string[]} path
+ * @param {string} value
+ * @param {boolean} dynamic
+ * @returns {CatalogueEntry | null}
+ */
+function buildEntry(sourceFile, node, file, path, value, dynamic) {
+  if (!MEANINGFUL_TEXT.test(value)) return null;
+  const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+  const fullPath = path.join('.');
+  return { file, line, path: fullPath, value, dynamic, isToast: isToastPath(fullPath) };
 }
 
 /**
@@ -236,39 +192,17 @@ export function extractStringsFromSource(file, source) {
       return;
     }
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      const value = node.text;
-      // Ignore pure punctuation or empty string placeholders.
-      if (!/[A-Za-z0-9\p{Extended_Pictographic}!]/u.test(value)) return;
-      const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
-      const fullPath = path.join('.');
-      entries.push({
-        file,
-        line,
-        path: fullPath,
-        value,
-        dynamic: false,
-        isToast: isToastPath(fullPath),
-      });
+      const entry = buildEntry(sourceFile, node, file, path, node.text, false);
+      if (entry) entries.push(entry);
       return;
     }
     if (ts.isTemplateExpression(node)) {
-      const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
-      const parts = [node.head.text];
-      for (const span of node.templateSpans) {
-        parts.push('…', span.literal.text);
-      }
-      const value = parts.join('');
-      const fullPath = path.join('.');
-      if (/[A-Za-z0-9\p{Extended_Pictographic}!]/u.test(value)) {
-        entries.push({
-          file,
-          line,
-          path: fullPath,
-          value,
-          dynamic: true,
-          isToast: isToastPath(fullPath),
-        });
-      }
+      const text = [
+        node.head.text,
+        ...node.templateSpans.flatMap((s) => ['…', s.literal.text]),
+      ].join('');
+      const entry = buildEntry(sourceFile, node, file, path, text, true);
+      if (entry) entries.push(entry);
       for (const span of node.templateSpans) visit(span.expression, path);
       return;
     }
@@ -281,11 +215,7 @@ export function extractStringsFromSource(file, source) {
   return entries;
 }
 
-/**
- * Strips non-jargon URL scheme examples (`https://`, `http://`) and numeric unit quantities
- * (`500 KB`, `500 characters`, `500 XP`, `500 letters`) before matching technical jargon terms.
- * @param {string} value
- */
+/** @param {string} value */
 function stripBenignPatterns(value) {
   return value
     .replace(/\bhttps?:\/\/\S*/gi, '')
@@ -293,21 +223,19 @@ function stripBenignPatterns(value) {
 }
 
 /**
- * Validates one extracted catalogue string against the writing rules in `docs/DESIGN.md` §7.
+ * Checks a single catalogue entry for disallowed jargon terms.
  * @param {CatalogueEntry} entry
+ * @param {string} key
  * @returns {WordingViolation[]}
  */
-export function checkStringRules(entry) {
-  /** @type {WordingViolation[]} */
-  const violations = [];
-  const key = `${entry.file}:${entry.path}`;
+function checkJargon(entry, key) {
   const allowedTerms = JARGON_ALLOWLIST.get(key);
-
-  const cleaned = stripBenignPatterns(entry.value);
-  for (const match of cleaned.matchAll(TECHNICAL_JARGON)) {
+  /** @type {WordingViolation[]} */
+  const found = [];
+  for (const match of stripBenignPatterns(entry.value).matchAll(TECHNICAL_JARGON)) {
     const term = match[0];
     if (allowedTerms?.has(term.toLowerCase())) continue;
-    violations.push({
+    found.push({
       rule: 'no-jargon',
       file: entry.file,
       line: entry.line,
@@ -316,79 +244,54 @@ export function checkStringRules(entry) {
       detail: `Forbidden jargon or technical term "${term}"`,
     });
   }
+  return found;
+}
 
-  if (entry.value.includes('!')) {
+/**
+ * Validates one extracted catalogue string against the writing rules in `docs/DESIGN.md` §7.
+ * @param {CatalogueEntry} entry
+ * @returns {WordingViolation[]}
+ */
+export function checkStringRules(entry) {
+  const key = `${entry.file}:${entry.path}`;
+  const violations = checkJargon(entry, key);
+  /** @param {WordingViolation['rule']} rule @param {string} detail */
+  const add = (rule, detail) =>
     violations.push({
-      rule: 'no-exclamation',
+      rule,
       file: entry.file,
       line: entry.line,
       path: entry.path,
       value: entry.value,
-      detail: 'Exclamation marks are not allowed in product copy (docs/DESIGN.md §7)',
+      detail,
     });
-  }
 
-  if (EMOJI_PATTERN.test(entry.value)) {
-    violations.push({
-      rule: 'no-emoji',
-      file: entry.file,
-      line: entry.line,
-      path: entry.path,
-      value: entry.value,
-      detail: 'Emoji are not allowed in interface copy (docs/DESIGN.md §7)',
-    });
-  }
-
+  if (entry.value.includes('!'))
+    add('no-exclamation', 'Exclamation marks are not allowed in product copy (docs/DESIGN.md §7)');
+  if (EMOJI_PATTERN.test(entry.value))
+    add('no-emoji', 'Emoji are not allowed in interface copy (docs/DESIGN.md §7)');
   if (
     entry.isToast &&
     !entry.dynamic &&
     entry.value.length > MAX_TOAST_LENGTH &&
     !LEGACY_TOAST_ALLOWLIST.has(key)
   ) {
-    violations.push({
-      rule: 'toast-length',
-      file: entry.file,
-      line: entry.line,
-      path: entry.path,
-      value: entry.value,
-      detail: `Toast is ${entry.value.length} characters (max ${MAX_TOAST_LENGTH} for 320px phones)`,
-    });
+    add(
+      'toast-length',
+      `Toast is ${entry.value.length} characters (max ${MAX_TOAST_LENGTH} for 320px phones)`,
+    );
   }
-
   const ticketMatch = TICKET_ID_PATTERN.exec(entry.value);
-  if (ticketMatch) {
-    violations.push({
-      rule: 'no-ticket-id',
-      file: entry.file,
-      line: entry.line,
-      path: entry.path,
-      value: entry.value,
-      detail: `Internal reference "${ticketMatch[0]}" must not appear in UI copy`,
-    });
-  }
-
+  if (ticketMatch)
+    add('no-ticket-id', `Internal reference "${ticketMatch[0]}" must not appear in UI copy`);
   const shoutingMatch = SHOUTING_PATTERN.exec(entry.value);
-  if (shoutingMatch) {
-    violations.push({
-      rule: 'no-shouting',
-      file: entry.file,
-      line: entry.line,
-      path: entry.path,
-      value: entry.value,
-      detail: `ALL-CAPS word "${shoutingMatch[0]}" breaks calm sentence-case tone`,
-    });
-  }
-
-  if (!entry.dynamic && BARE_ACTION_PATTERN.test(entry.value.trim())) {
-    violations.push({
-      rule: 'no-bare-action',
-      file: entry.file,
-      line: entry.line,
-      path: entry.path,
-      value: entry.value,
-      detail: `Bare "${entry.value.trim()}" violates "say what will happen" (docs/DESIGN.md §7)`,
-    });
-  }
+  if (shoutingMatch)
+    add('no-shouting', `ALL-CAPS word "${shoutingMatch[0]}" breaks calm sentence-case tone`);
+  if (!entry.dynamic && BARE_ACTION_PATTERN.test(entry.value.trim()))
+    add(
+      'no-bare-action',
+      `Bare "${entry.value.trim()}" violates "say what will happen" (docs/DESIGN.md §7)`,
+    );
 
   return violations;
 }
@@ -415,114 +318,5 @@ export function auditWritingRules(rootDir = defaultRoot) {
     legacyToastCount: LEGACY_TOAST_ALLOWLIST.size,
     violations,
     ok: violations.length === 0,
-  };
-}
-
-/**
- * Counts numbered steps (`1. ...`) inside a Markdown section headed by `heading`.
- * @param {string} markdown
- * @param {string} heading
- */
-function countNumberedSteps(markdown, heading) {
-  const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const section = new RegExp(`## ${escaped}\\n([\\s\\S]*?)(?=\\n## |$)`).exec(markdown)?.[1] ?? '';
-  return Array.from(section.matchAll(/^\d+\.\s+/gm)).length;
-}
-
-/**
- * Audits `docs/UAT_SCRIPT.md` and `docs/reviews/na-84-pilot-findings.md` so the pilot script,
- * 4-device checklist (Answer A28), and findings report stay complete and in sync (Story 12.10 AC1/AC3).
- * @param {string} [rootDir]
- */
-export function auditPilotReadiness(rootDir = defaultRoot) {
-  const script = readFileSync(join(rootDir, 'docs/UAT_SCRIPT.md'), 'utf8');
-  const findings = readFileSync(join(rootDir, 'docs/reviews/na-84-pilot-findings.md'), 'utf8');
-
-  const memberSteps = countNumberedSteps(script, 'As a new member (phone first)');
-  const coordinatorSteps = countNumberedSteps(script, 'As a coordinator (computer first)');
-  const leadSteps = countNumberedSteps(script, 'As a lead');
-  const questionsSection =
-    /## Questions for all three, afterwards\n([\s\S]*?)(?=\n## |$)/.exec(script)?.[1] ?? '';
-  const feedbackQuestions = Array.from(questionsSection.matchAll(/^-\s+/gm)).length;
-
-  const previewDemoUrl = `${preview}/demo`;
-  const scriptChecks = {
-    beforeYouStart: /## Before you start\b/.test(script),
-    stagingUrl: script.includes(previewDemoUrl),
-    demoInbox: script.includes(`${preview}/demo/inbox`),
-    demoAccounts:
-      script.includes('alpha.lead@nucleate.test') &&
-      script.includes('alpha.coordinator@nucleate.test') &&
-      script.includes('alpha.member1@nucleate.test'),
-    fourDeviceChecklist:
-      /## Four-device install checklist/i.test(script) &&
-      /\bWindows\b/.test(script) &&
-      /\bMac\b/.test(script) &&
-      /\bAndroid\b/.test(script) &&
-      /\biPhone\b/.test(script) &&
-      script.includes('A28'),
-    timingLog: /## Timing & findings log/i.test(script),
-    passingSection: /## Passing\b/.test(script),
-    memberSteps,
-    coordinatorSteps,
-    leadSteps,
-    feedbackQuestions,
-  };
-
-  const missingStepRows = [];
-  for (let i = 1; i <= memberSteps; i += 1) {
-    if (!findings.includes(`| Member ${i} |`)) missingStepRows.push(`Member ${i}`);
-  }
-  for (let i = 1; i <= coordinatorSteps; i += 1) {
-    if (!findings.includes(`| Coordinator ${i} |`)) missingStepRows.push(`Coordinator ${i}`);
-  }
-  for (let i = 1; i <= leadSteps; i += 1) {
-    if (!findings.includes(`| Lead ${i} |`)) missingStepRows.push(`Lead ${i}`);
-  }
-
-  const findingsTable =
-    /## 3\. Findings Log[\s\S]*?\n([\s\S]*?)(?=\n## |$)/.exec(findings)?.[1] ?? '';
-  const findingRows = Array.from(findingsTable.matchAll(/^\| (F\d+) \|.*\| ([^|]+)\s*\|$/gm)).map(
-    ([, id = '', status = '']) => ({ id, status: status.trim() }),
-  );
-  const unresolvedFindings = findingRows.filter(
-    ({ status }) => status !== 'Fixed' && status !== 'Tracked',
-  );
-
-  const leakedPatterns = [/@gmail\.com/i, /@outlook\.com/i, /@yahoo\.com/i];
-  const leakedPersonalData = leakedPatterns
-    .filter((pattern) => pattern.test(script) || pattern.test(findings))
-    .map((pattern) => pattern.source);
-
-  const ok =
-    scriptChecks.beforeYouStart &&
-    scriptChecks.stagingUrl &&
-    scriptChecks.demoInbox &&
-    scriptChecks.demoAccounts &&
-    scriptChecks.fourDeviceChecklist &&
-    scriptChecks.timingLog &&
-    scriptChecks.passingSection &&
-    memberSteps === 12 &&
-    coordinatorSteps === 6 &&
-    leadSteps === 10 &&
-    feedbackQuestions === 5 &&
-    missingStepRows.length === 0 &&
-    findingRows.length > 0 &&
-    unresolvedFindings.length === 0 &&
-    leakedPersonalData.length === 0;
-
-  return {
-    script: scriptChecks,
-    findings: {
-      totalStepsCovered: memberSteps + coordinatorSteps + leadSteps - missingStepRows.length,
-      expectedSteps: memberSteps + coordinatorSteps + leadSteps,
-      missingStepRows,
-      findingCount: findingRows.length,
-      fixedCount: findingRows.filter((row) => row.status === 'Fixed').length,
-      trackedCount: findingRows.filter((row) => row.status === 'Tracked').length,
-    },
-    unresolvedFindings,
-    leakedPersonalData,
-    ok,
   };
 }
