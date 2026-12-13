@@ -166,11 +166,27 @@ import {
   partners,
   recordEntries,
   recordShares,
+  releaseNoteOptIns,
+  releaseNoteSends,
   seasons,
   slackConfig,
   slackPosts,
   xpLedger,
 } from './schema';
+import {
+  releasePreferenceFor,
+  releasePreviewFor,
+  releasesFor,
+  sendReleaseNotes,
+  setReleasePreference,
+  type PreparedReleaseSend,
+} from './releases';
+import type {
+  ReleaseEmailPreview,
+  ReleasePreference,
+  ReleaseRefusal,
+  ReleasesList,
+} from '@nucleate/shared/releases';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import {
   enqueueSlackTest,
@@ -350,6 +366,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    releaseNoteSends,
+    releaseNoteOptIns,
     importRequests,
     fileLinks,
     feedbackNotifications,
@@ -1039,6 +1057,7 @@ export class ChapterStore extends DurableObject<Env> {
           recordEntries,
           recordShares,
           memberRoleHistory,
+          releaseNoteOptIns,
         ];
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
@@ -3192,6 +3211,78 @@ export class ChapterStore extends DurableObject<Env> {
       if (!config) return undefined;
       const post = slackPostById(tx, queued.post.id) ?? queued.post;
       return { memberId: actor.id, post, config };
+    });
+  }
+
+  /** Lists plain-English releases, the member's opt-in preference, and (for leads) chapter send records. */
+  releasesFor(userId: string, expected?: string): ReleasesList | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return releasesFor(tx, actor);
+    });
+  }
+
+  /** Reads the signed-in member's release notes email opt-in state (default OFF). */
+  releasePreferenceFor(
+    userId: string,
+    expected?: string,
+  ): ReleasePreference | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return releasePreferenceFor(tx, actor);
+    });
+  }
+
+  /** Updates the signed-in member's release notes email opt-in preference. */
+  setReleasePreference(
+    userId: string,
+    optedIn: boolean,
+    now: Date,
+    expected?: string,
+  ): ReleasePreference | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return setReleasePreference(tx, actor, optedIn, now);
+    });
+  }
+
+  /** Builds a lead-only preview of a release email with subject, body, and recipient count (no emails). */
+  releasePreviewFor(
+    userId: string,
+    version: string,
+    chapterName: string,
+    expected?: string,
+  ): ReleaseEmailPreview | 'member-changed' | 'not-allowed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return releasePreviewFor(tx, actor, version, chapterName);
+    });
+  }
+
+  /**
+   * Records a lead-confirmed release notes send in the chapter store and audit log, returning the
+   * active opted-in recipients for server-side outbox delivery.
+   */
+  sendReleaseNotes(
+    userId: string,
+    version: string,
+    chapterName: string,
+    now: Date,
+    expected?: string,
+  ): PreparedReleaseSend | ReleaseRefusal | 'member-changed' | 'not-allowed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return sendReleaseNotes(tx, actor, version, chapterName, now);
     });
   }
 

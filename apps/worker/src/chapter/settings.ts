@@ -136,6 +136,17 @@ function toldEntry(
   if ('accountDeleted' in detail || kind === 'account-deleted') {
     return { ...told, kind: 'account-deleted' };
   }
+  if (kind === 'release-notes-sent') {
+    if (!('version' in detail) || !('recipientCount' in detail)) {
+      throw new Error('Unexpected entry in settings history.');
+    }
+    return {
+      ...told,
+      kind,
+      version: detail.version,
+      recipientCount: detail.recipientCount,
+    };
+  }
   if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
   return { ...told, kind: 'comment-deleted', author: nameOf(tx, detail.authorId), task };

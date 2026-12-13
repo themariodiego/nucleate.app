@@ -3,6 +3,7 @@ import { createContext, useLayoutEffect, useMemo } from 'react';
 import { api } from '../api';
 import { clearOfflineData } from '../pwa/offline-shell';
 import { sessionChannel } from '../session-change';
+import { clearSavedDrafts } from '../pwa/boot';
 import type { ReadMember } from '../tab-member';
 
 const readProfile = async (chapter: string, member: string) => {
@@ -96,6 +97,7 @@ export function useProfileVisit(
     };
     const changed = () => {
       clearOfflineData();
+      clearSavedDrafts();
       visit.forget();
       visit.recover();
     };

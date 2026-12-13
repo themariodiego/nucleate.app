@@ -32,3 +32,14 @@ export const maintainerFeedbackEmailSchema = z.object({
   to: z.string(),
   id: z.string(),
 });
+export const releaseNotesEmailSchema = z.object({
+  kind: z.literal('release-notes'),
+  version: z.string(),
+  subject: z.string(),
+  summary: z.string(),
+  sections: z.array(z.object({ heading: z.string(), lines: z.array(z.string()) })),
+  link: z.string().regex(/^\/[a-z0-9-]+\/whats-new$/),
+  sentAt: z.iso.datetime(),
+  to: z.string(),
+  id: z.string(),
+});

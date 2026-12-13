@@ -28,6 +28,7 @@ import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
+import { hasSavedDrafts, pwaState, UPDATE_EVENT } from '../pwa/boot';
 import { clearLastPlace, rememberLastPlace } from '../pwa/last-place';
 import { isDeviceOffline, offlineGeneration } from '../pwa/offline-shell';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
@@ -38,6 +39,7 @@ const FirstSignIn = lazy(async () => ({
 const CommandPalette = lazy(() => import('./command-palette'));
 const loadOffline = () => import('../pwa/offline-status');
 const OfflineStatus = lazy(loadOffline);
+const UpdateBanner = lazy(() => import('../pwa/update-banner'));
 
 const bootOffline = <T,>(
   req: Promise<T>,
@@ -127,6 +129,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           route === '/$chapter/health' ||
           route === '/$chapter/partners' ||
           route === '/$chapter/partners/$id' ||
+          route === '/$chapter/whats-new' ||
           place === 'playbooks'
         ? 'max-w-reading'
         : 'max-w-form';
@@ -198,9 +201,33 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       (me.refusal === 'not-found' ||
         me.refusal === 'not-allowed' ||
         requiresAccessCheck(me.error)));
+  const [updateReady, setUpdateReady] = useState(() => pwaState.updateReady);
+  useEffect(() => {
+    const sync = () => {
+      setUpdateReady(pwaState.updateReady);
+    };
+    window.addEventListener(UPDATE_EVENT, sync);
+    sync();
+    return () => {
+      window.removeEventListener(UPDATE_EVENT, sync);
+    };
+  }, []);
   useEffect(() => {
     if (accessLost) clearLastPlace();
-    else if (navChapter && navMember) rememberLastPlace(navChapter, navMember, pathname);
+    else if (navChapter && navMember) {
+      rememberLastPlace(navChapter, navMember, pathname);
+      if (hasSavedDrafts()) {
+        let stop: (() => void) | undefined;
+        let cancelled = false;
+        void import('../pwa/draft-preserve').then(({ restoreDraftsFor }) => {
+          if (!cancelled) stop = restoreDraftsFor(navChapter, navMember, pathname);
+        });
+        return () => {
+          cancelled = true;
+          stop?.();
+        };
+      }
+    }
   }, [accessLost, navChapter, navMember, pathname]);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -379,13 +406,28 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           ) : (
             offlineSlot
           ))}
+        {!alone && updateReady && navigation && (
+          <MeInChapter value={navigation}>
+            <Suspense fallback={null}>
+              <UpdateBanner
+                pathname={pathname}
+                width={width}
+                waitingWorker={pwaState.waitingWorker}
+                onDismiss={() => {
+                  pwaState.updateReady = false;
+                  setUpdateReady(false);
+                }}
+              />
+            </Suspense>
+          </MeInChapter>
+        )}
         <ChapterRoute
           // Only routes with a member-verified editor or route-specific recovery keep local state.
           // Other server views start a new resource read when the chapter reopens.
           retain={
             place === 'home' ||
             place === 'board' ||
-            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$|feedback$)/.test(
+            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$|feedback$|whats-new$)/.test(
               route ?? '',
             )
           }

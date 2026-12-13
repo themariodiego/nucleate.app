@@ -96,6 +96,7 @@ const ofBeta: Record<string, string> = {
   requests: 'member-demo-beta.member1',
   shares: 'member-demo-beta.lead',
   teams: beta.teams[1]?.id ?? '',
+  releases: '99.9.9',
 };
 
 /** A season's name and days, from a month after today to the month after, wherever a chapter is. */
@@ -336,6 +337,9 @@ const taken: Record<string, () => unknown> = {
     requestId: crypto.randomUUID(),
     events: [{ title: 'Past Beta Mixer', date: '2025-10-10', attendance: 25 }],
   }),
+  // Release notes opt-in and lead send (story 12.3).
+  'PUT /api/c/:chapter/releases/preference': () => ({ optedIn: true }),
+  'POST /api/c/:chapter/releases/:version/send': () => ({ previewed: true }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -905,6 +909,11 @@ it('asks the routes of every story so far, and a tool', () => {
       'GET /api/c/:chapter/me/export',
       'DELETE /api/c/:chapter/me',
       'GET /api/c/:chapter/export',
+      'GET /api/c/:chapter/releases',
+      'GET /api/c/:chapter/releases/preference',
+      'PUT /api/c/:chapter/releases/preference',
+      'GET /api/c/:chapter/releases/:version/preview',
+      'POST /api/c/:chapter/releases/:version/send',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',
@@ -1268,4 +1277,21 @@ it('would see a change: the picture of Beta holds every table of a chapter’s s
   expect(after.store.audit_log).not.toEqual(before.store.audit_log);
   // From here on this is how Beta is: the comparison after each test holds it to that.
   before = after;
+});
+
+it('refuses non-lead release preview and send with 403 and keeps Beta isolated', async () => {
+  for (const person of ['alpha.member1', 'alpha.coordinator'] as const) {
+    const actor = await signedInAs(person);
+    const preview = await asked(actor, 'GET', '/api/c/alpha/releases/1.3.0/preview');
+    const send = await asked(actor, 'POST', '/api/c/alpha/releases/1.3.0/send', {
+      previewed: true,
+    });
+    expect([preview.status, send.status], person).toEqual([403, 403]);
+  }
+  const crossPreview = await asked(lead, 'GET', '/api/c/beta/releases/1.3.0/preview');
+  const crossSend = await asked(lead, 'POST', '/api/c/beta/releases/1.3.0/send', {
+    previewed: true,
+  });
+  expect([crossPreview.status, crossSend.status]).toEqual([404, 404]);
+  expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
 });

@@ -180,6 +180,7 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/teams/$team' ||
   route === '/$chapter/profile' ||
   route === '/$chapter/profile/claude' ||
+  route === '/$chapter/whats-new' ||
   route === '/$chapter/invitations' ||
   route === '/$chapter/settings' ||
   route === '/$chapter/settings/import' ||

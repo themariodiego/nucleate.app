@@ -47,6 +47,9 @@ function sentenceOf(entry: HistoryEntry) {
   const who = entry.by || words.someone;
   if (entry.kind === 'account-deleted') return words.accountDeleted(who);
   if (entry.kind === 'slack-changed') return words.slackChanged(who, entry.action);
+  if (entry.kind === 'release-notes-sent') {
+    return words.releaseNotesSent(who, entry.version, entry.recipientCount);
+  }
   if (entry.kind === 'xp-corrected') {
     return words.correctedXp(who, entry.member, entry.xp, entry.reason);
   }

@@ -1,4 +1,4 @@
-// Offline-capable app shell service worker for nucleate.app (stories 12.1 & 12.2).
+// Offline-capable app shell service worker for nucleate.app (stories 12.1, 12.2 & 12.3).
 // Caches ONLY the static app shell HTML and static assets (never API, auth, OAuth, MCP,
 // export, or private endpoints). Member-scoped offline data lives in client storage so it
 // can be wiped synchronously on sign-out, account switch, or access loss.
@@ -7,7 +7,9 @@
  * Minimal service worker types so the project's DOM-targeted type checker validates this file
  * without pulling in conflicting WebWorker global lib declarations.
  * @typedef {{ claim: () => Promise<void> }} SwClients
+ * @typedef {{ active?: unknown }} SwRegistration
  * @typedef {{ waitUntil: (promise: Promise<unknown>) => void }} SwExtendableEvent
+ * @typedef {{ data?: { type?: unknown } | null }} SwMessageEvent
  * @typedef {{
  *   request: Request,
  *   respondWith: (response: Promise<Response> | Response) => void,
@@ -15,6 +17,7 @@
  * @typedef {{
  *   location: Location,
  *   clients: SwClients,
+ *   registration: SwRegistration,
  *   skipWaiting: () => Promise<void>,
  *   addEventListener: (type: string, listener: (event: unknown) => void) => void,
  * }} SwGlobal
@@ -106,13 +109,27 @@ sw.addEventListener('install', (event) => {
         Promise.all(
           PRECACHE_URLS.map((url) =>
             fetch(url)
-              .then((response) => (canCache(response) ? cache.put(url, response) : undefined))
+              .then((response) =>
+                canCache(response) ? cache.put(url, response).catch(() => undefined) : undefined,
+              )
               .catch(() => undefined),
           ),
         ),
       )
-      .then(() => sw.skipWaiting()),
+      .then(() => {
+        // First-time installs activate immediately; updates stay in the waiting state until the
+        // user confirms "Refresh" so nothing they are writing is lost (story 12.3).
+        if (!sw.registration.active) return sw.skipWaiting();
+        return undefined;
+      }),
   );
+});
+
+sw.addEventListener('message', (event) => {
+  const { data } = /** @type {SwMessageEvent} */ (event);
+  if (data?.type === 'SKIP_WAITING') {
+    void sw.skipWaiting();
+  }
 });
 
 sw.addEventListener('activate', (event) => {

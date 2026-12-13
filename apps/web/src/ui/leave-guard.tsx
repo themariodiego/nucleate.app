@@ -1,5 +1,6 @@
 import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { pwaState } from '../pwa/boot';
 import { text } from '../text';
 import { Button } from './button';
 import { giveKeyboardTo, oncePerGesture, restOfGestureGoesNowhere } from './keyboard';
@@ -78,7 +79,7 @@ export function useLeaveGuard(
       if (blocked) latest.current.focus?.remember();
       return blocked;
     },
-    enableBeforeUnload: () => latest.current.isDirty(),
+    enableBeforeUnload: () => !pwaState.updating && latest.current.isDirty(),
     withResolver: true,
   });
   const blocked = blocker.status === 'blocked';
