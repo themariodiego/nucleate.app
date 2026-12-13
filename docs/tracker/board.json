@@ -13577,12 +13577,12 @@
       "story": "12.7",
       "title": "Stay fast on a mid-range phone",
       "parent": "NA-12",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-127-stay-fast-on-a-mid-range-phone",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T05:39",
-      "updates": 3,
+      "updated": "2026-12-13T05:45",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-12-13T05:39",
@@ -13601,8 +13601,55 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review passed (docs/reviews/na-81-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Home, Board and a task open under 2s on 4G phone and respond to tap under 100 ms: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Home, Board and a task open under 2s on 4G phone and respond to tap under 100 ms",
+              "path": "evidence/NA-81/ac1.webm",
+              "bytes": 1550897,
+              "url": "https://nucleate-app-evidence.pages.dev/na-81/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — First load meets engineering guide gzip size budgets and loads only shell and Home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "First load meets engineering guide gzip size budgets and loads only shell and Home",
+              "path": "evidence/NA-81/ac2.webm",
+              "bytes": 462279,
+              "url": "https://nucleate-app-evidence.pages.dev/na-81/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review on story/na-81 (b75a609 / code bafb319); Playwright evidence run passed 2/2 with 0 no close-up annotations and demo-only data confirmed on screen (Alma Example, Alpha, starter task).\n- AC1: PASS (https://nucleate-app-evidence.pages.dev/na-81/ac1.mp4) — Full (1280x720) and phone (390px) frames confirm clean unclipped Nucleate logotypes and crisp close-ups held >=2s showing Home opened in 1920 ms, Board opened in 850 ms, tap response 49 ms tab / 59 ms filter, and Task opened in 971 ms under active 4x CPU + 4G CDP throttling.\n- AC2: PASS (https://nucleate-app-evidence.pages.dev/na-81/ac2.mp4) — Full (1280x720) and phone (390px) frames clearly show the gzip bundle budget report (shell JS 167.4 KB / 180 KB, CSS 8.2 KB / 25 KB, initial transfer 176.4 KB / 210 KB, largest lazy route assets/task-screen-CYTjKbZF.js 11.2 KB / 60 KB) followed by Home loading with zero unrelated lazy routes and an intact Nucleate symbol.\nPublished gallery: https://nucleate-app-evidence.pages.dev/na-81/ (HTTP 200; ac1.mp4 & ac2.mp4 verified HTTP 206 Range, H.264 avc1 1280x720, clean ffmpeg decode, and SHA-256 parity). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-81.spec.ts"
+        },
+        {
+          "at": "2026-12-13T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. QA passed 2/2 ACs (0 no close-up, zero clipped logotypes, 390px phone readability confirmed, 4G phone open <2s & tap <100ms, bundle budgets met) and published live at https://nucleate-app-evidence.pages.dev/na-81/."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-81/"
     },
     {
       "key": "NA-82",
