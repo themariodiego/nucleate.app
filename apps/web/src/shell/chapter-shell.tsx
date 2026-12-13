@@ -37,29 +37,51 @@ const FirstSignIn = lazy(async () => ({
   default: (await import('../profile/profile-screens')).FirstSignIn,
 }));
 const CommandPalette = lazy(() => import('./command-palette'));
-const loadOffline = () => import('../pwa/offline-status');
-const OfflineStatus = lazy(loadOffline);
+const loadOfflineBoot = () => import('../pwa/offline-boot');
+const OfflineStatus = lazy(() => import('../pwa/offline-status'));
 const UpdateBanner = lazy(() => import('../pwa/update-banner'));
 
 const bootOffline = <T,>(
   req: Promise<T>,
+  save: (mod: Awaited<ReturnType<typeof loadOfflineBoot>>, value: T) => void,
   finish: (
-    mod: Awaited<ReturnType<typeof loadOffline>>,
+    mod: Awaited<ReturnType<typeof loadOfflineBoot>>,
     req: Promise<T>,
     gen: number,
   ) => Promise<T>,
 ) => {
   const gen = offlineGeneration();
-  req.catch(() => undefined);
-  return loadOffline().then((mod) => finish(mod, req, gen));
+  return req.then(
+    (value) => {
+      // Persist offline boot metadata in the background so online first paint is never delayed
+      // waiting for the offline module chunk on 4G.
+      void loadOfflineBoot()
+        .then((mod) => {
+          if (offlineGeneration() === gen) save(mod, value);
+        })
+        .catch(() => undefined);
+      return value;
+    },
+    () => loadOfflineBoot().then((mod) => finish(mod, req, gen)),
+  );
 };
 
 export const loadSession = () =>
-  bootOffline(api.session(), (mod, req, gen) => mod.finishOfflineSession(req, gen));
+  bootOffline(
+    api.session(),
+    (mod, data) => {
+      if (data.chapters.length > 0) mod.saveOfflineSession(data.chapters);
+    },
+    (mod, req, gen) => mod.finishOfflineSession(req, gen),
+  );
 
 export const loadChapterMe = (chapter: string, expected?: string) =>
-  bootOffline(api.me(chapter, expected), (mod, req, gen) =>
-    mod.finishOfflineMe(chapter, expected, req, gen),
+  bootOffline(
+    api.me(chapter, expected),
+    (mod, data) => {
+      mod.saveOfflineMe(chapter, data);
+    },
+    (mod, req, gen) => mod.finishOfflineMe(chapter, expected, req, gen),
   );
 
 function focusRecovery(card: HTMLDivElement | null) {

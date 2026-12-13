@@ -30,7 +30,6 @@ import {
 } from './pwa/last-place';
 import { CouldNotLoad, CouldNotLoadNotice, invitedTo, Notice, SignOut } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
-import { SignInLinkScreen } from './sign-in-link-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
@@ -48,9 +47,15 @@ import { TitleTakesKeyboard, useMe } from './shell/chapter';
 
 const loadCrewScreen = () => import('./events/crew-screen');
 const CrewScreen = lazy(loadCrewScreen);
+const loadBoardScreen = () => import('./tasks/board-screen');
+const loadTaskScreen = () => import('./tasks/task-screen');
+const loadHomeScreen = () => import('./home-page');
+const SignInLink = lazy(async () => ({
+  default: (await import('./sign-in-link-screen')).SignInLinkScreen,
+}));
 // A full-document retry starts a fresh module map even in browsers that cache import failures.
 const BoardScreen = lazy(() =>
-  import('./tasks/board-screen').then(
+  loadBoardScreen().then(
     ({ BoardScreen }) => ({ default: BoardScreen }),
     () => ({ default: () => <BoardOpening failed /> }),
   ),
@@ -68,7 +73,7 @@ const TeamScreen = lazy(() =>
   ),
 );
 const TaskDetail = lazy(async () => ({
-  default: (await import('./tasks/task-screen')).TaskScreen,
+  default: (await loadTaskScreen()).TaskScreen,
 }));
 function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
   return (
@@ -153,7 +158,7 @@ const PartnerDetailScreen = lazy(async () => ({
   default: (await import('./partners/partner-detail-screen')).PartnerDetailScreen,
 }));
 const HomeScreen = lazy(async () => ({
-  default: (await import('./home-page')).HomeScreen,
+  default: (await loadHomeScreen()).HomeScreen,
 }));
 const InvitationScreen = lazy(async () => ({
   default: (await import('./invitation-screen')).InvitationScreen,
@@ -294,7 +299,17 @@ const chapter = createRoute({
   component: Chapter,
   notFoundComponent: NoPageHere,
 });
-const place = createRoute({ getParentRoute: () => chapter, path: '$place', component: Place });
+const place = createRoute({
+  getParentRoute: () => chapter,
+  path: '$place',
+  beforeLoad: ({ params }) => {
+    // Only public code loads alongside the chapter check so Home and Board avoid a /me -> chunk
+    // waterfall on 4G. Private data is still fetched only after ChapterShell verifies membership.
+    if (params.place === 'home') void loadHomeScreen().catch(() => undefined);
+    else if (params.place === 'board') void loadBoardScreen().catch(() => undefined);
+  },
+  component: Place,
+});
 const person = createRoute({
   getParentRoute: () => chapter,
   path: 'people/$id',
@@ -446,7 +461,11 @@ const unsubscribe = createRoute({
 const signIn = createRoute({
   getParentRoute: () => root,
   path: 'sign-in',
-  component: SignInLinkScreen,
+  component: () => (
+    <Suspense fallback={<SignInScreen waiting />}>
+      <SignInLink />
+    </Suspense>
+  ),
 });
 const invitation = createRoute({
   getParentRoute: () => root,
@@ -742,9 +761,20 @@ const team = createRoute({
 const newTask = createRoute({
   getParentRoute: () => chapter,
   path: 'task/new',
+  beforeLoad: () => {
+    void loadTaskScreen().catch(() => undefined);
+  },
   component: () => <TaskScreen />,
 });
-const task = createRoute({ getParentRoute: () => chapter, path: 'task/$id', component: Task });
+const task = createRoute({
+  getParentRoute: () => chapter,
+  path: 'task/$id',
+  beforeLoad: () => {
+    // Public task screen code downloads in parallel with /me; task data still waits for membership.
+    void loadTaskScreen().catch(() => undefined);
+  },
+  component: Task,
+});
 const playbook = createRoute({
   getParentRoute: () => chapter,
   path: 'playbooks/$id',
