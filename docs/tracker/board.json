@@ -13258,12 +13258,12 @@
       "story": "12.3",
       "title": "See what is new",
       "parent": "NA-12",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-123-see-what-is-new",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T02:25",
-      "updates": 3,
+      "updated": "2026-12-13T02:34",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-13T02:25",
@@ -13282,8 +13282,69 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review passed (docs/reviews/na-77-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T02:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Update notice asks to refresh without losing draft: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Update notice asks to refresh without losing draft",
+              "path": "evidence/NA-77/ac1.webm",
+              "bytes": 1888555
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T02:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — What's new lists each release in plain words: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "What's new lists each release in plain words",
+              "path": "evidence/NA-77/ac2.webm",
+              "bytes": 785268
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T02:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Opt-in release notes previewed and emailed by lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Opt-in release notes previewed and emailed by lead",
+              "path": "evidence/NA-77/ac3.webm",
+              "bytes": 1510783
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T02:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on fresh demo data (`pnpm seed && pnpm e2e:evidence e2e/na-77.spec.ts`): 3/3 passed, 0 `no close-up` annotations, frames visually inspected at 1280x720 and 390px phone width (demo data only, intact Nucleate logotypes), and published live to https://nucleate-app-evidence.pages.dev/na-77/ (gallery HTTP 200; all 3 MP4s HTTP 206 Range, H.264 `avc1`, 1280x720, clean ffmpeg decode, SHA-256 verified).\n\n- **AC1 (pass):** Frames show the Nucleate title card, a member drafting a task (`Check welcome desk signs before doors open`), the calm update notice (`A new version is ready. / Refresh when you are ready. Anything you are writing will be kept.` with `Refresh`, `Later`, `What's new`), reloading via `Refresh` with the draft restored, dismissing with `Later` while keeping the draft, and submitting cleanly to `Your suggestions`, all crisp and readable for >=2s at 390px (https://nucleate-app-evidence.pages.dev/na-77/ac1.mp4).\n- **AC2 (pass):** Frames show the member opening `See what's new` from their profile and viewing the `What's new` page listing releases newest first in plain English (`Version 1.3.0` `Updates without losing your place`, `Version 1.2.0`, `Version 1.1.0`) with no lead-only email send controls, all crisp and readable for >=2s at 390px (https://nucleate-app-evidence.pages.dev/na-77/ac2.mp4).\n- **AC3 (pass):** Frames show a member opting in to `Release notes by email` (off by default, persisted across reload), a lead opening `Email preview` showing subject `What's new in nucleate.app (1.3.0): Updates without losing your place` and `1 opted-in member will receive this email.` without exposing member email addresses, and clicking `Send release notes` to confirm `Sent Sun 13 Dec to 1 member.` with only the opted-in member receiving mail, all crisp and readable for >=2s at 390px (https://nucleate-app-evidence.pages.dev/na-77/ac3.mp4).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-77.spec.ts`"
+        },
+        {
+          "at": "2026-12-13T02:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. In QA -> In Acceptance. All 3 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, intact Nucleate logotypes, demo data only) and published live at https://nucleate-app-evidence.pages.dev/na-77/."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-77/"
     },
     {
       "key": "NA-78",
