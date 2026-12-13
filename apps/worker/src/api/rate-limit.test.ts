@@ -1,0 +1,321 @@
+import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clientIpOf, rateLimitRules } from '../auth/rate-limit';
+import { clock } from '../clock';
+import { resetDemoData } from '../demo/demo';
+import { openDirectory } from '../directory/directory';
+import { rateLimits } from '../directory/schema';
+import worker from '../index';
+
+const origin = 'https://nucleate.test';
+const json = { 'Content-Type': 'application/json' };
+
+async function ask(path: string, init?: RequestInit) {
+  const after = createExecutionContext();
+  const response = await worker.fetch(new Request(origin + path, init), env, after);
+  await waitOnExecutionContext(after);
+  return response;
+}
+
+async function signedIn(person: string) {
+  const door = await ask(`/api/demo/session/${person}`, {
+    method: 'POST',
+    headers: { Origin: origin },
+  });
+  expect(door.status).toBe(204);
+  const [cookie = ''] = door.headers.getSetCookie();
+  return { Origin: origin, Cookie: cookie.split(';', 1).join(), ...json };
+}
+
+beforeEach(async () => {
+  vi.restoreAllMocks();
+  await resetDemoData(env, clock.now(), true);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('clientIpOf', () => {
+  it('prefers CF-Connecting-IP and ignores X-Forwarded-For outside local environment', () => {
+    const req = new Request(origin, {
+      headers: { 'CF-Connecting-IP': '203.0.113.5', 'X-Forwarded-For': '198.51.100.9' },
+    });
+    expect(clientIpOf(req, env)).toBe('203.0.113.5');
+
+    const spoofed = new Request(origin, {
+      headers: { 'X-Forwarded-For': '198.51.100.9, 10.0.0.1' },
+    });
+    expect(clientIpOf(spoofed, env)).toBe('198.51.100.9');
+    expect(clientIpOf(spoofed, { ...env, ENVIRONMENT: 'preview' })).toBe('unknown');
+    expect(clientIpOf(spoofed, { ...env, ENVIRONMENT: 'production' })).toBe('unknown');
+  });
+});
+
+describe('Sign-in link rate limits', () => {
+  it('rate-limits sign-in links per normalized email without leaking account existence and stores only hashed bucket keys', async () => {
+    const base = new Date('2026-12-13T10:00:00.000Z');
+    vi.spyOn(clock, 'now').mockReturnValue(base);
+    const knownEmail = 'alpha.member1@nucleate.test';
+    const unknownEmail = 'nobody-here@nucleate.test';
+
+    // Both existing and unknown emails hit 429 at the exact same threshold (10 per 15 min).
+    for (const [label, email, ip] of [
+      ['known', knownEmail, '198.51.100.11'],
+      ['unknown', unknownEmail, '198.51.100.12'],
+    ] as const) {
+      for (let i = 0; i < rateLimitRules.signInEmail.limit; i += 1) {
+        const variant = i % 2 === 0 ? email : `  ${email.toUpperCase()}  `;
+        const res = await ask('/api/sign-in/links', {
+          method: 'POST',
+          headers: { Origin: origin, 'X-Forwarded-For': ip, ...json },
+          body: JSON.stringify({ email: variant }),
+        });
+        expect(res.status, `${label} try ${i + 1}`).toBe(204);
+      }
+      const blocked = await ask('/api/sign-in/links', {
+        method: 'POST',
+        headers: { Origin: origin, 'X-Forwarded-For': ip, ...json },
+        body: JSON.stringify({ email }),
+      });
+      expect(blocked.status, `${label} 11th try`).toBe(429);
+      const retryAfter = Number(blocked.headers.get('Retry-After'));
+      expect(retryAfter).toBeGreaterThan(0);
+      expect(retryAfter).toBeLessThanOrEqual(rateLimitRules.signInEmail.windowSeconds);
+      expect(await blocked.json()).toEqual({
+        refused: 'tooManyRequests',
+        retryAfterSeconds: retryAfter,
+      });
+    }
+
+    // Verify zero raw email addresses or IP addresses are stored in rate_limits.
+    const rows = await openDirectory(env).select().from(rateLimits);
+    expect(rows.length).toBeGreaterThan(0);
+    const serialized = JSON.stringify(rows);
+    expect(serialized).not.toContain(knownEmail);
+    expect(serialized).not.toContain(unknownEmail);
+    expect(serialized).not.toContain('198.51.100.11');
+    expect(serialized).not.toContain('198.51.100.12');
+
+    // Advancing past the 15-minute window resets the bucket cleanly.
+    vi.spyOn(clock, 'now').mockReturnValue(
+      new Date(base.getTime() + rateLimitRules.signInEmail.windowSeconds * 1000 + 1000),
+    );
+    const recovered = await ask('/api/sign-in/links', {
+      method: 'POST',
+      headers: { Origin: origin, 'X-Forwarded-For': '198.51.100.11', ...json },
+      body: JSON.stringify({ email: knownEmail }),
+    });
+    expect(recovered.status).toBe(204);
+  });
+
+  it('rate-limits sign-in links per client IP across distinct emails without blocking another IP', async () => {
+    const base = new Date('2026-12-13T11:00:00.000Z');
+    vi.spyOn(clock, 'now').mockReturnValue(base);
+    const noisyIp = '198.51.100.21';
+    for (let i = 0; i < rateLimitRules.signInIp.limit; i += 1) {
+      const res = await ask('/api/sign-in/links', {
+        method: 'POST',
+        headers: { Origin: origin, 'X-Forwarded-For': noisyIp, ...json },
+        body: JSON.stringify({ email: `person-${i}@nucleate.test` }),
+      });
+      expect(res.status, `ip try ${i + 1}`).toBe(204);
+    }
+    const blocked = await ask('/api/sign-in/links', {
+      method: 'POST',
+      headers: { Origin: origin, 'X-Forwarded-For': noisyIp, ...json },
+      body: JSON.stringify({ email: 'fresh-person@nucleate.test' }),
+    });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+
+    // Another IP is unaffected.
+    const otherIp = await ask('/api/sign-in/links', {
+      method: 'POST',
+      headers: { Origin: origin, 'X-Forwarded-For': '198.51.100.22', ...json },
+      body: JSON.stringify({ email: 'fresh-person@nucleate.test' }),
+    });
+    expect(otherIp.status).toBe(204);
+  });
+});
+
+describe('Invitation rate limits', () => {
+  it('rate-limits invitations per member and per chapter, never lets non-leads drain the chapter bucket, and isolates chapters', async () => {
+    const base = new Date('2026-12-13T12:00:00.000Z');
+    vi.spyOn(clock, 'now').mockReturnValue(base);
+    const [alphaLead, alphaMember, betaLead] = await Promise.all([
+      signedIn('alpha.lead'),
+      signedIn('alpha.member1'),
+      signedIn('beta.lead'),
+    ]);
+
+    // Non-lead receives 403 and does not burn the chapter bucket.
+    for (let i = 0; i < 5; i += 1) {
+      const forbidden = await ask('/api/c/alpha/invitations', {
+        method: 'POST',
+        headers: alphaMember,
+        body: JSON.stringify({ people: [{ email: `nope-${i}@nucleate.test`, role: 'member' }] }),
+      });
+      expect(forbidden.status).toBe(403);
+    }
+
+    // Promote alpha.coordinator to a second lead to verify per-chapter limit across two leads.
+    const promoted = await ask('/api/c/alpha/people/member-demo-alpha.coordinator', {
+      method: 'PATCH',
+      headers: alphaLead,
+      body: JSON.stringify({ role: 'lead' }),
+    });
+    expect(promoted.status).toBe(200);
+    const secondLead = await signedIn('alpha.coordinator');
+
+    // First lead sends 20 invitations and hits the per-member limit on the 21st.
+    for (let i = 0; i < rateLimitRules.inviteMember.limit; i += 1) {
+      const res = await ask('/api/c/alpha/invitations', {
+        method: 'POST',
+        headers: alphaLead,
+        body: JSON.stringify({
+          people: [{ email: `invite-a-${i}@nucleate.test`, role: 'member' }],
+        }),
+      });
+      expect(res.status, `lead1 invite ${i + 1}`).toBe(201);
+    }
+    const lead1Blocked = await ask('/api/c/alpha/invitations', {
+      method: 'POST',
+      headers: alphaLead,
+      body: JSON.stringify({
+        people: [{ email: 'invite-a-overflow@nucleate.test', role: 'member' }],
+      }),
+    });
+    expect(lead1Blocked.status).toBe(429);
+    expect(Number(lead1Blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(await lead1Blocked.json()).toMatchObject({ refused: 'tooManyRequests' });
+
+    // Second lead in Alpha can still send the remaining 10 up to the chapter limit (30/hr), then hits 429.
+    const remainingChapter = rateLimitRules.inviteChapter.limit - rateLimitRules.inviteMember.limit;
+    for (let i = 0; i < remainingChapter; i += 1) {
+      const res = await ask('/api/c/alpha/invitations', {
+        method: 'POST',
+        headers: secondLead,
+        body: JSON.stringify({
+          people: [{ email: `invite-b-${i}@nucleate.test`, role: 'member' }],
+        }),
+      });
+      expect(res.status, `lead2 invite ${i + 1}`).toBe(201);
+    }
+    const chapterBlocked = await ask('/api/c/alpha/invitations', {
+      method: 'POST',
+      headers: secondLead,
+      body: JSON.stringify({
+        people: [{ email: 'invite-b-overflow@nucleate.test', role: 'member' }],
+      }),
+    });
+    expect(chapterBlocked.status).toBe(429);
+
+    // Beta chapter is completely isolated and unaffected.
+    const betaOk = await ask('/api/c/beta/invitations', {
+      method: 'POST',
+      headers: betaLead,
+      body: JSON.stringify({ people: [{ email: 'beta-invite-ok@nucleate.test', role: 'member' }] }),
+    });
+    expect(betaOk.status).toBe(201);
+  });
+});
+
+describe('Connector rate limits', () => {
+  it('rate-limits /oauth/register, /oauth/token, /api/c/:chapter/connector/consent, and /mcp with standard 429 + Retry-After', async () => {
+    const base = new Date('2026-12-13T13:00:00.000Z');
+    vi.spyOn(clock, 'now').mockReturnValue(base);
+
+    // 1. /oauth/register (20 / 15 min per IP)
+    const regIp = '198.51.100.31';
+    for (let i = 0; i < rateLimitRules.connectorRegisterIp.limit; i += 1) {
+      const res = await ask('/oauth/register', {
+        method: 'POST',
+        headers: { 'X-Forwarded-For': regIp, ...json },
+        body: JSON.stringify({
+          client_name: `Test Client ${i}`,
+          redirect_uris: ['http://localhost:8787/callback'],
+        }),
+      });
+      expect(res.status, `register ${i + 1}`).toBe(201);
+    }
+    const regBlocked = await ask('/oauth/register', {
+      method: 'POST',
+      headers: { 'X-Forwarded-For': regIp, ...json },
+      body: JSON.stringify({
+        client_name: 'Overflow Client',
+        redirect_uris: ['http://localhost:8787/callback'],
+      }),
+    });
+    expect(regBlocked.status).toBe(429);
+    expect(Number(regBlocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(await regBlocked.json()).toMatchObject({ error: 'too_many_requests' });
+
+    // 2. /oauth/token (60 / min per IP)
+    const tokIp = '198.51.100.32';
+    for (let i = 0; i < rateLimitRules.connectorTokenIp.limit; i += 1) {
+      const res = await ask('/oauth/token', {
+        method: 'POST',
+        headers: {
+          'X-Forwarded-For': tokIp,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'grant_type=authorization_code&code=invalid&client_id=none',
+      });
+      expect(res.status, `token ${i + 1}`).not.toBe(429);
+    }
+    const tokBlocked = await ask('/oauth/token', {
+      method: 'POST',
+      headers: {
+        'X-Forwarded-For': tokIp,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: 'grant_type=authorization_code&code=invalid&client_id=none',
+    });
+    expect(tokBlocked.status).toBe(429);
+    expect(Number(tokBlocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(await tokBlocked.json()).toMatchObject({ error: 'too_many_requests' });
+
+    // 3. POST /api/c/:chapter/connector/consent (30 / 15 min per member)
+    const leadHeaders = await signedIn('alpha.lead');
+    for (let i = 0; i < rateLimitRules.connectorConsentMember.limit; i += 1) {
+      const res = await ask('/api/c/alpha/connector/consent', {
+        method: 'POST',
+        headers: leadHeaders,
+        body: JSON.stringify({ handle: `bad-handle-${i}`, allow: false }),
+      });
+      expect(res.status, `consent ${i + 1}`).toBe(400);
+    }
+    const consentBlocked = await ask('/api/c/alpha/connector/consent', {
+      method: 'POST',
+      headers: leadHeaders,
+      body: JSON.stringify({ handle: 'bad-handle-overflow', allow: false }),
+    });
+    expect(consentBlocked.status).toBe(429);
+    expect(Number(consentBlocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(await consentBlocked.json()).toMatchObject({ refused: 'tooManyRequests' });
+
+    // 4. /mcp (120 / min per IP pre-auth)
+    const mcpIp = '198.51.100.33';
+    for (let i = 0; i < rateLimitRules.connectorMcpIp.limit; i += 1) {
+      const res = await ask('/mcp', {
+        method: 'POST',
+        headers: { 'X-Forwarded-For': mcpIp, ...json },
+        body: JSON.stringify({ jsonrpc: '2.0', id: i, method: 'tools/list' }),
+      });
+      expect(res.status, `mcp ${i + 1}`).not.toBe(429);
+    }
+    const mcpBlocked = await ask('/mcp', {
+      method: 'POST',
+      headers: { 'X-Forwarded-For': mcpIp, ...json },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 999, method: 'tools/list' }),
+    });
+    expect(mcpBlocked.status).toBe(429);
+    expect(Number(mcpBlocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(await mcpBlocked.json()).toMatchObject({
+      jsonrpc: '2.0',
+      error: { code: -32029 },
+    });
+  });
+});

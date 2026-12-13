@@ -201,7 +201,15 @@ function Invitations({
           if (!coverRefusal(error, ticket) || asked.current.underWay > 1)
             asked.current.refused = true;
           if (saysWhy(error, ticket)) return;
-          showToast({ message: refusalOf(error) === 'not-found' ? words.gone : words.notChanged });
+          const refusal = refusalOf(error);
+          showToast({
+            message:
+              refusal === 'not-found'
+                ? words.gone
+                : refusal === 'too-many-requests'
+                  ? words.tooManyRequests
+                  : words.notChanged,
+          });
         },
       )
       .finally(() => {
@@ -251,6 +259,10 @@ function Invitations({
           }}
           onUnsure={reload}
           saysWhy={(error) => {
+            if (refusalOf(error) === 'too-many-requests') {
+              showToast({ message: words.tooManyRequests });
+              return true;
+            }
             const covered = coverRefusal(error, formTicket);
             if (closedToThisBrowser(error, formTicket)) return true;
             if (covered) showToast({ message: words.notSent });

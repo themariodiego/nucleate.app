@@ -82,6 +82,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   const [sending, setSending] = useState(false);
   /** How often what was typed was not an email address: each time, the field says so afresh. */
   const [refused, setRefused] = useState(0);
+  const [rateLimited, setRateLimited] = useState(false);
   const [sentTo, setSentTo] = useState<string>();
   /**
    * Back from "Check your email", with the address that was sent: it is in the field again, for
@@ -153,6 +154,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
     }
     const { email } = typed.data;
     setRefused(0);
+    setRateLimited(false);
     setSending(true);
     api
       .askForSignInLink(email)
@@ -163,6 +165,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
         (error: unknown) => {
           const refusal = refusalOf(error);
           if (refusal === 'unusable') setRefused((times) => times + 1);
+          else if (refusal === 'too-many-requests') setRateLimited(true);
           else if (__LOCAL_OR_PREVIEW__ && refusal === 'signed-out') setClosed(true);
           else showToast({ message: text.signIn.notSent });
         },
@@ -185,6 +188,11 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
           error={refused > 0 ? text.signIn.notAnEmail : undefined}
           errorNumber={refused}
         />
+        {rateLimited && (
+          <p role="alert" className="w-fit max-w-full text-body-sm text-red-ink">
+            {text.signIn.tooManyRequests}
+          </p>
+        )}
         <Button type="submit" loading={sending}>
           {text.signIn.send}
         </Button>

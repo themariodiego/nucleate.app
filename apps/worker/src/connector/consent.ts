@@ -8,6 +8,12 @@ import {
 import { normalizeConnectorScopes, type ConnectorStatus } from '@nucleate/shared/connector';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
+import {
+  rateLimitBucket,
+  rateLimitRules,
+  takeRateLimit,
+  tooManyRequestsResponse,
+} from '../auth/rate-limit';
 import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
@@ -181,6 +187,14 @@ export const consent = new Hono<InChapter>()
   .post('/consent', async (c) => {
     const decision = consentDecisionSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!decision.success) return c.body(null, 400);
+    const verdict = await takeRateLimit(c.env, [
+      await rateLimitBucket(
+        'conn:consent:member',
+        `${c.var.chapter.id}:${c.var.userId}`,
+        rateLimitRules.connectorConsentMember,
+      ),
+    ]);
+    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const { handle, allow } = decision.data;
     if (!(await shownTo(c, handle).isAnswering())) return c.body(null, 400);
     // The chapter's store has the last word on who is a member there: a member a lead paused or

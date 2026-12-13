@@ -1,8 +1,9 @@
-import { inviteSchema, type InviteRefused, type PendingInvitations } from '@nucleate/shared';
+import { can, inviteSchema, type InviteRefused, type PendingInvitations } from '@nucleate/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { invitationTo } from '../auth/invitation';
 import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from '../auth/outbox';
+import { checkInviteRateLimit, tooManyRequestsResponse } from '../auth/rate-limit';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { demoChapters } from '../demo/demo-data';
@@ -99,6 +100,14 @@ export const invitations = new Hono<InChapter>()
       chapterStore(c.env, c.var.chapter),
       clock.now(),
     ];
+    // Confirm identity and invite permission before consuming the shared chapter bucket so a
+    // non-lead or stale session cannot exhaust invitations for chapter leads.
+    const expected = c.req.header('X-Expected-Member');
+    const actor = await store.profileOf(c.var.userId);
+    if (actor && expected !== undefined && actor.id !== expected) return c.body(null, 412);
+    if (!actor || !can(actor, 'invite')) return c.body(null, 403);
+    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
+    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const known = await directory.select().from(users).where(inArray(users.email, emails));
     const withIds = people.map((person) => ({
       ...person,
@@ -131,6 +140,9 @@ export const invitations = new Hono<InChapter>()
       await store.cancelInvitations(
         c.var.userId,
         answer.invited.map(({ id }) => id),
+        undefined,
+        now,
+        answer.auditIds,
       );
       throw error;
     }
@@ -151,11 +163,14 @@ export const invitations = new Hono<InChapter>()
     if (!waiting) return c.body(null, 403);
     const invited = waiting.find(({ id }) => id === c.req.param('id'));
     if (!invited || !outboxTakes(c.env, invited.email)) return c.notFound();
+    const now = clock.now();
+    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
+    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const directory = openDirectory(c.env);
     const [{ email, id: invitationId }, origin] = [invited, new URL(c.req.url).origin];
     await directory.batch([
       directory.delete(sent).where(ofThisChapter(chapterId, [invitationId])),
-      ...(await invitationTo(c.env, { email, chapterId, invitationId }, origin, clock.now())),
+      ...(await invitationTo(c.env, { email, chapterId, invitationId }, origin, now)),
     ]);
     return c.body(null, 204);
   })
@@ -167,6 +182,7 @@ export const invitations = new Hono<InChapter>()
       c.var.userId,
       [id],
       c.req.header('X-Expected-Member'),
+      clock.now(),
     );
     if (!cancelled) return c.body(null, 403);
     if (cancelled.length === 0) return c.notFound();
