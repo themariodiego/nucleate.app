@@ -1,7 +1,7 @@
 import type { CommentEntry, Task } from '@nucleate/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyQueuedCommentsToActivity, applyTaskMoveOptimistically } from './offline-overlays';
 import {
-  applyTaskMoveOptimistically,
   enqueueOfflineAction,
   ensureOfflineOwner,
   hasQueuedOfflineActions,
@@ -11,7 +11,7 @@ import {
   type OfflineAction,
   type OfflineReplayRunner,
 } from './offline-queue';
-import { clearOfflineData, OFFLINE_PREFIX } from './offline-shell';
+import { clearOfflineData, OFFLINE_EVENT, OFFLINE_PREFIX } from './offline-shell';
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -308,5 +308,146 @@ describe('offline-queue FIFO replay, scoping, and refusal rollback', () => {
     expect(givenBack.state).toBe('open');
     expect(givenBack.holder).toBeNull();
     expect(givenBack.givenBack).toEqual({ by: 'Nora Example', reason: 'Busy with exams.' });
+  });
+
+  it('deduplicates concurrent replay re-entry when item 1 drains and item 2 is refused (409)', async () => {
+    enqueueOfflineAction({
+      kind: 'task-comment',
+      chapter: 'alpha',
+      memberId: 'member-a',
+      memberName: 'Nora Example',
+      memberPhoto: null,
+      taskId: 'task-1',
+      taskTitle: 'Book a room',
+      body: 'Item 1 succeeds.',
+    });
+    const item2 = enqueueOfflineAction({
+      kind: 'task-move',
+      chapter: 'alpha',
+      memberId: 'member-a',
+      memberName: 'Nora Example',
+      memberPhoto: null,
+      taskId: 'task-1',
+      taskTitle: 'Book a room',
+      move: 'claim',
+    });
+
+    const writeComment = vi.fn(() => Promise.resolve(fakeComment));
+    const moveTask = vi.fn(() => Promise.resolve({ refused: 'gone' as const }));
+    const runner: OfflineReplayRunner = { moveTask, writeComment };
+
+    const reentrantCalls: Promise<Awaited<ReturnType<typeof replayOfflineQueue>>>[] = [];
+    const onOfflineChange = () => {
+      if (readOfflineQueue('alpha', 'member-a').length === 1) {
+        reentrantCalls.push(replayOfflineQueue('alpha', 'member-a', runner));
+      }
+    };
+    win.addEventListener(OFFLINE_EVENT, onOfflineChange);
+    try {
+      const result = await replayOfflineQueue('alpha', 'member-a', runner);
+      expect(result).toEqual({
+        succeeded: 1,
+        failures: [{ action: item2, reason: 'Someone else took this task.' }],
+        remaining: 0,
+        accessLost: false,
+      });
+      expect(reentrantCalls).toHaveLength(1);
+      await expect(reentrantCalls[0]).resolves.toEqual(result);
+      expect(writeComment).toHaveBeenCalledTimes(1);
+      expect(moveTask).toHaveBeenCalledTimes(1);
+      expect(readOfflineQueue('alpha', 'member-a')).toEqual([]);
+    } finally {
+      win.removeEventListener(OFFLINE_EVENT, onOfflineChange);
+    }
+  });
+
+  it('stops immediately with accessLost without touching a new member queue when owner changes mid-replay', async () => {
+    enqueueOfflineAction({
+      kind: 'task-move',
+      chapter: 'alpha',
+      memberId: 'member-a',
+      memberName: 'Nora Example',
+      memberPhoto: null,
+      taskId: 'task-1',
+      taskTitle: 'Book a room',
+      move: 'claim',
+    });
+    enqueueOfflineAction({
+      kind: 'task-comment',
+      chapter: 'alpha',
+      memberId: 'member-a',
+      memberName: 'Nora Example',
+      memberPhoto: null,
+      taskId: 'task-1',
+      taskTitle: 'Book a room',
+      body: 'Should never replay after owner switch.',
+    });
+
+    let releaseMove!: () => void;
+    const moveStarted = new Promise<void>((resolve) => {
+      releaseMove = resolve;
+    });
+    let resolveMove!: (value: Task) => void;
+    const movePending = new Promise<Task>((resolve) => {
+      resolveMove = resolve;
+    });
+
+    const writeComment = vi.fn(() => Promise.resolve(fakeComment));
+    const replayPromise = replayOfflineQueue('alpha', 'member-a', {
+      moveTask: vi.fn(() => {
+        releaseMove();
+        return movePending;
+      }),
+      writeComment,
+    });
+
+    await moveStarted;
+    // Member B signs in and enqueues an action while member A's replay request is in flight.
+    ensureOfflineOwner('alpha', 'member-b');
+    const memberBAction = enqueueOfflineAction({
+      kind: 'task-comment',
+      chapter: 'alpha',
+      memberId: 'member-b',
+      memberName: 'Carl Example',
+      memberPhoto: null,
+      taskId: 'task-2',
+      taskTitle: 'Send invitations',
+      body: 'Member B offline note.',
+    });
+
+    resolveMove({ ...openTask, state: 'in progress' });
+    const result = await replayPromise;
+
+    expect(result).toEqual({ succeeded: 0, failures: [], remaining: 0, accessLost: true });
+    expect(writeComment).not.toHaveBeenCalled();
+    expect(readOfflineQueue('alpha', 'member-b')).toEqual([memberBAction]);
+  });
+
+  it('preserves @mentions on offline-queued comments when overlaid onto activity', () => {
+    const mentions = [{ id: 'member-b', name: 'Carl Example' }];
+    enqueueOfflineAction({
+      kind: 'task-comment',
+      chapter: 'alpha',
+      memberId: 'member-a',
+      memberName: 'Nora Example',
+      memberPhoto: null,
+      taskId: 'task-1',
+      taskTitle: 'Book a room',
+      body: 'Looping in @[member-b].',
+      mentions,
+    });
+
+    const overlaid = applyQueuedCommentsToActivity(
+      [],
+      'task-1',
+      readOfflineQueue('alpha', 'member-a'),
+    );
+    expect(overlaid).toHaveLength(1);
+    const first = overlaid[0];
+    expect(first?.kind).toBe('comment');
+    if (first?.kind === 'comment') {
+      expect(first.mentions).toEqual(mentions);
+      expect(first.body).toBe('Looping in @[member-b].');
+    }
   });
 });

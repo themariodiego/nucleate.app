@@ -1,5 +1,4 @@
 import type {
-  ActivityEntry,
   Assign,
   CommentEntry,
   GiveBack,
@@ -8,11 +7,15 @@ import type {
   Task,
   TaskMove,
   TaskRefused,
-  Tasks,
 } from '@nucleate/shared';
 import { api, memberChanged, responseStatus, wasAnswered } from '../api';
 import { offlineWords } from '../text/offline';
-import { clearOfflineData, notifyOfflineChange, OFFLINE_PREFIX } from './offline-shell';
+import {
+  clearOfflineData,
+  notifyOfflineChange,
+  OFFLINE_PREFIX,
+  offlineGeneration,
+} from './offline-shell';
 
 export const OFFLINE_SYNCED_EVENT = 'nucleate-offline-synced';
 const OWNER_KEY = `${OFFLINE_PREFIX}owner`;
@@ -77,6 +80,7 @@ export type OfflineAction =
       taskId: string;
       taskTitle: string;
       body: string;
+      mentions?: CommentEntry['mentions'] | undefined;
       commentId?: string | undefined;
       createdAt: string;
     };
@@ -131,7 +135,7 @@ const defaultRunner: OfflineReplayRunner = {
   isMemberChanged: memberChanged,
 };
 
-const activeReplays = new Set<string>();
+const activeReplays = new Map<string, Promise<OfflineReplayResult>>();
 
 function makeId(): string {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -184,119 +188,6 @@ export function enqueueOfflineAction(input: NewOfflineAction): OfflineAction {
   return entry;
 }
 
-/** Computes optimistic task state immediately without mutating `task`. */
-export function applyTaskMoveOptimistically(
-  task: Task,
-  move: TaskMove,
-  actor: { id: string; name: string; photo: string | null },
-  payload?: GiveBack | Assign | Submit | SendBack,
-): Task {
-  if (move === 'claim') {
-    return {
-      ...task,
-      state: 'in progress',
-      holder: { id: actor.id, name: actor.name, photo: actor.photo },
-      givenBack: null,
-    };
-  }
-  if (move === 'give-back') {
-    const reason = payload && 'reason' in payload ? (payload.reason ?? '') : '';
-    return {
-      ...task,
-      state: 'open',
-      holder: null,
-      reviewer: null,
-      givenBack: reason ? { by: actor.name, reason } : task.givenBack,
-    };
-  }
-  if (move === 'submit' && payload && 'note' in payload && 'links' in payload) {
-    return {
-      ...task,
-      state: 'in review',
-      sentBack: null,
-      submission: {
-        note: payload.note,
-        links: payload.links,
-        at: new Date().toISOString(),
-        viaClaude: false,
-      },
-    };
-  }
-  if (move === 'approve') {
-    return { ...task, state: 'done' };
-  }
-  if (move === 'send-back' && payload && 'comment' in payload) {
-    return {
-      ...task,
-      state: 'in progress',
-      submission: null,
-      sentBack: { by: actor.name, comment: payload.comment, at: new Date().toISOString() },
-    };
-  }
-  if (move === 'still-on-it') {
-    return { ...task, asked: null };
-  }
-  return task;
-}
-
-/** Overlays queued offline task moves onto a tasks payload in FIFO order. */
-export function applyQueuedActionsToTasks(tasks: Tasks, queue: readonly OfflineAction[]): Tasks {
-  const moves = queue.filter(
-    (item): item is Extract<OfflineAction, { kind: 'task-move' }> => item.kind === 'task-move',
-  );
-  if (moves.length === 0) return tasks;
-  let nextTasks = tasks.tasks;
-  for (const action of moves) {
-    nextTasks = nextTasks.map((task) =>
-      task.id === action.taskId
-        ? applyTaskMoveOptimistically(
-            task,
-            action.move,
-            { id: action.memberId, name: action.memberName, photo: action.memberPhoto },
-            action.payload,
-          )
-        : task,
-    );
-  }
-  return { ...tasks, tasks: nextTasks };
-}
-
-/** Overlays queued offline comments onto a task's activity list in FIFO order. */
-export function applyQueuedCommentsToActivity(
-  entries: readonly ActivityEntry[],
-  taskId: string,
-  queue: readonly OfflineAction[],
-): ActivityEntry[] {
-  const comments = queue.filter(
-    (item): item is Extract<OfflineAction, { kind: 'task-comment' }> =>
-      item.kind === 'task-comment' && item.taskId === taskId,
-  );
-  if (comments.length === 0) return [...entries];
-  const next: ActivityEntry[] = [...entries];
-  for (const action of comments) {
-    if (action.commentId) {
-      const idx = next.findIndex(
-        (entry) => entry.kind === 'comment' && entry.id === action.commentId,
-      );
-      const existing = idx >= 0 ? next[idx] : undefined;
-      if (existing?.kind === 'comment') {
-        next[idx] = { ...existing, body: action.body, editedAt: action.createdAt };
-      }
-      continue;
-    }
-    next.push({
-      kind: 'comment',
-      id: `pending:${action.id}`,
-      by: { id: action.memberId, name: action.memberName, photo: action.memberPhoto },
-      body: action.body,
-      mentions: [],
-      at: action.createdAt,
-      editedAt: null,
-    });
-  }
-  return next;
-}
-
 function reasonForRefusal(refused: TaskRefused['refused']): string {
   const reasons = offlineWords.refusedReasons;
   if (refused === 'gone') return reasons.gone;
@@ -313,101 +204,109 @@ function dispatchSynced(chapter: string, memberId: string, result: OfflineReplay
   );
 }
 
-/**
- * Replays queued offline actions for `(chapter, memberId)` in strict FIFO order.
- * - Sends `X-Expected-Member` on every mutation so a member change is refused with 412.
- * - Wipes all offline data immediately on 401/403/412 access loss.
- * - Removes refused 4xx/409 actions and returns plain-English failure explanations.
- * - Leaves remaining actions queued if the connection drops again mid-replay.
- */
-export async function replayOfflineQueue(
+async function runReplay(
   chapter: string,
   memberId: string,
-  runner: OfflineReplayRunner = defaultRunner,
+  initial: readonly OfflineAction[],
+  runner: OfflineReplayRunner,
 ): Promise<OfflineReplayResult> {
-  const scope = `${chapter}:${memberId}`;
-  if (activeReplays.has(scope)) {
-    return {
-      succeeded: 0,
-      failures: [],
-      remaining: readOfflineQueue(chapter, memberId).length,
-      accessLost: false,
-    };
-  }
-  const initial = readOfflineQueue(chapter, memberId);
-  if (initial.length === 0) {
-    return { succeeded: 0, failures: [], remaining: 0, accessLost: false };
-  }
-  activeReplays.add(scope);
   const statusOf = runner.statusOf ?? responseStatus;
   const answered = runner.wasAnswered ?? wasAnswered;
   const changed = runner.isMemberChanged ?? memberChanged;
   let succeeded = 0;
   const failures: OfflineReplayFailure[] = [];
   let accessLost = false;
-  try {
-    let remaining = [...initial];
-    while (remaining.length > 0) {
-      if (!isActiveOfflineOwner(chapter, memberId)) {
-        accessLost = true;
-        remaining = [];
-        break;
-      }
-      const current = remaining[0];
-      if (!current) break;
-      try {
-        const answer =
-          current.kind === 'task-move'
-            ? await runner.moveTask(
-                chapter,
-                current.taskId,
-                current.move,
-                current.payload,
-                memberId,
-              )
-            : await runner.writeComment(
-                chapter,
-                current.taskId,
-                current.body,
-                current.commentId,
-                memberId,
-              );
-        remaining = remaining.slice(1);
-        writeQueue(chapter, memberId, remaining);
-        if ('refused' in answer) {
-          failures.push({ action: current, reason: reasonForRefusal(answer.refused) });
-        } else {
-          succeeded += 1;
-        }
-      } catch (error) {
-        const status = statusOf(error);
-        if (changed(error) || status === 401 || status === 403 || status === 412) {
-          clearOfflineData();
-          accessLost = true;
-          remaining = [];
-          break;
-        }
-        if (answered(error)) {
-          remaining = remaining.slice(1);
-          writeQueue(chapter, memberId, remaining);
-          failures.push({ action: current, reason: offlineWords.refusedReasons.generic });
-          continue;
-        }
-        // Still offline or network dropped mid-replay: keep remaining items queued.
-        break;
-      }
+  let remaining = [...initial];
+
+  while (remaining.length > 0) {
+    const gen = offlineGeneration();
+    if (!isActiveOfflineOwner(chapter, memberId)) {
+      accessLost = true;
+      break;
     }
-    const result: OfflineReplayResult = {
-      succeeded,
-      failures,
-      remaining: readOfflineQueue(chapter, memberId).length,
-      accessLost,
-    };
-    dispatchSynced(chapter, memberId, result);
-    return result;
-  } finally {
-    activeReplays.delete(scope);
+    const current = remaining[0];
+    if (!current) break;
+    try {
+      const answer =
+        current.kind === 'task-move'
+          ? await runner.moveTask(chapter, current.taskId, current.move, current.payload, memberId)
+          : await runner.writeComment(
+              chapter,
+              current.taskId,
+              current.body,
+              current.commentId,
+              memberId,
+            );
+      if (offlineGeneration() !== gen || !isActiveOfflineOwner(chapter, memberId)) {
+        accessLost = true;
+        break;
+      }
+      remaining = readOfflineQueue(chapter, memberId).filter((item) => item.id !== current.id);
+      writeQueue(chapter, memberId, remaining);
+      if ('refused' in answer) {
+        failures.push({ action: current, reason: reasonForRefusal(answer.refused) });
+      } else {
+        succeeded += 1;
+      }
+    } catch (error) {
+      if (offlineGeneration() !== gen || !isActiveOfflineOwner(chapter, memberId)) {
+        accessLost = true;
+        break;
+      }
+      const status = statusOf(error);
+      if (changed(error) || status === 401 || status === 403 || status === 412) {
+        clearOfflineData();
+        accessLost = true;
+        break;
+      }
+      if (answered(error)) {
+        remaining = readOfflineQueue(chapter, memberId).filter((item) => item.id !== current.id);
+        writeQueue(chapter, memberId, remaining);
+        failures.push({ action: current, reason: offlineWords.refusedReasons.generic });
+        continue;
+      }
+      // Still offline or network dropped mid-replay: keep remaining items queued.
+      break;
+    }
   }
+
+  const result: OfflineReplayResult = {
+    succeeded,
+    failures,
+    remaining: accessLost ? 0 : readOfflineQueue(chapter, memberId).length,
+    accessLost,
+  };
+  dispatchSynced(chapter, memberId, result);
+  return result;
+}
+
+/**
+ * Replays queued offline actions for `(chapter, memberId)` in strict FIFO order.
+ * - Returns the existing in-flight promise if a replay is already running for `(chapter, memberId)`.
+ * - Sends `X-Expected-Member` on every mutation so a member change is refused with 412.
+ * - Guards every storage write with `offlineGeneration()` and owner checks so a concurrent sign-out
+ *   or account switch can never be overwritten.
+ * - Wipes all offline data immediately on 401/403/412 access loss.
+ * - Removes refused 4xx/409 actions and returns plain-English failure explanations.
+ * - Leaves remaining actions queued if the connection drops again mid-replay.
+ */
+export function replayOfflineQueue(
+  chapter: string,
+  memberId: string,
+  runner: OfflineReplayRunner = defaultRunner,
+): Promise<OfflineReplayResult> {
+  const scope = `${chapter}:${memberId}`;
+  const existing = activeReplays.get(scope);
+  if (existing) return existing;
+  const initial = readOfflineQueue(chapter, memberId);
+  if (initial.length === 0) {
+    return Promise.resolve({ succeeded: 0, failures: [], remaining: 0, accessLost: false });
+  }
+  const pending = runReplay(chapter, memberId, initial, runner).finally(() => {
+    activeReplays.delete(scope);
+  });
+  activeReplays.set(scope, pending);
+  return pending;
 }
 
 /** Subscribes a chapter view to refresh when offline replay completes for `(chapter, memberId)`. */

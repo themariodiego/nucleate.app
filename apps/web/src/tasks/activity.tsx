@@ -202,6 +202,7 @@ function useWriteComment(
         taskId,
         taskTitle,
         body: trimmed,
+        mentions: draft.mentions,
         commentId: comment,
       });
       field.clearRevision(draft);
@@ -454,6 +455,14 @@ export function Activity({
       ]
     : undefined;
   useEffect(() => {
+    if (!serverEntries) return;
+    const serverIds = new Set(serverEntries.map((entry) => entry.id));
+    setOptimisticList((prev) => {
+      const next = prev.filter((entry) => !serverIds.has(entry.id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [serverEntries]);
+  useEffect(() => {
     if (!memory || !entries) return;
     const prefix = draftKey(chapter.slug, taskId, member.id) + ':';
     const surviving = new Set(
@@ -506,6 +515,7 @@ export function Activity({
   const remove = (comment: CommentEntry) => {
     setDeleting(undefined);
     void api.deleteComment(chapter.slug, taskId, comment.id, member.id).then(() => {
+      setOptimisticList((prev) => prev.filter((entry) => entry.id !== comment.id));
       showToast({ message: words.deleted });
       askAnew();
       // The row has gone, and the button that was pressed with it: the list's heading takes the keyboard.

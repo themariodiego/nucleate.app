@@ -7,16 +7,14 @@ import {
   saveOfflineTaskActivity,
   saveOfflineTasks,
 } from '../pwa/offline-cache';
-import {
-  applyQueuedActionsToTasks,
-  applyQueuedCommentsToActivity,
-  readOfflineQueue,
-} from '../pwa/offline-queue';
-import { clearOfflineData, isDeviceOffline } from '../pwa/offline-shell';
+import { applyQueuedActionsToTasks, applyQueuedCommentsToActivity } from '../pwa/offline-overlays';
+import { readOfflineQueue } from '../pwa/offline-queue';
+import { clearOfflineData, isDeviceOffline, offlineGeneration } from '../pwa/offline-shell';
 import { useMemberRows } from '../use-member-rows';
 
 /** The store checks this member inside the same transaction that selects the visible rows. */
 export const readTasks = async (chapter: string, member: string, signal?: AbortSignal) => {
+  const gen = offlineGeneration();
   try {
     const data = tasksSchema.parse(
       await (
@@ -29,12 +27,12 @@ export const readTasks = async (chapter: string, member: string, signal?: AbortS
         )
       ).json(),
     );
-    saveOfflineTasks(chapter, member, data);
+    if (offlineGeneration() === gen) saveOfflineTasks(chapter, member, data);
     return applyQueuedActionsToTasks(data, readOfflineQueue(chapter, member));
   } catch (error) {
     if (signal?.aborted) throw error;
     if (requiresAccessCheck(error)) {
-      clearOfflineData();
+      if (offlineGeneration() === gen) clearOfflineData();
       throw error;
     }
     if (isDeviceOffline() && !wasAnswered(error)) {
@@ -46,6 +44,7 @@ export const readTasks = async (chapter: string, member: string, signal?: AbortS
 };
 
 export const readActivity = async (chapter: string, task: string, member: string) => {
+  const gen = offlineGeneration();
   try {
     const entries = activitySchema.parse(
       await (
@@ -54,11 +53,11 @@ export const readActivity = async (chapter: string, task: string, member: string
         })
       ).json(),
     ).activity;
-    saveOfflineTaskActivity(chapter, member, task, entries);
+    if (offlineGeneration() === gen) saveOfflineTaskActivity(chapter, member, task, entries);
     return applyQueuedCommentsToActivity(entries, task, readOfflineQueue(chapter, member));
   } catch (error) {
     if (requiresAccessCheck(error)) {
-      clearOfflineData();
+      if (offlineGeneration() === gen) clearOfflineData();
       throw error;
     }
     if (isDeviceOffline() && !wasAnswered(error)) {

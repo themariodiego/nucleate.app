@@ -6,7 +6,7 @@ export const offlineWords = {
     count === 1
       ? '1 change waiting to send when you are back.'
       : `${count} changes waiting to send when you are back.`,
-  syncing: 'Sending your offline changes.',
+  syncing: 'Sending your offline changes',
   failedTitle: (count: number) =>
     count === 1
       ? 'An offline change did not go through'

@@ -1,19 +1,7 @@
 import type { ActivityEntry, Playbook, Tasks } from '@nucleate/shared';
-import {
-  applyQueuedActionsToTasks,
-  applyQueuedCommentsToActivity,
-  ensureOfflineOwner,
-  isActiveOfflineOwner,
-  readOfflineQueue,
-} from './offline-queue';
+import { applyQueuedActionsToTasks, applyQueuedCommentsToActivity } from './offline-overlays';
+import { ensureOfflineOwner, isActiveOfflineOwner, readOfflineQueue } from './offline-queue';
 import { OFFLINE_PREFIX } from './offline-shell';
-
-export {
-  readOfflineMe,
-  readOfflineSession,
-  saveOfflineMe,
-  saveOfflineSession,
-} from './offline-boot';
 
 const MAX_CACHED_ACTIVITY_TASKS = 20;
 

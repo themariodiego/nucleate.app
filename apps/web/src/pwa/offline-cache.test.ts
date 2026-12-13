@@ -2,13 +2,15 @@ import type { ActivityEntry, Me, Playbook, Task, Tasks } from '@nucleate/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   readOfflineMe,
-  readOfflinePlaybooks,
   readOfflineSession,
+  saveOfflineMe,
+  saveOfflineSession,
+} from './offline-boot';
+import {
+  readOfflinePlaybooks,
   readOfflineTaskActivity,
   readOfflineTasks,
-  saveOfflineMe,
   saveOfflinePlaybooks,
-  saveOfflineSession,
   saveOfflineTaskActivity,
   saveOfflineTasks,
   saveOpenedPlaybook,
@@ -131,6 +133,31 @@ describe('offline-cache scoping and privacy', () => {
     expect(cached?.member.wants).toEqual([]);
     expect(readOfflineMe('alpha', 'member-b')).toBeNull();
     expect(readOfflineMe('beta', 'member-a')).toBeNull();
+  });
+
+  it('populates and preserves offline session chapters in saveOfflineMe for deep links and chapter switches', () => {
+    // Deep link straight into /alpha/board without visiting / first.
+    saveOfflineMe('alpha', sampleMe('alpha', 'member-a', 'Nora Example'));
+    expect(readOfflineSession()).toEqual({ chapters: [{ slug: 'alpha', name: 'Alpha' }] });
+
+    // Preserves full chapter list when already saved from /.
+    saveOfflineSession([
+      { slug: 'alpha', name: 'Alpha' },
+      { slug: 'beta', name: 'Beta' },
+    ]);
+    saveOfflineMe('alpha', sampleMe('alpha', 'member-a', 'Nora Example'));
+    expect(readOfflineSession()).toEqual({
+      chapters: [
+        { slug: 'alpha', name: 'Alpha' },
+        { slug: 'beta', name: 'Beta' },
+      ],
+    });
+
+    // Switching chapters wipes prior chapter data and still enables offline / boot for the new chapter.
+    saveOfflineMe('beta', sampleMe('beta', 'member-a', 'Nora Example'));
+    expect(readOfflineSession()).toEqual({ chapters: [{ slug: 'beta', name: 'Beta' }] });
+    expect(readOfflineMe('alpha', 'member-a')).toBeNull();
+    expect(readOfflineMe('beta', 'member-a')?.chapter.slug).toBe('beta');
   });
 
   it('caches and reads visited tasks, task activity, playbook list, and opened playbooks for the active member', () => {

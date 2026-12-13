@@ -19,7 +19,8 @@ import {
 import { useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
 import { RecordWriteRefusal } from '../notifications/recipient-check';
-import { applyTaskMoveOptimistically, enqueueOfflineAction } from '../pwa/offline-queue';
+import { applyTaskMoveOptimistically } from '../pwa/offline-overlays';
+import { enqueueOfflineAction } from '../pwa/offline-queue';
 import { isDeviceOffline } from '../pwa/offline-shell';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe } from '../shell/chapter';

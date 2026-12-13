@@ -10,7 +10,7 @@ import {
   saveOfflinePlaybooks,
   saveOpenedPlaybook,
 } from '../pwa/offline-cache';
-import { clearOfflineData, isDeviceOffline } from '../pwa/offline-shell';
+import { clearOfflineData, isDeviceOffline, offlineGeneration } from '../pwa/offline-shell';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -285,13 +285,14 @@ export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit
 }
 
 const readGuides = async (chapter: string, memberId: string) => {
+  const gen = offlineGeneration();
   try {
     const data = await api.playbooks(chapter, memberId);
-    saveOfflinePlaybooks(chapter, memberId, data);
+    if (offlineGeneration() === gen) saveOfflinePlaybooks(chapter, memberId, data);
     return { memberId, data };
   } catch (error) {
     if (requiresAccessCheck(error)) {
-      clearOfflineData();
+      if (offlineGeneration() === gen) clearOfflineData();
       throw error;
     }
     if (isDeviceOffline() && !wasAnswered(error)) {

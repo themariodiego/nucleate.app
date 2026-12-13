@@ -184,7 +184,10 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
     <>
       <Card className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-12">
-          <h1 {...useTitleTakesKeyboard()} className="text-title wrap-anywhere sm:text-title-lg">
+          <h1
+            {...useTitleTakesKeyboard()}
+            className="w-fit max-w-full text-title wrap-anywhere sm:text-title-lg"
+          >
             {shown.title}
           </h1>
           <div role="group" aria-label={words.about} className="grid grid-cols-1 gap-12">

@@ -79,7 +79,7 @@ async function handleNavigation(request) {
     const fresh = await fetch(request);
     const contentType = (fresh.headers.get('content-type') ?? '').toLowerCase();
     if (canCache(fresh) && contentType.includes('text/html')) {
-      await cache.put('/', fresh.clone());
+      await cache.put('/', fresh.clone()).catch(() => undefined);
     }
     return fresh;
   } catch {
@@ -94,7 +94,7 @@ async function handleStaticAsset(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
     const fresh = await fetch(request);
-    if (canCache(fresh)) await cache.put(request, fresh.clone());
+    if (canCache(fresh)) await cache.put(request, fresh.clone()).catch(() => undefined);
     return fresh;
   } catch {
     const cached = await cache.match(request);

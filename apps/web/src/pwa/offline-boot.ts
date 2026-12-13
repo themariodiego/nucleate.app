@@ -1,5 +1,11 @@
 import type { Me, Session } from '@nucleate/shared';
-import { clearOfflineData, OFFLINE_PREFIX } from './offline-shell';
+import { requiresAccessCheck, wasAnswered } from '../api';
+import {
+  clearOfflineData,
+  isDeviceOffline,
+  OFFLINE_PREFIX,
+  offlineGeneration,
+} from './offline-shell';
 
 const OWNER_KEY = `${OFFLINE_PREFIX}owner`;
 const SESSION_KEY = `${OFFLINE_PREFIX}session`;
@@ -58,6 +64,11 @@ export function saveOfflineMe(chapter: string, { chapter: c, member: m }: Me): v
     chapter: c,
     member: { id: m.id, name: m.name, role: m.role, photo: m.photo, timeZone: m.timeZone },
   });
+  const existing = readOfflineSession()?.chapters ?? [];
+  const nextChapters = existing.some((entry) => entry.slug === c.slug)
+    ? existing.map((entry) => (entry.slug === c.slug ? { slug: c.slug, name: c.name } : entry))
+    : [{ slug: c.slug, name: c.name }, ...existing];
+  saveOfflineSession(nextChapters);
 }
 
 /** Reads cached shell identity only if it matches `chapter` and optional `expectedMemberId`. */
@@ -93,3 +104,54 @@ export function readOfflineMe(chapter: string, expectedMemberId?: string): Me | 
     },
   };
 }
+
+async function offlineRead<T>(
+  pending: Promise<T>,
+  gen: number,
+  save: (value: T) => void,
+  read: () => T | null,
+  clearOnAccessCheck = false,
+): Promise<T> {
+  try {
+    const data = await pending;
+    if (offlineGeneration() === gen) save(data);
+    return data;
+  } catch (error) {
+    if (clearOnAccessCheck && requiresAccessCheck(error) && offlineGeneration() === gen) {
+      clearOfflineData();
+    }
+    if (isDeviceOffline() && !wasAnswered(error)) {
+      const cached = read();
+      if (cached) return cached;
+    }
+    throw error;
+  }
+}
+
+/** Completes an in-flight `/api/session` read with offline cache persistence and fallback. */
+export const finishOfflineSession = (pending: Promise<Session>, gen: number) =>
+  offlineRead(
+    pending,
+    gen,
+    (data) => {
+      if (data.chapters.length > 0) saveOfflineSession(data.chapters);
+    },
+    readOfflineSession,
+  );
+
+/** Completes an in-flight `/api/c/:chapter/me` read with offline cache persistence and fallback. */
+export const finishOfflineMe = (
+  chapter: string,
+  expected: string | undefined,
+  pending: Promise<Me>,
+  gen: number,
+) =>
+  offlineRead(
+    pending,
+    gen,
+    (data) => {
+      saveOfflineMe(chapter, data);
+    },
+    () => readOfflineMe(chapter, expected),
+    true,
+  );

@@ -1,18 +1,14 @@
 import { WifiOff } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { sessionChannel } from '../session-change';
 import { offlineWords as words } from '../text/offline';
 import { Button } from '../ui/button';
+import { giveKeyboardTo } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
 import { readOfflineQueue, replayOfflineQueue, type OfflineReplayFailure } from './offline-queue';
 import { clearOfflineData, isDeviceOffline, OFFLINE_EVENT, OFFLINE_PREFIX } from './offline-shell';
 
-export {
-  readOfflineMe,
-  readOfflineSession,
-  saveOfflineMe,
-  saveOfflineSession,
-} from './offline-boot';
+export { finishOfflineMe, finishOfflineSession } from './offline-boot';
 
 function subscribeOffline(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined;
@@ -29,9 +25,10 @@ function subscribeOffline(listener: () => void): () => void {
 }
 
 /**
- * Lazy-loaded offline status banner and FIFO reconnect replay runner (story 12.2).
- * Mounted inside `ChapterShell` only when offline, when actions wait in the queue, or while
- * a replay refusal notice remains visible, keeping the eager shell bundle small.
+ * Lazy-loaded offline status banner and FIFO reconnect replay controller (story 12.2).
+ * Mounted inside `ChapterShell` once the shell identity is ready (while `ChapterShell` renders a
+ * matching-height synchronous banner if offline at boot to keep CLS at zero), keeping the eager
+ * shell bundle small.
  */
 export default function OfflineStatus({
   chapter,
@@ -54,6 +51,24 @@ export default function OfflineStatus({
   const [syncing, setSyncing] = useState(false);
   const [failures, setFailures] = useState<OfflineReplayFailure[]>([]);
 
+  const onAccessLostRef = useRef(onAccessLost);
+  onAccessLostRef.current = onAccessLost;
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+  const scopeRef = useRef(`${chapter}:${memberId}`);
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    const scope = `${chapter}:${memberId}`;
+    scopeRef.current = scope;
+    inFlightRef.current = false;
+    setSyncing(false);
+    setFailures([]);
+    return () => {
+      if (scopeRef.current === scope) scopeRef.current = '';
+    };
+  }, [chapter, memberId]);
+
   useEffect(() => {
     const channel = sessionChannel();
     const onChanged = () => {
@@ -67,30 +82,29 @@ export default function OfflineStatus({
   }, []);
 
   useEffect(() => {
-    if (offline || pendingCount === 0) return;
-    let active = true;
+    if (offline || pendingCount === 0 || inFlightRef.current) return;
+    const scope = `${chapter}:${memberId}`;
+    inFlightRef.current = true;
     setSyncing(true);
     void replayOfflineQueue(chapter, memberId).then((result) => {
-      if (!active) return;
+      if (scopeRef.current !== scope) return;
+      inFlightRef.current = false;
       setSyncing(false);
       if (result.accessLost) {
         setFailures([]);
-        onAccessLost();
+        onAccessLostRef.current();
         return;
       }
       if (result.failures.length > 0) {
         setFailures((prev) => [...prev, ...result.failures]);
-        showToast({ message: words.refusedToast });
+        showToastRef.current({ message: words.refusedToast });
         return;
       }
       if (result.succeeded > 0) {
-        showToast({ message: words.syncedToast });
+        showToastRef.current({ message: words.syncedToast });
       }
     });
-    return () => {
-      active = false;
-    };
-  }, [offline, pendingCount, chapter, memberId, onAccessLost, showToast]);
+  }, [offline, pendingCount, chapter, memberId]);
 
   if (!offline && !syncing && failures.length === 0) return null;
 
@@ -103,15 +117,17 @@ export default function OfflineStatus({
           data-offline-banner
           className="flex items-start gap-12 rounded-field border border-line bg-accent-tint px-16 py-12 text-ink"
         >
-          <WifiOff
-            aria-hidden
-            className="mt-4 size-16 shrink-0 text-accent-ink"
-            strokeWidth={1.5}
-          />
+          {offline && (
+            <WifiOff
+              aria-hidden
+              className="mt-4 size-16 shrink-0 text-accent-ink"
+              strokeWidth={1.5}
+            />
+          )}
           <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
             <p className="w-fit text-body">{offline ? words.title : words.syncing}</p>
             {offline && (
-              <p className="text-body-sm text-accent-ink">
+              <p className="w-fit text-body-sm text-accent-ink">
                 {pendingCount > 0 ? words.waiting(pendingCount) : words.detail}
               </p>
             )}
@@ -133,12 +149,13 @@ export default function OfflineStatus({
               </li>
             ))}
           </ul>
-          <div className="-ml-16">
+          <div>
             <Button
-              variant="quiet"
+              variant="secondary"
               dense
               onClick={() => {
                 setFailures([]);
+                giveKeyboardTo(null);
               }}
             >
               {words.dismiss}
