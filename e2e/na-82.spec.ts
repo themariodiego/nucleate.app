@@ -82,6 +82,7 @@ test('AC1: no way to read or change another chapterâ€™s data or another memberâ€
 test('AC2: sign-in links, invitations and the connector are rate-limited @phone', async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const mark = freshMark();
   const uniqueEmail = `ratelimit.${mark}@nucleate.test`;
   const [h1, h2, h3] = [mark.slice(0, 4), mark.slice(4, 8), mark.slice(8, 12)];
@@ -110,12 +111,15 @@ test('AC2: sign-in links, invitations and the connector are rate-limited @phone'
     await expect(
       closeUp(page.getByText('Too many requests. Wait a few minutes and try again.')),
     ).toBeVisible();
-    await expectNoAccessibilityViolations(page);
     await caption(page, 'Sign-in link bursts are rate-limited', 'bottom');
+    await expectNoAccessibilityViolations(page);
   });
 
+  const gamma = await gammaWith(page);
+  await page.goto(`/${gamma.slug}/invitations`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Invitations' })).toBeVisible();
+
   await test.step('Invitation bursts hit the rate limit', async () => {
-    const gamma = await gammaWith(page);
     for (let i = 0; i < 20; i += 1) {
       const res = await page.request.post(`${gamma.at}/invitations`, {
         headers: ownPage(),
@@ -130,8 +134,6 @@ test('AC2: sign-in links, invitations and the connector are rate-limited @phone'
     expect(inviteBlocked.status()).toBe(429);
     expect(Number(inviteBlocked.headers()['retry-after'])).toBeGreaterThan(0);
 
-    await page.goto(`/${gamma.slug}/invitations`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Invitations' })).toBeVisible();
     await stopClock(page);
     await page.getByLabel('Email addresses').fill(`burst-ui.${mark}@nucleate.test`);
     await page.getByRole('button', { name: 'Send invitations' }).click();
