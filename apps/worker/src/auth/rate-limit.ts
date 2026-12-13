@@ -29,19 +29,22 @@ export const rateLimitRules = {
 export type RateLimitVerdict =
   { readonly allowed: true } | { readonly allowed: false; readonly retryAfterSeconds: number };
 
+const loopbackIps = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
 /**
  * Reads the caller's IP address from Cloudflare's edge header. Falls back to `X-Forwarded-For`
- * only in the local environment so tests can isolate IP buckets without enabling header spoofing
- * on preview or production.
+ * only in the local environment (when absent or loopback, as workerd's dev server injects
+ * loopback `CF-Connecting-IP`) so local tests can isolate IP buckets without enabling header
+ * spoofing on preview or production.
  */
 export function clientIpOf(request: Request, env: Env): string {
   const edge = request.headers.get('CF-Connecting-IP')?.trim();
-  if (edge) return edge;
+  if (edge && !(env.ENVIRONMENT === 'local' && loopbackIps.has(edge))) return edge;
   if (env.ENVIRONMENT === 'local') {
     const forwarded = request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim();
     if (forwarded) return forwarded;
   }
-  return 'unknown';
+  return edge && edge.length > 0 ? edge : 'unknown';
 }
 
 /** Builds a non-PII bucket key by hashing the identifier with SHA-256. */

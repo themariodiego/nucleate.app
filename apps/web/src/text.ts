@@ -49,6 +49,8 @@ export const text = {
     // A toast: one line, about thirty letters on the narrowest phone.
     notSent: 'Nothing was sent. Try again.',
     tooManyRequests: 'Too many requests. Wait a few minutes and try again.',
+    tooManyTitle: 'Too many requests',
+    waitAndRetry: 'Wait a few minutes and try again.',
     // The same words for every email, invited or not: they never say which it is.
     checkEmail: 'Check your email',
     onItsWay: (email: string) =>

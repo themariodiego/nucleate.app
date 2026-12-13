@@ -51,6 +51,13 @@ describe('clientIpOf', () => {
     expect(clientIpOf(spoofed, env)).toBe('198.51.100.9');
     expect(clientIpOf(spoofed, { ...env, ENVIRONMENT: 'preview' })).toBe('unknown');
     expect(clientIpOf(spoofed, { ...env, ENVIRONMENT: 'production' })).toBe('unknown');
+
+    const localLoopback = new Request(origin, {
+      headers: { 'CF-Connecting-IP': '::1', 'X-Forwarded-For': '2001:db8::9' },
+    });
+    expect(clientIpOf(localLoopback, env)).toBe('2001:db8::9');
+    expect(clientIpOf(localLoopback, { ...env, ENVIRONMENT: 'preview' })).toBe('::1');
+    expect(clientIpOf(localLoopback, { ...env, ENVIRONMENT: 'production' })).toBe('::1');
   });
 });
 

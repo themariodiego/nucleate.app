@@ -51,13 +51,13 @@ function sentenceOf(entry: HistoryEntry) {
     case 'release-notes-sent':
       return words.releaseNotesSent(who, entry.version, entry.recipientCount);
     case 'role-changed':
-      return words.roleChanged(who, entry.member || words.someone, entry.from, entry.to);
+      return words.roleChanged(who, entry.member || words.formerMember, entry.from, entry.to);
     case 'membership-paused':
-      return words.membershipPaused(who, entry.member || words.someone);
+      return words.membershipPaused(who, entry.member || words.formerMember);
     case 'membership-resumed':
-      return words.membershipResumed(who, entry.member || words.someone);
+      return words.membershipResumed(who, entry.member || words.formerMember);
     case 'member-removed':
-      return words.memberRemoved(who, entry.member || words.someone);
+      return words.memberRemoved(who, entry.member || words.formerMember);
     case 'invitation-sent':
       return words.invitationSent(who, entry.role, entry.count);
     case 'invitation-cancelled':

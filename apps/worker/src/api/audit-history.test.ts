@@ -183,6 +183,7 @@ describe('Story 12.8 AC3: Complete audit history and zero-PII invitation logging
         'invitation-sent',
       ]),
     );
+    expect(exported.history.some((entry) => entry.kind === 'membership-removed')).toBe(false);
   });
 
   it('groups multi-role batch invitations by role without storing any email address', async () => {

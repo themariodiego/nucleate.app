@@ -3,7 +3,7 @@ import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
 import { expect, type Page } from '@playwright/test';
 import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { closeUp, test } from './support/evidence';
+import { caption, closeUp, test } from './support/evidence';
 import { recorded, stopClock } from './support/focus';
 import { gammaWith, names, ownPage } from './support/gamma';
 
@@ -110,6 +110,8 @@ test('AC2: sign-in links, invitations and the connector are rate-limited @phone'
     await expect(
       closeUp(page.getByText('Too many requests. Wait a few minutes and try again.')),
     ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await caption(page, 'Sign-in link bursts are rate-limited', 'bottom');
   });
 
   await test.step('Invitation bursts hit the rate limit', async () => {

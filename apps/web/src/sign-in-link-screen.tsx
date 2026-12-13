@@ -42,7 +42,8 @@ export function SignInLinkScreen() {
   const opened = useAnswer(() => (opening ??= open(token)));
   const signedIn = opened.state === 'ready';
   const lost = opened.state === 'refused' && opened.refusal === 'failed';
-  const answered = opened.state !== 'loading' && !lost;
+  const rateLimited = opened.state === 'refused' && opened.refusal === 'too-many-requests';
+  const answered = opened.state !== 'loading' && !lost && !rateLimited;
   useEffect(() => {
     if (answered) history.replaceState(null, '', location.pathname);
   }, [answered]);
@@ -56,11 +57,23 @@ export function SignInLinkScreen() {
       });
   }, [signedIn]);
 
-  if (lost) {
+  if (lost || rateLimited) {
     const again = () => {
       opening = undefined;
       opened.retry();
     };
+    if (rateLimited) {
+      return (
+        <Centred>
+          <Notice
+            title={text.signIn.tooManyTitle}
+            action={<Button onClick={again}>{text.load.retry}</Button>}
+          >
+            <p className="text-body-sm text-ink-soft">{text.signIn.waitAndRetry}</p>
+          </Notice>
+        </Centred>
+      );
+    }
     return <CouldNotLoad retry={again} />;
   }
   if (opened.state === 'refused') {

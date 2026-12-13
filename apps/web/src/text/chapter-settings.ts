@@ -74,6 +74,8 @@ export const settingsWords = {
   quoted: (value: string) => `“${value}”`,
   // Whoever changed something through the server before saying their name.
   someone: 'A lead',
+  // Fallback target member name when a member row has no display name.
+  formerMember: 'Former member',
   // A comment a lead deleted that was not their own (story 3.6, answer A40).
   deletedComment: (who: string, author: string, task: string) =>
     `${who} deleted a comment by ${author} on “${task}”.`,
