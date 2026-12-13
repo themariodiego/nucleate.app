@@ -130,7 +130,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-75 | 12.1 Install the app | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-75/) |
-| NA-76 | 12.2 Keep working on a weak connection | New |  |
+| NA-76 | 12.2 Keep working on a weak connection | In QA |  |
 | NA-77 | 12.3 See what is new | New |  |
 | NA-78 | 12.4 Take my data with me or delete it | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-78/) |
 | NA-79 | 12.5 Set up a new chapter in 30 minutes | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-79/) |
