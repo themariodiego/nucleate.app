@@ -125,7 +125,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 12: Install, release and trust (0/10 done)
 
-**Waiting for you: NA-75 ([watch](https://nucleate-app-evidence.pages.dev/na-75/)) and NA-79 ([watch](https://nucleate-app-evidence.pages.dev/na-79/)).** Merge this epic’s pull request to accept them, or comment `send back NA-75: your reason` on it to return one.
+**Waiting for you: NA-75 ([watch](https://nucleate-app-evidence.pages.dev/na-75/)), NA-79 ([watch](https://nucleate-app-evidence.pages.dev/na-79/)) and NA-83 ([watch](https://nucleate-app-evidence.pages.dev/na-83/)).** Merge this epic’s pull request to accept them, or comment `send back NA-75: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
@@ -137,5 +137,5 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-80 | 12.6 Use every screen with a keyboard and a screen reader | New |  |
 | NA-81 | 12.7 Stay fast on a mid-range phone | New |  |
 | NA-82 | 12.8 Be safe by default | New |  |
-| NA-83 | 12.9 Do anything from the keyboard | In QA |  |
+| NA-83 | 12.9 Do anything from the keyboard | In Acceptance | 1/1 pass · [watch](https://nucleate-app-evidence.pages.dev/na-83/) |
 | NA-84 | 12.10 Pilot with a demo chapter | New |  |
