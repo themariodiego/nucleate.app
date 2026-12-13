@@ -179,7 +179,7 @@ export const taskWords = {
     deleted: 'Template deleted.',
     gone: 'That template is gone.',
     // No answer came: the server may have kept it, or deleted it, all the same.
-    noAnswer: 'No answer. Check the templates.',
+    noAnswer: 'No answer. Check templates.',
   },
   // The form a task is written in. Its titles: a new task, a member's suggestion, and a task
   // that is not on the board yet, opened by somebody who may publish it.

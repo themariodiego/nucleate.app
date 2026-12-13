@@ -112,7 +112,7 @@ export const settingsWords = {
   currency: 'Event budget currency',
   budgetLimit: (currency: string) => `Second approval above (${currency})`,
   budgetHint: 'Leave blank to require two leads for every positive estimate.',
-  currencyChanged: 'The chapter currency changed. Check the amount before saving again.',
+  currencyChanged: 'Currency changed. Check limit.',
   unset: 'unset',
   what: {
     currency: 'the event budget currency',

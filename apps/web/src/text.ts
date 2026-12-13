@@ -102,7 +102,7 @@ export const text = {
     signedInAs: (name: string, role: string, chapter: string) =>
       `You are signed in as ${name}, ${role} of ${chapter}.`,
     signOut: 'Sign out',
-    stillSignedIn: 'You are still signed in. Try again.',
+    stillSignedIn: 'Still signed in. Try again.',
     noChapterHere: 'There is no chapter here for you',
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',

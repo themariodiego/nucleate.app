@@ -23,6 +23,6 @@ export const offlineWords = {
     noMember: 'That member is no longer in this chapter.',
     snoozed: 'This nudge was already snoozed.',
     moved: 'This task changed before you reconnected.',
-    generic: 'The server refused this change.',
+    generic: 'This change could not be saved.',
   },
 } as const;
