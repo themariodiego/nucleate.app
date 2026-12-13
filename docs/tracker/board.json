@@ -13591,13 +13591,32 @@
       "story": "12.8",
       "title": "Be safe by default",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-128-be-safe-by-default",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T03:17",
+      "updates": 3,
+      "comments": [
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built D1 rate limiting for sign-in, invitations, and connector, plus complete zero-PII audit history per A30 (706bbf7)."
+        },
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix), Design R2 approved (0 must-fix, 0 CLS), Whole-App Security Review passed (0 High, 2 Medium, 1 Low); 6/6 na-82 + 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review & whole-app security audit passed (docs/reviews/na-82-review.md, docs/reviews/na-82-security-review.md). Ready for QA evidence recording and publishing."
+        }
+      ]
     },
     {
       "key": "NA-83",
