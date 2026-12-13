@@ -106,6 +106,7 @@ export async function ask(
   method = 'GET',
   body?: unknown,
   headers?: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<Response> {
   const sent =
     body instanceof Blob
@@ -121,9 +122,12 @@ export async function ask(
   // An answer that does not come in 20 seconds is not waited for: the screen says it could not be
   // loaded, and a change says that no answer came, rather than wait with nothing said.
   const stop = new AbortController();
-  const limit = setTimeout(() => {
+  const abort = () => {
     stop.abort();
-  }, answerWithin);
+  };
+  if (signal?.aborted) stop.abort();
+  else signal?.addEventListener('abort', abort, { once: true });
+  const limit = setTimeout(abort, answerWithin);
   const response = await fetch(path, {
     method,
     ...sent,
@@ -133,6 +137,7 @@ export async function ask(
     .catch(() => undefined)
     .finally(() => {
       clearTimeout(limit);
+      signal?.removeEventListener('abort', abort);
     });
   if (response?.ok) return response;
   const refusals: Record<number, Refusal> = {

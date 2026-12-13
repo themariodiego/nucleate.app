@@ -4,12 +4,16 @@ import { ask } from '../api';
 import { useMemberRows } from '../use-member-rows';
 
 /** The store checks this member inside the same transaction that selects the visible rows. */
-const readTasks = async (chapter: string, member: string) =>
+export const readTasks = async (chapter: string, member: string, signal?: AbortSignal) =>
   tasksSchema.parse(
     await (
-      await ask(`/api/c/${chapter}/tasks`, 'GET', undefined, {
-        'X-Expected-Member': member,
-      })
+      await ask(
+        `/api/c/${chapter}/tasks`,
+        'GET',
+        undefined,
+        { 'X-Expected-Member': member },
+        signal,
+      )
     ).json(),
   );
 
