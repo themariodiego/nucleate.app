@@ -93,8 +93,34 @@ export const loadSession = () =>
     (mod, req, gen) => mod.finishOfflineSession(req, gen),
   );
 
+const PREFETCH_ME_TTL_MS = 5_000;
+
+interface PrefetchedMeEntry {
+  chapter: string;
+  gen: number;
+  promise: Promise<Me>;
+  data?: Me;
+  settled: boolean;
+  expiresAt: number;
+  cleanup: () => void;
+}
+
 let activeChapter: string | undefined;
-let prefetchedMe: { chapter: string; gen: number; promise: Promise<Me>; data?: Me } | undefined;
+let prefetchedMe: PrefetchedMeEntry | undefined;
+
+function clearPrefetchedMe(target?: PrefetchedMeEntry): void {
+  if (!prefetchedMe) return;
+  if (target && prefetchedMe !== target) return;
+  const current = prefetchedMe;
+  prefetchedMe = undefined;
+  current.cleanup();
+}
+
+function isPrefetchedMeValid(entry: PrefetchedMeEntry, chapter: string): boolean {
+  return (
+    entry.chapter === chapter && entry.gen === offlineGeneration() && Date.now() < entry.expiresAt
+  );
+}
 
 const readChapterMe = (chapter: string, expected?: string) =>
   bootOffline(
@@ -109,24 +135,79 @@ const readChapterMe = (chapter: string, expected?: string) =>
 /**
  * Starts the chapter membership check in `chapter.beforeLoad` when entering a chapter so `/me`
  * runs in parallel with the active route's lazy chunk instead of waiting for `ChapterShell` to
- * mount. One-shot and invalidated automatically by `offlineGeneration()` on sign-out or switch.
+ * mount. One-shot, bounded by a short TTL, and invalidated on sign-out/switch, cross-tab session
+ * broadcasts, `pagehide`, `visibilitychange` (`hidden`), or rejection.
  */
 export function prefetchChapterMe(chapter: string): void {
   const gen = offlineGeneration();
   if (activeChapter === chapter) return;
-  if (prefetchedMe?.chapter === chapter && prefetchedMe.gen === gen) return;
+  if (prefetchedMe && !prefetchedMe.settled && isPrefetchedMeValid(prefetchedMe, chapter)) return;
+  clearPrefetchedMe();
   const promise = readChapterMe(chapter);
-  const entry: { chapter: string; gen: number; promise: Promise<Me>; data?: Me } = {
+  let cleaned = false;
+  const changes = sessionChannel();
+  const win = typeof window !== 'undefined' ? window : undefined;
+  const doc = typeof document !== 'undefined' ? document : undefined;
+  let ttlTimer: ReturnType<typeof setTimeout> | undefined;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (ttlTimer !== undefined) {
+      clearTimeout(ttlTimer);
+      ttlTimer = undefined;
+    }
+    changes?.removeEventListener('message', onSessionChange);
+    changes?.close();
+    if (typeof win?.removeEventListener === 'function') {
+      win.removeEventListener('pagehide', onPageHide);
+    }
+    if (typeof doc?.removeEventListener === 'function') {
+      doc.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+  };
+  const entry: PrefetchedMeEntry = {
     chapter,
     gen,
     promise,
+    settled: false,
+    expiresAt: Date.now() + PREFETCH_ME_TTL_MS,
+    cleanup,
   };
+  const onSessionChange = () => {
+    clearOfflineData();
+    clearPrefetchedMe(entry);
+  };
+  const onPageHide = () => {
+    clearPrefetchedMe(entry);
+  };
+  const onVisibilityChange = () => {
+    if (doc?.hidden) clearPrefetchedMe(entry);
+  };
+  changes?.addEventListener('message', onSessionChange);
+  if (typeof win?.addEventListener === 'function') win.addEventListener('pagehide', onPageHide);
+  if (typeof doc?.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', onVisibilityChange);
+  }
+  ttlTimer = setTimeout(() => {
+    clearPrefetchedMe(entry);
+  }, PREFETCH_ME_TTL_MS);
+
   prefetchedMe = entry;
   void promise.then(
     (data) => {
-      if (prefetchedMe === entry && offlineGeneration() === gen) entry.data = data;
+      entry.settled = true;
+      if (prefetchedMe === entry) {
+        if (offlineGeneration() === gen && Date.now() < entry.expiresAt) {
+          entry.data = data;
+        } else {
+          clearPrefetchedMe(entry);
+        }
+      }
     },
-    () => undefined,
+    () => {
+      entry.settled = true;
+      clearPrefetchedMe(entry);
+    },
   );
 }
 
@@ -139,12 +220,15 @@ export async function waitForPrefetchedChapterMe(
   chapter: string,
   maxWaitMs: number,
 ): Promise<void> {
+  if (
+    prefetchedMe &&
+    (prefetchedMe.gen !== offlineGeneration() || Date.now() >= prefetchedMe.expiresAt)
+  ) {
+    clearPrefetchedMe(prefetchedMe);
+    return;
+  }
   const pending =
-    prefetchedMe?.chapter === chapter &&
-    prefetchedMe.gen === offlineGeneration() &&
-    prefetchedMe.data === undefined
-      ? prefetchedMe.promise
-      : undefined;
+    prefetchedMe?.chapter === chapter && !prefetchedMe.settled ? prefetchedMe.promise : undefined;
   if (!pending) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -159,31 +243,37 @@ export async function waitForPrefetchedChapterMe(
   if (timer !== undefined) clearTimeout(timer);
 }
 
-function takePrefetchedChapterMe(chapter: string): Me | undefined {
-  if (
-    prefetchedMe?.chapter === chapter &&
-    prefetchedMe.gen === offlineGeneration() &&
-    prefetchedMe.data !== undefined
-  ) {
+export function takePrefetchedChapterMe(chapter: string): Me | undefined {
+  if (prefetchedMe?.chapter !== chapter) return undefined;
+  if (!isPrefetchedMeValid(prefetchedMe, chapter)) {
+    clearPrefetchedMe(prefetchedMe);
+    return undefined;
+  }
+  if (prefetchedMe.data !== undefined) {
     const data = prefetchedMe.data;
-    prefetchedMe = undefined;
+    clearPrefetchedMe(prefetchedMe);
     return data;
   }
   return undefined;
 }
 
 export const loadChapterMe = (chapter: string, expected?: string) => {
-  if (
-    expected === undefined &&
-    prefetchedMe?.chapter === chapter &&
-    prefetchedMe.gen === offlineGeneration()
-  ) {
-    const hit = prefetchedMe.promise;
-    prefetchedMe = undefined;
-    return hit;
+  if (expected === undefined && prefetchedMe?.chapter === chapter) {
+    if (isPrefetchedMeValid(prefetchedMe, chapter)) {
+      const hit = prefetchedMe.promise;
+      clearPrefetchedMe(prefetchedMe);
+      return hit;
+    }
+    clearPrefetchedMe(prefetchedMe);
   }
   return readChapterMe(chapter, expected);
 };
+
+/** Clears any held chapter `/me` prefetch and detaches its listeners (for unit tests). */
+export function resetPrefetchedChapterMeForTest(): void {
+  clearPrefetchedMe();
+  activeChapter = undefined;
+}
 
 function focusRecovery(card: HTMLDivElement | null) {
   if (keyboardIsOnPage()) card?.querySelector<HTMLElement>('[data-member-focus]')?.focus();
@@ -340,6 +430,10 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     const enable = () => {
       setOfflineStatusReady(true);
     };
+    if (isDeviceOffline() || hasOfflineQueue()) {
+      enable();
+      return;
+    }
     window.addEventListener('offline', enable, { once: true });
     const timer = window.setTimeout(enable, 400);
     return () => {

@@ -248,20 +248,31 @@ test(
         });
         observer.observe({ type: 'layout-shift', buffered: true });
       }
+      let scheduled = false;
+      const mo = new MutationObserver(() => {
+        checkHome();
+      });
       const checkHome = () => {
-        if (store.__na81HomePaintMs !== undefined) return;
+        if (scheduled || store.__na81HomePaintMs !== undefined) {
+          mo.disconnect();
+          return;
+        }
         const h1 = document.querySelector('h1');
         const bodyText = document.body.textContent;
         if (h1?.textContent.trim() === 'Home' && bodyText.includes('You are signed in as ')) {
+          scheduled = true;
+          mo.disconnect();
           requestAnimationFrame(() => {
             store.__na81HomePaintMs ??= performance.now();
+            mo.disconnect();
           });
         }
       };
-      const mo = new MutationObserver(checkHome);
       document.addEventListener('DOMContentLoaded', () => {
         checkHome();
-        mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+        if (!scheduled && store.__na81HomePaintMs === undefined) {
+          mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+        }
       });
     });
 

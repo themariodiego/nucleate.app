@@ -138,7 +138,12 @@ sw.addEventListener('message', (event) => {
       Promise.all(
         urls.map(async (raw) => {
           if (typeof raw !== 'string') return;
-          const url = new URL(raw, sw.location.origin);
+          let url;
+          try {
+            url = new URL(raw, sw.location.origin);
+          } catch {
+            return;
+          }
           if (
             url.origin !== sw.location.origin ||
             isBypassed(url.pathname) ||

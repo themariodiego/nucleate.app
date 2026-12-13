@@ -95,14 +95,39 @@ export function registerServiceWorker(): void {
       return;
     }
     const origin = (window as { location?: Location }).location?.origin ?? '';
-    const urls = [
-      ...new Set(
-        performance
-          .getEntriesByType('resource')
-          .map((entry) => entry.name)
-          .filter((name) => origin !== '' && name.startsWith(origin)),
-      ),
-    ];
+    if (!origin) return;
+    const isWarmablePath = (pathname: string) => {
+      if (
+        pathname.startsWith('/assets/') ||
+        pathname.startsWith('/icons/') ||
+        pathname === '/manifest.webmanifest' ||
+        pathname === '/favicon.ico'
+      ) {
+        return true;
+      }
+      return (
+        import.meta.env.DEV &&
+        (pathname.startsWith('/src/') ||
+          pathname.startsWith('/@vite/') ||
+          pathname.startsWith('/@fs/') ||
+          pathname.startsWith('/@id/') ||
+          pathname.startsWith('/node_modules/') ||
+          pathname === '/@react-refresh')
+      );
+    };
+    const seen = new Set<string>();
+    const urls: string[] = [];
+    for (const entry of performance.getEntriesByType('resource')) {
+      try {
+        const url = new URL(entry.name);
+        if (url.origin === origin && isWarmablePath(url.pathname) && !seen.has(url.href)) {
+          seen.add(url.href);
+          urls.push(url.href);
+        }
+      } catch {
+        // Ignore malformed resource timing URLs.
+      }
+    }
     if (urls.length > 0) controller.postMessage({ type: 'WARM_ASSETS', urls });
   };
   const run = () => {
