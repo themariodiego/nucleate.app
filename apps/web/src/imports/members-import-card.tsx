@@ -7,7 +7,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { refusalOf, requiresAccessCheck } from '../api';
-import { importWords, text } from '../text';
+import { importWords, invitationWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
@@ -196,7 +196,7 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
           return;
         }
         if (rateLimited) {
-          showToast({ message: text.invitations.tooManyRequests });
+          showToast({ message: invitationWords.tooManyRequests });
           return;
         }
         if (refused && chapterStatuses) {
@@ -234,7 +234,7 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
 
         {!__SIGN_IN_LINKS__ ? (
           <p className="w-fit max-w-form text-body-sm text-ink-soft">
-            {text.invitations.notSwitchedOn}
+            {invitationWords.notSwitchedOn}
           </p>
         ) : (
           <>

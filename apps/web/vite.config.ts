@@ -121,6 +121,41 @@ export default defineConfig(({ command, mode }) => {
       __SIGN_IN_LINKS__: forLocalOrPreview,
       __APP_VERSION__: JSON.stringify(appVersion),
     },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                includeDependenciesRecursively: false,
+                groups: [
+                  {
+                    name: 'vendor-react',
+                    test: /node_modules\/(react|react-dom|scheduler|use-sync-external-store)\//,
+                    priority: 30,
+                  },
+                  {
+                    name: 'vendor-router',
+                    test: /node_modules\/@tanstack\//,
+                    priority: 20,
+                  },
+                  {
+                    name: 'vendor-zod',
+                    test: /node_modules\/zod\//,
+                    priority: 10,
+                  },
+                  {
+                    name: 'shell-core',
+                    test: /apps\/web\/src\/(?:(?:api|live|text|home-screen|tab-member|use-tab-member|session-change)\.(?:ts|tsx)|pwa\/(?:boot|last-place|offline-shell)\.ts|notifications\/recipient-check\.ts|shell\/(?:chapter|places)\.(?:ts|tsx)|ui\/(?:card|skeleton|keyboard|logo|centred|toast|field|member-focus|title-link|member-changed|not-loaded|verified-panel|empty-state|button)\.(?:ts|tsx))$/,
+                    priority: 5,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
     server: { port: Number(new URL(appOrigin()).port), strictPort: true },
   };
 });

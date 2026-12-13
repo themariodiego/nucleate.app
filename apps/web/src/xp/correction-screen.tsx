@@ -11,7 +11,8 @@ import { api, refusalOf, requiresAccessCheck, responseStatus, wasAnswered } from
 import { Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { text, xpWords } from '../text';
+import { text } from '../text';
+import { xpWords } from '../text/xp';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Field, sendOnEnter, TextArea } from '../ui/field';

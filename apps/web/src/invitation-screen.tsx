@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, refusalOf, useAnswer } from './api';
 import { CouldNotLoad, invitedTo, Notice } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
-import { text } from './text';
+import { invitationLinkWords, text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
 
@@ -89,11 +89,11 @@ export function InvitationScreen() {
   return (
     <Centred>
       <Notice
-        title={name ? text.invitation.joined(name) : text.invitation.oldInvitation}
-        action={<Button onClick={toSignIn}>{text.invitation.toSignIn}</Button>}
+        title={name ? invitationLinkWords.joined(name) : invitationLinkWords.oldInvitation}
+        action={<Button onClick={toSignIn}>{invitationLinkWords.toSignIn}</Button>}
       >
         <p className="text-body-sm text-ink-soft">
-          {name ? text.invitation.signInToOpen(name) : text.invitation.worksOnce}
+          {name ? invitationLinkWords.signInToOpen(name) : invitationLinkWords.worksOnce}
         </p>
       </Notice>
     </Centred>

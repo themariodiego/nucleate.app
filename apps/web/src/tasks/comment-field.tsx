@@ -8,13 +8,13 @@ import {
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { api, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { taskWords } from '../text';
 import { Button } from '../ui/button';
 import { TextArea } from '../ui/field';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 
-const words = text.tasks.activity;
+const words = taskWords.activity;
 
 /** A member a comment mentions, by id and by the name the writer chose them by. */
 type Mention = CommentDraft['mentions'][number];
@@ -109,7 +109,7 @@ function MentionChooser({
     );
   }
   if (people.state === 'refused') {
-    return <NotLoaded says={text.tasks.peopleNotLoaded} retry={people.retry} />;
+    return <NotLoaded says={taskWords.peopleNotLoaded} retry={people.retry} />;
   }
   const found = people.data
     .filter((person) => person.status !== 'paused' && isFoundBy(partial, { ...person, skills: [] }))

@@ -25,7 +25,7 @@ import { RecordWriteRefusal } from '../notifications/recipient-check';
 import { enqueueOfflineAction, onOfflineSynced } from '../pwa/offline-queue';
 import { isDeviceOffline } from '../pwa/offline-shell';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { taskWords, text } from '../text';
 import { offlineWords } from '../text/offline';
 import { AskSheet } from '../ui/ask-sheet';
 import { Avatar } from '../ui/avatar';
@@ -38,7 +38,7 @@ import { Bar } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { bodyOf, CommentField, draftOf, emptyDraft } from './comment-field';
 
-const words = text.tasks.activity;
+const words = taskWords.activity;
 
 /** A comment's words as a page draws them: as written, with each mention as `@` and the member's name. */
 function Body({ comment }: { comment: CommentEntry }) {

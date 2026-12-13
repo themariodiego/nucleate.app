@@ -1,7 +1,5 @@
 import { taskLimits } from '@nucleate/shared';
-import { text } from '../text';
-
-const words = text.tasks;
+import { taskWords as words } from '../text';
 
 /** What is said under each field the shared schema refused, for the form to show. */
 export interface Wrong {

@@ -2,7 +2,7 @@ import type { Goal, Goals, GoalTask } from '@nucleate/shared/goals';
 import { Link } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useMe } from '../shell/chapter';
-import { goalWords as words, text } from '../text';
+import { goalWords as words, taskWords } from '../text';
 import { Button } from '../ui/button';
 import { oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
@@ -112,7 +112,7 @@ export function GoalLinkedTasks({ goal, availableTasks, loaded, fallbackFocus }:
                   {task.title}
                 </Link>
                 <div className="flex flex-wrap items-center gap-8">
-                  <Tag>{text.tasks.columns[task.state]}</Tag>
+                  <Tag>{taskWords.columns[task.state]}</Tag>
                   <Button
                     ref={(el) => {
                       if (el) unlinkRefs.current.set(task.id, el);

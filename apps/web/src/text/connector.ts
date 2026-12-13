@@ -66,3 +66,42 @@ export const taskClaudeWords = {
   workWithClaude: 'Work on this with Claude',
   opensInNewTab: '(opens in a new tab)',
 } as const;
+
+/**
+ * Words for the OAuth consent screen where an app such as Claude asks to connect. Kept out of the
+ * initial shell bundle because `/authorize` loads lazily.
+ */
+export const consentWords = {
+  chooseChapter: 'Choose a chapter to connect',
+  title: 'An app asks to see who you are',
+  chapterTitle: 'An app asks to connect to your chapter',
+  willSee: 'It will be able to see',
+  willAccess: 'It will be able to',
+  yourName: 'Your name and role',
+  yourChapter: 'Your chapter',
+  seeChapterContext: 'See your name, chapter, tasks, playbooks, and upcoming events',
+  seeChapterOnly: 'See chapter tasks, playbooks, and upcoming events',
+  seeIdentityOnly: 'See your name, role, and chapter',
+  taskActions: 'Claim, comment on, and submit tasks after you confirm',
+  nothingElse: 'It cannot see anything else, and it cannot change anything.',
+  readOnlyNote: 'It cannot change anything.',
+  neverSee:
+    'Never sees 1:1s, goals, partners, feedback, or focus time. Disconnect in your profile.',
+  // Where the access is sent is what is known of the app, and the last thing read before the
+  // answer. In words a member knows: no address of their own device, which would tell them nothing.
+  sentTo: {
+    claude: 'Sent to Claude, at claude.ai. Allow only if you started connecting there.',
+    'this-device': 'Sent to an app on this device. Allow only if you started connecting there.',
+  },
+  allow: 'Allow access',
+  refuse: 'Don’t allow',
+  // A toast: one line, about thirty letters on the narrowest phone.
+  notSent: 'Nothing was sent. Try again.',
+  // Signed out: why the person is here, and that signing in is not a way off this screen.
+  signInFirst: 'An app asks to connect to nucleate.app',
+  comeBack: 'Sign in to see what it asks. You will come back to this screen.',
+  signIn: 'Sign in',
+  unusable: 'This request cannot be used',
+  startAgain:
+    'It is incomplete, or it was opened too long ago. Go back to the app you were connecting, and start again from there.',
+} as const;

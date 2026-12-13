@@ -1,4 +1,4 @@
-import type { NotificationKind, TaskEventKind, XpKind } from '@nucleate/shared';
+import type { NotificationKind, XpKind } from '@nucleate/shared';
 import { timeWorked } from './text/time-worked';
 export { crewWords } from './text/event-crew';
 export { emailPreferenceWords } from './text/email-preferences';
@@ -13,13 +13,15 @@ export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
 export { healthWords } from './text/health';
 export { importWords } from './text/imports';
+export { invitationLinkWords, invitationWords } from './text/invitations';
 export { oneOnOneWords } from './text/one-on-ones';
+export { peopleWords } from './text/people';
 export { perkWords } from './text/perks';
 export { opportunityWords } from './text/opportunities';
 export { partnerWords } from './text/partners';
 export { rankWords } from './text/rank';
 export { slackWords } from './text/slack';
-export { xpWords } from './text/xp';
+export { taskWords } from './text/tasks';
 
 /**
  * A figure of XP. Under nought, where a lead's correction can take a total (story 8.1), it has a
@@ -63,84 +65,9 @@ export const text = {
     privacy: 'Privacy',
     accountDeleted: 'Your account has been deleted.',
   },
-  // Where an invitation's link leads. One that was opened, ran out, was cancelled or never
-  // existed gets one screen, as a sign-in link does.
-  invitation: {
-    oldInvitation: 'This invitation no longer works',
-    // Its likeliest reader is its owner, who has joined and opens the email again.
-    worksOnce:
-      'An invitation works once, within 14 days. If you have joined, sign in with your email. If not, ask a lead of your chapter to send a new one.',
-    toSignIn: 'Go to sign in',
-    // Somebody the directory knew already: a member now, and not signed in by the invitation.
-    joined: (chapter: string) => `You are now a member of ${chapter}`,
-    // Also read by somebody signed in as another person: the words say whose sign-in is meant.
-    signInToOpen: (chapter: string) =>
-      `The invitation did not sign you in, because its email has an account already. Sign in with that email to open ${chapter}.`,
-  },
-  // A chapter's invitations, for its leads.
+  // A chapter's invitations, for its leads. Full wording lives in `text/invitations.ts`.
   invitations: {
     title: 'Invitations',
-    whatFor: (chapter: string) =>
-      `Invite people to ${chapter} by email. An invitation works once, within 14 days.`,
-    emails: 'Email addresses',
-    // Two lines at most on the narrowest phone, like the sentences that take its place.
-    howToAdd: 'Press Enter after an address, or paste a list.',
-    toInvite: 'People to invite',
-    roleFor: (email: string) => `Role for ${email}`,
-    remove: 'Remove',
-    removeNamed: (email: string) => `Remove ${email}`,
-    send: 'Send invitations',
-    // Under the field. What is wrong stays in the field, to be corrected there.
-    notAddresses: (count: number) =>
-      count === 1
-        ? 'This is not an email address. Correct it, or take it out.'
-        : 'These are not email addresses. Correct them, or take them out.',
-    nothingToSend: 'Enter an email address, such as name@example.org.',
-    tooMany: (most: number) => `You can invite ${most} people at a time. Send these first.`,
-    // Under an address the server did not invite. None says anything beyond this chapter.
-    refused: {
-      // What happened, and what to do: the others wait for this row to go.
-      member: 'Already a member of this chapter. Remove it to send the others.',
-      invited: 'Already invited: it is in the list below. Remove it to send the others.',
-      address: 'This address cannot be invited. Remove it to send the others.',
-    },
-    // Toasts: one line, about thirty letters on the narrowest phone.
-    sent: 'Invitations sent.',
-    // After a send that had more people than one send takes: never "sent" alone while some wait.
-    sentAndWaiting: (invited: number, waiting: number) =>
-      `${invited} invited, ${waiting} more ${waiting === 1 ? 'waits' : 'wait'}.`,
-    // At the field, above the rows that wait. A role is chosen on a row only: while the field holds
-    // more than the rows, the sentence says what can be done now.
-    waitHere: (invited: number, rows: number, waiting: number) => {
-      const more = `${invited} invited. ${waiting} more ${waiting === 1 ? 'waits' : 'wait'}`;
-      const roles = waiting === 1 ? 'a role' : 'their roles';
-      if (rows === waiting)
-        return `${more} here: choose ${roles} and press Send invitations again.`;
-      if (rows === 0) return `${more} in the field: press Enter to choose ${roles}.`;
-      const forRows = rows === 1 ? 'a role for the one' : `roles for the ${rows}`;
-      return `${more}. Choose ${forRows} below and press Send invitations again.`;
-    },
-    noneSent: 'Nothing was sent. Check the list.',
-    // No answer came: the server may have sent them all the same. The list below is asked anew.
-    notSent: 'No answer. Check the list below.',
-    tooManyRequests: 'Too many requests. Try later.',
-    sentAgain: 'Invitation sent again.',
-    cancelled: 'Invitation cancelled.',
-    notChanged: 'That did not work. Try again.',
-    // The invitation was opened or cancelled a moment ago, by its owner or another lead.
-    gone: 'Opened or cancelled already.',
-    pending: 'Pending invitations',
-    nobodyWaiting: 'Nobody is waiting to join. People you invite are listed here until they do.',
-    notLoaded: 'The invitations could not be loaded.',
-    daysLeft: (days: number) => (days === 1 ? '1 day left' : `${days} days left`),
-    expired: 'Expired',
-    sendAgain: 'Send again',
-    sendAgainTo: (email: string) => `Send again to ${email}`,
-    cancel: 'Cancel',
-    cancelFor: (email: string) => `Cancel the invitation to ${email}`,
-    // Where no email can be sent or kept: everywhere but the local app and the preview, for now
-    // (question Q49, answer A20).
-    notSwitchedOn: 'Invitations are not switched on yet. No email can be sent from here.',
   },
   onboarding: {
     title: 'Your first steps',
@@ -442,299 +369,9 @@ export const text = {
       'send-release-notes': 'send release notes',
     },
   },
-  // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
-  // never a board. A task says why it matters and what done looks like.
+  // The chapter's tasks (Epic 3). Detailed wording lives in `text/tasks.ts`.
   tasks: {
     whatFor: 'A task says why it matters and what done looks like, so that anybody can finish it.',
-    newTask: 'New task',
-    suggest: 'Suggest a task',
-    // The four columns of the board, each with how many tasks it holds, and each one's list.
-    columns: { open: 'Open', 'in progress': 'In progress', 'in review': 'In review', done: 'Done' },
-    columnLists: {
-      open: 'Open tasks',
-      'in progress': 'Tasks in progress',
-      'in review': 'Tasks in review',
-      done: 'Done tasks',
-    },
-    // What will be in a column that holds nothing, so that an empty board still says how it works.
-    columnEmpty: {
-      open: 'No open tasks. A task is listed here once a lead or coordinator publishes it.',
-      'in progress': 'Nothing in progress. A task somebody claims moves here.',
-      'in review': 'Nothing in review. Work sent for review waits here.',
-      done: 'Nothing done yet. Approved work is listed here.',
-    },
-    // On a phone, the row of column names, one column shown at a time.
-    columnsOf: 'Columns',
-    // The filters above the columns: one team or all, one size or any, and the member's own tasks.
-    filters: 'Filters',
-    allTeams: 'All teams',
-    anySize: 'Any size',
-    mine: 'Mine',
-    noneMatch: 'No tasks here match your filter.',
-    clearFilters: 'Clear filters',
-    // A column's count while a filter is on: what is shown, of what the column holds.
-    ofAll: (shown: number, all: number) => `${shown} of ${all}`,
-    // Near the top, for those who may publish: what waits on them under the board, and the way there.
-    waitsBelow: (count: number) =>
-      count === 1
-        ? '1 draft or suggestion waits below.'
-        : `${count} drafts and suggestions wait below.`,
-    notLoaded: 'The tasks could not be loaded.',
-    // What is not on the board: for those who may publish, and for a member their own.
-    offBoard: 'Drafts and suggestions',
-    yourSuggestions: 'Your suggestions',
-    draft: 'Draft',
-    suggestedBy: (name: string) => `Suggested by ${name}`,
-    waiting: 'A lead or coordinator will decide.',
-    notPublished: 'Not published',
-    // To the member whose suggestion it was: what became of it, and what they can do next. No
-    // reason is kept with a decision, so the next step is to ask.
-    notPublishedYours: 'Not published. Ask a lead or coordinator why.',
-    example: 'Example',
-    sizes: { small: 'Small', medium: 'Medium', large: 'Large' },
-    withXp: (size: string, xp: number) => `${size} · ${xp} XP`,
-    due: (day: string) => `Due ${day}`,
-    // A task's own page.
-    noTask: 'There is no task here',
-    about: 'About this task',
-    // Where a task on the board stands (story 3.3): who holds it, or who last gave it back and why;
-    // in review (story 3.4), who sent it, and while it is held, who will review it (answer A7).
-    heldByYou: 'You hold this task.',
-    heldBy: (name: string) => `Held by ${name}.`,
-    givenBackBy: (name: string, reason: string) => `Given back by ${name}: “${reason}”`,
-    sentByYou: 'You sent this for review.',
-    sentBy: (name: string) => `${name} sent this for review.`,
-    willReview: (name: string) => `${name} will review it.`,
-    // On a board card, cut to one line: the name first.
-    willReviewOnCard: (name: string) => `${name} will review`,
-    // Nobody can be named: the chapter's one lead holds a task they published themselves, and
-    // only another lead could review it (story 3.5).
-    anotherLeadReviews: 'Another lead will review it.',
-    // Done (story 3.5): who did the work, in the holder's line's place, and under it who approved
-    // it and what it earned.
-    finishedByYou: 'You finished this task.',
-    finishedBy: (name: string) => `${name} finished this task.`,
-    approvedBy: (name: string, xp: number) => `Approved by ${name}. ${xp} XP earned.`,
-    // The reviewer's comment, at the top of the task's page while its holder works on it again.
-    changesAskedBy: (name: string) => `Changes asked by ${name}`,
-    // The reviewer's controls (story 3.5): two groups, approving and asking for changes.
-    review: 'Review',
-    // The consequence before the press: it is final, and nothing takes it back.
-    approveMeans: (name: string, xp: number) =>
-      `Approving marks it done and gives ${name} ${xp} XP. This cannot be undone.`,
-    approve: 'Approve',
-    askForChanges: 'Ask for changes',
-    changes: 'What to change',
-    changesHint: 'A few lines for whoever did the work: what is missing or wrong.',
-    noChanges: 'Say what to change.',
-    // The groups of controls under a task somebody holds, each under its own heading.
-    handIn: 'Hand in your work',
-    giveItBack: 'Give it back',
-    takeItBack: 'Take it back',
-    // The form a task is handed in with (story 3.4).
-    note: 'What you did',
-    noteHint: 'A few lines on what you did, for whoever reviews it.',
-    links: 'Links to your work',
-    linksHint: 'One https link per line, up to five, as proof.',
-    sendForReview: 'Send for review',
-    noNote: 'Say what you did.',
-    noLinks: 'Add at least one https link as proof.',
-    // One sentence for each way a link is refused: what it is not, how long it may be, and twice.
-    badLink: 'Every link must be a web address that starts with https://.',
-    tooLongLink: (letters: number) => `A link has at most ${letters} letters.`,
-    tooManyLinks: 'Add at most five links.',
-    linkTwice: 'Each link once.',
-    // Once sent, the submission is read and not written (story 3.4): story 3.5 sends it back. The
-    // line above the task says that it was sent, so this one says only what follows.
-    locked: 'You can change what you sent only if it is sent back.',
-    whatWasDone: 'What was done',
-    submittedViaClaude: 'Submitted through Claude',
-    proof: 'Proof',
-    claim: 'Claim task',
-    giveBack: 'Give back',
-    reason: 'Why you give it back',
-    // For a lead or coordinator taking a task from its holder (answer A36).
-    reasonToTake: 'Why you take it back',
-    reasonHint: 'A short line for whoever takes it next.',
-    noReason: 'Say why, in a few words.',
-    assignTo: 'Assign to',
-    assign: 'Assign',
-    peopleNotLoaded: 'The people could not be loaded.',
-    // Toasts: one line, about thirty letters on the narrowest phone.
-    claimed: 'Task claimed.',
-    givenBack: 'Task given back.',
-    assigned: (name: string) => `Assigned to ${name}.`,
-    sent: 'Sent for review.',
-    approved: 'Approved. It is done.',
-    sentBack: 'Sent back for changes.',
-    notMoved: 'That did not work. Try again.',
-    // Why a move was refused, said on the page and left there: a toast would be gone before it is read.
-    refused: {
-      // The limit is `mostHeld`, three, spelt out as a word in a sentence.
-      holdLimit: 'You hold three tasks already. Give one back to claim this one.',
-      holdLimitOf: (name: string) => `${name} holds three tasks already.`,
-      gone: 'It has gone. Somebody claimed it a moment ago.',
-      noMember: 'That person is no longer here.',
-      // A snooze is had once for each hold (story 3.7): what to do instead, near the press.
-      snoozed: 'You snoozed this once already. Answer with Yes, still on it.',
-    },
-    // The nudges (story 3.7): the question under a task its holder has gone quiet on, with what
-    // follows without an answer, its two answers, and what a snooze leaves of it.
-    nudge: {
-      title: 'Are you still on it?',
-      says: (by: string) =>
-        `Nothing has happened on this task for a week. Without an answer by ${by} it goes back to Open.`,
-      yes: 'Yes, still on it',
-      snooze: 'Snooze for a day',
-      // In the Snooze button's place once it was pressed for this hold.
-      snoozedOnce: 'You snoozed this once already.',
-      // Under where the task stands, while the snooze lasts.
-      snoozedUntil: (until: string) => `Snoozed. No nudge about this task until ${until}.`,
-      // Toasts: one line, about thirty letters on the narrowest phone.
-      kept: 'Noted. It stays yours.',
-      snoozed: 'Snoozed for a day.',
-    },
-    // Templates (story 3.8): a task's words kept for the next task like it, for whoever may
-    // publish. The menu on the form for a new task, the group on a task's page, the button on
-    // both, and the question before one goes.
-    templates: {
-      startFrom: 'Start from a template',
-      noTemplate: 'No template',
-      startHint: 'Fills the form with the template’s words.',
-      noneYet: 'No templates yet. Save a task as a template to start the next from it.',
-      group: 'Keep as a template',
-      keepsWords:
-        'Keeps its title, why it matters, what done looks like, size, team and playbook for the next task like it.',
-      saveAs: 'Save as template',
-      deleteIt: 'Delete this template',
-      deleteAsk: {
-        title: 'Delete this template?',
-        means: 'What it put in the form stays. Tasks made from it stay as they are.',
-        confirm: 'Delete',
-        cancel: 'Cancel',
-      },
-      // Toasts: one line, about thirty letters on the narrowest phone.
-      saved: 'Saved as a template.',
-      exists: 'This template exists already.',
-      deleted: 'Template deleted.',
-      gone: 'That template is gone.',
-      // No answer came: the server may have kept it, or deleted it, all the same.
-      noAnswer: 'No answer. Check the templates.',
-    },
-    // The form a task is written in. Its titles: a new task, a member's suggestion, and a task
-    // that is not on the board yet, opened by somebody who may publish it.
-    titles: {
-      new: 'New task',
-      suggest: 'Suggest a task',
-      draft: 'Draft',
-      suggested: 'Suggested task',
-      declined: 'Suggested task',
-    },
-    decides: 'A lead or coordinator decides whether to publish it.',
-    title: 'Title',
-    titleHint: 'What is to be done, in a few words.',
-    why: 'Why it matters',
-    // The two fields a task must fill before it is published say so before any mistake (answer A32).
-    whyHint: 'Needed to publish: what it leads to for the chapter.',
-    done: 'What done looks like',
-    doneHint: 'Needed to publish: so exact that nobody has to ask.',
-    // A menu whose label says all there is to say has no hint: Team, Playbook.
-    team: 'Team',
-    noTeam: 'No team',
-    size: 'Size',
-    sizeHint: 'How much work it is, with the XP it earns once done.',
-    dueDate: 'Due date',
-    // The last day to finish it is a day of the chapter's calendar, wherever its reader is.
-    dueHint: (zone: string) => `By the chapter’s clock: ${zone}.`,
-    playbook: 'Playbook',
-    noPlaybook: 'No playbook',
-    publish: 'Publish task',
-    saveDraft: 'Save draft',
-    // Back to the Board with nothing written; with something typed, leaving asks first.
-    cancel: 'Cancel',
-    leave: {
-      title: 'Leave without saving?',
-      means: 'What you typed will be lost.',
-      stay: 'Stay',
-      leave: 'Leave',
-    },
-    // One wording for suggesting: the Board's button, the page's title and the form's button.
-    suggestIt: 'Suggest a task',
-    decline: 'Don’t publish',
-    noTitle: 'Enter a title.',
-    noWhy: 'Say why it matters before you publish.',
-    noDone: 'Say what done looks like before you publish.',
-    // Toasts: one line, about thirty letters on the narrowest phone.
-    published: 'Task published.',
-    draftSaved: 'Draft saved.',
-    suggested: 'Suggestion sent.',
-    declined: 'Suggestion not published.',
-    notSaved: 'Not saved. Try again.',
-    // No answer came: the server may have kept it all the same.
-    noAnswer: 'No answer. Check the board.',
-    // Published or decided on by somebody else a moment ago: shown as it is now.
-    changed: 'It changed meanwhile. Check it.',
-    // What it named is no longer the chapter's: that choice is taken out, the rest stays as typed.
-    teamGone: 'That team is gone. Check it.',
-    playbookGone: 'That playbook is gone. Check it.',
-    // A task's activity (story 3.6): what happened to it and the comments on it, in order, and
-    // the field to add a comment. A mention is typed with @ and chosen from the chapter's people.
-    activity: {
-      title: 'Activity',
-      none: 'Nothing yet. Comments, and what happens to this task, are listed here.',
-      notLoaded: 'The activity could not be loaded.',
-      // What happened, as a line under who did it; the reason or the comment follows, where there is one.
-      did: {
-        claimed: 'claimed this task.',
-        assigned: (to: string) => `assigned it to ${to}.`,
-        'given-back': 'gave it back.',
-        submitted: 'sent it for review.',
-        'sent-back': 'asked for changes.',
-        approved: 'approved it.',
-        // The nudges (story 3.7): the holder's answer, and the store's return of a task unanswered.
-        'still-on-it': 'is still on it.',
-        returned: 'did not answer whether they were still on it: it is open again.',
-      } satisfies Record<TaskEventKind, string | ((to: string) => string)>,
-      // Beside the time of a comment that was changed: the one mark an edit leaves.
-      edited: 'Edited',
-      // Beside the author's name when an action or comment came through Claude (story 11.2).
-      viaClaude: 'through Claude',
-      // The field, its label while a comment is written anew and while one is changed, and its hint.
-      comment: 'Add a comment',
-      editComment: 'Edit your comment',
-      commentHint: 'Type @ to mention somebody. They are told.',
-      add: 'Add comment',
-      noComment: 'Write a comment.',
-      // A mention is sent as the member's id, which is longer than the name typed: the words are
-      // counted as they are sent, and the writer is told by how much.
-      tooLong: (by: number) => `Too long. Shorten it by ${by} ${by === 1 ? 'letter' : 'letters'}.`,
-      save: 'Save',
-      cancel: 'Cancel',
-      edit: 'Edit',
-      delete: 'Delete',
-      // The people offered for a mention, under the field, each a button; and when nobody matches.
-      mention: 'Mention',
-      mentionNamed: (name: string) => `Mention ${name}`,
-      nobodyMatches: 'Nobody here matches.',
-      // Before a comment goes: it is the author's own, and nothing brings it back.
-      deleteAsk: {
-        title: 'Delete this comment?',
-        means: 'It cannot be brought back.',
-        confirm: 'Delete',
-        cancel: 'Cancel',
-      },
-      // Toasts: one line, about thirty letters on the narrowest phone.
-      added: 'Comment added.',
-      saved: 'Comment saved.',
-      savedEarlier: 'Edit saved. Save new edits.',
-      deleted: 'Comment deleted.',
-      notKept: 'That did not work. Try again.',
-      // No answer came: the server may have kept it. The activity is asked for anew.
-      noAnswer: 'No answer. Check the activity.',
-      // Somebody mentioned is no longer here, or the comment is gone meanwhile.
-      noMember: 'Somebody you mention is no longer here.',
-      gone: 'That comment is gone.',
-    },
   },
   // What a member is told (story 3.3): a plain list on Home, until story 4.4 adds the bell and the emails.
   notifications: {
@@ -975,73 +612,10 @@ export const text = {
     // True of somebody removed, whom a lead invites again, and of somebody paused, whom a lead resumes.
     says: 'No chapter has you as a member now. A lead of your chapter can let you in again.',
   },
-  // A chapter's people, for its members, and what a lead changes of one of them.
+  // A chapter's people, for its members. Detailed wording lives in `text/people.ts`.
   people: {
     title: 'People',
-    awaitingName: 'Awaiting a name',
-    awaitingHelp: 'These members opened their invitation and have yet to finish their profile.',
     registration: (reference: string) => `Registration ${reference}`,
-    removeAwaiting: (label: string) => `Remove ${label}`,
-    awaitingReadFailed: 'The list of members awaiting a name could not be loaded.',
-    removeMembership: 'Remove',
-    confirmAwaiting: 'Confirm removal',
-    cancelAwaiting: 'Cancel',
-    membershipRemoved: 'Membership removed.',
-    removeFailed: 'The membership could not be removed. Try again.',
-    whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
-    aboutDirectory: 'Find chapter members and their skills.',
-    search: 'Search by name or skill',
-    listOf: (chapter: string) => `People in ${chapter}`,
-    // Said to a screen reader as the list changes under the search.
-    found: (count: number) => (count === 1 ? '1 person' : `${count} people`),
-    noMatch: (typed: string) => `Nobody here matches “${typed}”.`,
-    notLoaded: 'The people could not be loaded.',
-    paused: 'Paused',
-    you: 'You',
-    onTeams: (teams: string) => `On ${teams}`,
-    noTeam: 'On no team yet',
-    onlyLead: 'You are the only lead. Make someone else a lead first.',
-    change: 'Change',
-    changeNamed: (name: string) => `Change ${name}`,
-    // The choices, each a button, and the question each leads to.
-    make: (role: string) => `Make ${role.toLowerCase()}`,
-    pause: 'Pause membership',
-    resume: 'Resume membership',
-    remove: (chapter: string) => `Remove from ${chapter}`,
-    // Leads to a page of its own (story 8.1).
-    correctXp: 'Correct XP',
-    cancel: 'Cancel',
-    ask: {
-      role: (name: string, role: string) => `Make ${name} ${role}?`,
-      ownRole: (role: string) => `Make yourself ${role}?`,
-      ownRoleMeans: (chapter: string) =>
-        `You will no longer be a lead of ${chapter}. Only a lead can make you one again.`,
-      pause: (name: string) => `Pause ${name}?`,
-      pauseMeans: (chapter: string) =>
-        `They cannot open ${chapter} until a lead resumes them, and an app they connected, such as Claude, is disconnected.`,
-      pauseButton: 'Pause',
-      resume: (name: string) => `Resume ${name}?`,
-      resumeMeans: (chapter: string) =>
-        `They can open ${chapter} again. An app they had connected, such as Claude, has to be connected again.`,
-      resumeButton: 'Resume',
-      remove: (name: string, chapter: string) => `Remove ${name} from ${chapter}?`,
-      removeMeans: (chapter: string) =>
-        `They can no longer open ${chapter}, and they leave its teams. What they did stays under their name.`,
-      removeButton: 'Remove',
-    },
-    // Toasts: one line, about thirty letters on the narrowest phone.
-    changed: {
-      role: 'Role changed.',
-      paused: 'Membership paused.',
-      active: 'Membership resumed.',
-      removed: 'Member removed.',
-    },
-    lastLead: 'A chapter needs a lead.',
-    gone: 'This person is no longer here.',
-    notALead: 'Only a lead can do that.',
-    notChanged: 'That did not work. Try again.',
-    // No answer came: the server may have made the change. The list is asked for anew.
-    noAnswer: 'No answer. Check the list.',
   },
   // A member as the other members of their chapter see them.
   person: {
@@ -1062,44 +636,7 @@ export const text = {
   // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
   roleName: { member: 'Member', coordinator: 'Coordinator', lead: 'Lead' },
-  // Where an app such as Claude sends a person to approve its access. That screen's words are here,
-  // but for two of `home`'s: who is signed in, and the way to one's chapter. Every one is the
-  // product's own: the screen says only what is checked. The name an app gives itself is checked
-  // by nobody, so the screen has no words for one (docs/DESIGN.md, section 5).
-  connector: {
-    chooseChapter: 'Choose a chapter to connect',
-    title: 'An app asks to see who you are',
-    chapterTitle: 'An app asks to connect to your chapter',
-    willSee: 'It will be able to see',
-    willAccess: 'It will be able to',
-    yourName: 'Your name and role',
-    yourChapter: 'Your chapter',
-    seeChapterContext: 'See your name, chapter, tasks, playbooks, and upcoming events',
-    seeChapterOnly: 'See chapter tasks, playbooks, and upcoming events',
-    seeIdentityOnly: 'See your name, role, and chapter',
-    taskActions: 'Claim, comment on, and submit tasks after you confirm',
-    nothingElse: 'It cannot see anything else, and it cannot change anything.',
-    readOnlyNote: 'It cannot change anything.',
-    neverSee:
-      'Never sees 1:1s, goals, partners, feedback, or focus time. Disconnect in your profile.',
-    // Where the access is sent is what is known of the app, and the last thing read before the
-    // answer. In words a member knows: no address of their own device, which would tell them nothing.
-    sentTo: {
-      claude: 'Sent to Claude, at claude.ai. Allow only if you started connecting there.',
-      'this-device': 'Sent to an app on this device. Allow only if you started connecting there.',
-    },
-    allow: 'Allow access',
-    refuse: 'Don’t allow',
-    // A toast: one line, about thirty letters on the narrowest phone.
-    notSent: 'Nothing was sent. Try again.',
-    // Signed out: why the person is here, and that signing in is not a way off this screen.
-    signInFirst: 'An app asks to connect to nucleate.app',
-    comeBack: 'Sign in to see what it asks. You will come back to this screen.',
-    signIn: 'Sign in',
-    unusable: 'This request cannot be used',
-    startAgain:
-      'It is incomplete, or it was opened too long ago. Go back to the app you were connecting, and start again from there.',
-  },
+
   load: {
     failed: 'This screen could not be loaded',
     checkConnection: 'Check your connection and try again.',

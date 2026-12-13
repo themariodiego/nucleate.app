@@ -1,13 +1,13 @@
 import { roles, type MemberChange, type Person } from '@nucleate/shared';
 import { useState } from 'react';
-import { text } from '../text';
+import { peopleWords, text } from '../text';
 import { Button } from '../ui/button';
 import { oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { movedOutside } from '../ui/directory-focus';
 import { Sheet } from '../ui/sheet';
 
-const words = text.people;
+const words = peopleWords;
 
 /** The question a change asks before it is made: its title, what it means, and its button. */
 function questionOf(person: Person, change: MemberChange, isMe: boolean, chapter: string) {

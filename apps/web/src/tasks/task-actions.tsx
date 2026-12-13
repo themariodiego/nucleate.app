@@ -25,7 +25,7 @@ import { isDeviceOffline } from '../pwa/offline-shell';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe } from '../shell/chapter';
 import { ChooseMember } from '../teams/team-parts';
-import { text } from '../text';
+import { taskWords as words, text } from '../text';
 import { offlineWords } from '../text/offline';
 import { Button } from '../ui/button';
 import { ControlGroup } from '../ui/control-group';
@@ -36,8 +36,6 @@ import { useLeaveGuard } from '../ui/leave-guard';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { SubmitForm } from './submit-form';
-
-const words = text.tasks;
 
 /** What a refused move says on the page, by why it was refused and whom it was for. */
 function saidOf(refused: TaskRefused['refused'], move: TaskMove, holder: string): string {

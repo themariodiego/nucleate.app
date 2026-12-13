@@ -1,10 +1,8 @@
 import { startingSettings, timeZoneLabel } from '@nucleate/shared';
 import type { ReactNode } from 'react';
-import { text } from '../text';
+import { taskWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { waitingBlock as block, waitingButton as quiet, waitingLine as line } from '../ui/skeleton';
-
-const words = text.tasks;
 
 /** A control under its label, with its line of help where it has one. */
 const control = (label: string, shape: string, hint?: ReactNode) => (
