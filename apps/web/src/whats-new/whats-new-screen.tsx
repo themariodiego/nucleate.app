@@ -85,7 +85,7 @@ export function WhatsNewScreen() {
         </Card>
       ) : (
         <Card className="grid grid-cols-1 gap-16">
-          <h1 {...titleProps} className="text-title sm:text-title-lg">
+          <h1 {...titleProps} className="w-fit max-w-full text-title sm:text-title-lg">
             {words.title}
           </h1>
           <NotLoaded says={words.loadFailed} retry={guard.check} announce />
@@ -95,14 +95,16 @@ export function WhatsNewScreen() {
       <div className="grid grid-cols-1 gap-16">
         <Card className="grid grid-cols-1 gap-12">
           <div className="grid grid-cols-1 gap-8">
-            <h1 {...titleProps} className="text-title sm:text-title-lg">
+            <h1 {...titleProps} className="w-fit max-w-full text-title sm:text-title-lg">
               {words.title}
             </h1>
             <p className="text-body-sm leading-reading text-ink-soft">{words.whatFor}</p>
           </div>
-          <div aria-hidden className="flex min-h-control-dense flex-wrap items-center gap-12">
+          <div aria-hidden className="flex flex-wrap items-center gap-12">
             {waitingLine(words.emailNoteOff)}
-            {waitingLine(words.managePreference)}
+            <span className="inline-flex min-h-control-dense items-center">
+              {waitingLine(words.managePreference)}
+            </span>
           </div>
         </Card>
         {waitingList}
@@ -120,7 +122,7 @@ export function WhatsNewScreen() {
         <div className="grid grid-cols-1 gap-16">
           <Card className="grid grid-cols-1 gap-12">
             <div className="grid grid-cols-1 gap-8">
-              <h1 {...titleProps} className="text-title sm:text-title-lg">
+              <h1 {...titleProps} className="w-fit max-w-full text-title sm:text-title-lg">
                 {words.title}
               </h1>
               <p className="text-body-sm leading-reading text-ink-soft">{words.whatFor}</p>

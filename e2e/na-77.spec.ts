@@ -135,6 +135,7 @@ test(
       await expect(toggle).not.toBeChecked();
       await toggle.check();
       await expect(closeUp(toggle)).toBeChecked();
+      await expect(page.getByText('Release emails turned on.')).toBeVisible();
 
       // Preference persists across reload.
       await page.reload();

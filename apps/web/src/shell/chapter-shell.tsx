@@ -411,6 +411,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             <Suspense fallback={null}>
               <UpdateBanner
                 pathname={pathname}
+                width={width}
                 waitingWorker={pwaState.waitingWorker}
                 onDismiss={() => {
                   pwaState.updateReady = false;

@@ -152,7 +152,7 @@ export function ReleaseCard({
             {formatPublishedDay(release.publishedAt)}
           </time>
         </div>
-        <h2 ref={headingRef} tabIndex={-1} className="text-title-sm text-ink">
+        <h2 ref={headingRef} tabIndex={-1} className="w-fit max-w-full text-title-sm text-ink">
           {release.title}
         </h2>
         <p className="text-body leading-reading text-ink-soft">{release.summary}</p>
@@ -170,7 +170,7 @@ export function ReleaseCard({
         <div className="grid grid-cols-1 gap-16 border-t border-line pt-16">
           <KeyboardPlace elseTo={headingRef}>
             {release.sent ? (
-              <p role="status" className="text-body-sm text-ink-soft">
+              <p role="status" className="w-fit max-w-full text-body-sm text-ink-soft">
                 {words.sentStatus(
                   dayOf(new Date(release.sent.sentAt), timeZone),
                   release.sent.recipientCount,
@@ -203,7 +203,7 @@ export function ReleaseCard({
                   <p className="text-body-sm text-ink">
                     {words.previewSubject}: {preview.subject}
                   </p>
-                  <p id={recipientNoteId} className="text-body-sm text-ink-soft">
+                  <p id={recipientNoteId} className="w-fit max-w-full text-body-sm text-ink-soft">
                     {preview.recipientCount > 0
                       ? words.previewRecipients(preview.recipientCount)
                       : words.previewNoRecipients}

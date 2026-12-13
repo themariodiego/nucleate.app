@@ -29,7 +29,7 @@ export const whatsNewWords = {
     empty: 'No releases have been posted yet.',
     loadFailed: 'Could not load what’s new.',
     versionLabel: (version: string) => `Version ${version}`,
-    emailNoteOn: 'You opted in to release notes by email.',
+    emailNoteOn: 'Release notes by email are on.',
     emailNoteOff: 'Release notes by email are off.',
     managePreference: 'Manage on your profile',
     previewButton: 'Preview email',

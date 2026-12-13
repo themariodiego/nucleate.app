@@ -5,7 +5,7 @@ import { text } from '../text';
 import { whatsNewWords as words } from '../text/whats-new';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
+import { giveKeyboardTo, oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
 import { triggerAppUpdate } from './update';
 
 const copy = words.banner;
@@ -16,10 +16,12 @@ const copy = words.banner;
  */
 export default function UpdateBanner({
   pathname,
+  width,
   waitingWorker,
   onDismiss,
 }: {
   pathname: string;
+  width: string;
   waitingWorker: ServiceWorker | null;
   onDismiss: () => void;
 }) {
@@ -39,6 +41,7 @@ export default function UpdateBanner({
 
   const onLater = () => {
     if (busy.current) return;
+    restOfGestureGoesNowhere();
     const active = document.activeElement;
     const focusInside = Boolean(active && bannerRef.current?.contains(active));
     onDismiss();
@@ -58,7 +61,7 @@ export default function UpdateBanner({
           onLater();
         }
       }}
-      className={`w-full ${onWhatsNew ? 'max-w-reading' : 'max-w-form'}`}
+      className={`w-full ${width}`}
     >
       <Card data-update-banner className="grid grid-cols-1 gap-16">
         <div role="status" aria-live="polite" className="grid grid-cols-1 gap-4">
