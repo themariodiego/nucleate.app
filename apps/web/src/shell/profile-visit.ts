@@ -23,9 +23,11 @@ export function useProfileVisit(
   restoreIdentity: (me: Me) => void,
   refuse: (error: unknown) => void,
   loadMe: (slug: string, expected?: string) => Promise<Me> = api.me,
+  initial?: Me,
 ) {
   const visit = useMemo(() => {
-    let cached: Me | undefined;
+    let cached: Me | undefined =
+      initial && !document.hidden && document.hasFocus() ? initial : undefined;
     let revision = 0;
     let deniedMember: string | undefined;
     const forget = () => {
@@ -89,7 +91,7 @@ export function useProfileVisit(
         if (cached) cached = { ...cached, chapter: { ...cached.chapter, ...saved } };
       },
     };
-  }, [chapter, restoreIdentity, refuse, loadMe]);
+  }, [chapter, restoreIdentity, refuse, loadMe, initial]);
   useLayoutEffect(() => {
     const hidden = () => {
       if (document.hidden) visit.forget();

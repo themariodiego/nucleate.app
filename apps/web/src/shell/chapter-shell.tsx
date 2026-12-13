@@ -30,7 +30,12 @@ import { keyboardIsOnPage } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { hasSavedDrafts, pwaState, UPDATE_EVENT } from '../pwa/boot';
 import { clearLastPlace, rememberLastPlace } from '../pwa/last-place';
-import { isDeviceOffline, offlineGeneration } from '../pwa/offline-shell';
+import {
+  clearOfflineData,
+  hasOfflineQueue,
+  isDeviceOffline,
+  offlineGeneration,
+} from '../pwa/offline-shell';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 
 const FirstSignIn = lazy(async () => ({
@@ -49,20 +54,33 @@ const bootOffline = <T,>(
     req: Promise<T>,
     gen: number,
   ) => Promise<T>,
+  clearOnAccessCheck = false,
 ) => {
   const gen = offlineGeneration();
   return req.then(
     (value) => {
-      // Persist offline boot metadata in the background so online first paint is never delayed
-      // waiting for the offline module chunk on 4G.
-      void loadOfflineBoot()
-        .then((mod) => {
-          if (offlineGeneration() === gen) save(mod, value);
-        })
-        .catch(() => undefined);
+      // Persist offline boot metadata once the active screen has painted so online boot on 4G
+      // never competes with first paint for CPU or network slots.
+      setTimeout(() => {
+        if (offlineGeneration() !== gen) return;
+        void loadOfflineBoot()
+          .then((mod) => {
+            if (offlineGeneration() === gen) save(mod, value);
+          })
+          .catch(() => undefined);
+      }, 400);
       return value;
     },
-    () => loadOfflineBoot().then((mod) => finish(mod, req, gen)),
+    (error: unknown) =>
+      loadOfflineBoot().then(
+        (mod) => finish(mod, req, gen),
+        () => {
+          if (clearOnAccessCheck && requiresAccessCheck(error) && offlineGeneration() === gen) {
+            clearOfflineData();
+          }
+          throw error;
+        },
+      ),
   );
 };
 
@@ -75,14 +93,97 @@ export const loadSession = () =>
     (mod, req, gen) => mod.finishOfflineSession(req, gen),
   );
 
-export const loadChapterMe = (chapter: string, expected?: string) =>
+let activeChapter: string | undefined;
+let prefetchedMe: { chapter: string; gen: number; promise: Promise<Me>; data?: Me } | undefined;
+
+const readChapterMe = (chapter: string, expected?: string) =>
   bootOffline(
     api.me(chapter, expected),
     (mod, data) => {
       mod.saveOfflineMe(chapter, data);
     },
     (mod, req, gen) => mod.finishOfflineMe(chapter, expected, req, gen),
+    true,
   );
+
+/**
+ * Starts the chapter membership check in `chapter.beforeLoad` when entering a chapter so `/me`
+ * runs in parallel with the active route's lazy chunk instead of waiting for `ChapterShell` to
+ * mount. One-shot and invalidated automatically by `offlineGeneration()` on sign-out or switch.
+ */
+export function prefetchChapterMe(chapter: string): void {
+  const gen = offlineGeneration();
+  if (activeChapter === chapter) return;
+  if (prefetchedMe?.chapter === chapter && prefetchedMe.gen === gen) return;
+  const promise = readChapterMe(chapter);
+  const entry: { chapter: string; gen: number; promise: Promise<Me>; data?: Me } = {
+    chapter,
+    gen,
+    promise,
+  };
+  prefetchedMe = entry;
+  void promise.then(
+    (data) => {
+      if (prefetchedMe === entry && offlineGeneration() === gen) entry.data = data;
+    },
+    () => undefined,
+  );
+}
+
+/**
+ * Waits briefly (up to `maxWaitMs`) for an in-flight `prefetchChapterMe` so the shell can commit
+ * directly to the ready screen when `/me` arrives right alongside the route chunk, avoiding a
+ * redundant skeleton render and paint cycle while still showing the skeleton if `/me` is slow.
+ */
+export async function waitForPrefetchedChapterMe(
+  chapter: string,
+  maxWaitMs: number,
+): Promise<void> {
+  const pending =
+    prefetchedMe?.chapter === chapter &&
+    prefetchedMe.gen === offlineGeneration() &&
+    prefetchedMe.data === undefined
+      ? prefetchedMe.promise
+      : undefined;
+  if (!pending) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    pending.then(
+      () => undefined,
+      () => undefined,
+    ),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, maxWaitMs);
+    }),
+  ]);
+  if (timer !== undefined) clearTimeout(timer);
+}
+
+function takePrefetchedChapterMe(chapter: string): Me | undefined {
+  if (
+    prefetchedMe?.chapter === chapter &&
+    prefetchedMe.gen === offlineGeneration() &&
+    prefetchedMe.data !== undefined
+  ) {
+    const data = prefetchedMe.data;
+    prefetchedMe = undefined;
+    return data;
+  }
+  return undefined;
+}
+
+export const loadChapterMe = (chapter: string, expected?: string) => {
+  if (
+    expected === undefined &&
+    prefetchedMe?.chapter === chapter &&
+    prefetchedMe.gen === offlineGeneration()
+  ) {
+    const hit = prefetchedMe.promise;
+    prefetchedMe = undefined;
+    return hit;
+  }
+  return readChapterMe(chapter, expected);
+};
 
 function focusRecovery(card: HTMLDivElement | null) {
   if (keyboardIsOnPage()) card?.querySelector<HTMLElement>('[data-member-focus]')?.focus();
@@ -120,9 +221,16 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     setKeptOfChapter(confirmed.chapter);
     setWithheld(undefined);
   }, []);
-  const profile = useProfileVisit(chapter, restoreIdentity, refuse, loadChapterMe);
+  const [initialMe] = useState(() => takePrefetchedChapterMe(chapter));
+  const profile = useProfileVisit(chapter, restoreIdentity, refuse, loadChapterMe, initialMe);
+  useLayoutEffect(() => {
+    activeChapter = chapter;
+    return () => {
+      if (activeChapter === chapter) activeChapter = undefined;
+    };
+  }, [chapter]);
   const expected = useRef<{ member: string; first: boolean }>(undefined);
-  const me = useAnswer(() => profile.load(expected.current?.member));
+  const me = useAnswer(() => profile.load(expected.current?.member), initialMe);
   const memberId = me.state === 'ready' ? me.data.member.id : undefined;
   const bellFocused = useRef(false);
   const trackBell = useCallback((node: HTMLAnchorElement | null) => {
@@ -224,6 +332,21 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         me.refusal === 'not-allowed' ||
         requiresAccessCheck(me.error)));
   const [updateReady, setUpdateReady] = useState(() => pwaState.updateReady);
+  const [offlineStatusReady, setOfflineStatusReady] = useState(
+    () => isDeviceOffline() || hasOfflineQueue(),
+  );
+  useEffect(() => {
+    if (offlineStatusReady || !navChapter || !navMember) return;
+    const enable = () => {
+      setOfflineStatusReady(true);
+    };
+    window.addEventListener('offline', enable, { once: true });
+    const timer = window.setTimeout(enable, 400);
+    return () => {
+      window.removeEventListener('offline', enable);
+      window.clearTimeout(timer);
+    };
+  }, [offlineStatusReady, navChapter, navMember]);
   useEffect(() => {
     const sync = () => {
       setUpdateReady(pwaState.updateReady);
@@ -415,7 +538,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           </div>
         )}
         {!alone &&
-          (navChapter && navMember && live ? (
+          (offlineStatusReady && navChapter && navMember && live ? (
             <Suspense fallback={offlineSlot}>
               <OfflineStatus
                 key={`${navChapter}:${navMember}`}

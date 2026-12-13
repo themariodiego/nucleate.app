@@ -84,7 +84,52 @@ export function registerServiceWorker(): void {
       });
     });
   };
+  const warmInitialAssets = () => {
+    const controller = navigator.serviceWorker.controller;
+    if (
+      !controller ||
+      typeof controller.postMessage !== 'function' ||
+      typeof performance === 'undefined' ||
+      typeof performance.getEntriesByType !== 'function'
+    ) {
+      return;
+    }
+    const origin = (window as { location?: Location }).location?.origin ?? '';
+    const urls = [
+      ...new Set(
+        performance
+          .getEntriesByType('resource')
+          .map((entry) => entry.name)
+          .filter((name) => origin !== '' && name.startsWith(origin)),
+      ),
+    ];
+    if (urls.length > 0) controller.postMessage({ type: 'WARM_ASSETS', urls });
+  };
   const run = () => {
+    let warmed = false;
+    const warmOnce = () => {
+      if (warmed) return;
+      warmed = true;
+      warmInitialAssets();
+    };
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    if (!hadController && typeof navigator.serviceWorker.addEventListener === 'function') {
+      navigator.serviceWorker.addEventListener(
+        'controllerchange',
+        () => {
+          const timer = setTimeout(warmOnce, 1200);
+          window.addEventListener(
+            'pagehide',
+            () => {
+              clearTimeout(timer);
+              warmOnce();
+            },
+            { once: true },
+          );
+        },
+        { once: true },
+      );
+    }
     void navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then(watch)

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,7 +77,12 @@ async function startBuiltAppServer(): Promise<{ origin: string; stop: () => Prom
   const serveStatic = (req: IncomingMessage, res: ServerResponse, pathname: string) => {
     const relative = normalize(pathname.replace(/^\/+/, '')).replace(/^(\.\.(\/|\\|$))+/, '');
     let target = resolve(clientDirPath, relative);
-    if (!target.startsWith(clientDirPath) || !existsSync(target) || pathname === '/') {
+    if (
+      !target.startsWith(clientDirPath) ||
+      !existsSync(target) ||
+      !statSync(target).isFile() ||
+      pathname === '/'
+    ) {
       target = resolve(clientDirPath, 'index.html');
     }
     const ext = extname(target);
@@ -226,20 +231,38 @@ test(
     await as('alpha.member1');
     await page.setViewportSize({ width: 390, height: 844 });
 
-    // Record cumulative layout shift (CLS) from first navigation, excluding user-triggered shifts.
+    // Record cumulative layout shift (CLS) and in-browser navigation-to-visible-paint latency
+    // from first navigation (`performance.now()` starts at navigationStart) so Playwright's
+    // `expect()` polling backoff intervals under 4x CPU throttling do not inflate the reading.
     await page.addInitScript(() => {
-      const store = window as unknown as { __na81Cls?: number };
+      const store = window as unknown as { __na81Cls?: number; __na81HomePaintMs?: number };
       store.__na81Cls = 0;
-      if (typeof PerformanceObserver === 'undefined') return;
-      const observer = new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-          const shift = entry as PerformanceEntry & { value?: number; hadRecentInput?: boolean };
-          if (!shift.hadRecentInput && typeof shift.value === 'number') {
-            store.__na81Cls = (store.__na81Cls ?? 0) + shift.value;
+      if (typeof PerformanceObserver !== 'undefined') {
+        const observer = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const shift = entry as PerformanceEntry & { value?: number; hadRecentInput?: boolean };
+            if (!shift.hadRecentInput && typeof shift.value === 'number') {
+              store.__na81Cls = (store.__na81Cls ?? 0) + shift.value;
+            }
           }
+        });
+        observer.observe({ type: 'layout-shift', buffered: true });
+      }
+      const checkHome = () => {
+        if (store.__na81HomePaintMs !== undefined) return;
+        const h1 = document.querySelector('h1');
+        const bodyText = document.body.textContent;
+        if (h1?.textContent.trim() === 'Home' && bodyText.includes('You are signed in as ')) {
+          requestAnimationFrame(() => {
+            store.__na81HomePaintMs ??= performance.now();
+          });
         }
+      };
+      const mo = new MutationObserver(checkHome);
+      document.addEventListener('DOMContentLoaded', () => {
+        checkHome();
+        mo.observe(document.body, { childList: true, subtree: true, characterData: true });
       });
-      observer.observe({ type: 'layout-shift', buffered: true });
     });
 
     const served = await startBuiltAppServer();
@@ -259,12 +282,24 @@ test(
       });
 
       await test.step('Home opens under 2s on 4G phone', async () => {
-        const started = performance.now();
         await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'domcontentloaded' });
         const heading = page.getByRole('heading', { name: 'Home', level: 1 });
         await expect(heading).toBeVisible();
         await expect(page.getByText(/You are signed in as /)).toBeVisible();
-        homeMs = Math.round(performance.now() - started);
+        const painted = await page.evaluate(
+          () =>
+            new Promise<number>((resolve) => {
+              const store = window as unknown as { __na81HomePaintMs?: number };
+              if (typeof store.__na81HomePaintMs === 'number') {
+                resolve(store.__na81HomePaintMs);
+                return;
+              }
+              requestAnimationFrame(() => {
+                resolve(store.__na81HomePaintMs ?? performance.now());
+              });
+            }),
+        );
+        homeMs = Math.round(painted);
         expect(homeMs).toBeLessThan(runtimeBudgets.openMs);
 
         const cls = await page.evaluate(

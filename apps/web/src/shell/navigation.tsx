@@ -291,88 +291,90 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
   const params = { chapter: chapter.slug };
   return (
     <Sheet label={text.shell.more} open={open} onClose={hide}>
-      <div className="grid grid-cols-1 gap-16 short:gap-8">
-        <div className="flex items-start gap-12">
-          <Avatar name={member.name} src={photoAt(chapter.slug, member.photo)} alt="" />
-          <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 self-center">
-            <p className="text-title-sm break-words">{member.name}</p>
-            <p className="text-body-sm break-words text-ink-soft">
-              {text.shell.roleIn(text.roleName[member.role], chapter.name)}
-            </p>
+      {open && (
+        <div className="grid grid-cols-1 gap-16 short:gap-8">
+          <div className="flex items-start gap-12">
+            <Avatar name={member.name} src={photoAt(chapter.slug, member.photo)} alt="" />
+            <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 self-center">
+              <p className="text-title-sm break-words">{member.name}</p>
+              <p className="text-body-sm break-words text-ink-soft">
+                {text.shell.roleIn(text.roleName[member.role], chapter.name)}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={text.shell.close}
+              onClick={hide}
+              className="flex size-control-dense shrink-0 cursor-pointer items-center justify-center rounded-control hover:bg-line"
+            >
+              <X aria-hidden className="size-24" strokeWidth={1.5} />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-label={text.shell.close}
-            onClick={hide}
-            className="flex size-control-dense shrink-0 cursor-pointer items-center justify-center rounded-control hover:bg-line"
-          >
-            <X aria-hidden className="size-24" strokeWidth={1.5} />
-          </button>
+          <ul className={rows}>
+            {places.slice(4).map((place) => (
+              <li key={place} className="grid min-w-0 sm:hidden">
+                <Row icon={icons[place]} to="/$chapter/$place" params={{ ...params, place }}>
+                  {text.places[place].name}
+                </Row>
+              </li>
+            ))}
+            <li className="grid min-w-0">
+              <Row icon={Contact} to="/$chapter/people" params={params}>
+                {text.people.title}
+              </Row>
+            </li>
+            <li className="grid min-w-0">
+              <Row icon={UsersRound} to="/$chapter/teams" params={params}>
+                {text.teams.title}
+              </Row>
+            </li>
+          </ul>
+          <ul className={`${rows} border-t border-line pt-16 short:pt-8`}>
+            <li className="grid min-w-0">
+              <Row icon={UserRound} to="/$chapter/profile" params={params}>
+                {text.profile.title}
+              </Row>
+            </li>
+            {can(member, 'see-partners', { onPartnershipsTeam: member.onPartnershipsTeam }) && (
+              <li className="grid min-w-0">
+                <Row icon={Handshake} to="/$chapter/partners" params={params}>
+                  {text.partners.title}
+                </Row>
+              </li>
+            )}
+            {/* Where no email can be sent, the page could only say so: it is not offered. */}
+            {__SIGN_IN_LINKS__ && can(member, 'invite') && (
+              <li className="grid min-w-0">
+                <Row icon={MailPlus} to="/$chapter/invitations" params={params}>
+                  {text.invitations.title}
+                </Row>
+              </li>
+            )}
+            {can(member, 'manage-onboarding') && (
+              <li className="grid min-w-0">
+                <Row icon={ListChecks} to="/$chapter/onboarding" params={params}>
+                  {text.onboarding.manage}
+                </Row>
+              </li>
+            )}
+            {can(member, 'see-chapter-health') && (
+              <li className="grid min-w-0">
+                <Row icon={Activity} to="/$chapter/health" params={params}>
+                  {text.health.title}
+                </Row>
+              </li>
+            )}
+            {can(member, 'change-settings') && (
+              <li className="grid min-w-0">
+                <Row icon={Settings} to="/$chapter/settings" params={params}>
+                  {text.settings.title}
+                </Row>
+              </li>
+            )}
+          </ul>
+          <SignOut />
         </div>
-        <ul className={rows}>
-          {places.slice(4).map((place) => (
-            <li key={place} className="grid min-w-0 sm:hidden">
-              <Row icon={icons[place]} to="/$chapter/$place" params={{ ...params, place }}>
-                {text.places[place].name}
-              </Row>
-            </li>
-          ))}
-          <li className="grid min-w-0">
-            <Row icon={Contact} to="/$chapter/people" params={params}>
-              {text.people.title}
-            </Row>
-          </li>
-          <li className="grid min-w-0">
-            <Row icon={UsersRound} to="/$chapter/teams" params={params}>
-              {text.teams.title}
-            </Row>
-          </li>
-        </ul>
-        <ul className={`${rows} border-t border-line pt-16 short:pt-8`}>
-          <li className="grid min-w-0">
-            <Row icon={UserRound} to="/$chapter/profile" params={params}>
-              {text.profile.title}
-            </Row>
-          </li>
-          {can(member, 'see-partners', { onPartnershipsTeam: member.onPartnershipsTeam }) && (
-            <li className="grid min-w-0">
-              <Row icon={Handshake} to="/$chapter/partners" params={params}>
-                {text.partners.title}
-              </Row>
-            </li>
-          )}
-          {/* Where no email can be sent, the page could only say so: it is not offered. */}
-          {__SIGN_IN_LINKS__ && can(member, 'invite') && (
-            <li className="grid min-w-0">
-              <Row icon={MailPlus} to="/$chapter/invitations" params={params}>
-                {text.invitations.title}
-              </Row>
-            </li>
-          )}
-          {can(member, 'manage-onboarding') && (
-            <li className="grid min-w-0">
-              <Row icon={ListChecks} to="/$chapter/onboarding" params={params}>
-                {text.onboarding.manage}
-              </Row>
-            </li>
-          )}
-          {can(member, 'see-chapter-health') && (
-            <li className="grid min-w-0">
-              <Row icon={Activity} to="/$chapter/health" params={params}>
-                {text.health.title}
-              </Row>
-            </li>
-          )}
-          {can(member, 'change-settings') && (
-            <li className="grid min-w-0">
-              <Row icon={Settings} to="/$chapter/settings" params={params}>
-                {text.settings.title}
-              </Row>
-            </li>
-          )}
-        </ul>
-        <SignOut />
-      </div>
+      )}
     </Sheet>
   );
 }

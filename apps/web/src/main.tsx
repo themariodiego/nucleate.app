@@ -1,6 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './app';
+import { App, startRouter } from './app';
 import { loadBrandFont } from './brand-font';
 import { initPwa } from './pwa/boot';
 import { ToastProvider } from './ui/toast';
@@ -34,6 +34,7 @@ addEventListener('pagehide', (event) => {
 addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload();
 });
+if (!LocalOrPreviewPage) startRouter();
 createRoot(root).render(
   <StrictMode>
     <ToastProvider>

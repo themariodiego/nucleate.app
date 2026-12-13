@@ -8,8 +8,6 @@ import { useToast } from '../ui/toast';
 import { readOfflineQueue, replayOfflineQueue, type OfflineReplayFailure } from './offline-queue';
 import { clearOfflineData, isDeviceOffline, OFFLINE_EVENT, OFFLINE_PREFIX } from './offline-shell';
 
-export { finishOfflineMe, finishOfflineSession } from './offline-boot';
-
 function subscribeOffline(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined;
   const onStorage = (event: StorageEvent) => {

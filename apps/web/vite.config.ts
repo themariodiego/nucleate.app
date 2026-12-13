@@ -137,17 +137,22 @@ export default defineConfig(({ command, mode }) => {
                   {
                     name: 'vendor-router',
                     test: /node_modules\/@tanstack\//,
-                    priority: 20,
+                    priority: 25,
                   },
                   {
                     name: 'vendor-zod',
                     test: /node_modules\/zod\//,
-                    priority: 10,
+                    priority: 22,
                   },
                   {
                     name: 'shell-core',
-                    test: /apps\/web\/src\/(?:(?:api|live|text|home-screen|tab-member|use-tab-member|session-change)\.(?:ts|tsx)|pwa\/(?:boot|last-place|offline-shell)\.ts|notifications\/recipient-check\.ts|shell\/(?:chapter|places)\.(?:ts|tsx)|ui\/(?:card|skeleton|keyboard|logo|centred|toast|field|member-focus|title-link|member-changed|not-loaded|verified-panel|empty-state|button)\.(?:ts|tsx))$/,
-                    priority: 5,
+                    test: /(?:brand\/nucleate\/logo\/Nucleate-Logotype-RGB-Positive\.svg(?:\?.*)?$|apps\/web\/src\/(?:(?:api|live|text|home-screen|tab-member|use-tab-member|session-change)\.(?:ts|tsx)|demo-door\/demo-link\.tsx|text\/time-worked\.ts|pwa\/(?:boot|last-place|offline-shell)\.ts|notifications\/recipient-check\.ts|shell\/(?:chapter|places)\.(?:ts|tsx)|ui\/(?:card|skeleton|keyboard|logo|centred|toast|field|member-focus|title-link|member-changed|not-loaded|verified-panel|empty-state|button)\.(?:ts|tsx))$)/,
+                    priority: 20,
+                  },
+                  {
+                    name: 'route-shared',
+                    test: /apps\/web\/src\/(?:use-comment-draft\.ts|xp\/award-line\.tsx|notifications\/(?:notifications-card|recipient-refused)\.tsx|ui\/(?:chip|icon|keyboard-place)\.(?:ts|tsx))$/,
+                    priority: 10,
                   },
                 ],
               },
