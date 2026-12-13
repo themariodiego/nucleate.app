@@ -6,6 +6,42 @@ import { collectWebSources } from './a11y-audit.mjs';
 const stylesCss = readFileSync(new URL('../../apps/web/src/styles.css', import.meta.url), 'utf8');
 const webSrcDir = fileURLToPath(new URL('../../apps/web/src', import.meta.url));
 
+/**
+ * Scans TypeScript/TSX source for CSS animation, transition, duration, or press-scale utilities
+ * that are not guarded by a `motion-safe:` Tailwind variant.
+ *
+ * @param {string} source
+ * @param {string} file
+ * @returns {string[]}
+ */
+function findUnguardedMotion(source, file) {
+  /** @type {string[]} */
+  const unguarded = [];
+  const pattern =
+    /\b(animate-(?:rise|leave|breathe|spin|pulse|bounce|ping)|transition(?:-(?:colors|opacity|transform|all|shadow))?|duration-(?:fast|base|slow)|scale-pressed)\b/g;
+
+  const lines = source.split('\n');
+  lines.forEach((line, index) => {
+    if (/^\s*\/\//.test(line) || /^\s*\*/.test(line)) return;
+    for (const match of line.matchAll(pattern)) {
+      const before = line.slice(0, match.index);
+      const tokenStart = Math.max(
+        before.lastIndexOf(' '),
+        before.lastIndexOf('\t'),
+        before.lastIndexOf("'"),
+        before.lastIndexOf('"'),
+        before.lastIndexOf('`'),
+        before.lastIndexOf('{'),
+      );
+      const fullClass = line.slice(tokenStart + 1, match.index + match[0].length);
+      if (!fullClass.split(':').includes('motion-safe')) {
+        unguarded.push(`${file}:${index + 1}: ${fullClass}`);
+      }
+    }
+  });
+  return unguarded;
+}
+
 describe('Reduced motion safeguards (NA-80 AC3)', () => {
   it('defines a global @media (prefers-reduced-motion: reduce) rule stopping animations, transitions, and smooth scrolling', () => {
     const reduceBlock = /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n {2}\}/.exec(
@@ -25,35 +61,23 @@ describe('Reduced motion safeguards (NA-80 AC3)', () => {
 
   it('guards every CSS animation, transition, and press-scale utility in TSX with motion-safe:', () => {
     const files = collectWebSources(webSrcDir, /\.tsx?$/);
-    /** @type {string[]} */
-    const unguarded = [];
-
-    for (const { file, source } of files) {
-      const lines = source.split('\n');
-      lines.forEach((line, index) => {
-        if (/^\s*\/\//.test(line) || /^\s*\*/.test(line)) return;
-        const match =
-          /(?<!motion-safe:)(?<!:)\b(animate-(?:rise|leave|breathe|spin|pulse|bounce|ping)|transition(?:-(?:colors|opacity|transform|all|shadow))?|duration-(?:fast|base|slow)|scale-pressed)\b/.exec(
-            line,
-          );
-        if (match) {
-          // Allow Tailwind chained variants like `motion-safe:enabled:active:scale-pressed`
-          const before = line.slice(0, match.index);
-          const tokenStart = Math.max(
-            before.lastIndexOf(' '),
-            before.lastIndexOf("'"),
-            before.lastIndexOf('"'),
-            before.lastIndexOf('`'),
-          );
-          const fullClass = line.slice(tokenStart + 1, match.index + match[0].length);
-          if (!fullClass.includes('motion-safe:')) {
-            unguarded.push(`${file}:${index + 1}: ${fullClass}`);
-          }
-        }
-      });
-    }
+    const unguarded = files.flatMap(({ file, source }) => findUnguardedMotion(source, file));
 
     expect(unguarded, 'Unguarded motion utilities found in apps/web/src/').toEqual([]);
+  });
+
+  it('flags variant-prefixed and multi-utility lines missing motion-safe:', () => {
+    const sample = [
+      'const a = "active:scale-pressed hover:transition sm:animate-spin";',
+      'const b = "motion-safe:transition duration-fast";',
+      'const c = "motion-safe:enabled:active:scale-pressed motion-safe:transition-colors motion-safe:duration-fast";',
+    ].join('\n');
+    expect(findUnguardedMotion(sample, 'sample.tsx')).toEqual([
+      'sample.tsx:1: active:scale-pressed',
+      'sample.tsx:1: hover:transition',
+      'sample.tsx:1: sm:animate-spin',
+      'sample.tsx:2: duration-fast',
+    ]);
   });
 
   it('never triggers smooth scrolling unconditionally in web scripts', () => {

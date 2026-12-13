@@ -9,9 +9,10 @@ import {
 } from '@nucleate/shared';
 import { focusSchema } from '@nucleate/shared/focus';
 import { expect, type Page } from '@playwright/test';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test as base } from './support/evidence';
-import { button, started, title } from './support/focus';
+import { button, started, stopClock, title } from './support/focus';
 import { gammaWith } from './support/gamma';
 import { contrast, focusRingOf } from './support/measure';
 
@@ -85,6 +86,107 @@ export const auditedRoutes = [
 ] as const;
 
 type AuditedRoute = (typeof auditedRoutes)[number];
+
+const { SEED_TOKEN } = readSettings();
+
+const ac1PublicRoutes: readonly AuditedRoute[] = [
+  '/',
+  '/authorize',
+  '/invitation',
+  '/settings/unsubscribe',
+  '/sign-in',
+  '/privacy',
+];
+
+const ac1CoreChapterRoutes: readonly AuditedRoute[] = [
+  '/$chapter/board',
+  '/$chapter/task/$id',
+  '/$chapter/events',
+  '/$chapter/rank',
+  '/$chapter/settings',
+  '/$chapter/session',
+  '/$chapter/home',
+];
+
+const remainingWorkspaceAndEventRoutes: readonly AuditedRoute[] = [
+  '/$chapter/task/new',
+  '/$chapter/playbooks',
+  '/$chapter/playbooks/new',
+  '/$chapter/playbooks/$id',
+  '/$chapter/playbooks/$id/edit',
+  '/$chapter/playbooks/$id/history',
+  '/$chapter/onboarding',
+  '/$chapter/notifications',
+  '/$chapter/notifications/$id',
+  '/$chapter/publications/$id',
+  '/$chapter/events/$id',
+  '/$chapter/events/$id/crew',
+  '/$chapter/events/drafts/{-$id}',
+  '/$chapter/events/proposals',
+  '/$chapter/events/proposals/new',
+  '/$chapter/events/proposals/$id',
+  '/$chapter/events/review/{-$id}',
+  '/$chapter/focus',
+  '/$chapter/week',
+  '/$chapter/seasons/new',
+  '/$chapter/perks',
+  '/$chapter/perks/new',
+  '/$chapter/xp',
+];
+
+const remainingGrowthAndAdminRoutes: readonly AuditedRoute[] = [
+  '/$chapter/growth',
+  '/$chapter/growth/goals',
+  '/$chapter/growth/one-on-ones',
+  '/$chapter/growth/one-on-ones/$id',
+  '/$chapter/growth/opportunities',
+  '/$chapter/growth/shared/$id',
+  '/$chapter/feedback',
+  '/$chapter/health',
+  '/$chapter/partners',
+  '/$chapter/partners/$id',
+  '/$chapter/people',
+  '/$chapter/people/$id',
+  '/$chapter/people/$id/xp',
+  '/$chapter/teams',
+  '/$chapter/teams/$team',
+  '/$chapter/invitations',
+  '/$chapter/settings/import',
+  '/$chapter/profile',
+  '/$chapter/profile/claude',
+  '/$chapter/whats-new',
+];
+
+const allAuditedRouteGroups: readonly AuditedRoute[] = [
+  ...ac1PublicRoutes,
+  ...ac1CoreChapterRoutes,
+  ...remainingWorkspaceAndEventRoutes,
+  ...remainingGrowthAndAdminRoutes,
+];
+
+/** Verifies at runtime that the route groups partition `auditedRoutes` 1:1 with no omissions or duplicates. */
+function expectCompleteRoutePartition(): void {
+  expect(new Set(allAuditedRouteGroups).size, 'No duplicate routes across audit groups').toBe(
+    allAuditedRouteGroups.length,
+  );
+  expect(
+    [...allAuditedRouteGroups].sort(),
+    'Union of audited route groups matches auditedRoutes 1:1',
+  ).toEqual([...auditedRoutes].sort());
+}
+
+/** Lets days pass in Gamma through the local app's time helper (`POST /api/demo/c/:chapter/days-pass`). */
+async function daysPass(
+  page: Page,
+  gamma: Awaited<ReturnType<typeof gammaWith>>,
+  days: number,
+): Promise<void> {
+  const sent = await page.request.post(`/api/demo/c/${gamma.slug}/days-pass`, {
+    headers: { Authorization: `Bearer ${SEED_TOKEN ?? ''}` },
+    data: { days },
+  });
+  expect(sent.status(), `${days} days pass`).toBe(204);
+}
 
 interface AuditChapter {
   gamma: Awaited<ReturnType<typeof gammaWith>>;
@@ -346,6 +448,9 @@ async function auditScreen(page: Page, path: string): Promise<void> {
     page.getByRole('heading', { level: 1 }).first(),
     `Heading rendered on ${path}`,
   ).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[aria-busy="true"]'), `Loading settled on ${path}`).toHaveCount(0, {
+    timeout: 15_000,
+  });
   await expectNoAccessibilityViolations(page);
 }
 
@@ -387,114 +492,31 @@ test('AC1: every screen passes the automated accessibility check and can be used
   page,
   audit,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(150_000);
+  expectCompleteRoutePartition();
   const { gamma } = audit;
-
-  const publicRoutes: AuditedRoute[] = [
-    '/',
-    '/privacy',
-    '/authorize',
-    '/sign-in',
-    '/invitation',
-    '/settings/unsubscribe',
-  ];
-
-  const workspaceRoutes: AuditedRoute[] = [
-    '/$chapter/home',
-    '/$chapter/board',
-    '/$chapter/task/new',
-    '/$chapter/task/$id',
-    '/$chapter/playbooks',
-    '/$chapter/playbooks/new',
-    '/$chapter/playbooks/$id',
-    '/$chapter/playbooks/$id/edit',
-    '/$chapter/playbooks/$id/history',
-    '/$chapter/onboarding',
-    '/$chapter/notifications',
-    '/$chapter/notifications/$id',
-    '/$chapter/publications/$id',
-  ];
-
-  const eventsAndFocusRoutes: AuditedRoute[] = [
-    '/$chapter/events',
-    '/$chapter/events/$id',
-    '/$chapter/events/$id/crew',
-    '/$chapter/events/proposals',
-    '/$chapter/events/proposals/new',
-    '/$chapter/events/proposals/$id',
-    '/$chapter/events/review/{-$id}',
-    '/$chapter/events/drafts/{-$id}',
-    '/$chapter/focus',
-    '/$chapter/week',
-    '/$chapter/rank',
-    '/$chapter/seasons/new',
-    '/$chapter/perks',
-    '/$chapter/perks/new',
-    '/$chapter/xp',
-  ];
-
-  const growthAndAdminRoutes: AuditedRoute[] = [
-    '/$chapter/growth',
-    '/$chapter/growth/goals',
-    '/$chapter/growth/one-on-ones',
-    '/$chapter/growth/one-on-ones/$id',
-    '/$chapter/growth/opportunities',
-    '/$chapter/growth/shared/$id',
-    '/$chapter/feedback',
-    '/$chapter/health',
-    '/$chapter/partners',
-    '/$chapter/partners/$id',
-    '/$chapter/people',
-    '/$chapter/people/$id',
-    '/$chapter/people/$id/xp',
-    '/$chapter/teams',
-    '/$chapter/teams/$team',
-    '/$chapter/invitations',
-    '/$chapter/settings',
-    '/$chapter/settings/import',
-    '/$chapter/profile',
-    '/$chapter/profile/claude',
-    '/$chapter/whats-new',
-  ];
 
   await test.step('Signed-out screens pass WCAG 2.2 AA', async () => {
     await page.context().clearCookies();
-    for (const route of publicRoutes) {
+    for (const route of ac1PublicRoutes) {
       await auditScreen(page, resolveRoute(route, audit));
     }
-    await auditScreen(page, '/privacy');
     await expect(closeUp(title(page, 'Privacy'))).toBeVisible();
   });
 
-  await test.step('Core workspace screens pass WCAG 2.2 AA', async () => {
+  await test.step('Core workspace, event, session and settings screens pass WCAG 2.2 AA', async () => {
     await gamma.signInAs('greta');
-    for (const route of workspaceRoutes) {
-      await auditScreen(page, resolveRoute(route, audit));
+    for (const route of ac1CoreChapterRoutes) {
+      if (route === '/$chapter/session') {
+        const began = await started(gamma, { label: 'Accessibility audit', minutes: 25 });
+        const sessionId = focusSchema.parse(await began.json()).session?.id ?? '';
+        await auditScreen(page, resolveRoute(route, audit));
+        await gamma.send('POST', `${gamma.at}/sessions/${sessionId}/end`, {});
+      } else {
+        await auditScreen(page, resolveRoute(route, audit));
+      }
     }
-    await auditScreen(page, `/${gamma.slug}/home`);
     await expect(closeUp(title(page, 'Home'))).toBeVisible();
-  });
-
-  await test.step('Events, Focus, Session and Rank pass WCAG', async () => {
-    for (const route of eventsAndFocusRoutes) {
-      await auditScreen(page, resolveRoute(route, audit));
-    }
-    // Start a real session to audit /$chapter/session, then end it cleanly.
-    const began = await started(gamma, { label: 'Accessibility audit', minutes: 25 });
-    const sessionId = focusSchema.parse(await began.json()).session?.id ?? '';
-    await auditScreen(page, resolveRoute('/$chapter/session', audit));
-    await expect(closeUp(button(page, 'Pause'))).toBeVisible();
-    await gamma.send('POST', `${gamma.at}/sessions/${sessionId}/end`, {});
-  });
-
-  await test.step('Growth, People, Partners and Settings pass WCAG', async () => {
-    for (const route of growthAndAdminRoutes) {
-      await auditScreen(page, resolveRoute(route, audit));
-    }
-    await auditScreen(page, `/${gamma.slug}/settings`);
-    const save = button(page, 'Save changes');
-    await save.scrollIntoViewIfNeeded();
-    await expect(closeUp(save)).toBeVisible();
   });
 
   await test.step('Skip link appears on first Tab', async () => {
@@ -578,20 +600,73 @@ test('AC1: every screen passes the automated accessibility check and can be used
   });
 });
 
-test('AC2: text and controls meet the contrast rules, including on tinted backgrounds @phone', async ({
+test('All remaining workspace, event, and focus routes pass axe-core WCAG 2.2 AA', async ({
   page,
   audit,
 }) => {
+  test.setTimeout(180_000);
+  expectCompleteRoutePartition();
+  await audit.gamma.signInAs('greta');
+  for (const route of remainingWorkspaceAndEventRoutes) {
+    await auditScreen(page, resolveRoute(route, audit));
+  }
+});
+
+test('All remaining growth, people, partners, and settings routes pass axe-core WCAG 2.2 AA', async ({
+  page,
+  audit,
+}) => {
+  test.setTimeout(180_000);
+  expectCompleteRoutePartition();
+  await audit.gamma.signInAs('greta');
+  for (const route of remainingGrowthAndAdminRoutes) {
+    await auditScreen(page, resolveRoute(route, audit));
+  }
+});
+
+test('AC2: text and controls meet the contrast rules, including on tinted backgrounds @phone', async ({
+  page,
+}) => {
   test.setTimeout(90_000);
-  const { gamma, gretaId, openTaskId } = audit;
+  const gamma = await gammaWith(page, { carl: 'lead' });
+  const gretaId = meSchema.parse(await (await gamma.send('GET', `${gamma.at}/me`)).json()).member
+    .id;
+
+  // Claim a task and age it 7 days so it renders both the tinted "What done looks like" card and
+  // the tinted "Are you still on it?" nudge group with a real secondary button inside it.
+  const nudgedTask = await gamma.task({
+    title: 'Prepare lab safety checklist',
+    why: 'Every volunteer needs clear lab orientation before hosting visitors.',
+    done: 'Checklist is reviewed with leads and posted in the welcome guide.',
+    state: 'open',
+    size: 'medium',
+  });
+  await gamma.send('POST', `${gamma.at}/tasks/${nudgedTask.id}/claim`);
+  await daysPass(page, gamma, 7);
+
+  // Approve a fresh task this week so Greta holds a #1 podium row in Rank on every accent.
+  const finishedTask = await gamma.task({
+    title: 'Draft welcome slides',
+    why: 'New members see chapter goals during orientation.',
+    done: 'Slides shared with leads and ready for the kickoff.',
+    state: 'open',
+    size: 'medium',
+  });
+  await gamma.send('POST', `${gamma.at}/tasks/${finishedTask.id}/claim`);
+  await gamma.send('POST', `${gamma.at}/tasks/${finishedTask.id}/submit`, {
+    note: 'Welcome slides drafted for orientation.',
+    links: ['https://example.com/welcome-slides'],
+  });
+  await gamma.signInAs('carl');
+  await gamma.send('POST', `${gamma.at}/tasks/${finishedTask.id}/approve`);
   await gamma.signInAs('greta');
 
   for (const accent of accents) {
     await test.step(`Contrast passes on ${accent} tinted surfaces`, async () => {
       await gamma.send('PATCH', `${gamma.at}/settings`, { accent, expectedMember: gretaId });
 
-      // 1. Tinted card ("What done looks like") on Task detail.
-      await page.goto(`/${gamma.slug}/task/${openTaskId}`);
+      // 1. Tinted card ("What done looks like") and tinted nudge secondary control on Task detail.
+      await page.goto(`/${gamma.slug}/task/${nudgedTask.id}`);
       await expect(page.locator(`[data-accent="${accent}"]`)).toHaveCount(1);
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
       const doneHeading = page.getByRole('heading', { name: 'What done looks like', exact: true });
@@ -605,12 +680,10 @@ test('AC2: text and controls meet the contrast rules, including on tinted backgr
         const boxStyle = getComputedStyle(box);
         const headStyle = getComputedStyle(heading);
         const bodyStyle = getComputedStyle(body);
-        const borderToken = boxStyle.getPropertyValue('--color-line-strong').trim();
         return {
           bg: boxStyle.backgroundColor,
           headFg: headStyle.color,
           bodyFg: bodyStyle.color,
-          borderToken,
         };
       });
       expect(taskTinted).not.toBeNull();
@@ -627,8 +700,32 @@ test('AC2: text and controls meet the contrast rules, including on tinted backgr
       if (accent === 'yellow') {
         expect(taskTinted?.headFg).toBe('rgb(0, 0, 0)');
       }
-      // Control border token inside tinted containers steps to --color-ink-soft (#5b616e).
-      expect(taskTinted?.borderToken.toLowerCase()).toBe('#5b616e');
+
+      // Real rendered secondary button inside the tinted nudge container ("Are you still on it?").
+      const stillOnIt = button(page, 'Yes, still on it');
+      await stillOnIt.scrollIntoViewIfNeeded();
+      await expect(stillOnIt).toBeVisible();
+      const tintedControl = await stillOnIt.evaluate((btn) => {
+        const container = btn.closest('section');
+        if (!container) return null;
+        const btnStyle = getComputedStyle(btn);
+        const containerStyle = getComputedStyle(container);
+        return {
+          containerBg: containerStyle.backgroundColor,
+          borderColor: btnStyle.borderTopColor,
+          borderToken: containerStyle.getPropertyValue('--color-line-strong').trim(),
+        };
+      });
+      expect(tintedControl).not.toBeNull();
+      expect(tintedControl?.borderToken.toLowerCase()).toBe('#5b616e');
+      expect(tintedControl?.borderColor).toBe('rgb(91, 97, 110)');
+      expect(
+        contrast(
+          rgbChannels(tintedControl?.borderColor ?? ''),
+          rgbChannels(tintedControl?.containerBg ?? ''),
+        ),
+        `${accent} secondary button border on tinted container`,
+      ).toBeGreaterThanOrEqual(3);
       await expectNoAccessibilityViolations(page);
 
       // 2. Tinted own row + solid accent podium pill on Rank.
@@ -650,6 +747,9 @@ test('AC2: text and controls meet the contrast rules, including on tinted backgr
           podiumFg: podium ? getComputedStyle(podium).color : '',
         };
       });
+      expect(rankTinted.softFg, `${accent} Rank muted XP present`).toBeTruthy();
+      expect(rankTinted.podiumBg, `${accent} Rank podium pill present`).toBeTruthy();
+      expect(rankTinted.podiumFg, `${accent} Rank podium pill ink present`).toBeTruthy();
       expect(
         contrast(rgbChannels(rankTinted.nameFg), rgbChannels(rankTinted.rowBg)),
         `${accent} Rank name on tinted row`,
@@ -658,24 +758,25 @@ test('AC2: text and controls meet the contrast rules, including on tinted backgr
         contrast(rgbChannels(rankTinted.softFg), rgbChannels(rankTinted.rowBg)),
         `${accent} Rank muted XP on tinted row`,
       ).toBeGreaterThanOrEqual(4.5);
-      if (rankTinted.podiumBg) {
-        expect(
-          contrast(rgbChannels(rankTinted.podiumFg), rgbChannels(rankTinted.podiumBg)),
-          `${accent} Rank podium pill`,
-        ).toBeGreaterThanOrEqual(4.5);
-      }
+      expect(
+        contrast(rgbChannels(rankTinted.podiumFg), rgbChannels(rankTinted.podiumBg)),
+        `${accent} Rank podium pill`,
+      ).toBeGreaterThanOrEqual(4.5);
       await expectNoAccessibilityViolations(page);
     });
   }
 });
 
-test('AC3: movement stops when my device asks for reduced motion @phone', async ({
-  page,
-  audit,
-}) => {
+test('AC3: movement stops when my device asks for reduced motion @phone', async ({ page }) => {
   test.setTimeout(90_000);
-  const { gamma, openTaskId } = audit;
-  await gamma.signInAs('greta');
+  const gamma = await gammaWith(page);
+  const openTask = await gamma.task({
+    title: 'Prepare lab safety checklist',
+    why: 'Every volunteer needs clear lab orientation before hosting visitors.',
+    done: 'Checklist is reviewed with leads and posted in the welcome guide.',
+    state: 'open',
+    size: 'medium',
+  });
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
   await test.step('Home, Board and Profile have zero motion', async () => {
@@ -692,18 +793,20 @@ test('AC3: movement stops when my device asks for reduced motion @phone', async 
     await expect(closeUp(title(page, 'Your profile'))).toBeVisible();
   });
 
+  let sessionId = '';
   await test.step('Session orb stands still under reduced motion', async () => {
     const began = await started(gamma, { label: 'Quiet focus check', minutes: 25 });
-    const sessionId = focusSchema.parse(await began.json()).session?.id ?? '';
+    sessionId = focusSchema.parse(await began.json()).session?.id ?? '';
     await page.goto(`/${gamma.slug}/session`);
     await expect(title(page, 'Quiet focus check')).toBeVisible();
+    await expect(page.locator('.orb')).toBeVisible();
+    await expect(button(page, 'Pause')).toBeVisible();
     await expectNoRunningMotion(page, 'Session');
-    await expect(closeUp(button(page, 'Pause'))).toBeVisible();
-    await gamma.send('POST', `${gamma.at}/sessions/${sessionId}/end`, {});
   });
+  await gamma.send('POST', `${gamma.at}/sessions/${sessionId}/end`, {});
 
   await test.step('Sheets, palette and toasts have zero motion', async () => {
-    await page.goto(`/${gamma.slug}/task/${openTaskId}`);
+    await page.goto(`/${gamma.slug}/task/${openTask.id}`);
     await expect(title(page, 'Prepare lab safety checklist')).toBeVisible();
     await expectNoRunningMotion(page, 'Task');
 
@@ -723,13 +826,14 @@ test('AC3: movement stops when my device asks for reduced motion @phone', async 
     await page.keyboard.press('Escape');
     await expect(palette).toBeHidden();
 
-    // Trigger a live Toast under reduced motion (save task as template) and confirm zero animations.
+    // Freeze the page clock before raising the Toast so it stays on screen during evidence close-up.
     const saveTemplate = button(page, 'Save as template');
     await saveTemplate.scrollIntoViewIfNeeded();
+    await stopClock(page);
     await saveTemplate.click();
-    const toast = page.getByText('Saved as template.', { exact: true });
-    await expect(toast).toBeVisible();
+    const toast = page.getByText('Saved as a template.', { exact: true });
+    await expect(closeUp(toast)).toBeVisible();
     await expectNoRunningMotion(page, 'Toast');
-    await expect(closeUp(saveTemplate)).toBeVisible();
   });
+  await page.clock.resume();
 });

@@ -59,6 +59,7 @@ export function contrastRatio(one, other) {
  *   tokens: Record<string, string>;
  *   accents: Record<'green' | 'blue' | 'purple' | 'yellow', { accent: string; tint: string; ink: string }>;
  *   tintedBorderHex: string;
+ *   tintedBorders: Record<string, string>;
  * }}
  */
 export function parseThemeColors(cssSource) {
@@ -124,15 +125,23 @@ export function parseThemeColors(cssSource) {
     yellow: readAccentBlock('yellow'),
   };
 
-  const tintedBorderMatch =
-    /:is\([^)]*\.bg-accent-tint[^)]*\)\s*\{[^}]*--color-line-strong\s*:\s*([^;]+);/s.exec(
-      cssSource,
-    );
-  const tintedBorderHex = tintedBorderMatch?.[1]
-    ? resolve(tintedBorderMatch[1])
-    : (tokens['--color-line-strong'] ?? '');
+  const defaultBorderHex = tokens['--color-line-strong'] ?? '';
+  /** @type {Record<string, string>} */
+  const tintedBorders = {};
+  for (const match of cssSource.matchAll(
+    /:is\(([^)]+)\)\s*\{[^}]*--color-line-strong\s*:\s*([^;]+);/gs,
+  )) {
+    const selectorList = match[1] ?? '';
+    const borderValue = match[2];
+    if (!borderValue) continue;
+    const resolved = resolve(borderValue);
+    for (const cls of selectorList.matchAll(/\.(bg-[a-z-]+-tint)\b/g)) {
+      if (cls[1]) tintedBorders[cls[1]] = resolved;
+    }
+  }
+  const tintedBorderHex = tintedBorders['bg-accent-tint'] ?? defaultBorderHex;
 
-  return { tokens, accents, tintedBorderHex };
+  return { tokens, accents, tintedBorderHex, tintedBorders };
 }
 
 /**
@@ -143,12 +152,14 @@ export function parseThemeColors(cssSource) {
  * @returns {Array<{ label: string; fg: string; bg: string; ratio: number; minimum: number; pass: boolean }>}
  */
 export function evaluatePaletteContrast(cssSource) {
-  const { tokens, accents, tintedBorderHex } = parseThemeColors(cssSource);
+  const { tokens, accents, tintedBorders } = parseThemeColors(cssSource);
   const c = (/** @type {string} */ name) => {
     const value = tokens[name];
     if (!value) throw new Error(`Missing token ${name}`);
     return value;
   };
+  const borderOnTint = (/** @type {string} */ className) =>
+    tintedBorders[className] ?? c('--color-line-strong');
 
   /** @type {Array<{ label: string; fg: string; bg: string; minimum: number }>} */
   const checks = [
@@ -245,8 +256,8 @@ export function evaluatePaletteContrast(cssSource) {
       minimum: 3.0,
     },
     {
-      label: 'control border on red-tint',
-      fg: tintedBorderHex,
+      label: 'control border on .bg-red-tint',
+      fg: borderOnTint('bg-red-tint'),
       bg: c('--color-red-tint'),
       minimum: 3.0,
     },
@@ -303,8 +314,14 @@ export function evaluatePaletteContrast(cssSource) {
         minimum: 4.5,
       },
       {
-        label: `${name}: control border on accent-tint`,
-        fg: tintedBorderHex,
+        label: `${name}: control border on .bg-accent-tint`,
+        fg: borderOnTint('bg-accent-tint'),
+        bg: pair.tint,
+        minimum: 3.0,
+      },
+      {
+        label: `${name}: control border on .bg-${name}-tint`,
+        fg: borderOnTint(`bg-${name}-tint`),
         bg: pair.tint,
         minimum: 3.0,
       },
