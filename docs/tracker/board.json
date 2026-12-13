@@ -13563,13 +13563,32 @@
       "story": "12.6",
       "title": "Use every screen with a keyboard and a screen reader",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-126-use-every-screen-with-a-keyboard-and-a-screen-reader",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T06:14",
+      "updates": 3,
+      "comments": [
+        {
+          "at": "2026-12-13T06:14",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Added Skip to main content link, tinted control border contrast safeguard, global reduced-motion rule, and 56-route WCAG 2.2 AA / contrast / reduced-motion audits (e59ecda)."
+        },
+        {
+          "at": "2026-12-13T06:14",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix, 0 nits) and Design Review confirmed 56/56 axe scans clean; 8/8 na-80 + 4/4 na-81 + 5/5 evidence (0 no close-up) green on :5173."
+        },
+        {
+          "at": "2026-12-13T06:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-80-review.md). Ready for QA evidence recording and publishing."
+        }
+      ]
     },
     {
       "key": "NA-81",
