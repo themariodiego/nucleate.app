@@ -136,6 +136,6 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-79 | 12.5 Set up a new chapter in 30 minutes | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-79/) |
 | NA-80 | 12.6 Use every screen with a keyboard and a screen reader | New |  |
 | NA-81 | 12.7 Stay fast on a mid-range phone | New |  |
-| NA-82 | 12.8 Be safe by default | In QA |  |
+| NA-82 | 12.8 Be safe by default | In Progress | 2/3 pass |
 | NA-83 | 12.9 Do anything from the keyboard | In Acceptance | 1/1 pass · [watch](https://nucleate-app-evidence.pages.dev/na-83/) |
 | NA-84 | 12.10 Pilot with a demo chapter | New |  |
