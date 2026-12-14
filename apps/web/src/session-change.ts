@@ -1,3 +1,5 @@
+import { clearLastPlace } from './pwa/last-place';
+
 // A tab announces only that the session changed. Each listener asks its own chapter who signed in.
 export function sessionChannel() {
   try {
@@ -8,7 +10,18 @@ export function sessionChannel() {
   }
 }
 
+let deletingAccount = false;
+
+export function setDeletingAccount(active: boolean) {
+  deletingAccount = active;
+}
+
+export function isDeletingAccount() {
+  return deletingAccount;
+}
+
 export function announceSessionChange() {
+  clearLastPlace();
   const channel = sessionChannel();
   channel?.postMessage(null);
   channel?.close();

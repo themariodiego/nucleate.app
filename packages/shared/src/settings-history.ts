@@ -1,3 +1,4 @@
+import { roles } from './permissions';
 import { settingsSchema } from './settings';
 import { slackAuditActions, slackUpdateKinds } from './slack';
 import { z } from './zod';
@@ -75,13 +76,79 @@ export const slackChangedSchema = z.object({
 });
 export type SlackChanged = z.infer<typeof slackChangedSchema>;
 
-/** One entry of the chapter's history: a setting changed, a comment deleted, XP corrected, a batch import, or Slack changed. */
+/**
+ * A member deleted their own account (story 12.4): logged under "Former member" with zero email or name PII.
+ */
+export const accountDeletedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.literal('account-deleted'),
+});
+export type AccountDeleted = z.infer<typeof accountDeletedSchema>;
+
+/**
+ * A lead's send of chapter release notes by email (story 12.3): records only the release version
+ * and recipient count — never member email addresses.
+ */
+export const releaseNotesSentSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.literal('release-notes-sent'),
+  version: z.string(),
+  recipientCount: z.int().nonnegative(),
+});
+export type ReleaseNotesSent = z.infer<typeof releaseNotesSentSchema>;
+
+/** A lead changed a member's chapter role (story 12.8; answer A30). */
+export const roleChangedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.literal('role-changed'),
+  member: z.string(),
+  from: z.enum(roles),
+  to: z.enum(roles),
+});
+export type RoleChanged = z.infer<typeof roleChangedSchema>;
+
+/** A lead paused, resumed, or removed a chapter member (story 12.8; answer A30). */
+export const membershipChangedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.enum(['membership-paused', 'membership-resumed', 'member-removed']),
+  member: z.string(),
+});
+export type MembershipChanged = z.infer<typeof membershipChangedSchema>;
+
+/**
+ * A lead sent or cancelled one or more chapter invitations (story 12.8; answer A30).
+ * Records role and count only — never the invited email address.
+ */
+export const invitationAuditedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.enum(['invitation-sent', 'invitation-cancelled']),
+  role: z.enum(roles),
+  count: z.int().positive(),
+});
+export type InvitationAudited = z.infer<typeof invitationAuditedSchema>;
+
+/** One entry of the chapter's history: settings, role/membership changes, invitations, XP corrections, moderation, imports, Slack, account deletion, or release notes sent. */
 export const historyEntrySchema = z.union([
   settingChangedSchema,
   commentDeletedSchema,
   xpCorrectedSchema,
   dataImportedSchema,
   slackChangedSchema,
+  accountDeletedSchema,
+  releaseNotesSentSchema,
+  roleChangedSchema,
+  membershipChangedSchema,
+  invitationAuditedSchema,
 ]);
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 

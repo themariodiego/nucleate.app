@@ -13147,13 +13147,79 @@
       "story": "12.1",
       "title": "Install the app",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-121-install-the-app",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T23:29",
+      "updates": 7,
+      "comments": [
+        {
+          "at": "2026-12-12T23:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built manifest, monochrome PNG icons, service worker, standalone last-place resume, and Profile Install app card (f6dbebf)."
+        },
+        {
+          "at": "2026-12-12T23:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 approved (0 must-fix, 0 should-fix) and Design R2 approved (0 must-fix, 0 should-fix, 16/16 axe scans clean); 4/4 na-75 E2E + 2/2 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-12T23:22",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-75-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-12T23:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Install from browser on Windows, Mac, Android and iPhone with Nucleate symbol icon: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Install from browser on Windows, Mac, Android and iPhone with Nucleate symbol icon",
+              "path": "evidence/NA-75/ac1.webm",
+              "bytes": 1581721,
+              "url": "https://nucleate-app-evidence.pages.dev/na-75/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T23:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Opens without browser bars and resumes where I left off: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Opens without browser bars and resumes where I left off",
+              "path": "evidence/NA-75/ac2.webm",
+              "bytes": 1450283,
+              "url": "https://nucleate-app-evidence.pages.dev/na-75/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T23:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on fresh demo data (`pnpm seed && pnpm e2e:evidence e2e/na-75.spec.ts`): 2/2 passed, 0 `no close-up` annotations, frames visually inspected at 1280x720 and 390px phone width, and published live to https://nucleate-app-evidence.pages.dev/na-75/ (gallery HTTP 200; both MP4s HTTP 206 Range, H.264 `avc1`, 1280x720, clean ffmpeg decode, SHA-256 verified).\n\n- **AC1 (pass):** Frames show crisp Nucleate title card, manifest/monochrome PNG icons/service worker active, Profile Install app card with calm steps for Windows, Mac, Android and iPhone, captured `Install nucleate.app` button, and `Installed on this device.` confirmation readable for >=2s at 390px (`https://nucleate-app-evidence.pages.dev/na-75/ac1.mp4`).\n- **AC2 (pass):** Frames show opening an Alpha chapter task (`Write a welcome post for new members`), reopening in standalone mode directly at that task, another member in the same chapter opening Home cleanly, and signing out clearing the saved place to return to `Sign in to your chapter` with intact Nucleate logotype (`https://nucleate-app-evidence.pages.dev/na-75/ac2.mp4`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-75.spec.ts`"
+        },
+        {
+          "at": "2026-12-12T23:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 2 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, monochrome icons intact) and published live at https://nucleate-app-evidence.pages.dev/na-75/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-75/"
     },
     {
       "key": "NA-76",
@@ -13161,13 +13227,96 @@
       "story": "12.2",
       "title": "Keep working on a weak connection",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-122-keep-working-on-a-weak-connection",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T01:57",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-13T01:48",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built offline shell SW, member-scoped task/playbook cache, offline status banner, FIFO replay queue, and optimistic UI with rollback (3b570e9)."
+        },
+        {
+          "at": "2026-12-13T01:48",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix) and Design R2 approved (0 must-fix, 0 should-fix, 24/24 axe scans clean, 0 offline CLS); 6/6 na-76 + 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-13T01:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-76-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Offline reading of cached tasks and playbooks with offline banner: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Offline reading of cached tasks and playbooks with offline banner",
+              "path": "evidence/NA-76/ac1.webm",
+              "bytes": 2820117,
+              "url": "https://nucleate-app-evidence.pages.dev/na-76/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Offline actions replay on reconnect or show plain refusal notice: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Offline actions replay on reconnect or show plain refusal notice",
+              "path": "evidence/NA-76/ac2.webm",
+              "bytes": 2054585,
+              "url": "https://nucleate-app-evidence.pages.dev/na-76/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Actions show at once and undo with a plain message if refused: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Actions show at once and undo with a plain message if refused",
+              "path": "evidence/NA-76/ac3.webm",
+              "bytes": 1348544,
+              "url": "https://nucleate-app-evidence.pages.dev/na-76/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on fresh demo data (`pnpm seed && pnpm e2e:evidence e2e/na-76.spec.ts`): 3/3 passed, 0 `no close-up` annotations, frames visually inspected at 1280x720 and 390px phone width, and published live to https://nucleate-app-evidence.pages.dev/na-76/ (gallery HTTP 200; all 3 MP4s HTTP 206 Range, H.264 `avc1`, 1280x720, clean ffmpeg decode, SHA-256 verified).\n\n- **AC1 (pass):** Frames show crisp Nucleate title card, mint `You are offline` banner on connection drop, offline reload of the cached playbook (`Prepare a meetup room`), offline board and visited task (`Write a welcome post for new members`, `10 XP`), offline `/` root boot to `Home` with the offline banner, and sign-out clearing offline caches back to `Sign in to your chapter` with intact logotype, all readable for >=2s at 390px (`https://nucleate-app-evidence.pages.dev/na-76/ac1.mp4`).\n- **AC2 (pass):** Frames show queuing a comment and claim offline (`2 changes waiting to send when you are back.` with `Saved offline. Sends later.`), reconnecting to display the crimson refusal notice (`An offline change did not go through` — `\"Book the autumn seminar room\": Someone else took this task.`) with rolled-back `Claim task` button, and dismissing + reloading to confirm Nora Example's queued comment (`Notes written on the train while offline.`) persisted cleanly, all readable at 390px (`https://nucleate-app-evidence.pages.dev/na-76/ac2.mp4`).\n- **AC3 (pass):** Frames show claiming an open task (`Write a welcome post for new members`) displaying `You hold this task.` immediately before the server responds, then undoing back to `Claim task` with the plain crimson alert `It has gone. Somebody claimed it a moment ago.` upon server 409 refusal, held crisply for >=2s at 390px (`https://nucleate-app-evidence.pages.dev/na-76/ac3.mp4`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-76.spec.ts`"
+        },
+        {
+          "at": "2026-12-13T01:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 3 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, intact Nucleate logotypes, demo data only) and published live at https://nucleate-app-evidence.pages.dev/na-76/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-76/"
     },
     {
       "key": "NA-77",
@@ -13175,13 +13324,93 @@
       "story": "12.3",
       "title": "See what is new",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-123-see-what-is-new",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T02:34",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-13T02:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built controlled SW update prompt with draft preservation, plain-English What's new page, opt-in preference, and lead email preview/send (fd5da92)."
+        },
+        {
+          "at": "2026-12-13T02:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix) and Design R3 approved (0 must-fix, 0 should-fix, 0 nits, 0.00px CLS); 6/6 na-77 + 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-13T02:25",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-77-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T02:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Update notice asks to refresh without losing draft: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Update notice asks to refresh without losing draft",
+              "path": "evidence/NA-77/ac1.webm",
+              "bytes": 1888555
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T02:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — What's new lists each release in plain words: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "What's new lists each release in plain words",
+              "path": "evidence/NA-77/ac2.webm",
+              "bytes": 785268
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T02:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Opt-in release notes previewed and emailed by lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Opt-in release notes previewed and emailed by lead",
+              "path": "evidence/NA-77/ac3.webm",
+              "bytes": 1510783
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T02:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded on fresh demo data (`pnpm seed && pnpm e2e:evidence e2e/na-77.spec.ts`): 3/3 passed, 0 `no close-up` annotations, frames visually inspected at 1280x720 and 390px phone width (demo data only, intact Nucleate logotypes), and published live to https://nucleate-app-evidence.pages.dev/na-77/ (gallery HTTP 200; all 3 MP4s HTTP 206 Range, H.264 `avc1`, 1280x720, clean ffmpeg decode, SHA-256 verified).\n\n- **AC1 (pass):** Frames show the Nucleate title card, a member drafting a task (`Check welcome desk signs before doors open`), the calm update notice (`A new version is ready. / Refresh when you are ready. Anything you are writing will be kept.` with `Refresh`, `Later`, `What's new`), reloading via `Refresh` with the draft restored, dismissing with `Later` while keeping the draft, and submitting cleanly to `Your suggestions`, all crisp and readable for >=2s at 390px (https://nucleate-app-evidence.pages.dev/na-77/ac1.mp4).\n- **AC2 (pass):** Frames show the member opening `See what's new` from their profile and viewing the `What's new` page listing releases newest first in plain English (`Version 1.3.0` `Updates without losing your place`, `Version 1.2.0`, `Version 1.1.0`) with no lead-only email send controls, all crisp and readable for >=2s at 390px (https://nucleate-app-evidence.pages.dev/na-77/ac2.mp4).\n- **AC3 (pass):** Frames show a member opting in to `Release notes by email` (off by default, persisted across reload), a lead opening `Email preview` showing subject `What's new in nucleate.app (1.3.0): Updates without losing your place` and `1 opted-in member will receive this email.` without exposing member email addresses, and clicking `Send release notes` to confirm `Sent Sun 13 Dec to 1 member.` with only the opted-in member receiving mail, all crisp and readable for >=2s at 390px (https://nucleate-app-evidence.pages.dev/na-77/ac3.mp4).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-77.spec.ts`"
+        },
+        {
+          "at": "2026-12-13T02:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. In QA -> In Acceptance. All 3 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, intact Nucleate logotypes, demo data only) and published live at https://nucleate-app-evidence.pages.dev/na-77/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-77/"
     },
     {
       "key": "NA-78",
@@ -13189,13 +13418,113 @@
       "story": "12.4",
       "title": "Take my data with me or delete it",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-124-take-my-data-with-me-or-delete-it",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T01:00",
+      "updates": 9,
+      "comments": [
+        {
+          "at": "2026-12-13T00:54",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built personal data export, atomic account deletion with Former member anonymization, lead chapter export, and /privacy page (3d7fc8c)."
+        },
+        {
+          "at": "2026-12-13T00:54",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix) and Design R2 approved (0 must-fix, 0 should-fix, 24/24 axe scans clean); 8/8 na-78 + 18/18 na-14 + 4/4 na-75 + 4/4 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-13T00:54",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-78-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Download everything the app holds about me: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Download everything the app holds about me",
+              "path": "evidence/NA-78/ac1.webm",
+              "bytes": 1243028,
+              "url": "https://nucleate-app-evidence.pages.dev/na-78/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Delete account; past items stay as Former member without my name: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Delete account; past items stay as Former member without my name",
+              "path": "evidence/NA-78/ac2.webm",
+              "bytes": 1827621,
+              "url": "https://nucleate-app-evidence.pages.dev/na-78/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — As a lead, export the chapter's shared content: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "As a lead, export the chapter's shared content",
+              "path": "evidence/NA-78/ac3.webm",
+              "bytes": 586026,
+              "url": "https://nucleate-app-evidence.pages.dev/na-78/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Plain-English privacy page says what is stored, where and for how long: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Plain-English privacy page says what is stored, where and for how long",
+              "path": "evidence/NA-78/ac4.webm",
+              "bytes": 2694386,
+              "url": "https://nucleate-app-evidence.pages.dev/na-78/ac4.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on demo data (`pnpm seed && pnpm e2e:evidence e2e/na-78.spec.ts`): 4/4 passed, 0 `no close-up` annotations, frames extracted and visually inspected at 1280x720 and 390px phone width, and published live to https://nucleate-app-evidence.pages.dev/na-78/ (gallery HTTP 200; all 4 MP4s HTTP 206 Range, H.264 `avc1`, 1280x720, clean ffmpeg decode, SHA-256 verified).\n\n- **AC1 (pass):** Frames show crisp Nucleate title card, 2s+ close-up on `Your data` with `Download my data`, and 2s+ close-up on `Your data was downloaded.` confirmation toast readable at 390px wide (`https://nucleate-app-evidence.pages.dev/na-78/ac1.mp4`).\n- **AC2 (pass):** Frames show crisp Nucleate title card, 2s+ close-up on sole-lead refusal (`Make another member a lead before deleting your account.` + `Name another lead first.`), Nora confirming account deletion and landing signed out on `/` with intact Nucleate logotype and `Your account has been deleted.`, and 2s+ close-up on `Confirm auditorium audio` showing `Former member finished this task.` with Nora's name removed (`https://nucleate-app-evidence.pages.dev/na-78/ac2.mp4`).\n- **AC3 (pass):** Frames show crisp Nucleate title card, `Settings` -> `Export chapter content` card explaining included/excluded data, and 2s+ close-up on `Export chapter content` with `Chapter content exported.` toast readable at 390px wide (`https://nucleate-app-evidence.pages.dev/na-78/ac3.mp4`).\n- **AC4 (pass):** Frames show crisp Nucleate title card, signed-out `/privacy` navigation (`Back to sign in` + `Privacy`), plain-English `What is stored`, `Where it is stored` (European Union, Cloudflare D1/Durable Objects, Resend in United States), and `For how long` sections cleanly laid out across viewports, and signed-in navigation from `Your profile` (`Back to Gamma` + `Privacy`) readable at 390px wide (`https://nucleate-app-evidence.pages.dev/na-78/ac4.mp4`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-78.spec.ts`"
+        },
+        {
+          "at": "2026-12-13T01:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 4 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, Nucleate logotypes intact) and published live at https://nucleate-app-evidence.pages.dev/na-78/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-78/"
     },
     {
       "key": "NA-79",
@@ -13203,13 +13532,96 @@
       "story": "12.5",
       "title": "Set up a new chapter in 30 minutes",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-125-set-up-a-new-chapter-in-30-minutes",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-12T22:46",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-12T22:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built docs/CHAPTER_SETUP.md, chapter-setup verification helpers, and e2e/na-79.spec.ts (b89ac64)."
+        },
+        {
+          "at": "2026-12-12T22:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code review R2 approved at b89ac64 (0 must-fix, 0 should-fix); 3/3 E2E and 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-12T22:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-79-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — New chapter live with first lead invited in under 30 minutes: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "New chapter live with first lead invited in under 30 minutes",
+              "path": "evidence/NA-79/ac1.webm",
+              "bytes": 1395558,
+              "url": "https://nucleate-app-evidence.pages.dev/na-79/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Setup guide names every account, setting, and cost: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Setup guide names every account, setting, and cost",
+              "path": "evidence/NA-79/ac2.webm",
+              "bytes": 798072,
+              "url": "https://nucleate-app-evidence.pages.dev/na-79/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Chapter starter content is present and ready to edit: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Chapter starter content is present and ready to edit",
+              "path": "evidence/NA-79/ac3.webm",
+              "bytes": 2653288,
+              "url": "https://nucleate-app-evidence.pages.dev/na-79/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence recorded, published, and visually inspected (full 1280x720 and 390px phone scale, 3/3 passed, 0 `no close-up` annotations, H.264/avc1 clean decode, demo data only):\n\n- **AC1 (PASS):** Frames confirm `pnpm chapter:create` runs cleanly (`[exit code 0]`, DKK currency, operator isolation), issues a redacted single-use invitation link, and the invited first lead (`Freja Example`) signs in to the live Nordic chapter under 30 minutes with a crisp 390px close-up on Home (`https://nucleate-app-evidence.pages.dev/na-79/ac1.mp4`).\n- **AC2 (PASS):** Frames confirm `README` links to `docs/CHAPTER_SETUP.md`, both setup paths stay under 30 minutes (~5 min shared deploy, 28-min own deploy), every account and transparent cost (`~$5/mo` total) is documented, and all 13 Worker bindings, variables, and secrets (`0 missing`) match the codebase with security notes verified (`https://nucleate-app-evidence.pages.dev/na-79/ac2.mp4`).\n- **AC3 (PASS):** Frames confirm a freshly created chapter (`Fjord`) starts with the 5-step onboarding checklist (editable with new custom step \"Meet your chapter buddy\"), editable welcome playbook published as \"Welcome to Fjord\", and all 3 example tasks in Board Open with the first task opened and claimed (`You hold this task.`), all readable at 390px phone width (`https://nucleate-app-evidence.pages.dev/na-79/ac3.mp4`).\n\nGallery: https://nucleate-app-evidence.pages.dev/na-79/\nRe-record command: `pnpm seed && pnpm e2e:evidence e2e/na-79.spec.ts`"
+        },
+        {
+          "at": "2026-12-12T22:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 3 acceptance criteria passed, visually inspected at 1280x720 and 390px phone scale (0 no close-up annotations, demo data only), and published to https://nucleate-app-evidence.pages.dev/na-79/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-79/"
     },
     {
       "key": "NA-80",
@@ -13217,13 +13629,93 @@
       "story": "12.6",
       "title": "Use every screen with a keyboard and a screen reader",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-126-use-every-screen-with-a-keyboard-and-a-screen-reader",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T06:21",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-13T06:14",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Added Skip to main content link, tinted control border contrast safeguard, global reduced-motion rule, and 56-route WCAG 2.2 AA / contrast / reduced-motion audits (e59ecda)."
+        },
+        {
+          "at": "2026-12-13T06:14",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix, 0 nits) and Design Review confirmed 56/56 axe scans clean; 8/8 na-80 + 4/4 na-81 + 5/5 evidence (0 no close-up) green on :5173."
+        },
+        {
+          "at": "2026-12-13T06:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-80-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T06:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Every screen passes WCAG 2.2 AA and works with a keyboard alone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Every screen passes WCAG 2.2 AA and works with a keyboard alone",
+              "path": "evidence/NA-80/ac1.webm",
+              "bytes": 1807811
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T06:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Text and controls meet contrast rules on all tinted backgrounds: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Text and controls meet contrast rules on all tinted backgrounds",
+              "path": "evidence/NA-80/ac2.webm",
+              "bytes": 1488439
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T06:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Movement stops when the device asks for reduced motion: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Movement stops when the device asks for reduced motion",
+              "path": "evidence/NA-80/ac3.webm",
+              "bytes": 744447
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T06:21",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review on story/na-80 (9be924a / code e59ecda); Playwright evidence run passed 5/5 (all 56 audited routes across AC1 + two remaining-route suites, AC2, AC3) with 0 no close-up annotations and demo-only data confirmed on screen (Greta Example, Carl Example, Gamma).\n- AC1: PASS (https://nucleate-app-evidence.pages.dev/na-80/ac1.mp4) — Full (1280x720) and phone (390px) frames confirm clean unclipped Nucleate logotypes across signed-out screens, WCAG 2.2 AA scans on signed-out and core workspace screens, crisp close-ups held >=2s showing the Skip to main content link appearing with an uncut 2px focus ring on first Tab, More sheet and Ctrl+K command palette navigating to Board by keyboard alone, and claiming a task by keyboard to reveal Send for review.\n- AC2: PASS (https://nucleate-app-evidence.pages.dev/na-80/ac2.mp4) — Full (1280x720) and phone (390px) frames confirm readable contrast on all four chapter accents (green, blue, purple, yellow) across tinted Task detail cards (What done looks like and Are you still on it? with black ink on yellow and a crisp #5b616e secondary button border) and close-ups of the tinted Rank own row and solid podium pills.\n- AC3: PASS (https://nucleate-app-evidence.pages.dev/na-80/ac3.mp4) — Full (1280x720) and phone (390px) frames confirm reduced-motion stillness across Home, Board, Profile, a completely still Session orb across consecutive frames, More sheet, Command palette, and a crisp close-up of the Saved as a template. toast held with zero motion.\nPublished gallery: https://nucleate-app-evidence.pages.dev/na-80/ (HTTP 200; ac1.mp4, ac2.mp4 & ac3.mp4 verified HTTP 206 Range, H.264 avc1 1280x720, clean ffmpeg decode, and SHA-256 parity). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-80.spec.ts"
+        },
+        {
+          "at": "2026-12-13T06:21",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. QA passed 3/3 ACs (5/5 tests, 0 no close-up, zero clipped logotypes, 390px phone readability confirmed across keyboard-only navigation, all 4 accent tints, and reduced-motion stillness) and published live at https://nucleate-app-evidence.pages.dev/na-80/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-80/"
     },
     {
       "key": "NA-81",
@@ -13231,13 +13723,79 @@
       "story": "12.7",
       "title": "Stay fast on a mid-range phone",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-127-stay-fast-on-a-mid-range-phone",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T05:45",
+      "updates": 7,
+      "comments": [
+        {
+          "at": "2026-12-13T05:39",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Optimized shell bundle (179.0 KB -> 167.4 KB), 4G parallel boot, O(1) board tap switching, budget checker, and 4G CDP perf E2E tests (bafb319)."
+        },
+        {
+          "at": "2026-12-13T05:39",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R1 + Delta R2 approved (0 must-fix, 0 should-fix, 0 nits); 6/6 na-81 + 9/9 na-76 + 2/2 evidence (0 no close-up) green on :5173."
+        },
+        {
+          "at": "2026-12-13T05:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-81-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Home, Board and a task open under 2s on 4G phone and respond to tap under 100 ms: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Home, Board and a task open under 2s on 4G phone and respond to tap under 100 ms",
+              "path": "evidence/NA-81/ac1.webm",
+              "bytes": 1550897,
+              "url": "https://nucleate-app-evidence.pages.dev/na-81/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — First load meets engineering guide gzip size budgets and loads only shell and Home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "First load meets engineering guide gzip size budgets and loads only shell and Home",
+              "path": "evidence/NA-81/ac2.webm",
+              "bytes": 462279,
+              "url": "https://nucleate-app-evidence.pages.dev/na-81/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review on story/na-81 (b75a609 / code bafb319); Playwright evidence run passed 2/2 with 0 no close-up annotations and demo-only data confirmed on screen (Alma Example, Alpha, starter task).\n- AC1: PASS (https://nucleate-app-evidence.pages.dev/na-81/ac1.mp4) — Full (1280x720) and phone (390px) frames confirm clean unclipped Nucleate logotypes and crisp close-ups held >=2s showing Home opened in 1920 ms, Board opened in 850 ms, tap response 49 ms tab / 59 ms filter, and Task opened in 971 ms under active 4x CPU + 4G CDP throttling.\n- AC2: PASS (https://nucleate-app-evidence.pages.dev/na-81/ac2.mp4) — Full (1280x720) and phone (390px) frames clearly show the gzip bundle budget report (shell JS 167.4 KB / 180 KB, CSS 8.2 KB / 25 KB, initial transfer 176.4 KB / 210 KB, largest lazy route assets/task-screen-CYTjKbZF.js 11.2 KB / 60 KB) followed by Home loading with zero unrelated lazy routes and an intact Nucleate symbol.\nPublished gallery: https://nucleate-app-evidence.pages.dev/na-81/ (HTTP 200; ac1.mp4 & ac2.mp4 verified HTTP 206 Range, H.264 avc1 1280x720, clean ffmpeg decode, and SHA-256 parity). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-81.spec.ts"
+        },
+        {
+          "at": "2026-12-13T05:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. QA passed 2/2 ACs (0 no close-up, zero clipped logotypes, 390px phone readability confirmed, 4G phone open <2s & tap <100ms, bundle budgets met) and published live at https://nucleate-app-evidence.pages.dev/na-81/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-81/"
     },
     {
       "key": "NA-82",
@@ -13245,13 +13803,168 @@
       "story": "12.8",
       "title": "Be safe by default",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-128-be-safe-by-default",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T04:06",
+      "updates": 15,
+      "comments": [
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built D1 rate limiting for sign-in, invitations, and connector, plus complete zero-PII audit history per A30 (706bbf7)."
+        },
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix), Design R2 approved (0 must-fix, 0 CLS), Whole-App Security Review passed (0 High, 2 Medium, 1 Low); 6/6 na-82 + 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-13T03:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review & whole-app security audit passed (docs/reviews/na-82-review.md, docs/reviews/na-82-security-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Security review and isolation boundaries block cross-chapter and private data: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Security review and isolation boundaries block cross-chapter and private data",
+              "path": "evidence/NA-82/ac1.webm",
+              "bytes": 561428
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Sign-in links, invitations and connector are rate-limited: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "Sign-in links, invitations and connector are rate-limited",
+              "path": "evidence/NA-82/ac2.webm",
+              "bytes": 960434
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Role, membership, XP correction, invitation and setting changes appear in History: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Role, membership, XP correction, invitation and setting changes appear in History",
+              "path": "evidence/NA-82/ac3.webm",
+              "bytes": 3768233
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review on story/na-82 (0aa6829); Playwright evidence run passed 3/3 with 0 no close-up annotations and whole-app independent security review passed with 0 High (2 Medium, 1 Low) in docs/reviews/na-82-security-review.md.\n- AC1: PASS (evidence/NA-82/ac1.mp4) — Whole-screen frames show an intact Nucleate logotype above 'There is no chapter here for you', settled close-ups clearly display the cross-chapter refusal and lead-only Settings refusal ('This page is for leads') at 390px width for >=2s, and API/export isolation checks pass.\n- AC2: FAIL (evidence/NA-82/ac2.mp4) — Visual inspection caught a logotype framing defect in step 'Invitation bursts hit the rate limit': for 4 full seconds (t=14s-17s, while gammaWith and 20 invitation POSTs run before navigating to /invitations), the browser remains on the '/' sign-in page while the top black caption bar slices off the top half of the Nucleate logotype (Step 1 avoided this with a bottom caption, and both 429 messages are otherwise readable at 390px).\n- AC3: PASS (evidence/NA-82/ac3.mp4) — Close-ups in Settings -> History clearly show setting change, member removal, XP correction with reason, membership resume, membership pause, role change, cancelled invitation, and sent invitation (zero invited email PII) at 390px width for >=2s each.\nVideos are saved locally in evidence/NA-82/ (not published to Cloudflare Pages due to AC2 failure). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-82.spec.ts"
+        },
+        {
+          "at": "2026-12-13T03:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC2 video failed visual inspection: at t=14s-17s in 'Invitation bursts hit the rate limit' (e2e/na-82.spec.ts:117-133), the browser stays on '/' while gammaWith + 20 invitation POST requests run and the top caption bar slices off the top half of the Nucleate logotype for 4 seconds. Move invitation setup before entering the step (or navigate away / place the caption at bottom while on '/') and re-run QA evidence. AC1 and AC3 passed."
+        },
+        {
+          "at": "2026-12-13T03:56",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Fixed AC2 visual framing in e2e/na-82.spec.ts (26322bb, test-only: moved Step 2 setup before step so sign-in logotype is never clipped; 6/6 E2E + 3/3 evidence with 0 no close-up)."
+        },
+        {
+          "at": "2026-12-13T03:56",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Test-only AC2 framing fix verified at 26322bb; ready for QA re-inspection and publishing."
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Security review and isolation boundaries block cross-chapter and private data: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Security review and isolation boundaries block cross-chapter and private data",
+              "path": "evidence/NA-82/ac1.webm",
+              "bytes": 954430,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Sign-in links, invitations and connector are rate-limited: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Sign-in links, invitations and connector are rate-limited",
+              "path": "evidence/NA-82/ac2.webm",
+              "bytes": 1399285,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Role, membership, XP correction, invitation and setting changes appear in History: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Role, membership, XP correction, invitation and setting changes appear in History",
+              "path": "evidence/NA-82/ac3.webm",
+              "bytes": 5039968,
+              "url": "https://nucleate-app-evidence.pages.dev/na-82/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA Round 2 evidence review on story/na-82 (420f973 / AC2 framing fix 26322bb); Playwright evidence run passed 3/3 with 0 no close-up annotations, demo-only data confirmed on screen, and whole-app independent security review passed with 0 High (2 Medium, 1 Low) in docs/reviews/na-82-security-review.md.\n- AC1: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac1.mp4) — Whole-screen frames show an intact Nucleate logotype above 'There is no chapter here for you', settled close-ups clearly display the cross-chapter refusal and lead-only Settings refusal ('This page is for leads') at 390px width for >=2s, and cross-chapter API/private-data isolation checks pass.\n- AC2: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac2.mp4) — Framing fix verified second-by-second across Step 1 -> Step 2 with zero clipped Nucleate logotype on '/'; settled close-ups hold 'Too many requests. Wait a few minutes and try again.' (t=13s-19s) and 'Too many requests. Try later.' (t=34s-36s) crisply at 390px width for >=2s, and connector 429 limits pass.\n- AC3: PASS (https://nucleate-app-evidence.pages.dev/na-82/ac3.mp4) — Close-ups in Settings -> History clearly show setting change, member removal, XP correction with reason, membership resume, membership pause, role change, cancelled invitation, and sent invitation (zero invited email PII) at 390px width for >=2s each.\nPublished gallery: https://nucleate-app-evidence.pages.dev/na-82/ (HTTP 200; ac1-ac3 MP4s verified HTTP 206 Range, H.264 avc1 1280x720, clean ffmpeg decode, and SHA-256 parity). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-82.spec.ts"
+        },
+        {
+          "at": "2026-12-13T04:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Round 2 QA passed 3/3 ACs (0 no close-up, AC2 framing fix verified with zero clipped logotype, 390px readability confirmed, whole-app security review 0 High) and published live at https://nucleate-app-evidence.pages.dev/na-82/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-82/"
     },
     {
       "key": "NA-83",
@@ -13259,13 +13972,62 @@
       "story": "12.9",
       "title": "Do anything from the keyboard",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-129-do-anything-from-the-keyboard",
       "criteria": 1,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T00:03",
+      "updates": 6,
+      "comments": [
+        {
+          "at": "2026-12-12T23:59",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Built lazy Ctrl/Cmd+K command palette with places, Start a focus session, and live task search (cfc1d61)."
+        },
+        {
+          "at": "2026-12-12T23:59",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix) and Design R2 approved (0 must-fix, 0 should-fix, 14/14 axe scans clean); 4/4 na-83 + 4/4 na-75 + 3/3 evidence green on :5173."
+        },
+        {
+          "at": "2026-12-12T23:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-83-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T00:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Ctrl or Cmd+K opens palette to jump to any place, start a session or find a task: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Ctrl or Cmd+K opens palette to jump to any place, start a session or find a task",
+              "path": "evidence/NA-83/ac1.webm",
+              "bytes": 3189878,
+              "url": "https://nucleate-app-evidence.pages.dev/na-83/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T00:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence verified on fresh demo data (`pnpm seed && pnpm e2e:evidence e2e/na-83.spec.ts`): 3/3 tests passed (1/1 acceptance criterion on video), 0 `no close-up` annotations, frames visually inspected at 1280x720 and 390px phone width, and published live to https://nucleate-app-evidence.pages.dev/na-83/ (gallery HTTP 200; `ac1.mp4` HTTP 206 Range, H.264 `avc1`, 1280x720, 61.6s, clean ffmpeg decode, SHA-256 `f0d79e4b51e35db031eabe7bacaacbdc38429f36966d78a105d478be1dfe9ff1` matched).\n\n- **AC1 (pass):** Frames show crisp Nucleate title card, Ctrl+K opening the command palette with focused `Jump to a place or task` input and `Start a focus session` / Places options, searching `Playbooks` and jumping to `Welcome to your chapter workspace`, Cmd+K and Escape restoring visible focus on the link, starting a `Review workshop notes` focus session (`24:59`–`24:55`), finding and opening `Plan the first chapter meetup` (`Claim task`), and lead Greta seeing `Settings` — all close-ups readable for >=2s at 390px with clean layouts and demo data only (`https://nucleate-app-evidence.pages.dev/na-83/ac1.mp4`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-83.spec.ts`"
+        },
+        {
+          "at": "2026-12-13T00:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All 1 acceptance criterion verified on video (0 no close-up annotations, 1280x720 and 390px phone frames crisp, demo data only) and published live at https://nucleate-app-evidence.pages.dev/na-83/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-83/"
     },
     {
       "key": "NA-84",
@@ -13273,13 +14035,93 @@
       "story": "12.10",
       "title": "Pilot with a demo chapter",
       "parent": "NA-12",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-1210-pilot-with-a-demo-chapter",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-13T07:08",
+      "updates": 8,
+      "comments": [
+        {
+          "at": "2026-12-13T06:59",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress. Prepared 3-role pilot walk-through & A28 4-device checklist, audited 2,270 strings / 218 toasts (fixing 7 wording defects), ran live 28-step walk-through, and logged findings F1-F12 (3fc40db)."
+        },
+        {
+          "at": "2026-12-13T06:59",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Code R2 + Delta approved (0 must-fix, 0 should-fix, 0 nits); 988/988 Vitest + 3/3 na-84 + 3/3 evidence (0 no close-up) green on :5173."
+        },
+        {
+          "at": "2026-12-13T06:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review passed (docs/reviews/na-84-review.md). Ready for QA evidence recording and publishing."
+        },
+        {
+          "at": "2026-12-13T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — 3-role pilot test script completed with no help: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "3-role pilot test script completed with no help",
+              "path": "evidence/NA-84/ac1.webm",
+              "bytes": 11971488
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — All wording in the app follows the writing rules: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "All wording in the app follows the writing rules",
+              "path": "evidence/NA-84/ac2.webm",
+              "bytes": 494853
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Every problem found is fixed or tracked on the board: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Every problem found is fixed or tracked on the board",
+              "path": "evidence/NA-84/ac3.webm",
+              "bytes": 547944
+            }
+          ]
+        },
+        {
+          "at": "2026-12-13T07:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence review on story/na-84 (f8b68c1 / code 3fc40db); Playwright evidence run passed 3/3 with 0 no close-up annotations and demo-only data confirmed on screen (Nora Example, Carl Example, Greta Example, Asta Example, Soren Example, Gamma/Alpha).\n- AC1: PASS (https://nucleate-app-evidence.pages.dev/na-84/ac1.mp4) — Full (1280x720) and phone (390px) frames confirm clean unclipped Nucleate logotype and crisp 390px readability across all 19 steps of the 3-role pilot walk-through: Member on phone (invite/profile, onboarding checklist 2 of 5 complete, task claim + focus Session recorded., task submit + XP history, venue playbook + Winter symposium RSVP You're going., Install app card, You are offline banner with bottom caption, Growth edit + Feedback sent.), Coordinator on desktop (template/done rule Book hall for spring showcase, ask-for-changes + approval Nora Example finished this task., playbook v1/v2 comparison Sound check, DKK event proposal Awaiting review, team + @Greta Example mention), and Lead on desktop (notifications + paste-invite/cancel, Outreach team + Carl Example Team coordinator, event approval/publish + crew/tasks Prepare the room, Chapter health + partner commitment Tier: Gold / Renewal: Fri 11 Jun 2027, Rank opt-in + XP correction history, cross-chapter isolation + feedback Planned + Connect Claude http://localhost:5173/mcp).\n- AC2: PASS (https://nucleate-app-evidence.pages.dev/na-84/ac2.mp4) — Full (1280x720) and phone (390px) frames confirm clean Nucleate logotype, readable writing-rules audit card (Files audited: 32, Strings audited: 2270, Static toasts checked: 218, 0 violations) held >=2s, and close-up of Alpha Home calm plain-English copy (You are signed in as Asta Example, a lead of Alpha.).\n- AC3: PASS (https://nucleate-app-evidence.pages.dev/na-84/ac3.mp4) — Full (1280x720) and phone (390px) frames confirm clean Nucleate logotype, readable pilot findings card (Script steps covered: 28/28, Fixed on branch: 8, Tracked for human pilot: 4, Unresolved blockers: 0) held >=2s, and close-up of Alpha Settings (Leaderboard / Who is listed on Rank. / DKK).\nPublished gallery: https://nucleate-app-evidence.pages.dev/na-84/ (HTTP 200; ac1.mp4, ac2.mp4 & ac3.mp4 verified HTTP 206 Range, H.264 avc1 1280x720, clean ffmpeg decode, and SHA-256 parity). Re-record with: pnpm seed && pnpm e2e:evidence e2e/na-84.spec.ts"
+        },
+        {
+          "at": "2026-12-13T07:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. QA passed 3/3 ACs (3/3 tests, 0 no close-up, zero clipped logotypes, 390px phone readability confirmed across 3-role 28-step walk-through, 2,270-string/218-toast writing-rules audit, and 0-blocker pilot findings) and published live at https://nucleate-app-evidence.pages.dev/na-84/."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-84/"
     }
   ]
 }

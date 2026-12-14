@@ -17,6 +17,14 @@ import {
   type ConnectorScope,
 } from '@nucleate/shared';
 import { Hono } from 'hono';
+import {
+  mcpTooManyRequestsResponse,
+  oauthTooManyRequestsResponse,
+  rateLimitBucket,
+  rateLimitRules,
+  takeIpRateLimit,
+  takeRateLimit,
+} from '../auth/rate-limit';
 import { chapterStore } from '../chapter/doors';
 import { reportOf } from '../report';
 import { chaptersOf } from '../directory/memberships';
@@ -205,6 +213,16 @@ function connectorAt(env: Env, origin: string, exchanging?: (approval: Approval)
         if (strangerPage) return strangerPage;
         const scopes = effectiveScopesOf(ctx.auth.scope, ctx.props.scopes);
         if (scopes.length === 0) return insufficientScope(ctx.auth, [...connectorScopes]);
+        const memberVerdict = await takeRateLimit(currentEnv, [
+          await rateLimitBucket(
+            'conn:mcp:member',
+            `${ctx.props.chapterId}:${ctx.props.userId}`,
+            rateLimitRules.connectorMcpMember,
+          ),
+        ]);
+        if (!memberVerdict.allowed) {
+          return mcpTooManyRequestsResponse(memberVerdict.retryAfterSeconds);
+        }
         const response = await createMcpHandler(() =>
           connectorServer(currentEnv, origin, { ...ctx.props, scopes }),
         ).fetch(request);
@@ -248,6 +266,31 @@ export const connector = new Hono<{ Bindings: Env }>()
   .use(servedIn('local', 'preview'))
   .all('*', async (c) => {
     const { pathname, origin } = new URL(c.req.url);
+    if (pathname === registration && c.req.method === 'POST') {
+      const verdict = await takeIpRateLimit(
+        c.req.raw,
+        c.env,
+        'conn:reg:ip',
+        rateLimitRules.connectorRegisterIp,
+      );
+      if (!verdict.allowed) return oauthTooManyRequestsResponse(verdict.retryAfterSeconds);
+    } else if (pathname === '/oauth/token' && c.req.method === 'POST') {
+      const verdict = await takeIpRateLimit(
+        c.req.raw,
+        c.env,
+        'conn:tok:ip',
+        rateLimitRules.connectorTokenIp,
+      );
+      if (!verdict.allowed) return oauthTooManyRequestsResponse(verdict.retryAfterSeconds);
+    } else if (pathname === '/mcp') {
+      const verdict = await takeIpRateLimit(
+        c.req.raw,
+        c.env,
+        'conn:mcp:ip',
+        rateLimitRules.connectorMcpIp,
+      );
+      if (!verdict.allowed) return mcpTooManyRequestsResponse(verdict.retryAfterSeconds);
+    }
     // A registration is weighed before the library reads any of it.
     const asked =
       pathname === registration ? await readUpTo(heaviestRegistration, c.req.raw) : c.req.raw;

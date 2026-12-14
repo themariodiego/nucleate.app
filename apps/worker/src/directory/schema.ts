@@ -92,6 +92,13 @@ export type OutboxMessage =
       kind: 'maintainer-feedback';
       summary: string;
       sections: { heading: string; lines: string[] }[];
+    }
+  | {
+      kind: 'release-notes';
+      version: string;
+      subject: string;
+      summary: string;
+      sections: { heading: string; lines: string[] }[];
     };
 
 export const outbox = sqliteTable('outbox', {
@@ -155,3 +162,17 @@ export const demoDevices = sqliteTable('demo_devices', {
   proofHash: text().primaryKey(),
   createdAt,
 });
+
+/**
+ * Fixed-window rate-limit counters for sign-in links, invitations and the Claude connector
+ * (story 12.8). Every bucket key holds hashed identifiers only — never raw emails or IP addresses.
+ */
+export const rateLimits = sqliteTable(
+  'rate_limits',
+  {
+    bucket: text().primaryKey(),
+    count: integer().notNull(),
+    resetAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('rate_limits_reset_at').on(table.resetAt)],
+);

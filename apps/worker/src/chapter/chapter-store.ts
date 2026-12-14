@@ -102,6 +102,13 @@ import {
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
+  deleteMemberOwnAccount,
+  exportChapterContent,
+  exportMemberChapterData,
+  type ChapterMeta,
+  type MemberChapterExport,
+} from './privacy-data';
+import {
   auditLog,
   feedFeedback,
   comments,
@@ -159,11 +166,27 @@ import {
   partners,
   recordEntries,
   recordShares,
+  releaseNoteOptIns,
+  releaseNoteSends,
   seasons,
   slackConfig,
   slackPosts,
   xpLedger,
 } from './schema';
+import {
+  releasePreferenceFor,
+  releasePreviewFor,
+  releasesFor,
+  sendReleaseNotes,
+  setReleasePreference,
+  type PreparedReleaseSend,
+} from './releases';
+import type {
+  ReleaseEmailPreview,
+  ReleasePreference,
+  ReleaseRefusal,
+  ReleasesList,
+} from '@nucleate/shared/releases';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import {
   enqueueSlackTest,
@@ -343,6 +366,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    releaseNoteSends,
+    releaseNoteOptIns,
     importRequests,
     fileLinks,
     feedbackNotifications,
@@ -570,9 +595,14 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     barred: InviteRefused['refused'] = [],
     expected?: string,
-  ): { invited: (typeof invitations.$inferSelect)[] } | InviteRefused | undefined {
+  ):
+    | { invited: (typeof invitations.$inferSelect)[]; auditIds: string[] }
+    | InviteRefused
+    | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead || (expected !== undefined && lead.id !== expected) || !can(lead, 'invite'))
+        return undefined;
       const [here, waiting] = [
         tx.select().from(members).where(ne(members.status, 'removed')).all(),
         tx.select().from(invitations).all(),
@@ -595,7 +625,24 @@ export class ChapterStore extends DurableObject<Env> {
       }));
       // One row to a statement: a statement binds at most 100 values.
       for (const row of invited) tx.insert(invitations).values(row).run();
-      return { invited };
+      // Record invitation audit rows by role and count only — never the invited email address (answer A30).
+      const byRole = new Map<Role, number>();
+      for (const { role } of invited) byRole.set(role, (byRole.get(role) ?? 0) + 1);
+      const auditIds: string[] = [];
+      for (const [role, count] of byRole) {
+        const auditId = crypto.randomUUID();
+        auditIds.push(auditId);
+        tx.insert(auditLog)
+          .values({
+            id: auditId,
+            memberId: lead.id,
+            kind: 'invitation-sent',
+            detail: { role, count },
+            createdAt: now,
+          })
+          .run();
+      }
+      return { invited, auditIds };
     });
   }
 
@@ -620,11 +667,44 @@ export class ChapterStore extends DurableObject<Env> {
    * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
    * its name.
    */
-  cancelInvitations(actor: string, ids: string[], expected?: string): string[] | undefined {
+  cancelInvitations(
+    actor: string,
+    ids: string[],
+    now: Date,
+    expected?: string,
+    rollbackAuditIds?: string[],
+  ): string[] | undefined {
     return this.#db.transaction((tx) => {
-      if (!this.#may(tx, actor, 'invite', expected)) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead || (expected !== undefined && lead.id !== expected) || !can(lead, 'invite'))
+        return undefined;
       const named = (id: string) => eq(invitations.id, id);
-      return ids.filter((id) => tx.delete(invitations).where(named(id)).returning().get());
+      const removed: (typeof invitations.$inferSelect)[] = [];
+      for (const id of ids) {
+        const deleted = tx.delete(invitations).where(named(id)).returning().get();
+        if (deleted) removed.push(deleted);
+      }
+      if (rollbackAuditIds) {
+        for (const auditId of rollbackAuditIds) {
+          tx.delete(auditLog).where(eq(auditLog.id, auditId)).run();
+        }
+      } else if (removed.length > 0) {
+        // Record cancelled invitations by role and count only — never the email address (answer A30).
+        const byRole = new Map<Role, number>();
+        for (const { role } of removed) byRole.set(role, (byRole.get(role) ?? 0) + 1);
+        for (const [role, count] of byRole) {
+          tx.insert(auditLog)
+            .values({
+              id: crypto.randomUUID(),
+              memberId: lead.id,
+              kind: 'invitation-cancelled',
+              detail: { role, count },
+              createdAt: now,
+            })
+            .run();
+        }
+      }
+      return removed.map(({ id }) => id);
     });
   }
 
@@ -997,9 +1077,51 @@ export class ChapterStore extends DurableObject<Env> {
             endedAt: now,
           })
           .run();
+        tx.insert(auditLog)
+          .values({
+            id: crypto.randomUUID(),
+            memberId: lead.id,
+            kind: 'role-changed',
+            detail: { targetId: memberId, from: member.role, to: change.role },
+            createdAt: now,
+          })
+          .run();
         // A demoted lead loses existing record shares so re-promotion never silently re-grants access.
         if (member.role === 'lead' && change.role !== 'lead') {
           tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();
+        }
+      }
+      if ('status' in change && change.status !== member.status) {
+        if (change.status === 'paused') {
+          tx.insert(auditLog)
+            .values({
+              id: crypto.randomUUID(),
+              memberId: lead.id,
+              kind: 'membership-paused',
+              detail: { targetId: memberId },
+              createdAt: now,
+            })
+            .run();
+        } else if (change.status === 'active') {
+          tx.insert(auditLog)
+            .values({
+              id: crypto.randomUUID(),
+              memberId: lead.id,
+              kind: 'membership-resumed',
+              detail: { targetId: memberId },
+              createdAt: now,
+            })
+            .run();
+        } else if (!pending) {
+          tx.insert(auditLog)
+            .values({
+              id: crypto.randomUUID(),
+              memberId: lead.id,
+              kind: 'member-removed',
+              detail: { targetId: memberId },
+              createdAt: now,
+            })
+            .run();
         }
       }
       // A member who is paused or removed leaves who is working now; resumed, they return (story 7.3).
@@ -1032,6 +1154,7 @@ export class ChapterStore extends DurableObject<Env> {
           recordEntries,
           recordShares,
           memberRoleHistory,
+          releaseNoteOptIns,
         ];
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
@@ -3185,6 +3308,141 @@ export class ChapterStore extends DurableObject<Env> {
       if (!config) return undefined;
       const post = slackPostById(tx, queued.post.id) ?? queued.post;
       return { memberId: actor.id, post, config };
+    });
+  }
+
+  /** Lists plain-English releases, the member's opt-in preference, and (for leads) chapter send records. */
+  releasesFor(userId: string, expected?: string): ReleasesList | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return releasesFor(tx, actor);
+    });
+  }
+
+  /** Reads the signed-in member's release notes email opt-in state (default OFF). */
+  releasePreferenceFor(
+    userId: string,
+    expected?: string,
+  ): ReleasePreference | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return releasePreferenceFor(tx, actor);
+    });
+  }
+
+  /** Updates the signed-in member's release notes email opt-in preference. */
+  setReleasePreference(
+    userId: string,
+    optedIn: boolean,
+    now: Date,
+    expected?: string,
+  ): ReleasePreference | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return setReleasePreference(tx, actor, optedIn, now);
+    });
+  }
+
+  /** Builds a lead-only preview of a release email with subject, body, and recipient count (no emails). */
+  releasePreviewFor(
+    userId: string,
+    version: string,
+    chapterName: string,
+    expected?: string,
+  ): ReleaseEmailPreview | 'member-changed' | 'not-allowed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return releasePreviewFor(tx, actor, version, chapterName);
+    });
+  }
+
+  /**
+   * Records a lead-confirmed release notes send in the chapter store and audit log, returning the
+   * active opted-in recipients for server-side outbox delivery.
+   */
+  sendReleaseNotes(
+    userId: string,
+    version: string,
+    chapterName: string,
+    now: Date,
+    expected?: string,
+  ): PreparedReleaseSend | ReleaseRefusal | 'member-changed' | 'not-allowed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed';
+      return sendReleaseNotes(tx, actor, version, chapterName, now);
+    });
+  }
+
+  /**
+   * Exports everything this chapter store holds about the signed-in active member (story 12.4, AC1).
+   * Enforces `X-Expected-Member` (`member-changed` → 412) and returns nothing for non-members.
+   */
+  exportMyData(
+    userId: string,
+    chapter: ChapterMeta,
+    now: Date,
+    expected?: string,
+  ): MemberChapterExport | 'member-changed' | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return exportMemberChapterData(tx, actor, chapter, now);
+    });
+  }
+
+  /**
+   * Self-deletes the signed-in member's account inside this chapter (story 12.4, AC2).
+   * Refuses if they are the chapter's sole active lead (`lastLead` → 409). Otherwise scrubs PII,
+   * sets their name to `"Former member"`, erases all private member records, writes a zero-PII
+   * audit entry, and closes all open chapter tabs for this member.
+   */
+  async deleteMyAccount(
+    userId: string,
+    now: Date,
+    expected?: string,
+  ): Promise<
+    | { deleted: true; memberId: string; oldEmail: string | null }
+    | { refused: 'lastLead' | 'identity' }
+    | undefined
+  > {
+    const answer = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return { refused: 'identity' as const };
+      return deleteMemberOwnAccount(tx, actor, now);
+    });
+    if (!answer) return undefined;
+    if ('refused' in answer) return answer;
+    await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
+    if (answer.relisted) this.broadcast(liveEvents.working);
+    this.#closeTabsOf(answer.memberId);
+    if (answer.placesChanged) this.broadcast(liveEvents.events);
+    return { deleted: true, memberId: answer.memberId, oldEmail: answer.oldEmail };
+  }
+
+  /**
+   * Exports shared chapter content for an active chapter lead (story 12.4, AC3).
+   * Returns `forbidden` for non-leads, `member-changed` on `X-Expected-Member` mismatch, and
+   * `undefined` for non-members.
+   */
+  exportChapterData(userId: string, chapter: ChapterMeta, now: Date, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      const exported = exportChapterContent(tx, actor, chapter, now);
+      return exported ?? ('forbidden' as const);
     });
   }
 

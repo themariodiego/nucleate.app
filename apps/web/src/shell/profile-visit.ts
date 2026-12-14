@@ -1,7 +1,9 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { createContext, useLayoutEffect, useMemo } from 'react';
 import { api } from '../api';
+import { clearOfflineData } from '../pwa/offline-shell';
 import { sessionChannel } from '../session-change';
+import { clearSavedDrafts } from '../pwa/boot';
 import type { ReadMember } from '../tab-member';
 
 const readProfile = async (chapter: string, member: string) => {
@@ -20,9 +22,12 @@ export function useProfileVisit(
   chapter: string,
   restoreIdentity: (me: Me) => void,
   refuse: (error: unknown) => void,
+  loadMe: (slug: string, expected?: string) => Promise<Me> = api.me,
+  initial?: Me,
 ) {
   const visit = useMemo(() => {
-    let cached: Me | undefined;
+    let cached: Me | undefined =
+      initial && !document.hidden && document.hasFocus() ? initial : undefined;
     let revision = 0;
     let deniedMember: string | undefined;
     const forget = () => {
@@ -34,7 +39,7 @@ export function useProfileVisit(
       const request = ++revision;
       let data: Me;
       try {
-        data = await api.me(chapter, expected);
+        data = await loadMe(chapter, expected);
       } catch (error) {
         if (
           deniedMember &&
@@ -86,13 +91,15 @@ export function useProfileVisit(
         if (cached) cached = { ...cached, chapter: { ...cached.chapter, ...saved } };
       },
     };
-  }, [chapter, restoreIdentity, refuse]);
+  }, [chapter, restoreIdentity, refuse, loadMe, initial]);
   useLayoutEffect(() => {
     const hidden = () => {
       if (document.hidden) visit.forget();
       else visit.recover();
     };
     const changed = () => {
+      clearOfflineData();
+      clearSavedDrafts();
       visit.forget();
       visit.recover();
     };

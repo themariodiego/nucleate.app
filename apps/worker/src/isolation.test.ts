@@ -96,6 +96,7 @@ const ofBeta: Record<string, string> = {
   requests: 'member-demo-beta.member1',
   shares: 'member-demo-beta.lead',
   teams: beta.teams[1]?.id ?? '',
+  releases: '99.9.9',
 };
 
 /** A season's name and days, from a month after today to the month after, wherever a chapter is. */
@@ -336,6 +337,9 @@ const taken: Record<string, () => unknown> = {
     requestId: crypto.randomUUID(),
     events: [{ title: 'Past Beta Mixer', date: '2025-10-10', attendance: 25 }],
   }),
+  // Release notes opt-in and lead send (story 12.3).
+  'PUT /api/c/:chapter/releases/preference': () => ({ optedIn: true }),
+  'POST /api/c/:chapter/releases/:version/send': () => ({ previewed: true }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -902,6 +906,14 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/events/:id/links',
       'PATCH /api/c/:chapter/links/:id',
       'DELETE /api/c/:chapter/links/:id',
+      'GET /api/c/:chapter/me/export',
+      'DELETE /api/c/:chapter/me',
+      'GET /api/c/:chapter/export',
+      'GET /api/c/:chapter/releases',
+      'GET /api/c/:chapter/releases/preference',
+      'PUT /api/c/:chapter/releases/preference',
+      'GET /api/c/:chapter/releases/:version/preview',
+      'POST /api/c/:chapter/releases/:version/send',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',
@@ -1150,6 +1162,86 @@ it('is refused at Beta’s address with a session that an email link started, as
   expect(reached()).toEqual([alpha.id]);
 });
 
+describe('Story 12.4 exports: cross-chapter refusal, lead-only chapter export, and zero private-data leakage', () => {
+  it('refuses non-leads on chapter export (403), refuses cross-chapter export/delete (404), and leaks zero private data', async () => {
+    const [alphaLead, alphaMember1, alphaMember2] = await Promise.all([
+      signedInAs('alpha.lead'),
+      signedInAs('alpha.member1'),
+      signedInAs('alpha.member2'),
+    ]);
+
+    // Cross-chapter refusals return 404 and never reach Beta's store.
+    for (const [method, path] of [
+      ['GET', '/api/c/beta/me/export'],
+      ['DELETE', '/api/c/beta/me'],
+      ['GET', '/api/c/beta/export'],
+    ] as const) {
+      const res = await asked(alphaLead, method, path);
+      expect(res.status, `${method} ${path}`).toBe(404);
+      expect(await res.text()).not.toMatch(wordsOfBeta());
+    }
+    expect(reached()).toEqual([]);
+
+    // Non-lead receives 403 on chapter export.
+    const forbidden = await asked(alphaMember1, 'GET', '/api/c/alpha/export');
+    expect(forbidden.status).toBe(403);
+
+    // Seed private data for member2 (focus session, private goal, 1:1) inside Alpha.
+    expect(
+      (
+        await asked(alphaMember2, 'POST', '/api/c/alpha/sessions', {
+          id: crypto.randomUUID(),
+          label: 'ISO_PRIVATE_FOCUS_MEMBER2',
+          taskId: null,
+          minutes: 25,
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await asked(alphaMember2, 'POST', '/api/c/alpha/goals', {
+          id: crypto.randomUUID(),
+          title: 'ISO_PRIVATE_GOAL_MEMBER2',
+          note: 'Do not leak',
+          sharedWithLeads: false,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await asked(alphaMember2, 'POST', '/api/c/alpha/one-on-ones', {
+          id: crypto.randomUUID(),
+          partnerId: 'member-demo-alpha.lead',
+          date: '2037-06-01',
+          agenda: 'ISO_PRIVATE_1ON1_MEMBER2',
+        })
+      ).status,
+    ).toBe(200);
+
+    // Member1's personal export never sees member2's private data or Beta data.
+    const member1Export = await asked(alphaMember1, 'GET', '/api/c/alpha/me/export');
+    expect(member1Export.status).toBe(200);
+    const member1Text = await member1Export.text();
+    expect(member1Text).not.toContain('ISO_PRIVATE_FOCUS_MEMBER2');
+    expect(member1Text).not.toContain('ISO_PRIVATE_GOAL_MEMBER2');
+    expect(member1Text).not.toContain('ISO_PRIVATE_1ON1_MEMBER2');
+    expect(member1Text).not.toContain('alpha.member2@nucleate.test');
+    expect(member1Text).not.toMatch(wordsOfBeta());
+
+    // Lead's chapter export never sees focus sessions, private goals, 1:1s, member emails, or Beta data.
+    const chapterExport = await asked(alphaLead, 'GET', '/api/c/alpha/export');
+    expect(chapterExport.status).toBe(200);
+    const chapterText = await chapterExport.text();
+    expect(chapterText).not.toContain('ISO_PRIVATE_FOCUS_MEMBER2');
+    expect(chapterText).not.toContain('ISO_PRIVATE_GOAL_MEMBER2');
+    expect(chapterText).not.toContain('ISO_PRIVATE_1ON1_MEMBER2');
+    expect(chapterText).not.toContain('alpha.member2@nucleate.test');
+    expect(chapterText).not.toContain('alpha.lead@nucleate.test');
+    expect(chapterText).not.toMatch(wordsOfBeta());
+    expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+  });
+});
+
 it('would see a change: the picture of Beta holds every table of a chapter’s store, and differs once Beta’s own lead changes a setting', async () => {
   const tables = Object.values(storeSchema).filter((table) => isTable(table));
   expect(Object.keys(before.store)).toEqual(expect.arrayContaining(tables.map(getTableName)));
@@ -1185,4 +1277,21 @@ it('would see a change: the picture of Beta holds every table of a chapter’s s
   expect(after.store.audit_log).not.toEqual(before.store.audit_log);
   // From here on this is how Beta is: the comparison after each test holds it to that.
   before = after;
+});
+
+it('refuses non-lead release preview and send with 403 and keeps Beta isolated', async () => {
+  for (const person of ['alpha.member1', 'alpha.coordinator'] as const) {
+    const actor = await signedInAs(person);
+    const preview = await asked(actor, 'GET', '/api/c/alpha/releases/1.3.0/preview');
+    const send = await asked(actor, 'POST', '/api/c/alpha/releases/1.3.0/send', {
+      previewed: true,
+    });
+    expect([preview.status, send.status], person).toEqual([403, 403]);
+  }
+  const crossPreview = await asked(lead, 'GET', '/api/c/beta/releases/1.3.0/preview');
+  const crossSend = await asked(lead, 'POST', '/api/c/beta/releases/1.3.0/send', {
+    previewed: true,
+  });
+  expect([crossPreview.status, crossSend.status]).toEqual([404, 404]);
+  expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
 });

@@ -1,10 +1,8 @@
 import type { Task } from '@nucleate/shared';
 import type { Written } from './send-task';
-import { text } from '../text';
+import { taskWords as words } from '../text';
 import { Button } from '../ui/button';
 import { oncePerGesture } from '../ui/keyboard';
-
-const words = text.tasks;
 
 /**
  * The buttons under the form of a task. For a member who may publish: "Publish task", which sends

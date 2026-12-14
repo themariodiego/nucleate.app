@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, refusalOf, useAnswer } from './api';
 import { CouldNotLoad, invitedTo, Notice } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
-import { text } from './text';
+import { invitationLinkWords, text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
 
@@ -39,8 +39,9 @@ export function InvitationScreen() {
   const [token] = useState(() => location.hash.slice(1));
   const opened = useAnswer(() => (opening ??= open(token)));
   const lost = opened.state === 'refused' && opened.refusal === 'failed';
+  const rateLimited = opened.state === 'refused' && opened.refusal === 'too-many-requests';
   const joined = opened.state === 'ready' ? opened.data : undefined;
-  const answered = opened.state !== 'loading' && !lost;
+  const answered = opened.state !== 'loading' && !lost && !rateLimited;
   // Another invitation opened in this tab changes the fragment and loads nothing: the page does.
   useEffect(() => {
     const anew = () => {
@@ -59,11 +60,23 @@ export function InvitationScreen() {
     else if (opened.state === 'ready') location.replace('/');
   }, [answered, joined, opened.state]);
 
-  if (lost) {
+  if (lost || rateLimited) {
     const again = () => {
       opening = undefined;
       opened.retry();
     };
+    if (rateLimited) {
+      return (
+        <Centred>
+          <Notice
+            title={text.signIn.tooManyTitle}
+            action={<Button onClick={again}>{text.load.retry}</Button>}
+          >
+            <p className="text-body-sm text-ink-soft">{text.signIn.waitAndRetry}</p>
+          </Notice>
+        </Centred>
+      );
+    }
     return <CouldNotLoad retry={again} />;
   }
   // A member now and still to sign in, or an invitation that no longer works. Anything else is
@@ -76,11 +89,11 @@ export function InvitationScreen() {
   return (
     <Centred>
       <Notice
-        title={name ? text.invitation.joined(name) : text.invitation.oldInvitation}
-        action={<Button onClick={toSignIn}>{text.invitation.toSignIn}</Button>}
+        title={name ? invitationLinkWords.joined(name) : invitationLinkWords.oldInvitation}
+        action={<Button onClick={toSignIn}>{invitationLinkWords.toSignIn}</Button>}
       >
         <p className="text-body-sm text-ink-soft">
-          {name ? text.invitation.signInToOpen(name) : text.invitation.worksOnce}
+          {name ? invitationLinkWords.signInToOpen(name) : invitationLinkWords.worksOnce}
         </p>
       </Notice>
     </Centred>

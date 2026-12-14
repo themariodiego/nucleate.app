@@ -1,5 +1,5 @@
 import { focusLengths, focusLimits, type Focus, type FocusLength } from '@nucleate/shared/focus';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { requiresAccessCheck } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
 import { Field } from '../ui/field';
-import { oncePerGesture } from '../ui/keyboard';
+import { keyboardIsOnPage, oncePerGesture } from '../ui/keyboard';
 import { MemberChanged } from '../ui/member-changed';
 import { NotLoaded } from '../ui/not-loaded';
 import { PillChoice } from '../ui/pill-choice';
@@ -39,6 +39,7 @@ function Composer({
   shown,
   starting,
   notSent,
+  focusAt,
   onStart,
 }: {
   tasks: Focus['tasks'];
@@ -46,6 +47,8 @@ function Composer({
   shown: boolean;
   starting: boolean;
   notSent: number;
+  /** Monotonic request number from command palette Start a focus session: puts focus straight into the working field. */
+  focusAt?: number | undefined;
   /** Starts the session, and answers whether the server refused it as it stood. */
   onStart: (session: {
     label: string | null;
@@ -64,6 +67,12 @@ function Composer({
   // says it too, and the server starts nothing under a sentence that is no longer true.
   const [told, setTold] = useState(shown);
   const field = useRef<HTMLInputElement>(null);
+  const focusedAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (focusAt === undefined || focusedAt.current === focusAt) return;
+    focusedAt.current = focusAt;
+    if (keyboardIsOnPage()) field.current?.focus();
+  }, [focusAt]);
   const picked = tasks.some(({ id }) => id === task) ? task : '';
   const taskGone = refusedOn !== '' && tasks.every(({ id }) => id !== refusedOn);
   const seenChanged = told !== shown;
@@ -177,6 +186,7 @@ const heldTasks = new Map<string, boolean>();
 export function FocusScreen() {
   const { chapter, member } = useMe();
   const navigate = useNavigate();
+  const startSession = useLocation({ select: ({ state }) => state.startSession });
   const heading = useTitleTakesKeyboard();
   const { view, retry, pending, notSent, change } = useFocus();
   // One id for what this form starts: a start that got no answer and is sent again is one session.
@@ -197,9 +207,10 @@ export function FocusScreen() {
   }, [view, who]);
   if (view.kind === 'checking' || inSession)
     return <FocusWaiting tasks={heldTasks.get(who) ?? false} />;
+  const headingProps = startSession !== undefined && view.kind === 'ready' ? undefined : heading;
   const form = (
     <Card className="grid grid-cols-1 gap-24">
-      <h1 {...heading} className="text-title sm:text-title-lg">
+      <h1 {...headingProps} className="text-title sm:text-title-lg">
         {text.places.focus.name}
       </h1>
       {view.kind === 'ready' ? (
@@ -208,6 +219,7 @@ export function FocusScreen() {
           shown={view.focus.shown}
           starting={pending === 'start'}
           notSent={notSent}
+          focusAt={startSession}
           onStart={async (session) => {
             const result = await change('start', (slug, member) =>
               focusApi.start(slug, member, { id, ...session }),

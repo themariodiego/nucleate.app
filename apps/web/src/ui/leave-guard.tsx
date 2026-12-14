@@ -1,11 +1,12 @@
 import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { text } from '../text';
+import { pwaState } from '../pwa/boot';
+import { taskWords } from '../text';
 import { Button } from './button';
 import { giveKeyboardTo, oncePerGesture, restOfGestureGoesNowhere } from './keyboard';
 import { Sheet } from './sheet';
 
-const words = text.tasks.leave;
+const words = taskWords.leave;
 
 /**
  * The question a form asks before its words are lost: "Leave without saving?", in a sheet, with
@@ -78,7 +79,7 @@ export function useLeaveGuard(
       if (blocked) latest.current.focus?.remember();
       return blocked;
     },
-    enableBeforeUnload: () => latest.current.isDirty(),
+    enableBeforeUnload: () => !pwaState.updating && latest.current.isDirty(),
     withResolver: true,
   });
   const blocked = blocker.status === 'blocked';

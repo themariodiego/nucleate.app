@@ -4,7 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 // By its file, not by the package's name: Vite reads this configuration with Node, which is not handed the package's TypeScript.
-import { fileHeaders, notIndexed, pageHeaders } from '../../packages/shared/src/headers';
+import {
+  fileHeaders,
+  notIndexed,
+  pageHeaders,
+  pwaFileHeaders,
+} from '../../packages/shared/src/headers';
 import { brandDrawing } from '../../scripts/lib/brand-drawing.mjs';
 import { isForLocalOrPreview } from '../../scripts/lib/build-switches.mjs';
 import { appOrigin } from '../../scripts/lib/local-settings.mjs';
@@ -22,30 +27,104 @@ process.env.CLOUDFLARE_CF_FETCH_ENABLED ??= 'false';
  * reads the rules in this order. An address in that folder that is no file's is the one place
  * where the page would be answered under a file's headers; the app leads nobody there.
  *
- * The files that stand beside the page at addresses of their own, the icons in `public`, take a
- * file's headers too, each by its name: a rule for a folder would not reach them.
+ * The files that stand beside the page at addresses of their own, the icons, manifest and service
+ * worker in `public`, take a file's (or their PWA-specific) headers too, each by its name or folder
+ * wildcard: a single folder rule would not reach top-level files.
  */
 const headersOfPages = (
   ofAPage: Record<string, string>,
   ofAFile: Record<string, string>,
+  perAddress: Record<string, Record<string, string>>,
 ): Plugin => ({
   name: 'nucleate:headers-of-pages',
   applyToEnvironment: (environment) => environment.name === 'client',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const path = (req.url ?? '').split('?', 1)[0] ?? '';
+      const headers = perAddress[path];
+      if (headers) {
+        for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+      }
+      next();
+    });
+  },
   generateBundle() {
     const set = (headers: Record<string, string>) =>
       Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
     const { build, publicDir } = this.environment.config;
-    const files = [`/${build.assetsDir}/*`, ...readdirSync(publicDir).map((name) => `/${name}`)];
+    const publicAddresses = readdirSync(publicDir, { withFileTypes: true }).map((entry) =>
+      entry.isDirectory() ? `/${entry.name}/*` : `/${entry.name}`,
+    );
+    const files = [`/${build.assetsDir}/*`, ...publicAddresses];
     const rules = [
       ['/*', ...set(ofAPage)],
-      ...files.map((address) => [
-        address,
-        ...Object.keys(ofAFile).map((name) => `  ! ${name}`),
-        ...set(ofAFile),
-      ]),
+      ...files.map((address) => {
+        const headers = perAddress[address] ?? ofAFile;
+        return [address, ...Object.keys(headers).map((name) => `  ! ${name}`), ...set(headers)];
+      }),
     ];
     const source = rules.map((rule) => `${rule.join('\n')}\n`).join('\n');
     this.emitFile({ type: 'asset', fileName: '_headers', source });
+  },
+});
+
+/**
+ * In Vite dev, `/<chapter>/home` loads `home-page.tsx` dynamically as an unbundled multi-hop ESM
+ * graph after `window.onload`. Adding it as a module script on Home HTML in dev only lets the
+ * browser finish its ESM graph before `load`, without touching the production bundle.
+ */
+const preloadHomeInDev = (): Plugin => ({
+  name: 'nucleate:preload-home-dev',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const path = (req.url ?? '').split('?', 1)[0] ?? '';
+      if (
+        req.method !== 'GET' ||
+        !/^\/[^/]+\/home$/.test(path) ||
+        !(req.headers.accept ?? '').includes('text/html')
+      ) {
+        next();
+        return;
+      }
+      const chunks: Buffer[] = [];
+      const toBuffer = (chunk: unknown) =>
+        chunk instanceof Uint8Array
+          ? Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+          : Buffer.from(String(chunk));
+      const originalWrite = res.write.bind(res);
+      const originalEnd = res.end.bind(res);
+      res.write = ((chunk: unknown, ...rest: unknown[]) => {
+        if (chunk !== undefined && chunk !== null) chunks.push(toBuffer(chunk));
+        const cb = rest.find((arg) => typeof arg === 'function') as (() => void) | undefined;
+        cb?.();
+        return true;
+      }) as typeof res.write;
+      res.end = ((chunk?: unknown, ...rest: unknown[]) => {
+        if (typeof chunk !== 'function' && chunk !== undefined && chunk !== null) {
+          chunks.push(toBuffer(chunk));
+        }
+        const cb = (
+          typeof chunk === 'function' ? chunk : rest.find((arg) => typeof arg === 'function')
+        ) as (() => void) | undefined;
+        let body = Buffer.concat(chunks);
+        const type = String(res.getHeader('content-type') ?? '');
+        if (type.includes('text/html')) {
+          const injected = body
+            .toString('utf8')
+            .replace(
+              '</body>',
+              '    <script type="module" src="/src/home-page.tsx"></script>\n  </body>',
+            );
+          body = Buffer.from(injected, 'utf8');
+          if (res.hasHeader('content-length')) res.setHeader('content-length', body.length);
+        }
+        res.write = originalWrite;
+        res.end = originalEnd;
+        return cb ? originalEnd(body, cb) : originalEnd(body);
+      }) as typeof res.end;
+      next();
+    });
   },
 });
 
@@ -78,6 +157,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      preloadHomeInDev(),
       // One process serves the web app and the Worker on one address, the one in the local settings.
       // State lives beside the Worker's configuration, where the Wrangler commands also keep it.
       cloudflare({
@@ -91,6 +171,7 @@ export default defineConfig(({ command, mode }) => {
       headersOfPages(
         forLocalOrPreview ? { ...pageHeaders, ...notIndexed } : pageHeaders,
         fileHeaders,
+        pwaFileHeaders,
       ),
     ],
     define: {
@@ -100,6 +181,46 @@ export default defineConfig(({ command, mode }) => {
       // apps/worker/src/auth/outbox.ts, and the two change together (question Q48).
       __SIGN_IN_LINKS__: forLocalOrPreview,
       __APP_VERSION__: JSON.stringify(appVersion),
+    },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                includeDependenciesRecursively: false,
+                groups: [
+                  {
+                    name: 'vendor-react',
+                    test: /node_modules\/(react|react-dom|scheduler|use-sync-external-store)\//,
+                    priority: 30,
+                  },
+                  {
+                    name: 'vendor-router',
+                    test: /node_modules\/@tanstack\//,
+                    priority: 25,
+                  },
+                  {
+                    name: 'vendor-zod',
+                    test: /node_modules\/zod\//,
+                    priority: 22,
+                  },
+                  {
+                    name: 'shell-core',
+                    test: /(?:brand\/nucleate\/logo\/Nucleate-Logotype-RGB-Positive\.svg(?:\?.*)?$|apps\/web\/src\/(?:(?:api|live|text|home-screen|tab-member|use-tab-member|session-change)\.(?:ts|tsx)|demo-door\/demo-link\.tsx|text\/time-worked\.ts|pwa\/(?:boot|last-place|offline-shell)\.ts|notifications\/recipient-check\.ts|shell\/(?:chapter|places)\.(?:ts|tsx)|ui\/(?:card|skeleton|keyboard|logo|centred|toast|field|member-focus|title-link|member-changed|not-loaded|verified-panel|empty-state|button)\.(?:ts|tsx))$)/,
+                    priority: 20,
+                  },
+                  {
+                    name: 'route-shared',
+                    test: /apps\/web\/src\/(?:use-comment-draft\.ts|xp\/award-line\.tsx|notifications\/(?:notifications-card|recipient-refused)\.tsx|ui\/(?:chip|icon|keyboard-place)\.(?:ts|tsx))$/,
+                    priority: 10,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
     },
     server: { port: Number(new URL(appOrigin()).port), strictPort: true },
   };

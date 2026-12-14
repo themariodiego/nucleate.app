@@ -2,7 +2,7 @@ import { templateOf, type NewTemplate, type Task, type Template } from '@nucleat
 import { useRef, useState } from 'react';
 import { api, refusalOf, wasAnswered } from '../api';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { taskWords as words } from '../text';
 import { AskSheet } from '../ui/ask-sheet';
 import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
@@ -11,7 +11,6 @@ import { oncePerGesture } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
 import type { Typed } from './send-task';
 
-const words = text.tasks;
 const said = words.templates;
 
 /** What the form holds, as a template keeps it: no team and no playbook are empty words in the form, and null in a template. */

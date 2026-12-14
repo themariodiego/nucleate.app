@@ -1,10 +1,12 @@
-// Wording for a member's XP history and a lead's correction (story 8.1), exported through the
-// shared product catalogue. An entry's own sentence is the feed's (`text.feed.earned`), since
-// Home says it too.
 import { focusXp, xpCorrectionLimits } from '@nucleate/shared/xp-history';
 
 const most = xpCorrectionLimits.most;
 
+/**
+ * Words for a member's XP history and a lead's correction (story 8.1), imported directly by the
+ * lazy XP screens so they stay out of the initial shell bundle. An entry's own sentence is the
+ * feed's (`text.feed.earned`), since Home says it too.
+ */
 export const xpWords = {
   // The page's title is the words of the link that leads to it (`text.feed.history`).
   list: 'Your XP, newest first',

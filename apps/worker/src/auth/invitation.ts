@@ -6,6 +6,7 @@ import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { chapters, invitations, memberships, outbox, users } from '../directory/schema';
 import { whereEmailIsKept } from './outbox';
+import { rateLimitRules, takeIpRateLimit, tooManyRequestsResponse } from './rate-limit';
 import { hashOf, newId, startSession } from './session';
 
 /** An invitation works once, within fourteen days of being sent. */
@@ -107,6 +108,13 @@ async function openInvitation(env: Env, token: string) {
 export const invitation = new Hono<{ Bindings: Env }>()
   .use(whereEmailIsKept)
   .post('/', async (c) => {
+    const verdict = await takeIpRateLimit(
+      c.req.raw,
+      c.env,
+      'invitation-open:ip',
+      rateLimitRules.signInOpenIp,
+    );
+    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const sent = signInLinkSchema.safeParse(await c.req.json().catch(() => undefined));
     const opened = sent.success && (await openInvitation(c.env, sent.data.token));
     if (!opened) return c.notFound();

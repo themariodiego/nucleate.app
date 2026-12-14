@@ -9,11 +9,9 @@ import { Link } from '@tanstack/react-router';
 import { useMe } from '../shell/chapter';
 import { inSentence } from '../ui/title-link';
 import { Fragment, type ReactNode, type Ref } from 'react';
-import { text } from '../text';
+import { taskWords as words } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Tag } from '../ui/tag';
-
-const words = text.tasks;
 
 /**
  * A web address as a line of text that breaks at its own marks: after each slash, dot, hyphen and

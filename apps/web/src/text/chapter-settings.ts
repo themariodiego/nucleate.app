@@ -74,6 +74,8 @@ export const settingsWords = {
   quoted: (value: string) => `“${value}”`,
   // Whoever changed something through the server before saying their name.
   someone: 'A lead',
+  // Fallback target member name when a member row has no display name.
+  formerMember: 'Former member',
   // A comment a lead deleted that was not their own (story 3.6, answer A40).
   deletedComment: (who: string, author: string, task: string) =>
     `${who} deleted a comment by ${author} on “${task}”.`,
@@ -91,10 +93,26 @@ export const settingsWords = {
       : action === 'disconnected'
         ? `${who} disconnected Slack updates.`
         : `${who} changed Slack settings.`,
+  accountDeleted: (who: string) => `${who} deleted their account.`,
+  releaseNotesSent: (who: string, version: string, count: number) =>
+    `${who} sent release notes for version ${version} to ${count} ${count === 1 ? 'member' : 'members'}.`,
+  roleChanged: (who: string, member: string, from: string, to: string) =>
+    `${who} changed ${member}’s role from ${from} to ${to}.`,
+  membershipPaused: (who: string, member: string) => `${who} paused ${member}’s membership.`,
+  membershipResumed: (who: string, member: string) => `${who} resumed ${member}’s membership.`,
+  memberRemoved: (who: string, member: string) => `${who} removed ${member} from the chapter.`,
+  invitationSent: (who: string, role: string, count: number) =>
+    count === 1
+      ? `${who} invited one person as a ${role}.`
+      : `${who} invited ${count} people as ${role}s.`,
+  invitationCancelled: (who: string, role: string, count: number) =>
+    count === 1
+      ? `${who} cancelled an invitation for a ${role}.`
+      : `${who} cancelled ${count} invitations for ${role}s.`,
   currency: 'Event budget currency',
   budgetLimit: (currency: string) => `Second approval above (${currency})`,
   budgetHint: 'Leave blank to require two leads for every positive estimate.',
-  currencyChanged: 'The chapter currency changed. Check the amount before saving again.',
+  currencyChanged: 'Currency changed. Check limit.',
   unset: 'unset',
   what: {
     currency: 'the event budget currency',

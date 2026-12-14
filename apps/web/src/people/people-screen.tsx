@@ -12,7 +12,7 @@ import { photoAt } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar, waitingBlock, waitingLine } from '../ui/skeleton';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
+import { peopleWords, text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -32,7 +32,7 @@ import { ChangeSheet } from './change-sheet';
 import { AwaitingName } from './awaiting-name';
 import { usePeople } from './use-people';
 
-const words = text.people;
+const words = peopleWords;
 const and = new Intl.ListFormat('en', { type: 'conjunction' });
 
 /**

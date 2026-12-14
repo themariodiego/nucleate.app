@@ -25,6 +25,7 @@ import { oneOnOnes } from './one-on-ones';
 import { partners } from './partners';
 import { people } from './people';
 import { playbooks } from './playbooks';
+import { privacyData } from './privacy-data';
 import { profiles } from './profiles';
 import { settings } from './settings';
 import { slack } from './slack';
@@ -37,6 +38,7 @@ import { feedback } from './feedback';
 import { fileLinks } from './file-links';
 import { rank } from './rank';
 import { record } from './record';
+import { releases } from './releases';
 import { xp } from './xp';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
@@ -128,6 +130,7 @@ const chapter = new Hono<InChapter>()
   })
   .route('/playbooks', playbooks)
   .route('/', profiles)
+  .route('/', privacyData)
   .route('/', people)
   .route('/', xp)
   .route('/', rank)
@@ -148,6 +151,7 @@ const chapter = new Hono<InChapter>()
   .route('/notifications', notifications)
   .route('/one-on-ones', oneOnOnes)
   .route('/partners', partners)
+  .route('/releases', releases)
   .route('/settings', settings)
   .route('/slack', slack)
   .route('/tasks', tasks)

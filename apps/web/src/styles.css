@@ -204,6 +204,14 @@
 @utility max-h-sheet-preview {
   max-height: max(120px, calc(100dvh - 340px));
 }
+/* Balanced 3-row layout for Centred screens so an optional footer below the card never shifts the logo or card. */
+@utility grid-rows-centred {
+  grid-template-rows: 1fr auto 1fr;
+}
+/* Room for two wrapped dense control rows so async secondary actions never shift cards below. */
+@utility min-h-two-controls {
+  min-height: calc(2 * var(--spacing-control-dense) + var(--spacing-12));
+}
 
 @layer base {
   /* The canvas is the page itself: the first paint and the edge a phone shows on overscroll. */
@@ -296,6 +304,22 @@
     --color-accent-ink: var(--color-ink);
   }
 
+  /*
+   * Controls on tinted surfaces (accent or red tint) step their border edge from --color-line-strong
+   * (#878d9a, 2.56–2.91:1 on tints) to --color-ink-soft (#5b616e, >= 4.78:1 on every tint) so
+   * non-text UI boundaries exceed WCAG 2.2 AA 3:1 contrast on tinted backgrounds (story 12.6).
+   */
+  :is(
+    .bg-accent-tint,
+    .bg-green-tint,
+    .bg-blue-tint,
+    .bg-purple-tint,
+    .bg-yellow-tint,
+    .bg-red-tint
+  ) {
+    --color-line-strong: var(--color-ink-soft);
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
@@ -304,6 +328,26 @@
      is inside its edge, which may be the window's. */
   main:focus-visible {
     outline-offset: -2px;
+  }
+
+  /*
+   * Movement stops when the device asks for reduced motion (story 12.6, NF3):
+   * animations, transitions and smooth scrolling are switched off across the whole app.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-name: none !important;
+      animation-duration: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-property: none !important;
+      transition-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 

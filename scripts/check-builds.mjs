@@ -20,6 +20,7 @@ import {
   forbidsChange,
   notIndexed,
   pageHeaders,
+  pwaFileHeaders,
 } from '../packages/shared/src/headers.ts';
 import {
   build,
@@ -89,7 +90,11 @@ function addressesWithTheirHeaders() {
         wanted: ofAPage,
       }),
     ),
-    ...files.map((path) => ({ path, as: /** @type {const} */ ('a file'), wanted: ofAFile })),
+    ...files.map((path) => ({
+      path,
+      as: /** @type {const} */ ('a file'),
+      wanted: { ...ofAFile, ...pwaFileHeaders[path] },
+    })),
     {
       path: '/api/health',
       as: /** @type {const} */ ('an answer of the API'),
@@ -236,6 +241,7 @@ async function servedUnderItsHeaders(paths) {
     await asALeadOfAlpha(page);
     await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });
     const home = page.getByText('You are signed in as Asta Example, a lead of Alpha.');
+    await home.waitFor({ timeout: 5000 }).catch(() => undefined);
     if (!(await home.isVisible())) refused.push('the home of a signed-in person is not drawn');
     if (!(await offersInvitations(page))) {
       unserved.push('its More sheet does not offer a lead the way to Invitations');

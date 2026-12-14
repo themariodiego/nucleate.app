@@ -17,14 +17,21 @@ import { secondaryPillLink } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { useMemberRows } from '../use-member-rows';
 
+/** The hint keeps two lines of room in every state so connecting or loading never shifts cards below. */
+const statusHint = 'text-body-sm min-h-two-lines';
+/** Inside max-w-form, Connect and Disconnect wrap to two rows; reserve that height across loading and ready states. */
+const actionsRow = 'flex min-h-two-controls flex-wrap content-start items-center gap-12';
+
 const waiting = (
   <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
     <div className="grid w-fit max-w-form grid-cols-1 gap-4">
       {waitingLine(words.connected, 'text-body')}
-      {waitingLine(words.notConnectedHint)}
+      {waitingLine(words.notConnectedHint, statusHint)}
     </div>
-    <div className="inline-flex h-control-dense items-center rounded-control bg-line px-24 text-body">
-      <span className="invisible">{words.connectPageLink}</span>
+    <div className={actionsRow}>
+      <div className="inline-flex min-h-control-dense items-center rounded-control border border-transparent bg-line px-24 py-8 text-body">
+        <span className="invisible">{words.connectPageLink}</span>
+      </div>
     </div>
   </div>
 );
@@ -116,7 +123,7 @@ export function ClaudeCard() {
             <p className="text-body">
               {loaded.data.connected ? words.connected : words.notConnected}
             </p>
-            <p className="text-body-sm text-ink-soft">
+            <p className={`${statusHint} text-ink-soft`}>
               {loaded.data.connected
                 ? loaded.data.lastUsedAt
                   ? words.lastWorked(
@@ -127,7 +134,7 @@ export function ClaudeCard() {
                 : words.notConnectedHint}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-12">
+          <div className={actionsRow}>
             <Link
               to="/$chapter/profile/claude"
               params={{ chapter: chapter.slug }}

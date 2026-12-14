@@ -240,6 +240,7 @@ function Workspace({
         'signed-out': 'signedOut',
         'not-allowed': 'denied',
         'not-found': 'missing',
+        'too-many-requests': 'failed',
         failed: 'failed',
         unusable: 'failed',
       } as const;

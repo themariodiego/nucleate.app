@@ -1,13 +1,12 @@
 import { submitSchema, taskLimits, type Submit } from '@nucleate/shared';
 import { useContext, useRef, useState, type SubmitEvent, type Ref } from 'react';
-import { text } from '../text';
+import { taskWords as words } from '../text';
 import { Button } from '../ui/button';
 import { TextArea } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { HandIn } from './hand-in-draft';
 import { linksIn, wrongIn, type Wrong } from './handing-in';
 
-const words = text.tasks;
 /**
  * The form a holder hands their work in with (story 3.4): a note on what they did and the links
  * that prove it, one per line. The shared schema is asked first, as the route asks it, and what it

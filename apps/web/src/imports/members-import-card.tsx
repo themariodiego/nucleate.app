@@ -6,8 +6,8 @@ import {
 } from '@nucleate/shared/imports';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
-import { requiresAccessCheck } from '../api';
-import { importWords, text } from '../text';
+import { refusalOf, requiresAccessCheck } from '../api';
+import { importWords, invitationWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
@@ -185,12 +185,18 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
         showToast({ message: words.sentToast });
       });
     } catch (error) {
-      const refused = requiresAccessCheck(error)
-        ? undefined
-        : await importsApi.refusedMembers(error);
+      const rateLimited = refusalOf(error) === 'too-many-requests';
+      const refused =
+        requiresAccessCheck(error) || rateLimited
+          ? undefined
+          : await importsApi.refusedMembers(error);
       await ticket.resume(() => {
         if (requiresAccessCheck(error)) {
           onAccessDenied(error);
+          return;
+        }
+        if (rateLimited) {
+          showToast({ message: invitationWords.tooManyRequests });
           return;
         }
         if (refused && chapterStatuses) {
@@ -228,7 +234,7 @@ export function MembersImportCard({ chapterSlug, memberId, onAccessDenied, onDir
 
         {!__SIGN_IN_LINKS__ ? (
           <p className="w-fit max-w-form text-body-sm text-ink-soft">
-            {text.invitations.notSwitchedOn}
+            {invitationWords.notSwitchedOn}
           </p>
         ) : (
           <>

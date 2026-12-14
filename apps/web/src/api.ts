@@ -60,8 +60,9 @@ import {
 import { announceSessionChange } from './session-change';
 import { keepLive, type LiveHandlers } from './live';
 
-/** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
-export type Refusal = 'signed-out' | 'not-allowed' | 'not-found' | 'unusable' | 'failed';
+/** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), too many requests (429), or it could not be reached or failed. */
+export type Refusal =
+  'signed-out' | 'not-allowed' | 'not-found' | 'unusable' | 'too-many-requests' | 'failed';
 
 class Refused extends Error {
   constructor(
@@ -106,6 +107,7 @@ export async function ask(
   method = 'GET',
   body?: unknown,
   headers?: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<Response> {
   const sent =
     body instanceof Blob
@@ -121,9 +123,12 @@ export async function ask(
   // An answer that does not come in 20 seconds is not waited for: the screen says it could not be
   // loaded, and a change says that no answer came, rather than wait with nothing said.
   const stop = new AbortController();
-  const limit = setTimeout(() => {
+  const abort = () => {
     stop.abort();
-  }, answerWithin);
+  };
+  if (signal?.aborted) stop.abort();
+  else signal?.addEventListener('abort', abort, { once: true });
+  const limit = setTimeout(abort, answerWithin);
   const response = await fetch(path, {
     method,
     ...sent,
@@ -133,6 +138,7 @@ export async function ask(
     .catch(() => undefined)
     .finally(() => {
       clearTimeout(limit);
+      signal?.removeEventListener('abort', abort);
     });
   if (response?.ok) return response;
   const refusals: Record<number, Refusal> = {
@@ -140,6 +146,7 @@ export async function ask(
     401: 'signed-out',
     403: 'not-allowed',
     404: 'not-found',
+    429: 'too-many-requests',
   };
   // Only a 409 says why, and its asker reads it. Any other refusal's words are let go of unread:
   // an answer nobody reads keeps its request open for as long as the page stands. Words that
@@ -630,17 +637,28 @@ export const ChapterCovered = createContext(false);
  */
 export function useAnswer<T>(
   question: () => Promise<T>,
+  initial?: T,
 ): Answer<T> & { retry: () => void; refresh: () => void } {
   const covered = useContext(ChapterCovered);
   const [ask] = useState(() => question);
-  const [answer, setAnswer] = useState<Answer<T>>({ state: 'loading' });
+  const [answer, setAnswer] = useState<Answer<T>>(() =>
+    initial !== undefined ? { state: 'ready', data: initial } : { state: 'loading' },
+  );
   const [attempt, setAttempt] = useState({ count: 0, quiet: false });
+  const skipInitial = useRef(initial !== undefined);
   // A retained view can reconnect with old data. Withdrawable rows need a new answer before paint.
   useLayoutEffect(() => {
-    if (covered) setAnswer({ state: 'loading' });
+    if (covered) {
+      skipInitial.current = false;
+      setAnswer({ state: 'loading' });
+    }
   }, [covered]);
   useEffect(() => {
     if (covered) return;
+    if (skipInitial.current && attempt.count === 0) {
+      skipInitial.current = false;
+      return;
+    }
     let wanted = true;
     ask().then(
       (data) => {

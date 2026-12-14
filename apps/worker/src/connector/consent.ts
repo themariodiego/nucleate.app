@@ -8,6 +8,12 @@ import {
 import { normalizeConnectorScopes, type ConnectorStatus } from '@nucleate/shared/connector';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
+import {
+  rateLimitBucket,
+  rateLimitRules,
+  takeRateLimit,
+  tooManyRequestsResponse,
+} from '../auth/rate-limit';
 import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
@@ -109,6 +115,24 @@ export async function endApprovals(env: Env, origin: string, approval: Approval)
     await oauth.revokeGrant(id, approval.userId);
 }
 
+/** Reads whether one member currently holds active Claude connector grants in one chapter. */
+export async function connectorStatusOf(
+  env: Env,
+  origin: string,
+  userId: string,
+  chapterId: string,
+): Promise<ConnectorStatus> {
+  const oauth = connectorHelpers(env, origin);
+  const revokedAt = await revokedAtOf(env, userId, chapterId);
+  const activeGrants: string[] = [];
+  for await (const id of chapterGrants(oauth, { userId, chapterId }, revokedAt)) {
+    activeGrants.push(id);
+  }
+  const approvalCount = activeGrants.length;
+  const lastUsedAt = approvalCount > 0 ? await lastUsedAtOf(env, userId, chapterId) : null;
+  return { connected: approvalCount > 0, approvalCount, lastUsedAt };
+}
+
 /**
  * What the consent screen (`/authorize` in the web app) asks: what a request to connect is, and
  * then the member's answer to it. Mounted at `/api/c/:chapter/connector`, so every route here is
@@ -163,6 +187,14 @@ export const consent = new Hono<InChapter>()
   .post('/consent', async (c) => {
     const decision = consentDecisionSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!decision.success) return c.body(null, 400);
+    const verdict = await takeRateLimit(c.env, [
+      await rateLimitBucket(
+        'conn:consent:member',
+        `${c.var.chapter.id}:${c.var.userId}`,
+        rateLimitRules.connectorConsentMember,
+      ),
+    ]);
+    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const { handle, allow } = decision.data;
     if (!(await shownTo(c, handle).isAnswering())) return c.body(null, 400);
     // The chapter's store has the last word on who is a member there: a member a lead paused or
@@ -210,24 +242,9 @@ export const consent = new Hono<InChapter>()
     const expected = c.req.header('X-Expected-Member');
     if (expected !== undefined && member.id !== expected) return c.body(null, 412);
     const { origin } = new URL(c.req.url);
-    const oauth = connectorHelpers(c.env, origin);
-    const revokedAt = await revokedAtOf(c.env, c.var.userId, c.var.chapter.id);
-    const activeGrants: string[] = [];
-    for await (const id of chapterGrants(
-      oauth,
-      { userId: c.var.userId, chapterId: c.var.chapter.id },
-      revokedAt,
-    )) {
-      activeGrants.push(id);
-    }
-    const approvalCount = activeGrants.length;
-    const lastUsedAt =
-      approvalCount > 0 ? await lastUsedAtOf(c.env, c.var.userId, c.var.chapter.id) : null;
-    return c.json<ConnectorStatus>({
-      connected: approvalCount > 0,
-      approvalCount,
-      lastUsedAt,
-    });
+    return c.json<ConnectorStatus>(
+      await connectorStatusOf(c.env, origin, c.var.userId, c.var.chapter.id),
+    );
   })
   // Withdraws what the member approved for this chapter: every client they let in is refused from
   // the next request on, for both active access tokens and refresh-token renewals.

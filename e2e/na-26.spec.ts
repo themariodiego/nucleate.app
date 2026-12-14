@@ -153,7 +153,7 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     await save(page).click();
     await expect(closeUp(page.getByText('Enter the chapter’s name.'))).toBeVisible();
     await expect(name).toBeFocused();
-    expect((await gamma.kept()).history).toEqual([]);
+    expect((await gamma.kept()).history.filter((entry) => 'setting' in entry)).toEqual([]);
   });
   await test.step('She names it Gamma Copenhagen, on Copenhagen’s clock', async () => {
     await name.fill('Gamma Copenhagen');
@@ -375,7 +375,7 @@ test('AC3: I set the XP for small, medium and large tasks', async ({ page }) => 
 });
 
 test('AC4: each change is listed in a history with who made it and when', async ({ page }) => {
-  const gamma = await gammaWith(page, { nora: 'lead' });
+  const gamma = await gammaWith(page);
   const entries = history(page).getByRole('listitem');
   const renamed = entries.filter({ hasText: 'changed the chapter’s name' });
   /** When the server says a change was made, as the page says it to this browser's member. */
@@ -402,7 +402,7 @@ test('AC4: each change is listed in a history with who made it and when', async 
     await expect(entries).toHaveText([/^Greta Example set the time zone to/, /the chapter’s name/]);
   });
   await test.step('With the day and the time the server made it', async () => {
-    // The history holds settings' changes and, since story 3.6, comments a lead deleted.
+    // The history holds settings' changes and, since stories 3.6 and 12.8, moderation and membership events.
     const made = (await gamma.kept()).history
       .flatMap((entry) => ('setting' in entry ? [entry] : []))
       .find(({ setting }) => setting === 'name');
@@ -415,29 +415,44 @@ test('AC4: each change is listed in a history with who made it and when', async 
     await caption(page, `With the day and the time the server made it: ${when}`);
   });
   await test.step('Nora, a second lead, sets a large task to 60 XP and the leaderboard to off', async () => {
-    await gamma.signInAs('nora');
+    const noraEmail = `nora.${gamma.slug}@nucleate.test`;
+    await gamma.send(
+      'POST',
+      `/api/c/${gamma.slug}/invitations`,
+      { people: [{ email: noraEmail, role: 'lead' }] },
+      201,
+    );
+    const gretaCookies = await page.context().cookies();
+    await page.context().clearCookies();
+    const outbox = await page.request.get(`/api/demo/outbox?to=${noraEmail}`, {
+      headers: bearer(SEED_TOKEN),
+    });
+    const token = outboxSchema.parse(await outbox.json())[0]?.link.split('#')[1];
+    await gamma.send('POST', '/api/invitation', { token });
+    await gamma.send('PUT', `/api/c/${gamma.slug}/me`, { ...noProfile, name: names.nora });
     await openSettings(page, gamma.slug);
     await page.getByLabel('Large task').fill('60');
     await page.getByLabel('Leaderboard').selectOption({ label: 'Off' });
     await saved(page);
     await entries.first().scrollIntoViewIfNeeded();
-    // One entry for each setting, newest first, above Greta's.
+    // One entry for each setting, newest first, above the invitation and Greta's earlier changes.
     await expect(closeUp(entries.first())).toContainText(
       'Nora Example changed the XP for a large task from 50 to 60.',
     );
     await expect(entries.nth(1)).toContainText(
       'Nora Example changed the leaderboard from “Everyone, with an opt-out” to “Off”.',
     );
-    await expect(entries).toHaveCount(4);
+    await expect(entries).toHaveCount(5);
+    await page.context().clearCookies();
+    await page.context().addCookies(gretaCookies);
   });
   await test.step('Greta opens the history: both leads’ changes, each under its name', async () => {
-    await gamma.signInAs('greta');
     await openSettings(page, gamma.slug);
     await entries.last().scrollIntoViewIfNeeded();
     await expect(closeUp(entries.nth(1))).toContainText('Nora Example changed the leaderboard');
-    await expect(closeUp(entries.nth(2))).toContainText('Greta Example set the time zone');
+    await expect(closeUp(entries.nth(3))).toContainText('Greta Example set the time zone');
     await expect(renamed).toContainText('Greta Example changed the chapter’s name');
-    await expect(entries.getByRole('time')).toHaveCount(4);
+    await expect(entries.getByRole('time')).toHaveCount(5);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Saving what is already so lists nothing', async () => {
@@ -446,17 +461,19 @@ test('AC4: each change is listed in a history with who made it and when', async 
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
     await entries.first().scrollIntoViewIfNeeded();
     await expect(closeUp(entries.first())).toContainText('Nora Example changed the XP');
-    await expect(entries).toHaveCount(4);
+    await expect(entries).toHaveCount(5);
   });
   await test.step('Greta removes Nora from Gamma: her changes stay under her name', async () => {
     const nora = await gamma.idOf('nora');
     await gamma.send('PATCH', `/api/c/${gamma.slug}/people/${nora}`, { status: 'removed' });
     await reloaded(page);
-    await entries.first().scrollIntoViewIfNeeded();
-    await expect(closeUp(entries.first())).toContainText(
+    const noraXp = entries.filter({ hasText: 'Nora Example changed the XP for a large task' });
+    await noraXp.scrollIntoViewIfNeeded();
+    await expect(closeUp(noraXp)).toContainText(
       'Nora Example changed the XP for a large task from 50 to 60.',
     );
-    await expect(entries).toHaveCount(4);
+    await expect(entries.first()).toContainText('Greta Example removed Nora Example');
+    await expect(entries).toHaveCount(6);
   });
 });
 
@@ -493,6 +510,7 @@ test('A second lead’s change, made while the first lead’s page is open, is k
       /^Greta Example changed the chapter’s name/,
       /^Nora Example changed the XP for a large task from 50 to 70\./,
       /^Nora Example changed the leaderboard/,
+      /^Greta Example invited one person as a lead\./,
     ]);
   });
   await test.step('She presses Save with nothing changed: the page asks anew before it says so', async () => {
@@ -501,13 +519,13 @@ test('A second lead’s change, made while the first lead’s page is open, is k
     await save(page).click();
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
     await expect(chosenIn(page.getByLabel('Week starts on'))).toHaveText('Sunday');
-    await expect(entries).toHaveCount(5);
+    await expect(entries).toHaveCount(6);
   });
   await test.step('She chooses what Nora chose a moment ago: nothing is said to be saved', async () => {
     await noraSets({ accent: 'blue' });
     await accent(page, 'Blue').check();
     await save(page).click();
-    await expect(entries).toHaveCount(6);
+    await expect(entries).toHaveCount(7);
     // One toast for one save: the words are of what the server did, which was nothing.
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
     await expect(page.getByText('Settings saved.')).toHaveCount(0);

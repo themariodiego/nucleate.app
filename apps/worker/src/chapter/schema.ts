@@ -17,6 +17,7 @@ import {
   taskStates,
   weekDays,
   xpKinds,
+  type Role,
   type SettingChanged,
 } from '@nucleate/shared';
 import { feedbackKinds, feedbackStatuses } from '@nucleate/shared/feedback';
@@ -522,12 +523,18 @@ export type AuditDetail =
   | { targetId: string; reference: string }
   | { correctionId: string }
   | { slackAction: SlackAuditAction; updates: SlackUpdateKind[] }
-  | { importKind: 'members' | 'events'; count: number };
+  | { importKind: 'members' | 'events'; count: number }
+  | { accountDeleted: true }
+  | { version: string; recipientCount: number }
+  | { targetId: string; from: Role; to: Role }
+  | { targetId: string }
+  | { role: Role; count: number };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
- * identifies the action. Settings and moderation history can be shown to the chapter lead.
- * A removal receipt keeps the target member and redemption reference without a contact address.
+ * identifies the action. Settings, role/membership, invitation (without email), XP correction and
+ * moderation history are shown to chapter leads. A private `membership-removed` receipt keeps the
+ * target member and redemption reference without a contact address.
  * The actor's member row remains present after their membership changes.
  */
 export const auditLog = sqliteTable('audit_log', {
@@ -544,6 +551,14 @@ export const auditLog = sqliteTable('audit_log', {
       'slack-changed',
       'members-imported',
       'events-imported',
+      'account-deleted',
+      'release-notes-sent',
+      'role-changed',
+      'membership-paused',
+      'membership-resumed',
+      'member-removed',
+      'invitation-sent',
+      'invitation-cancelled',
     ],
   }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
@@ -1283,3 +1298,26 @@ export const importRequests = sqliteTable(
   },
   (row) => [primaryKey({ columns: [row.actorId, row.kind, row.requestId] })],
 );
+
+/**
+ * Opt-in subscription for chapter release notes emails (story 12.3; R27).
+ * Row presence means the member opted in; default for all existing and new members is OFF.
+ * Cleared on member removal so removed members never retain an opt-in row.
+ */
+export const releaseNoteOptIns = sqliteTable('release_note_opt_ins', {
+  memberId: text()
+    .primaryKey()
+    .references(() => members.id, { onDelete: 'cascade' }),
+  updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
+
+/**
+ * Record of release notes emails sent in this chapter (story 12.3; R27).
+ * Keyed by `version` so each release can be sent at most once per chapter.
+ */
+export const releaseNoteSends = sqliteTable('release_note_sends', {
+  version: text().primaryKey(),
+  sentByMemberId: text().references(() => members.id, { onDelete: 'set null' }),
+  recipientCount: integer().notNull(),
+  sentAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});

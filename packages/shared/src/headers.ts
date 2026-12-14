@@ -28,7 +28,7 @@ const keptAndAskedAgain = 'public, max-age=0, must-revalidate';
 export const pageHeaders = {
   ...everywhere,
   'Content-Security-Policy':
-    "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "default-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'Cache-Control': `${keptAndAskedAgain}, no-transform`,
 };
 
@@ -38,6 +38,18 @@ export const pageHeaders = {
  * should: there is nothing in a script that it adds to.
  */
 export const fileHeaders = { 'Cache-Control': keptAndAskedAgain };
+
+/**
+ * Headers for the service worker and web app manifest: always revalidated (`no-cache`) so browser
+ * update checks see new releases immediately, and an explicit manifest MIME type.
+ */
+export const pwaFileHeaders: Record<string, Record<string, string>> = {
+  '/sw.js': { 'Cache-Control': 'no-cache' },
+  '/manifest.webmanifest': {
+    'Cache-Control': 'no-cache',
+    'Content-Type': 'application/manifest+json',
+  },
+};
 
 /**
  * Whether a `Cache-Control` forbids whoever passes an answer on to change it: it says

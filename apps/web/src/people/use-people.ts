@@ -2,10 +2,10 @@ import { can, leavesNoLead, type MemberChange, type Person, type Team } from '@n
 import { useCallback, useRef, useState } from 'react';
 import { api, memberChanged, refusalOf, requiresAccessCheck, wasAnswered } from '../api';
 import { useMemberRows } from '../use-member-rows';
-import { text } from '../text';
+import { peopleWords } from '../text';
 import { useVisitToast } from '../ui/toast';
 
-const words = text.people;
+const words = peopleWords;
 
 /** A chapter's people as a screen shows them, with the teams each is on. */
 interface Loaded {

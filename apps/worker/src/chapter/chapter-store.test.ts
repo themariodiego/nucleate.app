@@ -81,6 +81,8 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'slack_posts',
       'file_links',
       'import_requests',
+      'release_note_opt_ins',
+      'release_note_sends',
     ]),
   );
   // Migration 0038 identifies each unfinished membership by its own redemption.
@@ -98,9 +100,10 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 10.5 partner promises, contact logs and reminders (0054),
   // story 11.4 Slack webhook config and outbox posts (0055),
   // story 11.6 attached file links on tasks, playbooks and events (0056),
-  // story 11.5 chapter data imports and imported event attendance/signups (0057), and
-  // story 11.2 through-Claude task attribution on task_events, comments, and submissions (0058).
-  expect(first.applied).toHaveLength(59);
+  // story 11.5 chapter data imports and imported event attendance/signups (0057),
+  // story 11.2 through-Claude task attribution on task_events, comments, and submissions (0058),
+  // and story 12.3 release notes opt-ins and chapter send history (0059).
+  expect(first.applied).toHaveLength(60);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -243,7 +246,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 62 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 64 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
@@ -287,7 +290,7 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
     expect([
       await chapter.invite(actor, [as('lead', 'friend@nucleate.test')], now),
       await chapter.invitationsFor(actor),
-      await chapter.cancelInvitations(actor, [waiting[0]?.id ?? '']),
+      await chapter.cancelInvitations(actor, [waiting[0]?.id ?? ''], now),
     ]).toEqual([undefined, undefined, undefined]);
   }
   // Each address that cannot be invited is named, in the order asked, and the one that could is not.
@@ -307,8 +310,8 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
 
   // A cancelled invitation makes nobody a member, and is cancelled once.
   const ids = ['no-such-invitation', waiting[0]?.id ?? ''];
-  expect(await chapter.cancelInvitations(lead.userId, ids)).toEqual(ids.slice(1));
-  expect(await chapter.cancelInvitations(lead.userId, ids)).toEqual([]);
+  expect(await chapter.cancelInvitations(lead.userId, ids, now)).toEqual(ids.slice(1));
+  expect(await chapter.cancelInvitations(lead.userId, ids, now)).toEqual([]);
   expect(await chapter.join({ ...lead, userId: 'user-nora', email: nora ?? '' }, now)).toBe(false);
   expect(await chapter.invitationsFor(lead.userId)).toEqual([]);
 });
@@ -350,7 +353,7 @@ it('lets nobody in by an invitation that was cancelled, also once its address is
     return answer && 'invited' in answer ? (answer.invited[0]?.id ?? '') : '';
   };
   const cancelled = await invitedAs('lead');
-  await chapter.cancelInvitations(lead.userId, [cancelled]);
+  await chapter.cancelInvitations(lead.userId, [cancelled], now);
   const sentAfter = await invitedAs('member');
 
   // The directory may still hold the cancelled invitation's link: the store is what decides.
@@ -554,7 +557,7 @@ it.each(['paused', 'removed'] as const)(
     expect([
       await chapter.invite(aksel.userId, [invited], now),
       await chapter.invitationsFor(aksel.userId),
-      await chapter.cancelInvitations(aksel.userId, []),
+      await chapter.cancelInvitations(aksel.userId, [], now),
       await chapter.changeMember(aksel.userId, asta.id, { role: 'member' }, now),
     ]).toEqual([undefined, undefined, undefined, undefined]);
   },

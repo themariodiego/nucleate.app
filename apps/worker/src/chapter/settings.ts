@@ -59,7 +59,7 @@ function kept(tx: Transaction) {
  * with no row yet, what every chapter starts with, under the name the chapter was `startedAs`,
  * which the directory holds.
  */
-const settingsOf = (tx: Transaction, startedAs: string): Settings =>
+export const settingsOf = (tx: Transaction, startedAs: string): Settings =>
   kept(tx) ?? { ...startingSettings, name: startedAs };
 
 /** The accent the chapter's screens are drawn in. */
@@ -132,6 +132,42 @@ function toldEntry(
   }
   if ('slackAction' in detail) {
     return { ...told, kind: 'slack-changed', action: detail.slackAction, updates: detail.updates };
+  }
+  if ('accountDeleted' in detail || kind === 'account-deleted') {
+    return { ...told, kind: 'account-deleted' };
+  }
+  if (kind === 'release-notes-sent') {
+    if (!('version' in detail) || !('recipientCount' in detail)) {
+      throw new Error('Unexpected entry in settings history.');
+    }
+    return {
+      ...told,
+      kind,
+      version: detail.version,
+      recipientCount: detail.recipientCount,
+    };
+  }
+  if (kind === 'role-changed' && 'targetId' in detail && 'from' in detail && 'to' in detail) {
+    return {
+      ...told,
+      kind: 'role-changed',
+      member: nameOf(tx, detail.targetId),
+      from: detail.from,
+      to: detail.to,
+    };
+  }
+  if (
+    (kind === 'membership-paused' || kind === 'membership-resumed' || kind === 'member-removed') &&
+    'targetId' in detail
+  ) {
+    return { ...told, kind, member: nameOf(tx, detail.targetId) };
+  }
+  if (
+    (kind === 'invitation-sent' || kind === 'invitation-cancelled') &&
+    'role' in detail &&
+    'count' in detail
+  ) {
+    return { ...told, kind, role: detail.role, count: detail.count };
   }
   if (!('taskId' in detail)) throw new Error('Unexpected entry in settings history.');
   const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };

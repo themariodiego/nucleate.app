@@ -11,7 +11,7 @@ import { ClosedHere, NoEmailHere } from '../demo-door/demo-link';
 import { Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { importWords, text } from '../text';
+import { importWords, invitationWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
@@ -21,7 +21,7 @@ import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
 
 type Pending = PendingInvitations['invitations'];
-const words = text.invitations;
+const words = invitationWords;
 
 /** The screen's first card: its title, one line that `says` what it is for, and what follows them. */
 function TitleCard({ says, children }: { says?: ReactNode; children?: ReactNode }) {
@@ -201,7 +201,15 @@ function Invitations({
           if (!coverRefusal(error, ticket) || asked.current.underWay > 1)
             asked.current.refused = true;
           if (saysWhy(error, ticket)) return;
-          showToast({ message: refusalOf(error) === 'not-found' ? words.gone : words.notChanged });
+          const refusal = refusalOf(error);
+          showToast({
+            message:
+              refusal === 'not-found'
+                ? words.gone
+                : refusal === 'too-many-requests'
+                  ? words.tooManyRequests
+                  : words.notChanged,
+          });
         },
       )
       .finally(() => {
@@ -251,6 +259,10 @@ function Invitations({
           }}
           onUnsure={reload}
           saysWhy={(error) => {
+            if (refusalOf(error) === 'too-many-requests') {
+              showToast({ message: words.tooManyRequests });
+              return true;
+            }
             const covered = coverRefusal(error, formTicket);
             if (closedToThisBrowser(error, formTicket)) return true;
             if (covered) showToast({ message: words.notSent });
