@@ -119,19 +119,17 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-73 | 11.5 Bring in members and past events | Done | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-73/) |
 | NA-74 | 11.6 Attach files by link | Done | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-74/) |
 
-## Epic 12: Install, release and trust (0/10 done)
-
-**Waiting for you: NA-75 ([watch](https://nucleate-app-evidence.pages.dev/na-75/)), NA-76 ([watch](https://nucleate-app-evidence.pages.dev/na-76/)), NA-77 ([watch](https://nucleate-app-evidence.pages.dev/na-77/)), NA-78 ([watch](https://nucleate-app-evidence.pages.dev/na-78/)), NA-79 ([watch](https://nucleate-app-evidence.pages.dev/na-79/)), NA-80 ([watch](https://nucleate-app-evidence.pages.dev/na-80/)), NA-81 ([watch](https://nucleate-app-evidence.pages.dev/na-81/)), NA-82 ([watch](https://nucleate-app-evidence.pages.dev/na-82/)), NA-83 ([watch](https://nucleate-app-evidence.pages.dev/na-83/)) and NA-84 ([watch](https://nucleate-app-evidence.pages.dev/na-84/)).** Merge this epic’s pull request to accept them, or comment `send back NA-75: your reason` on it to return one.
+## Epic 12: Install, release and trust (10/10 done)
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-75 | 12.1 Install the app | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-75/) |
-| NA-76 | 12.2 Keep working on a weak connection | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-76/) |
-| NA-77 | 12.3 See what is new | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-77/) |
-| NA-78 | 12.4 Take my data with me or delete it | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-78/) |
-| NA-79 | 12.5 Set up a new chapter in 30 minutes | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-79/) |
-| NA-80 | 12.6 Use every screen with a keyboard and a screen reader | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-80/) |
-| NA-81 | 12.7 Stay fast on a mid-range phone | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-81/) |
-| NA-82 | 12.8 Be safe by default | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-82/) |
-| NA-83 | 12.9 Do anything from the keyboard | In Acceptance | 1/1 pass · [watch](https://nucleate-app-evidence.pages.dev/na-83/) |
-| NA-84 | 12.10 Pilot with a demo chapter | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-84/) |
+| NA-75 | 12.1 Install the app | Done | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-75/) |
+| NA-76 | 12.2 Keep working on a weak connection | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-76/) |
+| NA-77 | 12.3 See what is new | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-77/) |
+| NA-78 | 12.4 Take my data with me or delete it | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-78/) |
+| NA-79 | 12.5 Set up a new chapter in 30 minutes | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-79/) |
+| NA-80 | 12.6 Use every screen with a keyboard and a screen reader | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-80/) |
+| NA-81 | 12.7 Stay fast on a mid-range phone | Done | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-81/) |
+| NA-82 | 12.8 Be safe by default | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-82/) |
+| NA-83 | 12.9 Do anything from the keyboard | Done | 1/1 pass · [watch](https://nucleate-app-evidence.pages.dev/na-83/) |
+| NA-84 | 12.10 Pilot with a demo chapter | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-84/) |
