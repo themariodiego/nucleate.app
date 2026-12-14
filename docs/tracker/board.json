@@ -12451,12 +12451,12 @@
       "story": "11.1",
       "title": "Use my chapter's context in Claude",
       "parent": "NA-11",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-111-use-my-chapters-context-in-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T08:31",
-      "updates": 8,
+      "updated": "2026-12-14T06:11",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-12T08:22",
@@ -12535,6 +12535,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 3 acceptance criteria passed and published to https://nucleate-app-evidence.pages.dev/na-69/."
+        },
+        {
+          "at": "2026-12-14T06:11",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 11."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-69/"
@@ -12545,12 +12551,12 @@
       "story": "11.2",
       "title": "Act on tasks from Claude",
       "parent": "NA-11",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-112-act-on-tasks-from-claude",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T13:05",
-      "updates": 16,
+      "updated": "2026-12-14T06:11",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-12-12T11:03",
@@ -12713,6 +12719,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-14T06:11",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 11."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-70/"
@@ -12723,12 +12735,12 @@
       "story": "11.3",
       "title": "Connect Claude from the app",
       "parent": "NA-11",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-113-connect-claude-from-the-app",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T12:11",
-      "updates": 13,
+      "updated": "2026-12-14T06:11",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-12T11:37",
@@ -12849,6 +12861,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-14T06:11",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 11."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-71/"
@@ -12859,12 +12877,12 @@
       "story": "11.4",
       "title": "Post chapter updates to Slack",
       "parent": "NA-11",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-114-post-chapter-updates-to-slack",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T09:07",
-      "updates": 7,
+      "updated": "2026-12-14T06:11",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-12T08:53",
@@ -12927,6 +12945,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 2 acceptance criteria passed and published to https://nucleate-app-evidence.pages.dev/na-72/."
+        },
+        {
+          "at": "2026-12-14T06:11",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 11."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-72/"
@@ -12937,12 +12961,12 @@
       "story": "11.5",
       "title": "Bring in members and past events",
       "parent": "NA-11",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-115-bring-in-members-and-past-events",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T10:35",
-      "updates": 7,
+      "updated": "2026-12-14T06:11",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-12T10:27",
@@ -13007,6 +13031,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-14T06:11",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 11."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-73/"
@@ -13017,12 +13047,12 @@
       "story": "11.6",
       "title": "Attach files by link",
       "parent": "NA-11",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-11-stories.md#story-116-attach-files-by-link",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T09:51",
-      "updates": 7,
+      "updated": "2026-12-14T06:11",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-12T09:40",
@@ -13087,6 +13117,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-14T06:11",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 11."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-74/"
