@@ -132,12 +132,13 @@ it('cannot acknowledge a newer accepted stop with an older held acknowledgement'
   const { token, change, enable } = await pausedRecipient();
   const held = gate();
   let intercepted = false;
+  const raw = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
   const statement = (
     real: D1PreparedStatement,
     sql: string,
     args: unknown[] = [],
-  ): D1PreparedStatement =>
-    new Proxy(real, {
+  ): D1PreparedStatement => {
+    const proxy = new Proxy(real, {
       get(query, property) {
         if (property === 'bind')
           return (...values: unknown[]) => statement(query.bind(...values), sql, values);
@@ -159,13 +160,21 @@ it('cannot acknowledge a newer accepted stop with an older held acknowledgement'
         return value;
       },
     });
+    raw.set(proxy, real);
+    return proxy;
+  };
   const controlled = {
     ...env,
     DIRECTORY: new Proxy(env.DIRECTORY, {
       get(directory, property) {
         if (property === 'prepare') return (sql: string) => statement(directory.prepare(sql), sql);
+        if (property === 'batch')
+          return (statements: D1PreparedStatement[]) =>
+            directory.batch(statements.map((one) => raw.get(one) ?? one));
         const value: unknown = Reflect.get(directory, property);
-        return value;
+        return typeof value === 'function'
+          ? (value as (...a: unknown[]) => unknown).bind(directory)
+          : value;
       },
     }),
   };

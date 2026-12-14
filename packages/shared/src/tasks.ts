@@ -214,7 +214,7 @@ export const httpsLinkSchema = z
  * is refused, named on the list, rather than kept once unseen. The one rule for it, asked by the
  * page before it sends, by the route before any store is, and by the tests.
  */
-export const submitSchema = z.object({
+export const submitSchema = z.strictObject({
   note: text.min(1),
   links: z
     .array(httpsLinkSchema)
@@ -280,6 +280,8 @@ export const submissionSchema = z.object({
   note: z.string(),
   links: z.array(z.string()),
   at: z.iso.datetime(),
+  /** True when the submission was sent through the member's Claude connector. */
+  viaClaude: z.boolean().optional(),
 });
 export type Submission = z.infer<typeof submissionSchema>;
 

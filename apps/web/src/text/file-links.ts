@@ -1,0 +1,43 @@
+import type { FileLinkKind } from '@nucleate/shared/file-links';
+
+/** Words for attached file links on tasks, playbooks and events (story 11.6; R5). */
+export const fileLinkWords = {
+  title: 'Attached links',
+  about: 'Paste a link so files stay where they live. Links open in a new tab.',
+  empty: 'No links attached yet.',
+  listLabel: 'Attached links',
+  add: 'Add link',
+  urlLabel: 'Link',
+  urlHint: 'Paste a web address starting with https:// or http://.',
+  titleLabel: 'Title',
+  titleHint: 'Shown on the link. You can edit it anytime.',
+  attach: 'Attach link',
+  saveTitle: 'Save title',
+  editTitle: 'Edit title',
+  cancel: 'Cancel',
+  remove: 'Remove',
+  opensInNewTab: 'opens in a new tab',
+  kinds: {
+    google_doc: 'Google Doc',
+    google_sheet: 'Google Sheet',
+    google_slides: 'Google Slides',
+    google_drive: 'Google Drive',
+    link: 'Web link',
+  } satisfies Record<FileLinkKind, string>,
+  errors: {
+    badUrl: 'Enter a link starting with https:// or http://.',
+    missingTitle: 'Enter a title for this link.',
+    titleTooLong: 'Keep the title to 120 characters or fewer.',
+  },
+  added: 'Link attached.',
+  renamed: 'Link title saved.',
+  removed: 'Link removed.',
+  notSaved: 'That did not save. Try again.',
+  noAnswer: 'No answer. Check the links.',
+  failed: 'Attached links could not be loaded.',
+  notAllowed: 'You cannot change this link.',
+  changedToast: 'This link was already changed.',
+  editFor: (title: string) => `Edit title for ${title}`,
+  removeFor: (title: string) => `Remove ${title}`,
+  addedBy: (name: string) => `Added by ${name}`,
+} as const;

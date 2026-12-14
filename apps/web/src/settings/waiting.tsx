@@ -6,7 +6,8 @@ import {
   timeOfDay,
   xpLimits,
 } from '@nucleate/shared';
-import { settingsWords as words, text } from '../text';
+import { slackUpdateKinds } from '@nucleate/shared/slack';
+import { settingsWords as words, slackWords, text } from '../text';
 import { waitingBlock as block, waitingLine as line } from '../ui/skeleton';
 import { sizes } from './change';
 
@@ -97,3 +98,38 @@ export function HistoryWaiting() {
     </div>
   );
 }
+
+/** The Slack settings card while its configuration is loading: matches the form and recent posts. */
+export const slackWaiting = (
+  <div aria-hidden className="grid grid-cols-1 gap-24">
+    <div className="grid grid-cols-1 gap-8">
+      {line(slackWords.webhookLabel)}
+      {block('h-control rounded-field')}
+      {line(slackWords.webhookHintNew, 'text-body-sm max-sm:min-h-two-lines')}
+    </div>
+    <div className="grid grid-cols-1 gap-8">
+      {line(slackWords.updatesLegend)}
+      <div className="grid grid-cols-1 gap-4">
+        {slackUpdateKinds.map((kind) => (
+          <div key={kind} className="flex min-h-control-dense items-center gap-12">
+            <span className="size-16 shrink-0 rounded-tag bg-line" />
+            {line(slackWords.updates[kind], 'text-body')}
+          </div>
+        ))}
+      </div>
+      {line(slackWords.privacyNote, 'text-body-sm')}
+    </div>
+    <div className="flex flex-wrap items-center gap-12">
+      <span className="inline-flex h-control items-center rounded-control bg-line px-24 text-body">
+        <span className="invisible">{slackWords.save}</span>
+      </span>
+      <span className="inline-flex h-control items-center rounded-control bg-line px-24 text-body">
+        <span className="invisible">{slackWords.sendTest}</span>
+      </span>
+    </div>
+    <div className="grid grid-cols-1 gap-12 border-t border-line pt-16">
+      {line(slackWords.recentPosts, 'text-body')}
+      {line(slackWords.noPosts, 'text-body-sm')}
+    </div>
+  </div>
+);

@@ -14,6 +14,7 @@ import { events, members, proposalComments, proposals, publications, settings } 
 interface Actor {
   id: string;
   role: Role;
+  name?: string;
 }
 export type Desk = 'proposal-reviews' | 'event-drafts';
 const isLead = (actor: Actor) => can(actor, 'review-proposals');

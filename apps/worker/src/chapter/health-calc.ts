@@ -94,7 +94,13 @@ export function computeTimeInReview(
 
 /** Aggregates confirmed sign-ups against recorded attendance for past published events. */
 export function summarizeEventAttendance(
-  pastEvents: readonly { id: string; title: string; date: string }[],
+  pastEvents: readonly {
+    id: string;
+    title: string;
+    date: string;
+    importedAttendance?: number | null;
+    importedSignups?: number | null;
+  }[],
   signupsByEvent: ReadonlyMap<string, number>,
   wrapsByEvent: ReadonlyMap<string, number>,
   checkInsByEvent: ReadonlyMap<string, number>,
@@ -103,6 +109,21 @@ export function summarizeEventAttendance(
   let totalSignups = 0;
   let totalAttended = 0;
   for (const event of pastEvents) {
+    if (event.importedAttendance !== undefined && event.importedAttendance !== null) {
+      const signups = event.importedSignups ?? 0;
+      const attended = event.importedAttendance;
+      totalSignups += signups;
+      totalAttended += attended;
+      rows.push({
+        id: event.id,
+        title: event.title,
+        date: event.date,
+        signups,
+        attended,
+        source: 'imported',
+      });
+      continue;
+    }
     const confirmed = signupsByEvent.get(event.id) ?? 0;
     const wrapAttended = wrapsByEvent.get(event.id);
     const hasWrap = wrapAttended !== undefined;

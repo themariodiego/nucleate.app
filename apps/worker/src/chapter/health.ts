@@ -152,12 +152,24 @@ function onboardingHealth(tx: Transaction, activeCount: number): ChapterHealth['
 
 function eventsHealth(tx: Transaction, timeZone: string, now: Date): ChapterHealth['events'] {
   const pastEvents = tx
-    .select({ id: events.id, title: events.title, startsAt: events.startsAt })
+    .select({
+      id: events.id,
+      title: events.title,
+      startsAt: events.startsAt,
+      importedAttendance: events.importedAttendance,
+      importedSignups: events.importedSignups,
+    })
     .from(events)
     .where(and(isNotNull(events.publishedAt), lte(events.endsAt, now)))
     .orderBy(desc(events.startsAt), events.id)
     .all()
-    .map(({ id, title, startsAt }) => ({ id, title, date: dateIn(startsAt, timeZone) }));
+    .map(({ id, title, startsAt, importedAttendance, importedSignups }) => ({
+      id,
+      title,
+      date: dateIn(startsAt, timeZone),
+      importedAttendance,
+      importedSignups,
+    }));
 
   const countMap = (ids: readonly { eventId: string }[]) => {
     const map = new Map<string, number>();

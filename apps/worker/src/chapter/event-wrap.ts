@@ -67,7 +67,11 @@ export function progressFor(tx: Transaction, event: Event, actor: Member, now: D
           .all()
           .map(({ id, name, recorded }) => ({ id, name, present: recorded !== null }))
       : null;
-  const writing = ended && !wrapUp && can(actor, 'manage-event-crew', { owner: event.ownerId });
+  const writing =
+    ended &&
+    !wrapUp &&
+    event.importedAttendance === null &&
+    can(actor, 'manage-event-crew', { owner: event.ownerId });
   const countAtDoor =
     writing || checkIn
       ? (tx
@@ -116,7 +120,7 @@ export function recordAttendance(
 
 /** The report, feed source and ledger rows commit in the same chapter transaction. */
 export function publishWrap(tx: Transaction, event: Event, report: Wrap, now: Date) {
-  if (now < event.endsAt) return 'closed';
+  if (now < event.endsAt || event.importedAttendance !== null) return 'closed';
   const existing = tx.select().from(eventWraps).where(eq(eventWraps.eventId, event.id)).get();
   const { attended, worked, change } = report;
   if (existing)

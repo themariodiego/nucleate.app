@@ -1,4 +1,6 @@
-import { User, Users } from 'lucide-react';
+import { connectorScopes, type ConnectorScope } from '@nucleate/shared';
+import { normalizeConnectorScopes } from '@nucleate/shared/connector';
+import { BookOpen, CheckSquare, User, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, refusalOf, useAnswer } from '../api';
 import { CouldNotLoad, Notice } from '../home-screen';
@@ -18,44 +20,106 @@ async function requestToConnect(slug?: string) {
   return { slug: chapter.slug, consent: await api.consent(chapter.slug, location.search) };
 }
 
-/** What the app that asks will be able to see, line by line: the same lines while they load. */
-function WhatItSees() {
-  const seen = [
-    { icon: User, what: text.connector.yourName },
-    { icon: Users, what: text.connector.yourChapter },
+function previewScopesFromSearch(): ConnectorScope[] {
+  const raw = new URLSearchParams(location.search).get('scope') ?? '';
+  return normalizeConnectorScopes(raw.split(' ').filter(Boolean)) ?? [...connectorScopes];
+}
+
+const titleFor = (scopes: readonly ConnectorScope[]) =>
+  scopes.includes('chapter:read') || scopes.includes('tasks:write')
+    ? text.connector.chapterTitle
+    : text.connector.title;
+
+/** What the app that asks will be able to see and do, matching the exact scopes requested. */
+function WhatItAsks({ scopes }: { scopes: readonly ConnectorScope[] }) {
+  const hasIdentity = scopes.includes('identity');
+  const hasRead = scopes.includes('chapter:read');
+  const hasWrite = scopes.includes('tasks:write');
+
+  if (!hasRead && !hasWrite) {
+    const seen = [
+      ...(hasIdentity
+        ? [
+            { icon: User, what: text.connector.yourName },
+            { icon: Users, what: text.connector.yourChapter },
+          ]
+        : []),
+    ];
+    return (
+      <div className="grid gap-12 short:gap-8">
+        <h2 id="it-will-see" className="text-body-sm text-ink-soft">
+          {text.connector.willSee}
+        </h2>
+        <ul aria-labelledby="it-will-see" className="grid gap-8 short:gap-4">
+          {seen.map(({ icon, what }) => (
+            <li key={what} className="flex items-start gap-8 text-body">
+              <span className="mt-4 flex shrink-0">
+                <Icon icon={icon} />
+              </span>
+              <span>{what}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-body">{text.connector.nothingElse}</p>
+      </div>
+    );
+  }
+
+  const items = [
+    ...(hasIdentity || hasRead
+      ? [
+          {
+            icon: hasRead ? BookOpen : User,
+            what:
+              hasIdentity && hasRead
+                ? text.connector.seeChapterContext
+                : hasRead
+                  ? text.connector.seeChapterOnly
+                  : text.connector.seeIdentityOnly,
+          },
+        ]
+      : []),
+    ...(hasWrite ? [{ icon: CheckSquare, what: text.connector.taskActions }] : []),
   ];
+
   return (
-    <div className="grid gap-12">
-      <h2 id="it-will-see" className="text-body-sm text-ink-soft">
-        {text.connector.willSee}
-      </h2>
-      <ul aria-labelledby="it-will-see" className="grid gap-8">
-        {seen.map(({ icon, what }) => (
-          <li key={what} className="flex items-center gap-8 text-body">
-            <Icon icon={icon} />
-            {what}
-          </li>
-        ))}
-      </ul>
-      <p className="text-body">{text.connector.nothingElse}</p>
+    <div className="grid gap-12 short:gap-8">
+      <div className="grid gap-8 short:gap-4">
+        <h2 id="it-will-access" className="text-body-sm text-ink-soft">
+          {text.connector.willAccess}
+        </h2>
+        <ul aria-labelledby="it-will-access" className="grid gap-8 short:gap-4">
+          {items.map(({ icon, what }) => (
+            <li key={what} className="flex items-start gap-8 text-body-sm">
+              <span className="flex shrink-0">
+                <Icon icon={icon} />
+              </span>
+              <span>{what}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {!hasWrite && <p className="text-body-sm text-ink">{text.connector.readOnlyNote}</p>}
+      <p className="text-body-sm text-ink-soft text-pretty">{text.connector.neverSee}</p>
     </div>
   );
 }
 
 /** The screen while it is not yet known what is asked, or while the browser is on its way on: its own layout, with a bar for each line. */
 function Waiting() {
+  const scopes = previewScopesFromSearch();
   return (
     <Centred busy tall>
-      <div aria-hidden className="grid grid-cols-1 gap-24 short:gap-16">
-        <div className="grid grid-cols-1 gap-8">
+      <div aria-hidden className="grid grid-cols-1 gap-24 short:gap-8">
+        <div className="grid grid-cols-1 gap-8 short:gap-4">
           {/* It stands for the heading and is none, so it is told itself to break as a heading does. */}
           <p className="text-title text-balance sm:text-title-lg">
-            <Bar>{text.connector.title}</Bar>
+            <Bar>{titleFor(scopes)}</Bar>
           </p>
           <p className="min-h-two-lines rounded-field bg-line text-body" />
         </div>
         <div className="invisible">
-          <WhatItSees />
+          <WhatItAsks scopes={scopes} />
         </div>
         {/* The room of the sentence for Claude. The sentence for an app on the device takes the
             same lines at a desk's width, where such an app runs, and one more at a few widths of a phone. */}
@@ -177,7 +241,7 @@ function ChapterConsent({
     );
   }
 
-  const { client, member, chapter, handle } = request.consent;
+  const { client, member, chapter, scopes, handle } = request.consent;
   const answer = (allow: boolean) => {
     if (answering) return;
     setAnswering(allow ? 'allow' : 'refuse');
@@ -206,15 +270,15 @@ function ChapterConsent({
       {/* One column as wide as the card and no wider, so that a name or an address of any
           length breaks inside it. In a short window the space between the parts gives way, never
           the type or the buttons: both answers stay on screen for the longest name a profile takes. */}
-      <div className="grid grid-cols-1 gap-24 short:gap-16">
-        <div className="grid grid-cols-1 gap-8">
-          <h1 className="text-title sm:text-title-lg">{text.connector.title}</h1>
+      <div className="grid grid-cols-1 gap-24 short:gap-8">
+        <div className="grid grid-cols-1 gap-8 short:gap-4">
+          <h1 className="text-title sm:text-title-lg">{titleFor(scopes)}</h1>
           {/* A name, or an address before there is one, of any length breaks inside the card. */}
           <p className="min-h-two-lines text-body break-words">
             {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
           </p>
         </div>
-        <WhatItSees />
+        <WhatItAsks scopes={scopes} />
         {/* What is known of the app, and what to hold the answer to: at the size of the screen's
             other sentences, and never in the softer grey. */}
         <p className="text-body text-pretty text-ink">{text.connector.sentTo[client.sendsTo]}</p>

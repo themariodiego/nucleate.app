@@ -11,9 +11,9 @@ interface Actor {
 
 /** An event stays in Upcoming while it is under way. Past events are newest first. */
 export function eventsFor(tx: Transaction, viewerId: string, now: Date): Events {
-  const { id, title, startsAt, endsAt } = events;
+  const { id, title, startsAt, endsAt, importedAttendance } = events;
   const rows = tx
-    .select({ id, title, startsAt, endsAt })
+    .select({ id, title, startsAt, endsAt, importedAttendance })
     .from(events)
     .where(isNotNull(events.publishedAt))
     .orderBy(startsAt, id)
@@ -25,6 +25,7 @@ export function eventsFor(tx: Transaction, viewerId: string, now: Date): Events 
       id: row.id,
       title: row.title,
       startsAt: row.startsAt.toISOString(),
+      ...(row.importedAttendance !== null && { attended: row.importedAttendance }),
     });
   }
   result.past.reverse();
@@ -77,6 +78,8 @@ export function eventFor(
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
     placesLeft: Math.max(0, row.capacity - confirmed),
+    ...(row.importedAttendance !== null && { importedAttendance: row.importedAttendance }),
+    ...(row.importedSignups !== null && { importedSignups: row.importedSignups }),
   };
 }
 

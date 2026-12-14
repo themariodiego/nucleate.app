@@ -307,6 +307,10 @@ it('takes a submission with a note and one to five https links, kept as given, a
     // The refusal names the link, so that a page can say which line.
     expect(refused.error?.issues.map(({ path }) => path.join('.'))).toEqual(['links.1']);
   }
+  // Browser clients can never forge server-only attribution fields.
+  expect(submitSchema.safeParse({ note: 'Done.', links: [link], viaClaude: true }).success).toBe(
+    false,
+  );
 });
 
 it('counts a task in review as held, with one in progress: both toward the three', () => {

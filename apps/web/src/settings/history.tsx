@@ -41,13 +41,20 @@ function sentence({
   return from === to ? words.set(who, what, after) : words.changed(who, what, before, after);
 }
 
-/** One entry as a sentence: a setting's change, XP a lead corrected (story 8.1), or (story 3.6, answer A40) a comment a lead deleted, by the names and the title as they are now. */
+/** One entry as a sentence: a setting's change, XP a lead corrected (story 8.1), a batch import (story 11.5), or (story 3.6, answer A40) a comment a lead deleted, by the names and the title as they are now. */
 function sentenceOf(entry: HistoryEntry) {
   if ('setting' in entry) return sentence(entry);
   const who = entry.by || words.someone;
-  return entry.kind === 'xp-corrected'
-    ? words.correctedXp(who, entry.member, entry.xp, entry.reason)
-    : words.deletedComment(who, entry.author, entry.task.title);
+  if (entry.kind === 'slack-changed') return words.slackChanged(who, entry.action);
+  if (entry.kind === 'xp-corrected') {
+    return words.correctedXp(who, entry.member, entry.xp, entry.reason);
+  }
+  if ('count' in entry) {
+    return entry.kind === 'members-imported'
+      ? words.importedMembers(who, entry.count)
+      : words.importedEvents(who, entry.count);
+  }
+  return words.deletedComment(who, entry.author, entry.task.title);
 }
 
 /** How many changes are shown at first, and how many more with each press of "Show older changes". */

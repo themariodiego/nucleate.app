@@ -88,9 +88,15 @@ export function ActivityRow({
     <li className="flex gap-8 py-16 first:pt-0 last:pb-0">
       <Avatar size="small" name={entry.by.name} src={photo} alt="" />
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
-        <p className="text-body-sm wrap-anywhere">
+        <p className="w-fit max-w-form text-body-sm wrap-anywhere">
           {entry.by.name}
           {entry.kind !== 'comment' && <span className="text-ink-soft"> {didOf(entry)}</span>}
+          {entry.viaClaude && (
+            <>
+              {' '}
+              <span className="whitespace-nowrap text-ink-soft">· {words.viaClaude}</span>
+            </>
+          )}
         </p>
         {children ??
           (entry.kind === 'comment' ? (

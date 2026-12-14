@@ -135,3 +135,53 @@ export function connectionDates(env: Env, chapterId: string, userId?: string) {
     GROUP BY m.user_id HAVING at IS NOT NULL
   `);
 }
+
+// Keys include `userId` in the second segment (`<kind>:<userId>:<chapterId>`) so prefix listing
+// and the isolation suite scope them to the owning member and chapter.
+const revokedKey = (userId: string, chapterId: string) => `revoked:${userId}:${chapterId}`;
+const lastUsedKey = (userId: string, chapterId: string) => `last_used:${userId}:${chapterId}`;
+
+/** Timestamp (ms) of the member’s latest disconnect in this chapter, or null if never disconnected. */
+export async function revokedAtOf(
+  env: Env,
+  userId: string,
+  chapterId: string,
+): Promise<number | null> {
+  const raw = await connectorRecords(env).get(revokedKey(userId, chapterId));
+  if (typeof raw !== 'string') return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Records an irreversible disconnect watermark for `(userId, chapterId)` and clears `last_used`.
+ * Checked on every token validation and refresh-token exchange so an in-flight renewal or partial
+ * grant cleanup can never keep a disconnected client alive.
+ */
+export async function recordRevocation(
+  env: Env,
+  userId: string,
+  chapterId: string,
+): Promise<number> {
+  const store = connectorRecords(env);
+  const previous = await revokedAtOf(env, userId, chapterId);
+  const at = Math.max(clock.now().getTime(), previous === null ? 0 : previous + 1);
+  await store.put(revokedKey(userId, chapterId), String(at));
+  await store.delete(lastUsedKey(userId, chapterId));
+  return at;
+}
+
+/** ISO timestamp when the member’s Claude connector last answered in this chapter, or null. */
+export async function lastUsedAtOf(
+  env: Env,
+  userId: string,
+  chapterId: string,
+): Promise<string | null> {
+  const raw = await connectorRecords(env).get(lastUsedKey(userId, chapterId));
+  return typeof raw === 'string' && raw.length > 0 ? raw : null;
+}
+
+/** Records that the member’s Claude connector just served an authenticated request in this chapter. */
+export async function recordLastUsed(env: Env, userId: string, chapterId: string): Promise<void> {
+  await connectorRecords(env).put(lastUsedKey(userId, chapterId), clock.now().toISOString());
+}

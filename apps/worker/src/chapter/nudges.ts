@@ -16,6 +16,7 @@ import { lastActivityOf, questionOf } from './quiet';
 import {
   auditLog,
   comments,
+  importRequests,
   invitations,
   joinRequests,
   members,
@@ -239,6 +240,7 @@ const aged: { table: SQLiteTable; moments: SQLiteColumn[]; days?: SQLiteColumn[]
     days: [partnerReminders.targetDate],
   },
   { table: partnerRequests, moments: [partnerRequests.createdAt] },
+  { table: importRequests, moments: [importRequests.createdAt] },
   {
     table: feedback,
     moments: [feedback.createdAt, feedback.repliedAt, feedback.passedToMaintainersAt],

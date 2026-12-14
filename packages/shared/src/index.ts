@@ -291,10 +291,19 @@ export type ConsentAnswer = z.infer<typeof consentAnswerSchema>;
 export const destinations = ['claude', 'this-device'] as const;
 
 /**
+ * The OAuth scopes the Claude connector grants:
+ * - `identity`: who the member is (`who_am_i`)
+ * - `chapter:read`: read-only chapter context (tasks, playbooks, upcoming events)
+ * - `tasks:write`: preview-then-confirm task actions (claim, comment, submit)
+ */
+export const connectorScopes = ['identity', 'chapter:read', 'tasks:write'] as const;
+export type ConnectorScope = (typeof connectorScopes)[number];
+
+/**
  * What the consent screen is told of a request to connect: where the access of the app that asks
- * would be sent; who the member is, in which chapter; and the handle that the member's answer is
- * sent back with. Or, for a request that cannot be shown and whose client must be told so, where
- * to send the browser on.
+ * would be sent; who the member is, in which chapter; the normalized scopes asked for; and the
+ * handle that the member's answer is sent back with. Or, for a request that cannot be shown and
+ * whose client must be told so, where to send the browser on.
  *
  * Of what the app says of itself when it registers, one thing is here: the address the browser
  * is sent on to, which is one that may be sent access and which no screen draws. Nothing else is,
@@ -306,6 +315,7 @@ export const consentSchema = z.union([
     client: z.object({ sendsTo: z.enum(destinations) }),
     chapter: chapterSchema,
     member: memberSchema,
+    scopes: z.array(z.enum(connectorScopes)).min(1),
     handle: z.string(),
   }),
   consentAnswerSchema,
@@ -390,3 +400,7 @@ export type * from './feedback';
 export type * from './health';
 export type * from './partners';
 export type * from './partners-csv';
+export type * from './connector';
+export type * from './slack';
+export type * from './file-links';
+export type * from './imports';

@@ -4,7 +4,7 @@ import {
   settingsChangedSchema,
   settingsRefusedSchema,
 } from '@nucleate/shared/settings-history';
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { ask, conflictOf, memberChanged, refusalOf, wasAnswered } from '../api';
 import { KeepChapter } from '../shell/chapter';
 import type { MemberAnswer } from '../tab-member';
@@ -108,8 +108,22 @@ export function useSettings(chapter: string, member: string, beforeCover: () => 
       return false;
     }
   };
+  /** Silently reloads settings and history after an adjacent card (such as Slack) records a change. */
+  const refresh = useCallback(() => {
+    const ticket = guard.ticket();
+    if (!ticket) return;
+    const request = ++sequence.current;
+    void verify(chapter, member)
+      .then((answer) => {
+        if (request === sequence.current) ticket.update(answer);
+      })
+      .catch((error: unknown) => {
+        if (ticket.current() && (memberChanged(error) || refusalOf(error) !== 'failed'))
+          guard.check();
+      });
+  }, [chapter, member, guard]);
   const notALead =
     refused ||
     (state.kind === 'refused' && ['not-allowed', 'not-found'].includes(refusalOf(state.error)));
-  return { state, guard, change, notALead };
+  return { state, guard, change, refresh, notALead };
 }

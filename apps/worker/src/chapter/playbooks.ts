@@ -10,6 +10,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { isActive } from './members';
 import { members, playbooks, playbookVersions, playbookSuggestions as suggestions } from './schema';
+import { enqueueSlackUpdate } from './slack';
 
 type Member = typeof members.$inferSelect;
 type Guide = typeof playbooks.$inferSelect;
@@ -82,6 +83,12 @@ export function createGuide(
       publication: { by: actor.id, at: now.toISOString(), restoredFrom: null },
     })
     .run();
+  enqueueSlackUpdate(
+    tx,
+    'playbookPublished',
+    `New playbook published: “${content.title}” (${actor.name || 'A chapter lead'}).`,
+    now,
+  );
   return 'saved';
 }
 
@@ -129,6 +136,12 @@ export function reviseGuide(
     .set({ ...content, reviewedAt: now, version: guide.version + 1, publication })
     .where(eq(playbooks.id, id))
     .run();
+  enqueueSlackUpdate(
+    tx,
+    'playbookPublished',
+    `Playbook updated: “${content.title}” (${actor.name || 'A chapter lead'}).`,
+    now,
+  );
   return 'saved';
 }
 

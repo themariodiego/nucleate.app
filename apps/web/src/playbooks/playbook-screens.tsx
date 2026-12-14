@@ -21,6 +21,7 @@ import { PlaybookLoading } from './playbook-loading';
 import { guideScope, savedCreations } from './guide-drafts';
 import { reportMemberRefusal } from '../notifications/recipient-check';
 import { GuideSuggestions } from './guide-suggestions';
+import { FileLinksCard } from '../links/file-links-card';
 import { titleLink } from '../ui/title-link';
 
 const words = text.playbooks;
@@ -195,61 +196,64 @@ function Reader({ guide, visit }: { guide: Playbook; visit: () => () => boolean 
     if (/^section-\d+$/.test(fragment)) document.getElementById(fragment)?.focus();
   }, [guide.id]);
   return (
-    <Card className="grid grid-cols-1 gap-24">
-      <header className="grid grid-cols-1 gap-8">
-        <p className="text-caption wrap-anywhere text-ink-soft">{guide.category}</p>
-        <h1 {...titleFocus} className={titleStyle}>
-          {guide.title}
-        </h1>
-        <p className="leading-reading wrap-anywhere">{guide.purpose}</p>
-        <div className="grid grid-cols-1 gap-4 text-body-sm wrap-anywhere text-ink-soft">
-          <p>{words.owner(guide.owner ?? words.leads)}</p>
-          <p>
-            {words.reviewed}{' '}
-            {guide.reviewedAt ? (
-              <time dateTime={guide.reviewedAt}>
-                {dayOf(new Date(guide.reviewedAt), timeZoneOrDevice(member.timeZone))}
-              </time>
-            ) : (
-              words.noReview
-            )}
-          </p>
-        </div>
-      </header>
-      {read.state === 'refused' && (
-        <NotLoaded says={text.onboarding.readFailed} retry={read.retry} />
-      )}
-      <ReviewFlag due={guide.reviewDue} />
-      {can(member, 'publish-playbooks') && (
-        <div className="flex flex-wrap gap-8">
-          <Button
-            onClick={() =>
-              void navigate({
-                to: '/$chapter/playbooks/$id/edit',
-                params,
-                state: { pressed: true },
-              })
-            }
-          >
-            {words.edit}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() =>
-              void navigate({
-                to: '/$chapter/playbooks/$id/history',
-                params,
-                state: { pressed: true },
-              })
-            }
-          >
-            {words.history}
-          </Button>
-        </div>
-      )}
-      <GuideBody body={guide.body} jump />
-      <GuideSuggestions guide={guide} />
-    </Card>
+    <>
+      <Card className="grid grid-cols-1 gap-24">
+        <header className="grid grid-cols-1 gap-8">
+          <p className="text-caption wrap-anywhere text-ink-soft">{guide.category}</p>
+          <h1 {...titleFocus} className={titleStyle}>
+            {guide.title}
+          </h1>
+          <p className="leading-reading wrap-anywhere">{guide.purpose}</p>
+          <div className="grid grid-cols-1 gap-4 text-body-sm wrap-anywhere text-ink-soft">
+            <p>{words.owner(guide.owner ?? words.leads)}</p>
+            <p>
+              {words.reviewed}{' '}
+              {guide.reviewedAt ? (
+                <time dateTime={guide.reviewedAt}>
+                  {dayOf(new Date(guide.reviewedAt), timeZoneOrDevice(member.timeZone))}
+                </time>
+              ) : (
+                words.noReview
+              )}
+            </p>
+          </div>
+        </header>
+        {read.state === 'refused' && (
+          <NotLoaded says={text.onboarding.readFailed} retry={read.retry} />
+        )}
+        <ReviewFlag due={guide.reviewDue} />
+        {can(member, 'publish-playbooks') && (
+          <div className="flex flex-wrap gap-8">
+            <Button
+              onClick={() =>
+                void navigate({
+                  to: '/$chapter/playbooks/$id/edit',
+                  params,
+                  state: { pressed: true },
+                })
+              }
+            >
+              {words.edit}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void navigate({
+                  to: '/$chapter/playbooks/$id/history',
+                  params,
+                  state: { pressed: true },
+                })
+              }
+            >
+              {words.history}
+            </Button>
+          </div>
+        )}
+        <GuideBody body={guide.body} jump />
+        <GuideSuggestions guide={guide} />
+      </Card>
+      <FileLinksCard targetKind="playbook" targetId={guide.id} />
+    </>
   );
 }
 

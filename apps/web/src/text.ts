@@ -7,15 +7,18 @@ export { noticeEntryWords } from './text/notification-entry';
 export { settingsWords } from './text/chapter-settings';
 export { planningWords } from './text/event-planning';
 export { feedbackWords } from './text/feedback';
+export { fileLinkWords } from './text/file-links';
 export { focusWords } from './text/focus';
 export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
 export { healthWords } from './text/health';
+export { importWords } from './text/imports';
 export { oneOnOneWords } from './text/one-on-ones';
 export { perkWords } from './text/perks';
 export { opportunityWords } from './text/opportunities';
 export { partnerWords } from './text/partners';
 export { rankWords } from './text/rank';
+export { slackWords } from './text/slack';
 export { xpWords } from './text/xp';
 
 /**
@@ -426,6 +429,9 @@ export const text = {
       'send-feedback': 'send feedback',
       'handle-feedback': 'handle feedback',
       'see-chapter-health': 'see chapter health',
+      'import-data': 'import members and past events',
+      'manage-slack': 'manage Slack updates',
+      'attach-file-links': 'attach file links',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
@@ -534,6 +540,7 @@ export const text = {
     // line above the task says that it was sent, so this one says only what follows.
     locked: 'You can change what you sent only if it is sent back.',
     whatWasDone: 'What was done',
+    submittedViaClaude: 'Submitted through Claude',
     proof: 'Proof',
     claim: 'Claim task',
     giveBack: 'Give back',
@@ -682,6 +689,8 @@ export const text = {
       } satisfies Record<TaskEventKind, string | ((to: string) => string)>,
       // Beside the time of a comment that was changed: the one mark an edit leaves.
       edited: 'Edited',
+      // Beside the author's name when an action or comment came through Claude (story 11.2).
+      viaClaude: 'through Claude',
       // The field, its label while a comment is written anew and while one is changed, and its hint.
       comment: 'Add a comment',
       editComment: 'Edit your comment',
@@ -1052,17 +1061,24 @@ export const text = {
   connector: {
     chooseChapter: 'Choose a chapter to connect',
     title: 'An app asks to see who you are',
+    chapterTitle: 'An app asks to connect to your chapter',
     willSee: 'It will be able to see',
-    yourName: 'Your name',
+    willAccess: 'It will be able to',
+    yourName: 'Your name and role',
     yourChapter: 'Your chapter',
+    seeChapterContext: 'See your name, chapter, tasks, playbooks, and upcoming events',
+    seeChapterOnly: 'See chapter tasks, playbooks, and upcoming events',
+    seeIdentityOnly: 'See your name, role, and chapter',
+    taskActions: 'Claim, comment on, and submit tasks after you confirm',
     nothingElse: 'It cannot see anything else, and it cannot change anything.',
+    readOnlyNote: 'It cannot change anything.',
+    neverSee:
+      'Never sees 1:1s, goals, partners, feedback, or focus time. Disconnect in your profile.',
     // Where the access is sent is what is known of the app, and the last thing read before the
     // answer. In words a member knows: no address of their own device, which would tell them nothing.
     sentTo: {
-      claude:
-        'Its access is sent to Claude, at claude.ai. Allow only if you started connecting in Claude yourself, just now.',
-      'this-device':
-        'Its access is sent to an app on this device. Allow only if you started connecting in that app yourself, just now.',
+      claude: 'Sent to Claude, at claude.ai. Allow only if you started connecting there.',
+      'this-device': 'Sent to an app on this device. Allow only if you started connecting there.',
     },
     allow: 'Allow access',
     refuse: 'Don’t allow',

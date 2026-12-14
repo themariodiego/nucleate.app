@@ -51,11 +51,19 @@ export function whyNotAComment(body: string): 'empty' | 'tooLong' | undefined {
   return letters === 0 ? 'empty' : letters > taskLimits.text ? 'tooLong' : undefined;
 }
 
-/** What writing a comment sends, new or changed: plain words, a few lines at most, with its mentions as `mentionToken` keeps them. */
-export const commentSchema = z.object({ body: z.string().trim().min(1).max(taskLimits.text) });
+/** What writing a comment sends, new or changed: plain words, a few lines at most, with its mentions as `mentionToken` keeps them. Strict so browser clients can never set server-only fields such as `viaClaude`. */
+export const commentSchema = z.strictObject({
+  body: z.string().trim().min(1).max(taskLimits.text),
+});
 export type Comment = z.infer<typeof commentSchema>;
 
-const entry = { id: z.string(), by: shownMemberSchema, at: z.iso.datetime() };
+const entry = {
+  id: z.string(),
+  by: shownMemberSchema,
+  at: z.iso.datetime(),
+  /** True when the action was performed through the member's Claude connector. */
+  viaClaude: z.boolean().optional(),
+};
 
 /**
  * A comment as a task's activity tells it: who wrote it, when, what it says, the members it
