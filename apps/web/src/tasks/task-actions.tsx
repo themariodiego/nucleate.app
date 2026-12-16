@@ -8,15 +8,21 @@ import {
   taskLimits,
   timeOfDay,
   timeZoneOrDevice,
-  type Assign,
-  type GiveBack,
-  type SendBack,
-  type Submit,
   type Task,
   type TaskMove,
   type TaskRefused,
 } from '@nucleate/shared';
-import { useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
 import { RecordWriteRefusal } from '../notifications/recipient-check';
 import { applyTaskMoveOptimistically } from '../pwa/offline-overlays';
@@ -36,6 +42,7 @@ import { useLeaveGuard } from '../ui/leave-guard';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { SubmitForm } from './submit-form';
+import { createTaskMoveRunner, type TaskMoveEnv } from './task-move';
 
 /** What a refused move says on the page, by why it was refused and whom it was for. */
 function saidOf(refused: TaskRefused['refused'], move: TaskMove, holder: string): string {
@@ -52,8 +59,10 @@ function saidOf(refused: TaskRefused['refused'], move: TaskMove, holder: string)
  * The one way the page moves a task: the server answers, and the page asks for the task anew
  * either way (`onChanged`), so that what it shows is what the store holds. A move that was made is
  * said in a toast; one that was refused is said on the page, under the controls, where it stays to
- * be read: it has gone to somebody else, or whoever is to hold it holds three already. One move at
- * a time: a press while one is under way does nothing.
+ * be read: it has gone to somebody else, or whoever is to hold it holds three already. One move is
+ * on the wire at a time: duplicate presses do nothing, while one different follow-up move (such as
+ * sending work for review right after an optimistic claim) queues behind it and runs as soon as
+ * the server confirms the first move.
  */
 function useMoveTask(
   task: Task,
@@ -62,82 +71,60 @@ function useMoveTask(
 ) {
   const { chapter, member } = useMe();
   const refusedWrite = useContext(RecordWriteRefusal);
-  const [moving, setMoving] = useState<TaskMove>();
-  // What was refused, and which move it was, so that it is said near the press.
-  const [refused, setRefused] = useState<{ move: TaskMove; said: string }>();
   const showToast = useToast();
-  const queueOfflineMove = (way: TaskMove, asked?: GiveBack | Assign | Submit | SendBack) => {
-    enqueueOfflineAction({
-      kind: 'task-move',
-      chapter: chapter.slug,
-      memberId: member.id,
-      memberName: member.name,
-      memberPhoto: member.photo,
-      taskId: task.id,
-      taskTitle: task.title,
-      move: way,
-      payload: asked,
-    });
-    showToast({ message: offlineWords.queuedToast });
-    onChanged();
-  };
-  const move = (
-    way: TaskMove,
-    said: string,
-    asked?: GiveBack | Assign | Submit | SendBack,
-    holder = '',
-  ) => {
-    if (moving) return;
-    setRefused(undefined);
-    const optimisticNext = applyTaskMoveOptimistically(
-      task,
-      way,
-      { id: member.id, name: member.name, photo: member.photo },
-      asked,
-    );
-    const offline = isDeviceOffline();
-    onOptimistic?.(optimisticNext, offline);
-    if (offline) {
-      queueOfflineMove(way, asked);
-      return;
-    }
-    setMoving(way);
-    api
-      .moveTask(chapter.slug, task.id, way, asked, member.id)
-      .then(
-        (answer) => {
-          if ('refused' in answer) {
-            onOptimistic?.(undefined);
-            setRefused({ move: way, said: saidOf(answer.refused, way, holder) });
-          } else {
-            onOptimistic?.(answer, true);
-            showToast({ message: said });
-          }
-          onChanged();
-        },
-        async (error: unknown) => {
-          if (await refusedWrite(error)) {
-            onOptimistic?.(undefined);
-            return;
-          }
-          if (!wasAnswered(error) && isDeviceOffline()) {
-            onOptimistic?.(optimisticNext, true);
-            queueOfflineMove(way, asked);
-            return;
-          }
-          onOptimistic?.(undefined);
-          // Not theirs to move any more, or not their role's: the task is shown as it is now.
-          if (refusalOf(error) === 'not-allowed') {
-            setRefused({ move: way, said: words.changed });
-            onChanged();
-          } else showToast({ message: wasAnswered(error) ? words.notMoved : words.noAnswer });
-        },
-      )
-      .finally(() => {
-        setMoving(undefined);
+  const env: TaskMoveEnv = {
+    task,
+    isOffline: isDeviceOffline,
+    applyOptimistic: (base, way, asked) =>
+      applyTaskMoveOptimistically(
+        base,
+        way,
+        { id: member.id, name: member.name, photo: member.photo },
+        asked,
+      ),
+    sendMove: (taskId, way, asked) => api.moveTask(chapter.slug, taskId, way, asked, member.id),
+    queueOffline: (base, way, asked) => {
+      enqueueOfflineAction({
+        kind: 'task-move',
+        chapter: chapter.slug,
+        memberId: member.id,
+        memberName: member.name,
+        memberPhoto: member.photo,
+        taskId: base.id,
+        taskTitle: base.title,
+        move: way,
+        payload: asked,
       });
+      showToast({ message: offlineWords.queuedToast });
+      onChanged();
+    },
+    refusedWrite,
+    onOptimistic,
+    onChanged,
+    showToast: (message) => {
+      showToast({ message });
+    },
+    refusalText: saidOf,
+    notAllowedText: words.changed,
+    notMovedText: words.notMoved,
+    noAnswerText: words.noAnswer,
+    isNotAllowed: (error) => refusalOf(error) === 'not-allowed',
+    wasAnswered,
   };
-  return { moving, refused, move };
+  const envRef = useRef(env);
+  envRef.current = env;
+  const runner = useMemo(
+    () => createTaskMoveRunner(() => envRef.current),
+    [chapter.slug, member.id, task.id],
+  );
+  useEffect(() => {
+    runner.attach();
+    return () => {
+      runner.detach();
+    };
+  }, [runner]);
+  const { moving, refused } = useSyncExternalStore(runner.subscribe, runner.snapshot);
+  return { moving, refused, move: runner.move };
 }
 
 /**
