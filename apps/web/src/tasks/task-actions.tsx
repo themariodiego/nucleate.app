@@ -14,8 +14,8 @@ import {
 } from '@nucleate/shared';
 import {
   useContext,
-  useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -112,12 +112,14 @@ function useMoveTask(
     wasAnswered,
   };
   const envRef = useRef(env);
-  envRef.current = env;
+  useLayoutEffect(() => {
+    envRef.current = env;
+  });
   const runner = useMemo(
     () => createTaskMoveRunner(() => envRef.current),
     [chapter.slug, member.id, task.id],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     runner.attach();
     return () => {
       runner.detach();

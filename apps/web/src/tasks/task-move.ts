@@ -40,10 +40,22 @@ export interface TaskMoveEnv {
   wasAnswered: (error: unknown) => boolean;
 }
 
+const followUps: Partial<Record<TaskMove, readonly TaskMove[]>> = {
+  claim: ['submit', 'give-back'],
+  'give-back': ['claim', 'assign'],
+  'send-back': ['give-back', 'assign'],
+  'still-on-it': ['submit', 'give-back'],
+};
+
+/** Only queue a follow-up when the in-flight move optimistically transitions into its controls. */
+export function canQueueFollowUp(inFlight: TaskMove, next: TaskMove): boolean {
+  return followUps[inFlight]?.includes(next) ?? false;
+}
+
 /**
- * Runs task moves one at a time on the wire while letting a different follow-up move (such as
- * `submit` or `give-back` after an optimistic `claim`) queue once instead of being dropped.
- * Duplicate presses of the in-flight move or presses once a follow-up is already queued are
+ * Runs task moves one at a time on the wire while letting a valid follow-up move (such as `submit`
+ * or `give-back` after an optimistic `claim`) queue once instead of being dropped. Duplicate
+ * presses, incompatible sibling actions, and presses once a follow-up is already queued are
  * ignored, and any refusal, error, or unmount discards the queued follow-up.
  */
 export function createTaskMoveRunner(readEnv: () => TaskMoveEnv) {
@@ -77,6 +89,11 @@ export function createTaskMoveRunner(readEnv: () => TaskMoveEnv) {
     emit({ moving: way, refused: undefined });
     void env.sendMove(base.id, way, asked).then(
       (answer) => {
+        if (!active) {
+          inFlight = undefined;
+          queued = undefined;
+          return;
+        }
         if ('refused' in answer) {
           inFlight = undefined;
           queued = undefined;
@@ -88,7 +105,7 @@ export function createTaskMoveRunner(readEnv: () => TaskMoveEnv) {
           env.onChanged();
           return;
         }
-        const next = active ? queued : undefined;
+        const next = queued;
         inFlight = undefined;
         queued = undefined;
         env.onOptimistic?.(answer, true);
@@ -104,7 +121,9 @@ export function createTaskMoveRunner(readEnv: () => TaskMoveEnv) {
         settling = true;
         queued = undefined;
         try {
-          if (await env.refusedWrite(error)) {
+          const handled = await env.refusedWrite(error);
+          if (!active) return;
+          if (handled) {
             env.onOptimistic?.(undefined);
             return;
           }
@@ -125,7 +144,9 @@ export function createTaskMoveRunner(readEnv: () => TaskMoveEnv) {
         } finally {
           inFlight = undefined;
           settling = false;
-          if (state.moving !== undefined) emit({ moving: undefined, refused: state.refused });
+          if (active && state.moving !== undefined) {
+            emit({ moving: undefined, refused: state.refused });
+          }
         }
       },
     );
@@ -151,7 +172,7 @@ export function createTaskMoveRunner(readEnv: () => TaskMoveEnv) {
     },
     move: (way: TaskMove, said: string, asked?: TaskMovePayload, holder = '') => {
       if (inFlight !== undefined) {
-        if (settling || way === inFlight || queued !== undefined) return;
+        if (settling || queued !== undefined || !canQueueFollowUp(inFlight, way)) return;
         queued = { way, said, asked, holder };
         emit({ moving: way, refused: undefined });
         return;

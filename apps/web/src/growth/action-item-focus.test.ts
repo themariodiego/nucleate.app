@@ -121,6 +121,24 @@ describe('OneOnOneActionItems focus handoff on removal', () => {
     expect(tracker.history).not.toContain('BODY');
   });
 
+  it('falls back to the new-item input when a surviving neighbor row has no focusable control', () => {
+    const tracker = makeFocusTracker();
+    const row1Remove = tracker.makeNode('row-1-remove');
+    const newItemInput = tracker.makeNode('new-action-item');
+    row1Remove.focus();
+
+    const rows = new Map<string, ActionItemRow>([
+      ['item-1', { querySelector: () => row1Remove }],
+      ['item-2', { querySelector: () => null }],
+    ]);
+
+    focusNextActionItemStop([{ id: 'item-1' }, { id: 'item-2' }], 'item-1', 0, rows, newItemInput);
+    tracker.unmount('row-1-remove');
+
+    expect(tracker.active).toBe('new-action-item');
+    expect(tracker.history).not.toContain('BODY');
+  });
+
   it('clears pending state and preserves focus when onRemove rejects for rollback', async () => {
     const tracker = makeFocusTracker();
     const removeButton = tracker.makeNode('row-1-remove');

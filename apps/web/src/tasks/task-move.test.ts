@@ -1,7 +1,12 @@
 import type { Submit, Task, TaskMove, TaskRefused } from '@nucleate/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { applyTaskMoveOptimistically } from '../pwa/offline-overlays';
-import { createTaskMoveRunner, type TaskMoveEnv, type TaskMovePayload } from './task-move';
+import {
+  canQueueFollowUp,
+  createTaskMoveRunner,
+  type TaskMoveEnv,
+  type TaskMovePayload,
+} from './task-move';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -260,18 +265,76 @@ describe('createTaskMoveRunner follow-up move queueing', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  it('never fires a queued follow-up move after unmount', async () => {
-    const { runner, requests } = setup();
+  it.each([
+    ['assign', 'give-back', { member: 'member-2' }, { reason: 'Reassigning' }],
+    ['assign', 'claim', { member: 'member-2' }, undefined],
+    ['snooze', 'still-on-it', undefined, undefined],
+  ] as const)(
+    'ignores incompatible sibling move %s -> %s while the first move is in flight',
+    async (first, second, firstPayload, secondPayload) => {
+      expect(canQueueFollowUp(first, second)).toBe(false);
+      const { runner, requests } = setup();
+
+      runner.move(first, 'First.', firstPayload);
+      expect(runner.snapshot().moving).toBe(first);
+
+      runner.move(second, 'Second.', secondPayload);
+      expect(requests).toHaveLength(1);
+      expect(runner.snapshot().moving).toBe(first);
+
+      requests[0]?.reply.resolve(makeTask({ state: 'in progress', holder: actor }));
+      await flushMicrotasks();
+
+      expect(requests).toHaveLength(1);
+      expect(runner.snapshot()).toEqual({ moving: undefined, refused: undefined });
+    },
+  );
+
+  it('skips queued follow-up and post-detach side effects when an in-flight move resolves after detach', async () => {
+    const { runner, requests, optimisticCalls, toasts, onChanged } = setup();
+    const listener = vi.fn();
+    runner.subscribe(listener);
 
     runner.move('claim', 'Claimed.');
     runner.move('submit', 'Sent for review.', submissionPayload);
+    const optimisticBeforeDetach = optimisticCalls.length;
+    listener.mockClear();
+
     runner.detach();
 
     requests[0]?.reply.resolve(makeTask({ state: 'in progress', holder: actor }));
     await flushMicrotasks();
 
     expect(requests).toHaveLength(1);
+    expect(optimisticCalls).toHaveLength(optimisticBeforeDetach);
+    expect(toasts).toEqual([]);
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
+
+    // If the same runner re-attaches (e.g. Activity becomes visible), moving reconciles cleanly.
+    runner.attach();
     expect(runner.snapshot().moving).toBeUndefined();
+  });
+
+  it('skips post-detach side effects when an in-flight move rejects after detach', async () => {
+    const { runner, requests, optimisticCalls, toasts, onChanged, refusedWrite } = setup();
+    const listener = vi.fn();
+    runner.subscribe(listener);
+
+    runner.move('claim', 'Claimed.');
+    const optimisticBeforeDetach = optimisticCalls.length;
+    listener.mockClear();
+
+    runner.detach();
+
+    requests[0]?.reply.reject(new Error('500'));
+    await flushMicrotasks();
+
+    expect(refusedWrite).toHaveBeenCalledOnce();
+    expect(optimisticCalls).toHaveLength(optimisticBeforeDetach);
+    expect(toasts).toEqual([]);
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it('queues the follow-up move offline if the device goes offline before claim resolves', async () => {
@@ -316,12 +379,12 @@ describe('createTaskMoveRunner follow-up move queueing', () => {
   it('uses the refusedWrite bound to the visit that started the move even if env updates later', async () => {
     const firstVisitRefusedWrite = vi.fn(() => true);
     const secondVisitRefusedWrite = vi.fn(() => false);
-    const envBox = setup({ refusedWrite: firstVisitRefusedWrite });
+    const openTask = makeTask();
     // Re-wrap with swappable refusedWrite to simulate a tab-return updating RecordWriteRefusal.
     let activeRefusedWrite: (error: unknown) => boolean | Promise<boolean> = firstVisitRefusedWrite;
     const reply = deferred<Task | TaskRefused>();
     const runner = createTaskMoveRunner(() => ({
-      task: envBox.openTask,
+      task: openTask,
       isOffline: () => false,
       applyOptimistic: (base, way, asked) => applyTaskMoveOptimistically(base, way, actor, asked),
       sendMove: () => reply.promise,

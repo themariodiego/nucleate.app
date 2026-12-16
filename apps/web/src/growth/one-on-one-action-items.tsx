@@ -79,7 +79,9 @@ export function OneOnOneActionItems({
       rows: rowRefs.current,
       fallback: inputRef.current,
       onRemove,
-      onPendingChange: setRemovingId,
+      onPendingChange: (id) => {
+        setRemovingId((current) => id ?? (current === item.id ? null : current));
+      },
     });
   };
 
