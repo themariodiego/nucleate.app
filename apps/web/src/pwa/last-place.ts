@@ -50,12 +50,27 @@ export function shouldResumeLastPlace(search: string, standalone: boolean): bool
   return standalone || new URLSearchParams(search).get('source') === 'pwa';
 }
 
+function readStorage(kind: 'localStorage' | 'sessionStorage'): Storage | undefined {
+  try {
+    return globalThis[kind];
+  } catch {
+    return undefined;
+  }
+}
+
+function isRecoverySessionDraftKey(key: string): boolean {
+  return key.startsWith('proposal:') || key.startsWith('["planning",');
+}
+
 /** Saves the member's current chapter pathname when it belongs to their verified chapter. */
 export function rememberLastPlace(chapter: string, memberId: string, pathname: string): void {
   const safe = memberId ? safeChapterPath(pathname) : null;
   if (safe?.chapter !== chapter) return;
   try {
-    localStorage.setItem(LAST_PLACE_KEY, JSON.stringify({ chapter, memberId, path: safe.path }));
+    readStorage('localStorage')?.setItem(
+      LAST_PLACE_KEY,
+      JSON.stringify({ chapter, memberId, path: safe.path }),
+    );
   } catch {
     // Storage may be refused.
   }
@@ -87,25 +102,25 @@ const SESSION_DRAFT_PREFIXES = [
 const CREW_DRAFT_KEY_RE = /^\["[^"]+","[^"]+","[^"]+"\]:(?:role|wrap|budget:)/;
 const PROPOSAL_RETURN_KEY = 'return-to-event-proposals';
 
-/** Whether this tab has an active passive-expiry proposal sign-in recovery in progress. */
+/** Whether this tab has an active passive-expiry proposal or planning sign-in recovery in progress. */
 export function hasPendingProposalReturn(): boolean {
-  if (typeof sessionStorage === 'undefined') return false;
   try {
-    return Boolean(sessionStorage.getItem(PROPOSAL_RETURN_KEY));
+    return Boolean(readStorage('sessionStorage')?.getItem(PROPOSAL_RETURN_KEY));
   } catch {
     return false;
   }
 }
 
-/** Clears any leftover `return-to-event-proposals` marker and `proposal:*` drafts from `sessionStorage`. */
+/** Clears any leftover `return-to-event-proposals` marker and proposal/planning drafts from `sessionStorage`. */
 export function clearPendingProposalDrafts(): void {
-  if (typeof sessionStorage === 'undefined') return;
+  const session = readStorage('sessionStorage');
+  if (!session) return;
   try {
-    sessionStorage.removeItem(PROPOSAL_RETURN_KEY);
+    session.removeItem(PROPOSAL_RETURN_KEY);
   } catch {
     // Storage may be refused.
   }
-  wipeMatchingKeys(sessionStorage, (key) => key.startsWith('proposal:'));
+  wipeMatchingKeys(session, isRecoverySessionDraftKey);
 }
 
 function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: string) => boolean) {
@@ -121,37 +136,50 @@ function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: stri
 }
 
 /**
- * Clears stored last place, pending update drafts, offline data, and all unsent member drafts
- * across `localStorage` and `sessionStorage` (on sign-out, account deletion, switch, or invalidation).
- * Pass `{ keepSessionProposal: true }` only while a tab's passive session-expiry recovery UI is
- * actively guiding the same member back to their unsent proposal draft.
+ * Clears stored last place, pending update drafts, offline data, and (by default) all unsent member
+ * drafts across `localStorage` and `sessionStorage` (on sign-out, account deletion, switch, or
+ * invalidation).
+ * - Pass `{ keepSessionProposal: true }` only while a tab's passive session-expiry recovery UI is
+ *   actively guiding the same member back to their unsent proposal, review, or event draft.
+ * - Pass `{ keepMemberDrafts: true }` only when a mounted tab is passively withheld (`401`/`412`/
+ *   transient `503`) so shell resume/offline state is cleared immediately without letting a stale
+ *   tab wipe another member's or same-member's member-keyed drafts before explicit sign-out/switch.
  */
-export function clearLastPlace(options?: { keepSessionProposal?: boolean }): void {
+export function clearLastPlace(options?: {
+  keepSessionProposal?: boolean;
+  keepMemberDrafts?: boolean;
+}): void {
   clearSavedDrafts();
+  const local = readStorage('localStorage');
   try {
-    localStorage.removeItem(LAST_PLACE_KEY);
+    local?.removeItem(LAST_PLACE_KEY);
   } catch {
     // Storage may be refused.
   }
-  wipeMatchingKeys(
-    typeof localStorage === 'undefined' ? undefined : localStorage,
-    (key) =>
-      LOCAL_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) || CREW_DRAFT_KEY_RE.test(key),
-  );
-  const keepProposal = Boolean(options?.keepSessionProposal);
-  if (!keepProposal && typeof sessionStorage !== 'undefined') {
-    try {
-      sessionStorage.removeItem(PROPOSAL_RETURN_KEY);
-    } catch {
-      // Storage may be refused.
-    }
-  }
-  wipeMatchingKeys(typeof sessionStorage === 'undefined' ? undefined : sessionStorage, (key) => {
-    if (keepProposal && key.startsWith('proposal:')) return false;
-    return (
-      SESSION_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) || CREW_DRAFT_KEY_RE.test(key)
+  if (!options?.keepMemberDrafts) {
+    wipeMatchingKeys(
+      local,
+      (key) =>
+        LOCAL_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
+        CREW_DRAFT_KEY_RE.test(key),
     );
-  });
+    const session = readStorage('sessionStorage');
+    const keepProposal = Boolean(options?.keepSessionProposal);
+    if (!keepProposal) {
+      try {
+        session?.removeItem(PROPOSAL_RETURN_KEY);
+      } catch {
+        // Storage may be refused.
+      }
+    }
+    wipeMatchingKeys(session, (key) => {
+      if (keepProposal && isRecoverySessionDraftKey(key)) return false;
+      return (
+        SESSION_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
+        CREW_DRAFT_KEY_RE.test(key)
+      );
+    });
+  }
   clearOfflineData();
 }
 
@@ -169,7 +197,7 @@ export function readLastPlaceFor(allowedChapters: readonly string[]): LastPlace 
   }
   let raw: string | null;
   try {
-    raw = localStorage.getItem(LAST_PLACE_KEY);
+    raw = readStorage('localStorage')?.getItem(LAST_PLACE_KEY) ?? null;
   } catch {
     return null;
   }

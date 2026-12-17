@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { api, ChapterLive, requiresAccessCheck, useAnswer } from '../api';
+import { api, ChapterLive, memberChanged, refusalOf, requiresAccessCheck, useAnswer } from '../api';
 import { onRecipientDenial } from '../notifications/recipient-check';
 import { isDeletingAccount, sessionChannel } from '../session-change';
 import { ChapterRoute } from './chapter-route';
@@ -451,10 +451,15 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       window.removeEventListener(UPDATE_EVENT, sync);
     };
   }, []);
-  const isWithheld = Boolean(withheld);
+  const keepMemberDraftsOnWithheld =
+    withheld !== undefined &&
+    (refusalOf(withheld.error) === 'signed-out' ||
+      refusalOf(withheld.error) === 'failed' ||
+      memberChanged(withheld.error));
   useEffect(() => {
-    if (accessLost) clearLastPlace(isWithheld ? { keepSessionProposal: true } : undefined);
-    else if (navChapter && navMember) {
+    if (accessLost) {
+      clearLastPlace(keepMemberDraftsOnWithheld ? { keepMemberDrafts: true } : undefined);
+    } else if (navChapter && navMember) {
       rememberLastPlace(navChapter, navMember, pathname);
       if (hasSavedDrafts()) {
         let stop: (() => void) | undefined;
@@ -468,7 +473,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         };
       }
     }
-  }, [accessLost, isWithheld, navChapter, navMember, pathname]);
+  }, [accessLost, keepMemberDraftsOnWithheld, navChapter, navMember, pathname]);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteReturnFocus = useRef<HTMLElement | null>(null);

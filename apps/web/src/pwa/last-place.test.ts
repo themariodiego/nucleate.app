@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearLastPlace,
   clearPendingProposalDrafts,
+  hasPendingProposalReturn,
   LAST_PLACE_KEY,
   readLastPlaceFor,
   rememberLastPlace,
@@ -446,13 +447,91 @@ describe('last-place storage lifecycle', () => {
     expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
     expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
 
-    // clearPendingProposalDrafts clears stale proposals when Start mounts signed-in without erasing last-place.
+    // clearPendingProposalDrafts clears stale proposals and planning drafts when Start mounts signed-in without erasing last-place.
     rememberLastPlace('alpha', 'm2', '/alpha/board');
-    keepProposalReturn('alpha', 'm1', 'new', 'proposals');
+    keepProposalReturn('alpha', 'm1', 'alpha-lab', 'review');
     sessionStorage.setItem('proposal:alpha:m1', '{"title":"Stale proposal"}');
+    sessionStorage.setItem(
+      '["planning","alpha","m1","proposal-reviews","alpha-lab"]',
+      '{"text":"Stale review question"}',
+    );
     clearPendingProposalDrafts();
     expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(
+      sessionStorage.getItem('["planning","alpha","m1","proposal-reviews","alpha-lab"]'),
+    ).toBeNull();
     expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
     expect(readLastPlaceFor(['alpha'])).toMatchObject({ path: '/alpha/board' });
+  });
+
+  it('preserves planning review drafts during passive recovery, clears shell state without wiping member drafts when keepMemberDrafts is set, and survives throwing storage getters', () => {
+    const planningKey = '["planning","alpha","m1","proposal-reviews","alpha-lab"]';
+    const crewBudgetKey = '["alpha","m1","evt1"]:budget:DKK';
+    const crewRoleKey = '["alpha","m1","evt1"]:role';
+
+    // Passive proposal/planning return preserves both proposal:* and ["planning", while wiping localStorage drafts.
+    keepProposalReturn('alpha', 'm1', 'alpha-lab', 'review');
+    sessionStorage.setItem(planningKey, '{"text":"My pending question"}');
+    sessionStorage.setItem('proposal:alpha:m1', '{"title":"Draft event"}');
+    sessionStorage.setItem(crewBudgetKey, '{"name":"Room supplies"}');
+    localStorage.setItem('feedback:alpha:m1', '{"body":"Unsent feedback"}');
+    clearLastPlace({ keepSessionProposal: true });
+    expect(sessionStorage.getItem(planningKey)).toBe('{"text":"My pending question"}');
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBe('{"title":"Draft event"}');
+    expect(sessionStorage.getItem(crewBudgetKey)).toBeNull();
+    expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
+
+    // Explicit sign-out wipes planning drafts too.
+    announceSessionChange('signed-out');
+    expect(sessionStorage.getItem(planningKey)).toBeNull();
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
+
+    // Passive withheld clear wipes last-place, offline cache, and update-drafts without wiping member-keyed drafts.
+    rememberLastPlace('alpha', 'm1', '/alpha/events/evt1/crew');
+    localStorage.setItem(`${OFFLINE_PREFIX}tasks:alpha:m1`, '[]');
+    sessionStorage.setItem(DRAFT_STORAGE_KEY, '{"draft":true}');
+    localStorage.setItem(crewRoleKey, '{"name":"Evening host"}');
+    localStorage.setItem(crewBudgetKey, '{"name":"Room supplies"}');
+    sessionStorage.setItem(crewBudgetKey, '{"name":"Room supplies"}');
+    sessionStorage.setItem(planningKey, '{"text":"My pending question"}');
+    clearLastPlace({ keepMemberDrafts: true });
+    expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
+    expect(localStorage.getItem(`${OFFLINE_PREFIX}tasks:alpha:m1`)).toBeNull();
+    expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(crewRoleKey)).toBe('{"name":"Evening host"}');
+    expect(localStorage.getItem(crewBudgetKey)).toBe('{"name":"Room supplies"}');
+    expect(sessionStorage.getItem(crewBudgetKey)).toBe('{"name":"Room supplies"}');
+    expect(sessionStorage.getItem(planningKey)).toBe('{"text":"My pending question"}');
+
+    // Throwing getters on globalThis.localStorage / globalThis.sessionStorage (e.g. sandboxed browsers) never throw.
+    const localDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const sessionDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    try {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        get() {
+          throw new DOMException('Unavailable', 'SecurityError');
+        },
+      });
+      Object.defineProperty(globalThis, 'sessionStorage', {
+        configurable: true,
+        get() {
+          throw new DOMException('Unavailable', 'SecurityError');
+        },
+      });
+      expect(() => {
+        rememberLastPlace('alpha', 'm1', '/alpha/board');
+        clearLastPlace();
+        clearLastPlace({ keepMemberDrafts: true });
+        clearLastPlace({ keepSessionProposal: true });
+        clearPendingProposalDrafts();
+      }).not.toThrow();
+      expect(hasPendingProposalReturn()).toBe(false);
+      expect(readLastPlaceFor(['alpha'])).toBeNull();
+    } finally {
+      if (localDescriptor) Object.defineProperty(globalThis, 'localStorage', localDescriptor);
+      if (sessionDescriptor) Object.defineProperty(globalThis, 'sessionStorage', sessionDescriptor);
+    }
   });
 });

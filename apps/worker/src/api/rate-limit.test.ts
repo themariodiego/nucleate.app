@@ -492,7 +492,7 @@ describe('Invitation rate limits', () => {
         signedIn('beta.lead'),
       ]);
 
-      // Promote two more leads in Alpha so we can exercise both lead (100/hr) and chapter (200/hr) recipient caps.
+      // Promote two more leads in Alpha so we can exercise both lead (200/hr) and chapter (300/hr) recipient caps.
       for (const id of ['member-demo-alpha.coordinator', 'member-demo-alpha.member1']) {
         expect(
           (
@@ -515,11 +515,11 @@ describe('Invitation rate limits', () => {
           role: 'member' as const,
         }));
 
-      // Lead 1 invites 45 via POST /invitations and 35 via POST /imports/members (total 80/100 in 2 requests).
+      // Lead 1 invites 50 + 50 + 45 via POST /invitations and 35 via POST /imports/members (total 180/200 in 4 requests).
       const firstInvite = await ask('/api/c/alpha/invitations', {
         method: 'POST',
         headers: alphaLead,
-        body: JSON.stringify({ people: batchOf('l1-a', 45) }),
+        body: JSON.stringify({ people: batchOf('l1-a', 50) }),
       });
       expect(firstInvite.status).toBe(201);
       const { invitations } = await firstInvite.json<{
@@ -528,14 +528,34 @@ describe('Invitation rate limits', () => {
       const resendId = invitations[0]?.id;
       expect(resendId).toBeTruthy();
 
+      expect(
+        (
+          await ask('/api/c/alpha/invitations', {
+            method: 'POST',
+            headers: alphaLead,
+            body: JSON.stringify({ people: batchOf('l1-b', 50) }),
+          })
+        ).status,
+      ).toBe(201);
+
+      expect(
+        (
+          await ask('/api/c/alpha/invitations', {
+            method: 'POST',
+            headers: alphaLead,
+            body: JSON.stringify({ people: batchOf('l1-c', 45) }),
+          })
+        ).status,
+      ).toBe(201);
+
       const firstImport = await ask('/api/c/alpha/imports/members', {
         method: 'POST',
         headers: alphaLead,
-        body: JSON.stringify({ requestId: crypto.randomUUID(), people: batchOf('l1-b', 35) }),
+        body: JSON.stringify({ requestId: crypto.randomUUID(), people: batchOf('l1-d', 35) }),
       });
       expect(firstImport.status).toBe(201);
 
-      // Lead 1 tries 25 more (80 + 25 = 105 > 100): refused with 429 WITHOUT burning remaining 20 quota!
+      // Lead 1 tries 25 more (180 + 25 = 205 > 200): refused with 429 WITHOUT burning remaining 20 quota!
       const tooLarge = await ask('/api/c/alpha/invitations', {
         method: 'POST',
         headers: alphaLead,
@@ -544,13 +564,13 @@ describe('Invitation rate limits', () => {
       expect(tooLarge.status).toBe(429);
       expect(Number(tooLarge.headers.get('Retry-After'))).toBeGreaterThan(0);
 
-      // Lead 1 sends 19 more via invite (total 99/100) + 1 resend (total 100/100): both succeed!
+      // Lead 1 sends 19 more via invite (total 199/200) + 1 resend (total 200/200): both succeed!
       expect(
         (
           await ask('/api/c/alpha/invitations', {
             method: 'POST',
             headers: alphaLead,
-            body: JSON.stringify({ people: batchOf('l1-c', 19) }),
+            body: JSON.stringify({ people: batchOf('l1-e', 19) }),
           })
         ).status,
       ).toBe(201);
@@ -563,14 +583,14 @@ describe('Invitation rate limits', () => {
         ).status,
       ).toBe(204);
 
-      // Lead 1 is now at 100/100 recipients (only 4 requests used): even 1 resend is refused with 429.
+      // Lead 1 is now at 200/200 recipients (only 6 requests used): even 1 resend is refused with 429.
       const lead1Done = await ask(`/api/c/alpha/invitations/${resendId}/resend`, {
         method: 'POST',
         headers: alphaLead,
       });
       expect(lead1Done.status).toBe(429);
 
-      // Lead 2 invites 50 + 40 = 90 recipients (chapter now 190/200).
+      // Lead 2 invites 50 + 40 = 90 recipients (chapter now 290/300).
       expect(
         (
           await ask('/api/c/alpha/invitations', {
@@ -590,7 +610,7 @@ describe('Invitation rate limits', () => {
         ).status,
       ).toBe(201);
 
-      // Lead 3 tries 15 recipients (chapter 190 + 15 = 205 > 200): refused with 429 without burning
+      // Lead 3 tries 15 recipients (chapter 290 + 15 = 305 > 300): refused with 429 without burning
       // EITHER the chapter's last 10 OR Lead 3's own personal request/recipient buckets!
       const chapterOver = await ask('/api/c/alpha/invitations', {
         method: 'POST',
@@ -620,7 +640,7 @@ describe('Invitation rate limits', () => {
       ).results;
       expect(lead3Rows).toEqual([]);
 
-      // Lead 3 sends 10 recipients (chapter 190 + 10 = 200): succeeds!
+      // Lead 3 sends 10 recipients (chapter 290 + 10 = 300): succeeds!
       expect(
         (
           await ask('/api/c/alpha/invitations', {
@@ -631,7 +651,7 @@ describe('Invitation rate limits', () => {
         ).status,
       ).toBe(201);
 
-      // Chapter is now at 200/200 recipients: 1 more from Lead 3 gets 429, while Beta is unaffected.
+      // Chapter is now at 300/300 recipients: 1 more from Lead 3 gets 429, while Beta is unaffected.
       expect(
         (
           await ask('/api/c/alpha/invitations', {
