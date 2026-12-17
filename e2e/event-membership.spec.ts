@@ -33,6 +33,7 @@ test('a lead can revoke a redeemed invitation while the new member is naming the
     });
     await newMember.goto(link);
     await newMember.getByRole('button', { name: 'Accept invitation', exact: true }).click();
+    await expect(newMember).toHaveURL('/' + gamma.slug + '/home');
     const heading = newMember.getByRole('heading', { name: 'Welcome to Gamma' });
     async function expectCardToFit(state: 'loading' | 'ready') {
       for (const width of [320, 390, 1440]) {
