@@ -5966,12 +5966,12 @@
       "story": "4.5",
       "title": "Find anything",
       "parent": "NA-4",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-45-find-anything",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T14:40",
-      "updates": 8,
+      "updated": "2026-12-17T15:18",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-12-17T11:05",
@@ -6020,8 +6020,53 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Fresh-eyes code review (R2) and design review (R2) approved on e7026d5 with 0 must-fix, 0 should-fix, and 0 nits. Recorded in docs/reviews/na-40-review.md."
+        },
+        {
+          "at": "2026-12-17T15:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — One search box finds tasks, playbooks, events and people grouped by kind: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "One search box finds tasks, playbooks, events and people grouped by kind",
+              "path": "evidence/NA-40/ac1.webm",
+              "bytes": 4186534
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T15:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Results only ever come from the signed-in member's chapter: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Results only ever come from the signed-in member's chapter",
+              "path": "evidence/NA-40/ac2.webm",
+              "bytes": 1650540
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T15:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Unattended QA evidence verification for NA-40 (Story 4.5: Find anything) at badda8f (branch story/na-40, port 5184). Reset demo data with `pnpm seed` and recorded the acceptance criteria at human pace (`pnpm e2e:evidence e2e/na-40.spec.ts -g \"AC[12]:\"`, after two unfiltered runs passed AC1 and AC2 but hit the 600s command timeout during non-AC test 3's 4th video encode under container CPU load). Run completed 2026-12-17T15:04:44Z in 328.1s: 2 expected, 0 unexpected, 0 skipped, 0 flaky, 0 `no close-up` annotations. No product code, test code, or docs were edited.\n\n- **AC1 (PASS)** — At full 1280x720 and scaled to 390px wide, the 89.24s MP4 (3,028,925 bytes) shows Nora opening Search from Home's top bar, typing `solstice` into one `Search chapter` box, viewing grouped `Tasks 1` (`Book solstice hall`), `Playbooks 1` (`Solstice guide`), `Events 1` (`Solstice evening`), and `People 1` (`Nora Example`) with readable >=2s close-ups on every group and destination page heading, and resetting via `Clear search` to `Start typing above to find something in Gamma.`.\n- **AC2 (PASS)** — At full 1280x720 and scaled to 390px wide, the 47.16s MP4 (1,175,947 bytes) shows Alpha's member getting `No results for “Invite the new students”.` for Beta content, seeing only Alpha's `Winter welcome evening` and Alpha tasks for shared word `welcome`, hitting `There is no chapter here for you` at `/beta/search` (clear of the logotype), and Beta's member finding Beta's `Spring open house` with no Alpha items.\n\nAll inspected frames show demo data only (Gamma, Alpha, and Beta demo identities; no real names or emails), clear captions, zero clipping of proving text, and zero partial logotypes. Frames were extracted to `evidence/NA-40/frames/` (every 2s plus final 2s finely, at full size and 390px wide).\n\nPublished gallery: https://nucleate-app-evidence.pages.dev/na-40/ (verified HTTP 200 on the story page and HTTP 206 byte-range responses on `ac1.mp4` and `ac2.mp4`, byte-identical to local `evidence/NA-40/ac1.mp4` and `evidence/NA-40/ac2.mp4`).\n\nCommand to record again: `pnpm seed && pnpm e2e:evidence e2e/na-40.spec.ts`"
+        },
+        {
+          "at": "2026-12-17T15:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-40/"
     },
     {
       "key": "NA-5",

@@ -42,13 +42,15 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 4: Home, feed and notifications (3/5 done)
 
+**Waiting for you: NA-40 ([watch](https://nucleate-app-evidence.pages.dev/na-40/)).** Merge this epic’s pull request to accept it, or comment `send back NA-40: your reason` on it to return it.
+
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-36 | 4.1 See what the chapter got done | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-36/) |
 | NA-37 | 4.2 Cheer and comment | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-37/) |
 | NA-38 | 4.3 See my Home at a glance | New |  |
 | NA-39 | 4.4 Get notifications in the app and by email | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-39/) |
-| NA-40 | 4.5 Find anything | In QA |  |
+| NA-40 | 4.5 Find anything | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-40/) |
 
 ## Epic 5: Playbooks and onboarding (4/4 done)
 
