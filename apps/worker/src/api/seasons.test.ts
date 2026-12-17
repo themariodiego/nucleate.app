@@ -341,3 +341,31 @@ it('leaves focus time’s XP out: nothing a lead or another member reads of a se
     before.map((read) => read.map((one) => ({ ...one, ...ended }))),
   );
 });
+
+it('never silently exposes unchosen members on past or running season boards when switching to opt-out (Epic 8 M1)', async () => {
+  const asta = await signedIn('alpha.lead');
+  const [one, three] = [await signedIn('alpha.member1'), await signedIn('alpha.member3')];
+
+  // Chapter runs a season while leaderboard is opt-in: Alma explicitly opts in; Agnes leaves default (off).
+  expect((await asta.send('/settings', { leaderboard: 'opt-in' }, 'PATCH')).status).toBe(200);
+  const spring = season();
+  expect((await asta.start(spring)).status).toBe(200);
+  expect((await asta.give(alma, 30)).status).toBe(200);
+  expect((await asta.give(agnes, 25)).status).toBe(200);
+  expect((await one.send('/rank/choice', { takingPart: true }, 'PUT')).status).toBe(200);
+  at(friday);
+  expect((await asta.end(spring.id)).status).toBe(200);
+
+  // Switching to opt-out after the season ended MUST NOT retroactively reveal Agnes on the kept season board.
+  expect((await asta.send('/settings', { leaderboard: 'opt-out' }, 'PATCH')).status).toBe(200);
+  expect((await one.seasons())[0]?.rows).toEqual(['1 Alma Example 30']);
+  expect(await three.seasons()).toEqual([
+    {
+      season: 'Spring push 2037-03-26 2037-03-27 ended',
+      listed: false,
+      xp: 25,
+      place: null,
+      rows: [],
+    },
+  ]);
+});

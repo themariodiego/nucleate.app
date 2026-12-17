@@ -308,7 +308,7 @@ import {
   remindAboutPartners,
   unreadPartnerReminderCount,
 } from './partner-reminders';
-import { chooseRank, rankFor } from './rank';
+import { chooseRank, keepMemberOffRank, rankFor } from './rank';
 import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
 import { endSeason, startSeason } from './seasons';
 import { setGoal, weekFor } from './week';
@@ -1144,16 +1144,16 @@ export class ChapterStore extends DurableObject<Env> {
         tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         // Their focus sessions go too, and their goal: a member's focus time is theirs alone
-        // (stories 7.1 and 7.4); their choice about Rank (story 8.2); their private Growth
-        // record edits, shares and role history (story 9.1); saved opportunities (story 9.4);
-        // and app feedback (story 10.1).
+        // (stories 7.1 and 7.4); their private Growth record edits, shares and role history
+        // (story 9.1); saved opportunities (story 9.4); and app feedback (story 10.1). Their Rank
+        // choice is recorded as opted out (`takingPart = false`) instead of deleted so re-inviting
+        // them later never silently re-lists them on current or past boards (Epic 8 M1).
         const theirs = [
           photos,
           teamMembers,
           joinRequests,
           focusSessions,
           weeklyGoals,
-          rankChoices,
           opportunitySaves,
           feedbackNotifications,
           feedback,
@@ -1165,6 +1165,7 @@ export class ChapterStore extends DurableObject<Env> {
         for (const table of theirs) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
         }
+        keepMemberOffRank(tx, memberId);
         tx.update(feedback).set({ repliedBy: null }).where(eq(feedback.repliedBy, memberId)).run();
         clearMemberGoals(tx, memberId);
         tx.delete(recordShares).where(eq(recordShares.leadId, memberId)).run();

@@ -203,3 +203,101 @@ it('gives a week a correction took under nought no place, and says it as it is',
     rows: ['1 Anton Example 25'],
   });
 });
+
+it('persists Leave me off for unchosen members when switching from opt-in or off to opt-out (Epic 8 M1)', async () => {
+  const asta = await signedIn('alpha.lead');
+  const [one, three] = [await signedIn('alpha.member1'), await signedIn('alpha.member3')];
+  expect((await asta.give(alma, 30)).status).toBe(200);
+  expect((await asta.give(agnes, 20)).status).toBe(200);
+
+  // Switch to opt-in: neither Alma nor Agnes has made an explicit choice yet (both see Leave me off).
+  expect((await asta.send('/settings', { leaderboard: 'opt-in' }, 'PATCH')).status).toBe(200);
+  expect(await one.board()).toMatchObject({ listed: false, rows: [] });
+  expect(await three.board()).toMatchObject({ listed: false, rows: [] });
+
+  // Alma explicitly opts in; Agnes makes no choice.
+  expect((await one.choose(true)).status).toBe(200);
+  expect(await one.board()).toMatchObject({ listed: true, rows: ['1 Alma Example 30'] });
+
+  // Lead switches back to opt-out: Alma stays listed, Agnes is NOT silently exposed!
+  expect((await asta.send('/settings', { leaderboard: 'opt-out' }, 'PATCH')).status).toBe(200);
+  expect(await one.board()).toMatchObject({ listed: true, rows: ['1 Alma Example 30'] });
+  const agnesAfterOptIn = await three.rank();
+  expect(agnesAfterOptIn.choice).toBe(false);
+  expect(agnesAfterOptIn.listed).toBe(false);
+  expect(await three.board()).toMatchObject({ listed: false, xp: 20, rows: [] });
+
+  // Agnes can still explicitly opt in afterwards.
+  expect((await three.choose(true)).status).toBe(200);
+  expect(await three.board()).toMatchObject({
+    listed: true,
+    rows: ['1 Alma Example 30', '2 Agnes Example 20'],
+  });
+
+  // Also verify transition from 'off' -> 'opt-out' preserves Leave me off for unchosen members (e.g. Aksel).
+  const coord = await signedIn('alpha.coordinator');
+  expect((await asta.give(aksel, 15)).status).toBe(200);
+  expect((await asta.send('/settings', { leaderboard: 'off' }, 'PATCH')).status).toBe(200);
+  expect((await asta.send('/settings', { leaderboard: 'opt-out' }, 'PATCH')).status).toBe(200);
+  const akselAfterOff = await coord.rank();
+  expect(akselAfterOff.choice).toBe(false);
+  expect(akselAfterOff.listed).toBe(false);
+  expect(await one.board()).toMatchObject({
+    listed: true,
+    rows: ['1 Alma Example 30', '2 Agnes Example 20'],
+  });
+});
+
+it('keeps a removed member off Rank if re-invited later until they explicitly opt back in (Epic 8 M1)', async () => {
+  const asta = await signedIn('alpha.lead');
+  const one = await signedIn('alpha.member1');
+  expect((await asta.give(alma, 35)).status).toBe(200);
+  expect(await one.board()).toMatchObject({
+    listed: true,
+    rows: ['1 Alma Example 35', '2 Anton Example 25'],
+  });
+
+  // Remove Alma (she previously had no explicit opt-out row or was on Rank).
+  expect((await asta.send(`/people/${alma}`, { status: 'removed' }, 'PATCH')).status).toBe(200);
+  expect(await asta.board()).toMatchObject({ listed: true, rows: ['1 Anton Example 25'] });
+
+  // Re-invite Alma and accept the invitation from the outbox.
+  await env.DIRECTORY.exec('DELETE FROM outbox');
+  expect(
+    (
+      await asta.send('/invitations', {
+        people: [{ email: 'alpha.member1@nucleate.test', role: 'member' }],
+      })
+    ).status,
+  ).toBe(201);
+  const inviteRow = await env.DIRECTORY.prepare(
+    'SELECT link FROM outbox WHERE "to" = ? ORDER BY created_at DESC LIMIT 1',
+  )
+    .bind('alpha.member1@nucleate.test')
+    .first<{ link: string }>();
+  expect(inviteRow?.link).toBeTruthy();
+  const token = new URL(inviteRow?.link ?? '', origin).hash.slice(1);
+  expect(
+    (
+      await ask('/api/invitation', {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      })
+    ).status,
+  ).toBe(200);
+
+  // Re-signed-in Alma is back in Alpha under the same row, but stays OFF Rank until she opts in!
+  const almaReturned = await signedIn('alpha.member1');
+  const returnedRank = await almaReturned.rank();
+  expect(returnedRank.choice).toBe(false);
+  expect(returnedRank.listed).toBe(false);
+  expect(await asta.board()).toMatchObject({ listed: true, rows: ['1 Anton Example 25'] });
+
+  // Once Alma explicitly opts back in, she appears on Rank again.
+  expect((await almaReturned.choose(true)).status).toBe(200);
+  expect(await asta.board()).toMatchObject({
+    listed: true,
+    rows: ['1 Alma Example 35', '2 Anton Example 25'],
+  });
+});
