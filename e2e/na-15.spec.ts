@@ -159,7 +159,10 @@ test('AC2: a test signs in as a demo lead, coordinator or member, with no passwo
     ]);
     const readByScripts = await page.evaluate(() => document.cookie);
     expect(readByScripts).toBe('');
-    await expect(page.locator('input')).toHaveCount(0);
+    // Since story 4.3 Home carries its "What are you working on?" text input; there is still no
+    // password or email sign-in field on the screen.
+    await expect(page.locator('input[type="password"], input[type="email"]')).toHaveCount(0);
+    await expect(page.getByLabel(/password/i)).toHaveCount(0);
 
     await openEvidencePage(page, 'How the three were signed in');
     await show(
