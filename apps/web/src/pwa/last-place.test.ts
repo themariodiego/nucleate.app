@@ -8,6 +8,9 @@ import {
   shouldResumeLastPlace,
   verifyLastPlace,
 } from './last-place';
+import { DRAFT_STORAGE_KEY } from './boot';
+import { OFFLINE_PREFIX } from './offline-shell';
+import { announceSessionChange, isWipeSessionMessage } from '../session-change';
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -91,6 +94,7 @@ describe('shouldResumeLastPlace', () => {
 describe('last-place storage lifecycle', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', createMemoryStorage());
+    vi.stubGlobal('sessionStorage', createMemoryStorage());
   });
 
   afterEach(() => {
@@ -202,5 +206,99 @@ describe('last-place storage lifecycle', () => {
       clearLastPlace();
     }).not.toThrow();
     expect(readLastPlaceFor(['alpha'])).toBeNull();
+  });
+
+  it('wipes all unsent member draft prefixes in localStorage and sessionStorage while leaving non-member markers intact', () => {
+    const localDraftKeys = [
+      LAST_PLACE_KEY,
+      `${OFFLINE_PREFIX}tasks:alpha:m1`,
+      'feedback:alpha:m1',
+      'comment:alpha:t1:m1',
+      'comment:alpha:t1:m1:c1',
+      'feed-comment:alpha:m1:item1',
+      'guide:alpha:m1:new',
+      'guide:alpha:m1:g1~body~sub1',
+      'guide-suggestion:alpha:m1:g1',
+      'opportunity:alpha:m1',
+      'xp-correction:alpha:m1:m2',
+      'correction:alpha:m1:m2',
+      'onboarding:alpha:m1',
+      'perk:alpha:m1',
+      'season:alpha:m1',
+      'board-filter:alpha:m1',
+      '["alpha","m1","evt1"]:role',
+      '["alpha","m1","evt1"]:budget:DKK',
+      '["alpha","m1","evt1"]:wrap',
+    ];
+    for (const key of localDraftKeys) localStorage.setItem(key, '{"text":"secret"}');
+    localStorage.setItem('demo-door', 'people');
+
+    const sessionDraftKeys = [
+      DRAFT_STORAGE_KEY,
+      'proposal:alpha:m1',
+      'focus-record:alpha:m1:sess1',
+      '["planning","alpha","m1","proposals","p1"]',
+      'notification-read:alpha:m1:n1:r1',
+      '["alpha","m1","evt1"]:budget:DKK',
+      '["alpha","m1","evt1"]:wrap',
+    ];
+    for (const key of sessionDraftKeys) sessionStorage.setItem(key, '{"text":"secret"}');
+    sessionStorage.setItem('request-to-connect', '/authorize?client_id=test');
+
+    clearLastPlace();
+
+    for (const key of localDraftKeys) {
+      expect(localStorage.getItem(key), `localStorage ${key}`).toBeNull();
+    }
+    expect(localStorage.getItem('demo-door')).toBe('people');
+
+    for (const key of sessionDraftKeys) {
+      expect(sessionStorage.getItem(key), `sessionStorage ${key}`).toBeNull();
+    }
+    expect(sessionStorage.getItem('request-to-connect')).toBe('/authorize?client_id=test');
+  });
+
+  it('wipes proposal drafts and return markers on explicit sign-out or account deletion and broadcasts session change', () => {
+    const posted: unknown[] = [];
+    class FakeBroadcastChannel {
+      readonly name: string;
+      constructor(name: string) {
+        this.name = name;
+      }
+      postMessage(data: unknown) {
+        posted.push({ channel: this.name, data });
+      }
+      close() {
+        // no-op
+      }
+    }
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+
+    sessionStorage.setItem(
+      'return-to-event-proposals',
+      JSON.stringify(['alpha', 'm1', '', 'proposals']),
+    );
+    sessionStorage.setItem('proposal:alpha:m1', '{"title":"Draft event"}');
+    sessionStorage.setItem('proposal:alpha:m2', '{"title":"Other draft"}');
+    localStorage.setItem('feedback:alpha:m1', '{"body":"Unsent feedback"}');
+    localStorage.setItem('xp-correction:alpha:m1:m2', '{"reason":"Draft correction"}');
+
+    // Passive clearLastPlace preserves only the matching pending proposal return draft.
+    clearLastPlace();
+    expect(sessionStorage.getItem('proposal:alpha:m1')).not.toBeNull();
+    expect(sessionStorage.getItem('proposal:alpha:m2')).toBeNull();
+    expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
+    expect(localStorage.getItem('xp-correction:alpha:m1:m2')).toBeNull();
+
+    // Explicit account deletion force-wipes even pending proposal recovery and broadcasts to other tabs.
+    announceSessionChange('account-deleted');
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
+    expect(posted).toEqual([
+      { channel: 'nucleate-session-changed', data: { reason: 'account-deleted' } },
+    ]);
+    expect(isWipeSessionMessage({ reason: 'account-deleted' })).toBe(true);
+    expect(isWipeSessionMessage({ reason: 'signed-out' })).toBe(true);
+    expect(isWipeSessionMessage(null)).toBe(false);
   });
 });

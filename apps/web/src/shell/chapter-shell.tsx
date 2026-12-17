@@ -14,7 +14,7 @@ import {
 } from 'react';
 import { api, ChapterLive, requiresAccessCheck, useAnswer } from '../api';
 import { onRecipientDenial } from '../notifications/recipient-check';
-import { isDeletingAccount, sessionChannel } from '../session-change';
+import { isDeletingAccount, isWipeSessionMessage, sessionChannel } from '../session-change';
 import { ChapterRoute } from './chapter-route';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
@@ -408,6 +408,17 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       location.replace('/');
     }
   }, [signedOut]);
+  useEffect(() => {
+    const changes = sessionChannel();
+    const onMessage = (event: MessageEvent) => {
+      if (isWipeSessionMessage(event.data)) clearLastPlace({ forceWipeProposals: true });
+    };
+    changes?.addEventListener('message', onMessage);
+    return () => {
+      changes?.removeEventListener('message', onMessage);
+      changes?.close();
+    };
+  }, []);
 
   const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
   const chapterNow = me.state === 'ready' ? { ...me.data.chapter, ...keptOfChapter } : undefined;

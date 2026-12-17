@@ -61,14 +61,96 @@ export function rememberLastPlace(chapter: string, memberId: string, pathname: s
   }
 }
 
-/** Clears any stored last place, pending update drafts, and offline data (on sign-out, account switch, or invalidation). */
-export function clearLastPlace(): void {
+const LOCAL_DRAFT_PREFIXES = [
+  'feedback:',
+  'comment:',
+  'feed-comment:',
+  'guide:',
+  'guide-suggestion:',
+  'opportunity:',
+  'xp-correction:',
+  'correction:',
+  'onboarding:',
+  'perk:',
+  'season:',
+  'board-filter:',
+] as const;
+
+const SESSION_DRAFT_PREFIXES = [
+  'proposal:',
+  'focus-record:',
+  '["planning",',
+  'notification-read:',
+] as const;
+
+/** Matches event-crew draft keys (`JSON.stringify([chapter, memberId, eventId]) + ':role' | ':wrap' | ':budget:...'`). */
+const CREW_DRAFT_KEY_RE = /^\["[^"]+","[^"]+","[^"]+"\]:(?:role|wrap|budget:)/;
+const PROPOSAL_RETURN_KEY = 'return-to-event-proposals';
+
+function pendingProposalDraftKey(): string | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(PROPOSAL_RETURN_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      Array.isArray(parsed) &&
+      typeof parsed[0] === 'string' &&
+      parsed[0] &&
+      typeof parsed[1] === 'string' &&
+      parsed[1]
+    ) {
+      return `proposal:${parsed[0]}:${parsed[1]}`;
+    }
+  } catch {
+    // Ignore malformed return state.
+  }
+  return null;
+}
+
+function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: string) => boolean) {
+  if (!storage) return;
+  try {
+    for (let i = storage.length - 1; i >= 0; i -= 1) {
+      const key = storage.key(i);
+      if (key && shouldRemove(key)) storage.removeItem(key);
+    }
+  } catch {
+    // Storage may be refused.
+  }
+}
+
+/**
+ * Clears stored last place, pending update drafts, offline data, and all unsent member drafts
+ * across `localStorage` and `sessionStorage` (on sign-out, account deletion, switch, or invalidation).
+ */
+export function clearLastPlace(options?: { forceWipeProposals?: boolean }): void {
   clearSavedDrafts();
   try {
     localStorage.removeItem(LAST_PLACE_KEY);
   } catch {
     // Storage may be refused.
   }
+  wipeMatchingKeys(
+    typeof localStorage === 'undefined' ? undefined : localStorage,
+    (key) =>
+      LOCAL_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) || CREW_DRAFT_KEY_RE.test(key),
+  );
+  const keepProposal = options?.forceWipeProposals ? null : pendingProposalDraftKey();
+  if (options?.forceWipeProposals && typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.removeItem(PROPOSAL_RETURN_KEY);
+    } catch {
+      // Storage may be refused.
+    }
+  }
+  wipeMatchingKeys(
+    typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+    (key) =>
+      key !== keepProposal &&
+      (SESSION_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
+        CREW_DRAFT_KEY_RE.test(key)),
+  );
   clearOfflineData();
 }
 

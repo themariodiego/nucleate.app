@@ -20,9 +20,18 @@ export function isDeletingAccount() {
   return deletingAccount;
 }
 
-export function announceSessionChange() {
-  clearLastPlace();
+export type SessionChangeReason = 'signed-out' | 'account-deleted';
+
+export function isWipeSessionMessage(data: unknown): boolean {
+  if (!data || typeof data !== 'object' || !('reason' in data)) return false;
+  const { reason } = data as { reason?: unknown };
+  return reason === 'signed-out' || reason === 'account-deleted';
+}
+
+export function announceSessionChange(reason?: SessionChangeReason) {
+  const wipeAll = reason === 'signed-out' || reason === 'account-deleted';
+  clearLastPlace(wipeAll ? { forceWipeProposals: true } : undefined);
   const channel = sessionChannel();
-  channel?.postMessage(null);
+  channel?.postMessage(wipeAll ? { reason } : null);
   channel?.close();
 }
