@@ -280,12 +280,12 @@ import {
   confirmMaintainerFeedbackDelivered,
   deliverMaintainerFeedback,
   handleFeedback,
-  hasPendingMaintainerFeedback,
   leadFeedbackFor,
   openFeedbackStatusNotice,
   ownFeedbackFor,
   passFeedbackToMaintainers,
-  pendingMaintainerFeedback,
+  pendingMaintainerFeedbackFor,
+  pendingMaintainerFeedbackIds,
   sendFeedback,
   unreadFeedbackStatusCount,
   type MaintainerFeedbackDeliveryOutcome,
@@ -442,11 +442,12 @@ function earliest(...times: (Date | undefined)[]) {
 
 /** Where a store keeps the moment it waits for, at which a listed session's time is up (story 7.3). */
 const runsOutKey = 'working.runsOut';
-const maintainerFeedbackRetryKey = 'feedback.maintainerRetry';
+const maintainerFeedbackRetryPrefix = 'feedback.maintainerRetry:';
+const maintainerFeedbackRetryKey = (id: string) => `${maintainerFeedbackRetryPrefix}${id}`;
 const maxMaintainerFeedbackAttempts = 6;
 interface MaintainerFeedbackRetry {
   attempts: number;
-  retryAt: number | null;
+  retryAt: number;
 }
 
 /** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
@@ -785,7 +786,9 @@ export class ChapterStore extends DurableObject<Env> {
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
     if (loaded) {
       this.ctx.storage.kv.delete(runsOutKey);
-      this.ctx.storage.kv.delete(maintainerFeedbackRetryKey);
+      for (const [key] of this.ctx.storage.kv.list({ prefix: maintainerFeedbackRetryPrefix })) {
+        this.ctx.storage.kv.delete(key);
+      }
     }
     if (loaded) await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     return loaded;
@@ -1377,19 +1380,11 @@ export class ChapterStore extends DurableObject<Env> {
       .orderBy(slackPosts.retryAt)
       .limit(1)
       .get();
-    let pendingFeedbackAt: Date | undefined;
-    if (this.#db.transaction((tx) => hasPendingMaintainerFeedback(tx))) {
-      const retry = this.ctx.storage.kv.get<MaintainerFeedbackRetry>(maintainerFeedbackRetryKey);
-      if (!retry) pendingFeedbackAt = new Date(now.getTime() + 60_000);
-      else if (retry.retryAt !== null) pendingFeedbackAt = new Date(retry.retryAt);
-    } else {
-      this.ctx.storage.kv.delete(maintainerFeedbackRetryKey);
-    }
     return earliest(
       wake,
       queuedMail ? (queuedMail.at ?? now) : undefined,
       queuedSlack ? (queuedSlack.at ?? now) : undefined,
-      pendingFeedbackAt,
+      this.#nextMaintainerFeedbackRetryAt(),
     );
   }
 
@@ -1407,12 +1402,13 @@ export class ChapterStore extends DurableObject<Env> {
     if (current === null || due < current) await this.ctx.storage.setAlarm(due);
   }
 
-  async #wakeForMaintainerFeedback(now: Date): Promise<void> {
-    const due = now.getTime() + 60_000;
-    this.ctx.storage.kv.put<MaintainerFeedbackRetry>(maintainerFeedbackRetryKey, {
-      attempts: 0,
-      retryAt: due,
-    });
+  async #wakeForMaintainerFeedback(id: string, now: Date): Promise<void> {
+    const key = maintainerFeedbackRetryKey(id);
+    const existing = this.ctx.storage.kv.get<MaintainerFeedbackRetry>(key);
+    const due = existing ? existing.retryAt : now.getTime() + 60_000;
+    if (!existing) {
+      this.ctx.storage.kv.put<MaintainerFeedbackRetry>(key, { attempts: 0, retryAt: due });
+    }
     const current = await this.ctx.storage.getAlarm();
     if (current === null || due < current) await this.ctx.storage.setAlarm(due);
   }
@@ -1472,37 +1468,84 @@ export class ChapterStore extends DurableObject<Env> {
     }
   }
 
-  #recordMaintainerFeedbackFailure(permanent = false): void {
+  #queuedMaintainerFeedback(): { id: string; key: string; retry: MaintainerFeedbackRetry }[] {
+    const entries: { id: string; key: string; retry: MaintainerFeedbackRetry }[] = [];
+    for (const [key, retry] of this.ctx.storage.kv.list<MaintainerFeedbackRetry>({
+      prefix: maintainerFeedbackRetryPrefix,
+    })) {
+      const id = key.slice(maintainerFeedbackRetryPrefix.length);
+      if (!id || typeof retry.retryAt !== 'number') {
+        this.ctx.storage.kv.delete(key);
+        continue;
+      }
+      entries.push({ id, key, retry });
+    }
+    return entries;
+  }
+
+  #activeMaintainerFeedbackRetries(): {
+    id: string;
+    key: string;
+    retry: MaintainerFeedbackRetry;
+  }[] {
+    const queued = this.#queuedMaintainerFeedback();
+    if (queued.length === 0) return [];
+    const pendingIds = this.#db.transaction((tx) =>
+      pendingMaintainerFeedbackIds(
+        tx,
+        queued.map((entry) => entry.id),
+      ),
+    );
+    const active: { id: string; key: string; retry: MaintainerFeedbackRetry }[] = [];
+    for (const entry of queued) {
+      if (pendingIds.has(entry.id)) active.push(entry);
+      else this.ctx.storage.kv.delete(entry.key);
+    }
+    return active;
+  }
+
+  #nextMaintainerFeedbackRetryAt(): Date | undefined {
+    let earliestAt: number | undefined;
+    for (const { retry } of this.#activeMaintainerFeedbackRetries()) {
+      if (earliestAt === undefined || retry.retryAt < earliestAt) {
+        earliestAt = retry.retryAt;
+      }
+    }
+    return earliestAt === undefined ? undefined : new Date(earliestAt);
+  }
+
+  #recordMaintainerFeedbackFailure(id: string, permanent = false, now: Date = clock.now()): void {
+    const key = maintainerFeedbackRetryKey(id);
     if (permanent) {
-      this.ctx.storage.kv.put<MaintainerFeedbackRetry>(maintainerFeedbackRetryKey, {
-        attempts: maxMaintainerFeedbackAttempts,
-        retryAt: null,
-      });
+      this.ctx.storage.kv.delete(key);
       return;
     }
-    const previous = this.ctx.storage.kv.get<MaintainerFeedbackRetry>(maintainerFeedbackRetryKey);
+    const previous = this.ctx.storage.kv.get<MaintainerFeedbackRetry>(key);
     const attempts = (previous?.attempts ?? 0) + 1;
-    const retryAt =
-      attempts >= maxMaintainerFeedbackAttempts
-        ? null
-        : clock.now().getTime() + 60_000 * 2 ** (attempts - 1);
-    this.ctx.storage.kv.put<MaintainerFeedbackRetry>(maintainerFeedbackRetryKey, {
-      attempts,
-      retryAt,
-    });
+    if (attempts >= maxMaintainerFeedbackAttempts) {
+      this.ctx.storage.kv.delete(key);
+      console.error(`dropping maintainer feedback delivery ${id} after ${attempts} retries`);
+      return;
+    }
+    const retryAt = now.getTime() + 60_000 * 2 ** (attempts - 1);
+    this.ctx.storage.kv.put<MaintainerFeedbackRetry>(key, { attempts, retryAt });
   }
 
   #maintainerFeedbackDue(now: Date): boolean {
-    if (!this.#db.transaction((tx) => hasPendingMaintainerFeedback(tx))) return false;
-    const retry = this.ctx.storage.kv.get<MaintainerFeedbackRetry>(maintainerFeedbackRetryKey);
-    if (!retry) return true;
-    return retry.retryAt !== null && retry.retryAt <= now.getTime();
+    const nextAt = this.#nextMaintainerFeedbackRetryAt();
+    return nextAt !== undefined && nextAt.getTime() <= now.getTime();
   }
 
-  async #flushMaintainerFeedback(): Promise<void> {
+  async #flushMaintainerFeedback(now: Date): Promise<void> {
+    const due = this.#activeMaintainerFeedbackRetries()
+      .filter(({ retry }) => retry.retryAt <= now.getTime())
+      .sort((a, b) => a.retry.retryAt - b.retry.retryAt || a.id.localeCompare(b.id))
+      .slice(0, 25);
+    if (due.length === 0) return;
+
     const chapterId = this.ctx.id.name;
     if (!chapterId) {
-      this.#recordMaintainerFeedbackFailure(true);
+      for (const entry of due) this.#recordMaintainerFeedbackFailure(entry.id, true, now);
       return;
     }
     let chapter: { slug: string; name: string } | undefined;
@@ -1513,62 +1556,49 @@ export class ChapterStore extends DurableObject<Env> {
         .where(eq(directoryChapters.id, chapterId))
         .get();
     } catch {
-      this.#recordMaintainerFeedbackFailure(false);
+      const failedAt = clock.now();
+      for (const entry of due) this.#recordMaintainerFeedbackFailure(entry.id, false, failedAt);
       return;
     }
     if (!chapter) {
-      this.#recordMaintainerFeedbackFailure(true);
+      for (const entry of due) this.#recordMaintainerFeedbackFailure(entry.id, true, now);
       return;
     }
-    for (let attempted = 0; attempted < 25; attempted++) {
-      const outcome = await this.ctx.blockConcurrencyWhile(async () => {
-        const current = this.#db.transaction((tx) => {
-          const [handoff] = pendingMaintainerFeedback(tx, 1);
-          if (!handoff) return undefined;
-          return {
-            handoff,
-            displayName: nameKept(tx) ?? chapter.name,
-          };
-        });
-        if (!current) return 'empty' as const;
+
+    for (const entry of due) {
+      await this.ctx.blockConcurrencyWhile(async () => {
+        const currentNow = clock.now();
+        const attemptNow = currentNow.getTime() >= now.getTime() ? currentNow : now;
+        const currentRetry = this.ctx.storage.kv.get<MaintainerFeedbackRetry>(entry.key);
+        if (!currentRetry || currentRetry.retryAt > attemptNow.getTime()) return;
+        const handoff = this.#db.transaction((tx) =>
+          pendingMaintainerFeedbackFor(tx, entry.id, chapter.name),
+        );
+        if (!handoff) {
+          this.ctx.storage.kv.delete(entry.key);
+          return;
+        }
         let delivery: MaintainerFeedbackDeliveryOutcome;
         try {
-          delivery = await deliverMaintainerFeedback(
-            this.env,
-            { slug: chapter.slug, name: current.displayName },
-            current.handoff,
-            clock.now(),
-            { maxAttempts: 1 },
-          );
+          delivery = await deliverMaintainerFeedback(this.env, chapter.slug, handoff, attemptNow, {
+            maxAttempts: 1,
+          });
         } catch {
-          return 'retry' as const;
+          this.#recordMaintainerFeedbackFailure(entry.id, false, attemptNow);
+          return;
         }
-        if (delivery === 'retry') return 'retry' as const;
-        if (delivery === 'failed' || delivery === 'skipped') return delivery;
+        if (delivery === 'retry') {
+          this.#recordMaintainerFeedbackFailure(entry.id, false, attemptNow);
+          return;
+        }
+        if (delivery === 'failed' || delivery === 'skipped') {
+          this.#recordMaintainerFeedbackFailure(entry.id, true, attemptNow);
+          return;
+        }
         this.#db.transaction((tx) => {
-          confirmMaintainerFeedbackDelivered(tx, current.handoff.id, clock.now());
+          confirmMaintainerFeedbackDelivered(tx, handoff.id, attemptNow);
         });
-        return 'delivered' as const;
-      });
-      if (outcome === 'empty') {
-        this.ctx.storage.kv.delete(maintainerFeedbackRetryKey);
-        return;
-      }
-      if (outcome === 'retry') {
-        this.#recordMaintainerFeedbackFailure(false);
-        return;
-      }
-      if (outcome === 'failed' || outcome === 'skipped') {
-        this.#recordMaintainerFeedbackFailure(true);
-        return;
-      }
-    }
-    if (!this.#db.transaction((tx) => hasPendingMaintainerFeedback(tx))) {
-      this.ctx.storage.kv.delete(maintainerFeedbackRetryKey);
-    } else {
-      this.ctx.storage.kv.put<MaintainerFeedbackRetry>(maintainerFeedbackRetryKey, {
-        attempts: 0,
-        retryAt: clock.now().getTime() + 60_000,
+        this.ctx.storage.kv.delete(entry.key);
       });
     }
   }
@@ -1633,7 +1663,7 @@ export class ChapterStore extends DurableObject<Env> {
       }
     }
     if (hasSlack) await this.#flushSlack();
-    if (hasMaintainerFeedback) await this.#flushMaintainerFeedback();
+    if (hasMaintainerFeedback) await this.#flushMaintainerFeedback(now);
     // A task or membership may have changed between handoffs; compute the current wake.
     await this.#woken(pass());
   }
@@ -2459,51 +2489,58 @@ export class ChapterStore extends DurableObject<Env> {
     return result && typeof result === 'object' && 'list' in result ? result.list : result;
   }
 
-  async passFeedbackToMaintainers(userId: string, id: string, expected?: string) {
+  async passFeedbackToMaintainers(
+    userId: string,
+    id: string,
+    chapterName: string,
+    expected?: string,
+  ) {
     const now = clock.now();
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
-      return passFeedbackToMaintainers(tx, actor, id, now);
+      return passFeedbackToMaintainers(tx, actor, id, chapterName, now);
     });
     if (result && typeof result === 'object' && result.handoff) {
-      await this.#wakeForMaintainerFeedback(now);
+      await this.#wakeForMaintainerFeedback(result.handoff.id, now);
     }
     return result;
   }
 
-  /** Confirms that a passed feedback handoff reached maintainers (outbox or Resend), clearing alarm retries. */
+  /** Confirms that a passed feedback handoff reached maintainers (outbox or Resend), clearing its alarm retry. */
   async confirmMaintainerFeedbackDelivered(
     userId: string,
     id: string,
     now: Date = clock.now(),
   ): Promise<boolean> {
-    const confirmed = this.#db.transaction((tx) => {
+    const allowed = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      if (!actor || !can(actor, 'handle-feedback')) return null;
+      if (!actor || !can(actor, 'handle-feedback')) return false;
       confirmMaintainerFeedbackDelivered(tx, id, now);
-      return hasPendingMaintainerFeedback(tx);
+      return true;
     });
-    if (confirmed === null) return false;
-    if (!confirmed) {
-      this.ctx.storage.kv.delete(maintainerFeedbackRetryKey);
-      await this.#woken(
-        this.#withNotices(now, (tx) => this.#pass(tx, now)),
-        now,
-      );
-    }
+    if (!allowed) return false;
+    this.ctx.storage.kv.delete(maintainerFeedbackRetryKey(id));
+    await this.#woken(
+      this.#withNotices(now, (tx) => this.#pass(tx, now)),
+      now,
+    );
     return true;
   }
 
-  /** Stops background alarm retries when maintainer feedback delivery is skipped or permanently refused. */
-  async stopMaintainerFeedbackRetry(userId: string, now: Date = clock.now()): Promise<boolean> {
+  /** Stops background alarm retries for one feedback item when delivery is skipped or permanently refused. */
+  async stopMaintainerFeedbackRetry(
+    userId: string,
+    id: string,
+    now: Date = clock.now(),
+  ): Promise<boolean> {
     const allowed = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       return actor !== undefined && can(actor, 'handle-feedback');
     });
     if (!allowed) return false;
-    this.#recordMaintainerFeedbackFailure(true);
+    this.#recordMaintainerFeedbackFailure(id, true, now);
     await this.#woken(
       this.#withNotices(now, (tx) => this.#pass(tx, now)),
       now,

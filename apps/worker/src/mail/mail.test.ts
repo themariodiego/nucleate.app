@@ -1098,9 +1098,10 @@ describe('end-to-end production Resend wiring across all 6 outbound email paths'
           passedAt: row.passed_to_maintainers_at,
           deliveredAt: row.maintainer_delivered_at,
           alarm: await storage.getAlarm(),
-          retry: storage.kv.get<{ attempts: number; retryAt: number | null }>(
-            'feedback.maintainerRetry',
+          retry: storage.kv.get<{ attempts: number; retryAt: number }>(
+            `feedback.maintainerRetry:${feedbackId}`,
           ),
+          legacy: storage.kv.get('feedback.maintainerRetry'),
         };
       });
 
@@ -1124,6 +1125,7 @@ describe('end-to-end production Resend wiring across all 6 outbound email paths'
       deliveredAt: null,
       alarm: startAt + 60_000,
       retry: { attempts: 0, retryAt: startAt + 60_000 },
+      legacy: undefined,
     });
     expect(await outboxRows()).toEqual([]);
 
@@ -1150,6 +1152,7 @@ describe('end-to-end production Resend wiring across all 6 outbound email paths'
       deliveredAt: null,
       alarm: startAt + 60_000,
       retry: { attempts: 0, retryAt: startAt + 60_000 },
+      legacy: undefined,
     });
 
     // 3. Alarm firing AT retry.retryAt (+60s) makes a single Resend attempt (maxAttempts: 1); on 503 it backs off without confirming.
@@ -1161,6 +1164,7 @@ describe('end-to-end production Resend wiring across all 6 outbound email paths'
       deliveredAt: null,
       alarm: startAt + 120_000,
       retry: { attempts: 1, retryAt: startAt + 120_000 },
+      legacy: undefined,
     });
 
     // 4. Alarm firing AT next retry.retryAt (+120s) succeeds via Resend, confirms maintainerDeliveredAt, clears retry KV, and restores baseline alarm.
@@ -1183,6 +1187,7 @@ describe('end-to-end production Resend wiring across all 6 outbound email paths'
       deliveredAt: startAt + 120_000,
       alarm: baselineAlarm,
       retry: undefined,
+      legacy: undefined,
     });
     expect(await outboxRows()).toEqual([]);
 
@@ -1199,5 +1204,631 @@ describe('end-to-end production Resend wiring across all 6 outbound email paths'
     );
     expect(repass.status).toBe(200);
     expect(calls).toHaveLength(5);
+  });
+
+  it('8. skipped maintainer feedback (MAINTAINER_EMAIL unset) is never retroactively blasted when MAINTAINER_EMAIL is later configured', async () => {
+    const { calls } = mockResendFetch();
+    const startAt = Date.parse('2037-03-26T10:00:00Z');
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt));
+    expect(
+      (
+        await ask(
+          '/api/demo/reset',
+          { method: 'POST', headers: seedHeader },
+          env,
+          'https://nucleate.test',
+        )
+      ).status,
+    ).toBe(204);
+
+    const signInCookie = async (person: string) => {
+      const door = await ask(
+        `/api/demo/session/${person}`,
+        { method: 'POST', headers: { Origin: 'https://nucleate.test' } },
+        env,
+        'https://nucleate.test',
+      );
+      expect(door.status).toBe(204);
+      return (door.headers.get('Set-Cookie') ?? '').split(';', 1)[0] ?? '';
+    };
+    const leadCookie = await signInCookie('alpha.lead');
+    const member1Cookie = await signInCookie('alpha.member1');
+    const alphaStub = env.CHAPTER.getByName('demo-alpha');
+    const withoutMaintainer = prodEnv({ MAINTAINER_EMAIL: undefined });
+    const withMaintainer = prodEnv();
+
+    const submitItem = async (body: string, runEnv: Env) => {
+      const res = await ask(
+        '/api/c/alpha/feedback',
+        {
+          method: 'POST',
+          headers: { Origin: productionOrigin, Cookie: member1Cookie, ...jsonHeader },
+          body: JSON.stringify({
+            clientId: crypto.randomUUID(),
+            kind: 'idea',
+            body,
+            page: '/alpha/home',
+            appVersion: '0.1.0',
+            shareNameWithMaintainers: false,
+          }),
+        },
+        runEnv,
+        productionOrigin,
+      );
+      expect(res.status).toBe(200);
+      const { items } = await res.json<{ items: { id: string; body: string }[] }>();
+      const created = items.find((item) => item.body === body);
+      if (!created) throw new Error(`Expected feedback item: ${body}`);
+      return created.id;
+    };
+
+    const readState = (id: string) =>
+      runInDurableObject(alphaStub, async (_, { storage }) => {
+        const row = storage.sql
+          .exec<{ maintainer_delivered_at: number | null }>(
+            'SELECT maintainer_delivered_at FROM feedback WHERE id = ?',
+            id,
+          )
+          .one();
+        return {
+          deliveredAt: row.maintainer_delivered_at,
+          alarm: await storage.getAlarm(),
+          retry: storage.kv.get<{ attempts: number; retryAt: number }>(
+            `feedback.maintainerRetry:${id}`,
+          ),
+        };
+      });
+
+    const baselineAlarm = await runInDurableObject(alphaStub, (_, { storage }) =>
+      storage.getAlarm(),
+    );
+
+    // 1. Item A is passed while MAINTAINER_EMAIL is unset ('skipped'): no email sent, no retry armed, alarm stays at baseline.
+    const itemA = await submitItem('Historical item before MAINTAINER_EMAIL', withoutMaintainer);
+    expect(
+      (
+        await ask(
+          `/api/c/alpha/feedback/${itemA}/pass`,
+          {
+            method: 'POST',
+            headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+            body: JSON.stringify({}),
+          },
+          withoutMaintainer,
+          productionOrigin,
+        )
+      ).status,
+    ).toBe(200);
+    expect(calls).toHaveLength(0);
+    expect(await readState(itemA)).toEqual({
+      deliveredAt: null,
+      alarm: baselineAlarm,
+      retry: undefined,
+    });
+
+    // 2. Later MAINTAINER_EMAIL is configured and item B is passed: ONLY item B is emailed, and alarm returns to baseline (not held for item A).
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt + 300_000));
+    const itemB = await submitItem('New item after MAINTAINER_EMAIL', withMaintainer);
+    expect(
+      (
+        await ask(
+          `/api/c/alpha/feedback/${itemB}/pass`,
+          {
+            method: 'POST',
+            headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+            body: JSON.stringify({}),
+          },
+          withMaintainer,
+          productionOrigin,
+        )
+      ).status,
+    ).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.headers.get('Idempotency-Key')).toBe(`maintainer-feedback:${itemB}`);
+    expect(await readState(itemB)).toEqual({
+      deliveredAt: startAt + 300_000,
+      alarm: baselineAlarm,
+      retry: undefined,
+    });
+
+    // 3. Subsequent DO alarm wakes with MAINTAINER_EMAIL configured must NOT retroactively email item A.
+    for (const offset of [360_000, 420_000]) {
+      vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt + offset));
+      await runInDurableObject(alphaStub, async (instance) => {
+        const holder = instance as unknown as { env: Env };
+        const originalEnv = holder.env;
+        holder.env = withMaintainer;
+        try {
+          await instance.alarm();
+        } finally {
+          holder.env = originalEnv;
+        }
+      });
+    }
+    expect(calls).toHaveLength(1);
+    expect(await readState(itemA)).toEqual({
+      deliveredAt: null,
+      alarm: baselineAlarm,
+      retry: undefined,
+    });
+  });
+
+  it('9. permanent 422 on item A does not head-of-line block or cancel transient 503 alarm retry for item B', async () => {
+    const statusByKey = new Map<string, number[]>();
+    const { calls } = mockResendFetch((call) => {
+      const key = call.headers.get('Idempotency-Key') ?? '';
+      const queue = statusByKey.get(key) ?? [200];
+      const status = queue.shift() ?? 200;
+      statusByKey.set(key, queue);
+      if (status >= 400) {
+        return new Response(JSON.stringify({ message: `status ${status}` }), {
+          status,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '0' },
+        });
+      }
+      return new Response(JSON.stringify({ id: `email_${calls.length}` }), { status: 200 });
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const where = prodEnv();
+    const startAt = Date.parse('2037-03-26T10:00:00Z');
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt));
+    expect(
+      (
+        await ask(
+          '/api/demo/reset',
+          { method: 'POST', headers: seedHeader },
+          env,
+          'https://nucleate.test',
+        )
+      ).status,
+    ).toBe(204);
+
+    const signInCookie = async (person: string) => {
+      const door = await ask(
+        `/api/demo/session/${person}`,
+        { method: 'POST', headers: { Origin: 'https://nucleate.test' } },
+        env,
+        'https://nucleate.test',
+      );
+      expect(door.status).toBe(204);
+      return (door.headers.get('Set-Cookie') ?? '').split(';', 1)[0] ?? '';
+    };
+    const leadCookie = await signInCookie('alpha.lead');
+    const member1Cookie = await signInCookie('alpha.member1');
+    const alphaStub = env.CHAPTER.getByName('demo-alpha');
+
+    const submitItem = async (body: string) => {
+      const res = await ask(
+        '/api/c/alpha/feedback',
+        {
+          method: 'POST',
+          headers: { Origin: productionOrigin, Cookie: member1Cookie, ...jsonHeader },
+          body: JSON.stringify({
+            clientId: crypto.randomUUID(),
+            kind: 'problem',
+            body,
+            page: '/alpha/board',
+            appVersion: '0.1.0',
+            shareNameWithMaintainers: false,
+          }),
+        },
+        where,
+        productionOrigin,
+      );
+      expect(res.status).toBe(200);
+      const { items } = await res.json<{ items: { id: string; body: string }[] }>();
+      const created = items.find((item) => item.body === body);
+      if (!created) throw new Error(`Expected feedback item: ${body}`);
+      return created.id;
+    };
+
+    const readState = (id: string) =>
+      runInDurableObject(alphaStub, async (_, { storage }) => {
+        const row = storage.sql
+          .exec<{ maintainer_delivered_at: number | null }>(
+            'SELECT maintainer_delivered_at FROM feedback WHERE id = ?',
+            id,
+          )
+          .one();
+        return {
+          deliveredAt: row.maintainer_delivered_at,
+          alarm: await storage.getAlarm(),
+          retry: storage.kv.get<{ attempts: number; retryAt: number }>(
+            `feedback.maintainerRetry:${id}`,
+          ),
+        };
+      });
+
+    const runProdAlarmAt = async (momentMs: number) => {
+      vi.spyOn(clock, 'now').mockReturnValue(new Date(momentMs));
+      await runInDurableObject(alphaStub, async (instance) => {
+        const holder = instance as unknown as { env: Env };
+        const originalEnv = holder.env;
+        holder.env = where;
+        try {
+          await instance.alarm();
+        } finally {
+          holder.env = originalEnv;
+        }
+      });
+    };
+
+    const baselineAlarm = await runInDurableObject(alphaStub, (_, { storage }) =>
+      storage.getAlarm(),
+    );
+
+    // Queue BOTH item A (older) and item B (newer) with inline 503s so A sits ahead of B in the queue.
+    const itemA = await submitItem('Item A permanently rejected on alarm');
+    const itemB = await submitItem('Item B transiently fails then succeeds');
+    statusByKey.set(`maintainer-feedback:${itemA}`, [503, 503, 503, 422]);
+    statusByKey.set(`maintainer-feedback:${itemB}`, [503, 503, 503, 503, 200]);
+
+    expect(
+      (
+        await ask(
+          `/api/c/alpha/feedback/${itemA}/pass`,
+          {
+            method: 'POST',
+            headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+            body: JSON.stringify({}),
+          },
+          where,
+          productionOrigin,
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await ask(
+          `/api/c/alpha/feedback/${itemB}/pass`,
+          {
+            method: 'POST',
+            headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+            body: JSON.stringify({}),
+          },
+          where,
+          productionOrigin,
+        )
+      ).status,
+    ).toBe(200);
+
+    // First alarm (+60s): item A gets permanent 422 (settled/dropped); item B is NOT blocked and backs off to +120s.
+    await runProdAlarmAt(startAt + 60_000);
+    expect(await readState(itemA)).toEqual({
+      deliveredAt: null,
+      alarm: startAt + 120_000,
+      retry: undefined,
+    });
+    expect(await readState(itemB)).toEqual({
+      deliveredAt: null,
+      alarm: startAt + 120_000,
+      retry: { attempts: 1, retryAt: startAt + 120_000 },
+    });
+
+    // Second alarm (+120s): Resend recovers; ONLY item B is attempted and delivered; item A is never retried again.
+    const callsBeforeRecovery = calls.length;
+    await runProdAlarmAt(startAt + 120_000);
+    const recoveryCalls = calls.slice(callsBeforeRecovery);
+    expect(recoveryCalls.map((c) => c.headers.get('Idempotency-Key'))).toEqual([
+      `maintainer-feedback:${itemB}`,
+    ]);
+    expect(await readState(itemB)).toEqual({
+      deliveredAt: startAt + 120_000,
+      alarm: baselineAlarm,
+      retry: undefined,
+    });
+    expect(await readState(itemA)).toEqual({
+      deliveredAt: null,
+      alarm: baselineAlarm,
+      retry: undefined,
+    });
+  });
+
+  it('10. passing item B with skipped or permanent 422 does not cancel item A’s pending 503 alarm retry', async () => {
+    const statusByKey = new Map<string, number[]>();
+    const { calls } = mockResendFetch((call) => {
+      const key = call.headers.get('Idempotency-Key') ?? '';
+      const queue = statusByKey.get(key) ?? [200];
+      const status = queue.shift() ?? 200;
+      statusByKey.set(key, queue);
+      if (status >= 400) {
+        return new Response(JSON.stringify({ message: `status ${status}` }), {
+          status,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '0' },
+        });
+      }
+      return new Response(JSON.stringify({ id: `email_${calls.length}` }), { status: 200 });
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const where = prodEnv();
+    const withoutMaintainer = prodEnv({ MAINTAINER_EMAIL: undefined });
+    const startAt = Date.parse('2037-03-26T10:00:00Z');
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt));
+    expect(
+      (
+        await ask(
+          '/api/demo/reset',
+          { method: 'POST', headers: seedHeader },
+          env,
+          'https://nucleate.test',
+        )
+      ).status,
+    ).toBe(204);
+
+    const signInCookie = async (person: string) => {
+      const door = await ask(
+        `/api/demo/session/${person}`,
+        { method: 'POST', headers: { Origin: 'https://nucleate.test' } },
+        env,
+        'https://nucleate.test',
+      );
+      expect(door.status).toBe(204);
+      return (door.headers.get('Set-Cookie') ?? '').split(';', 1)[0] ?? '';
+    };
+    const leadCookie = await signInCookie('alpha.lead');
+    const member1Cookie = await signInCookie('alpha.member1');
+    const alphaStub = env.CHAPTER.getByName('demo-alpha');
+
+    const submitItem = async (body: string) => {
+      const res = await ask(
+        '/api/c/alpha/feedback',
+        {
+          method: 'POST',
+          headers: { Origin: productionOrigin, Cookie: member1Cookie, ...jsonHeader },
+          body: JSON.stringify({
+            clientId: crypto.randomUUID(),
+            kind: 'idea',
+            body,
+            page: '/alpha/home',
+            appVersion: '0.1.0',
+            shareNameWithMaintainers: false,
+          }),
+        },
+        where,
+        productionOrigin,
+      );
+      expect(res.status).toBe(200);
+      const { items } = await res.json<{ items: { id: string; body: string }[] }>();
+      const created = items.find((item) => item.body === body);
+      if (!created) throw new Error(`Expected feedback item: ${body}`);
+      return created.id;
+    };
+
+    const readState = (id: string) =>
+      runInDurableObject(alphaStub, async (_, { storage }) => {
+        const row = storage.sql
+          .exec<{ maintainer_delivered_at: number | null }>(
+            'SELECT maintainer_delivered_at FROM feedback WHERE id = ?',
+            id,
+          )
+          .one();
+        return {
+          deliveredAt: row.maintainer_delivered_at,
+          alarm: await storage.getAlarm(),
+          retry: storage.kv.get<{ attempts: number; retryAt: number }>(
+            `feedback.maintainerRetry:${id}`,
+          ),
+        };
+      });
+
+    const baselineAlarm = await runInDurableObject(alphaStub, (_, { storage }) =>
+      storage.getAlarm(),
+    );
+
+    const itemA = await submitItem('Item A waiting for 503 retry');
+    const itemSkipped = await submitItem('Item B skipped while MAINTAINER_EMAIL unset');
+    const item422 = await submitItem('Item C rejected with permanent 422');
+    statusByKey.set(`maintainer-feedback:${itemA}`, [503, 503, 503, 200]);
+    statusByKey.set(`maintainer-feedback:${item422}`, [422]);
+
+    // 1. Item A fails inline with 503 -> alarm armed for startAt + 60s.
+    expect(
+      (
+        await ask(
+          `/api/c/alpha/feedback/${itemA}/pass`,
+          {
+            method: 'POST',
+            headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+            body: JSON.stringify({}),
+          },
+          where,
+          productionOrigin,
+        )
+      ).status,
+    ).toBe(200);
+    expect(await readState(itemA)).toEqual({
+      deliveredAt: null,
+      alarm: startAt + 60_000,
+      retry: { attempts: 0, retryAt: startAt + 60_000 },
+    });
+
+    // 2. Passing itemSkipped ('skipped') at +10s leaves item A's retry and alarm untouched.
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt + 10_000));
+    expect(
+      (
+        await ask(
+          `/api/c/alpha/feedback/${itemSkipped}/pass`,
+          {
+            method: 'POST',
+            headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+            body: JSON.stringify({}),
+          },
+          withoutMaintainer,
+          productionOrigin,
+        )
+      ).status,
+    ).toBe(200);
+    expect(await readState(itemSkipped)).toEqual({
+      deliveredAt: null,
+      alarm: startAt + 60_000,
+      retry: undefined,
+    });
+    expect(await readState(itemA)).toEqual({
+      deliveredAt: null,
+      alarm: startAt + 60_000,
+      retry: { attempts: 0, retryAt: startAt + 60_000 },
+    });
+
+    // 3. Passing item422 (permanent 422) at +20s also leaves item A's retry and alarm untouched.
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt + 20_000));
+    expect(
+      (
+        await ask(
+          `/api/c/alpha/feedback/${item422}/pass`,
+          {
+            method: 'POST',
+            headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+            body: JSON.stringify({}),
+          },
+          where,
+          productionOrigin,
+        )
+      ).status,
+    ).toBe(200);
+    expect(await readState(item422)).toEqual({
+      deliveredAt: null,
+      alarm: startAt + 60_000,
+      retry: undefined,
+    });
+    expect(await readState(itemA)).toEqual({
+      deliveredAt: null,
+      alarm: startAt + 60_000,
+      retry: { attempts: 0, retryAt: startAt + 60_000 },
+    });
+
+    // 4. At +60s, alarm fires and delivers ONLY item A, restoring baseline alarm.
+    const callsBeforeAlarm = calls.length;
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt + 60_000));
+    await runInDurableObject(alphaStub, async (instance) => {
+      const holder = instance as unknown as { env: Env };
+      const originalEnv = holder.env;
+      holder.env = where;
+      try {
+        await instance.alarm();
+      } finally {
+        holder.env = originalEnv;
+      }
+    });
+    expect(calls.slice(callsBeforeAlarm).map((c) => c.headers.get('Idempotency-Key'))).toEqual([
+      `maintainer-feedback:${itemA}`,
+    ]);
+    expect(await readState(itemA)).toEqual({
+      deliveredAt: startAt + 60_000,
+      alarm: baselineAlarm,
+      retry: undefined,
+    });
+  });
+
+  it('11. inline pass and DO alarm retry send byte-identical payloads using the chapter’s kept display name under Idempotency-Key', async () => {
+    const nextStatuses: number[] = [503, 503, 503, 200];
+    const { calls } = mockResendFetch(() => {
+      const status = nextStatuses.shift() ?? 200;
+      if (status >= 500) {
+        return new Response('temporarily unavailable', {
+          status,
+          headers: { 'Retry-After': '0' },
+        });
+      }
+      return new Response(JSON.stringify({ id: `email_${calls.length}` }), { status });
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const where = prodEnv();
+    const startAt = Date.parse('2037-03-26T10:00:00Z');
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt));
+    expect(
+      (
+        await ask(
+          '/api/demo/reset',
+          { method: 'POST', headers: seedHeader },
+          env,
+          'https://nucleate.test',
+        )
+      ).status,
+    ).toBe(204);
+
+    const signInCookie = async (person: string) => {
+      const door = await ask(
+        `/api/demo/session/${person}`,
+        { method: 'POST', headers: { Origin: 'https://nucleate.test' } },
+        env,
+        'https://nucleate.test',
+      );
+      expect(door.status).toBe(204);
+      return (door.headers.get('Set-Cookie') ?? '').split(';', 1)[0] ?? '';
+    };
+    const leadCookie = await signInCookie('alpha.lead');
+    const member1Cookie = await signInCookie('alpha.member1');
+    const alphaStub = env.CHAPTER.getByName('demo-alpha');
+
+    // Diverge chapter DO settings display name from the directory chapter name (e.g. pending directory sync).
+    const renamed = await alphaStub.changeSettings(
+      'demo-alpha.lead',
+      { name: 'Alpha Renamed' },
+      'Alpha',
+      new Date(startAt),
+    );
+    expect(renamed).toBeDefined();
+
+    const submitRes = await ask(
+      '/api/c/alpha/feedback',
+      {
+        method: 'POST',
+        headers: { Origin: productionOrigin, Cookie: member1Cookie, ...jsonHeader },
+        body: JSON.stringify({
+          clientId: crypto.randomUUID(),
+          kind: 'problem',
+          body: 'Display name must match across inline and alarm retries.',
+          page: '/alpha/settings',
+          appVersion: '0.1.0',
+          shareNameWithMaintainers: false,
+        }),
+      },
+      where,
+      productionOrigin,
+    );
+    expect(submitRes.status).toBe(200);
+    const { items } = await submitRes.json<{ items: { id: string }[] }>();
+    const feedbackId = items[0]?.id ?? '';
+
+    expect(
+      (
+        await ask(
+          `/api/c/alpha/feedback/${feedbackId}/pass`,
+          {
+            method: 'POST',
+            headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+            body: JSON.stringify({}),
+          },
+          where,
+          productionOrigin,
+        )
+      ).status,
+    ).toBe(200);
+    expect(calls).toHaveLength(3);
+
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt + 60_000));
+    await runInDurableObject(alphaStub, async (instance) => {
+      const holder = instance as unknown as { env: Env };
+      const originalEnv = holder.env;
+      holder.env = where;
+      try {
+        await instance.alarm();
+      } finally {
+        holder.env = originalEnv;
+      }
+    });
+    expect(calls).toHaveLength(4);
+    const inlineAttempt = calls[0];
+    const alarmAttempt = calls[3];
+    expect(inlineAttempt?.body.subject).toBe(
+      '[nucleate.app feedback] Problem passed from Alpha Renamed',
+    );
+    expect(alarmAttempt?.headers.get('Idempotency-Key')).toBe(
+      inlineAttempt?.headers.get('Idempotency-Key'),
+    );
+    expect(alarmAttempt?.rawBody).toBe(inlineAttempt?.rawBody);
   });
 });

@@ -65,18 +65,23 @@ export const feedback = new Hono<InChapter>()
     const answer = await store.passFeedbackToMaintainers(
       c.var.userId,
       id,
+      c.var.chapter.name,
       c.req.header('X-Expected-Member'),
     );
     if (!answer || typeof answer === 'string') return told(c, answer);
     if (answer.handoff) {
       const now = clock.now();
-      const outcome = await deliverMaintainerFeedback(c.env, c.var.chapter, answer.handoff, now, {
-        requestUrl: c.req.url,
-      });
+      const outcome = await deliverMaintainerFeedback(
+        c.env,
+        c.var.chapter.slug,
+        answer.handoff,
+        now,
+        { requestUrl: c.req.url },
+      );
       if (outcome === 'delivered') {
         await store.confirmMaintainerFeedbackDelivered(c.var.userId, id, now);
       } else if (outcome === 'skipped' || outcome === 'failed') {
-        await store.stopMaintainerFeedbackRetry(c.var.userId, now);
+        await store.stopMaintainerFeedbackRetry(c.var.userId, id, now);
       }
     }
     return c.json(answer.list, 200);

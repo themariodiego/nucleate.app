@@ -604,7 +604,7 @@ export const api = {
     const opened = invitationOpenedSchema.parse(
       await (await ask('/api/invitation', 'POST', { token })).json(),
     );
-    if (opened.signedIn) announceSessionChange();
+    if (opened.signedIn) announceSessionChange('invitation-signed-in');
     return opened;
   },
   /** What a request to connect asks of the signed-in person in a chapter. `request` is the query the app that asks sent the browser with. */

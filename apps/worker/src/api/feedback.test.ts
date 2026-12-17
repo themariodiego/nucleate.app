@@ -579,17 +579,18 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   expect(afterRetry.map((row) => row.id)).toEqual([`maintainer-feedback:${retryItem.id}`]);
 
   const alphaStub = env.CHAPTER.getByName('demo-alpha');
-  const alarmStateOf = () =>
+  const alarmStateOf = (id: string) =>
     runInDurableObject(alphaStub, async (_, { storage }) => ({
       alarm: await storage.getAlarm(),
-      retry: storage.kv.get<{ attempts: number; retryAt: number | null }>(
-        'feedback.maintainerRetry',
+      retry: storage.kv.get<{ attempts: number; retryAt: number }>(
+        `feedback.maintainerRetry:${id}`,
       ),
+      legacy: storage.kv.get('feedback.maintainerRetry'),
     }));
 
   // 2. Simulate a transient D1 failure on alarmItem, then let the chapter DO alarm self-heal without any retry click.
   at('2037-03-26T12:20:00Z');
-  const baselineAlarm = (await alarmStateOf()).alarm;
+  const baselineAlarm = (await alarmStateOf(alarmItem.id)).alarm;
   const failOutboxForAlarm = vi
     .spyOn(env.DIRECTORY, 'prepare')
     .mockImplementation((query: string) => {
@@ -602,9 +603,10 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   failOutboxForAlarm.mockRestore();
 
   // Maintainer fallback alarm is scheduled for +60s and outbox still has only retryItem before alarm fires.
-  expect(await alarmStateOf()).toEqual({
+  expect(await alarmStateOf(alarmItem.id)).toEqual({
     alarm: Date.parse('2037-03-26T12:21:00Z'),
     retry: { attempts: 0, retryAt: Date.parse('2037-03-26T12:21:00Z') },
+    legacy: undefined,
   });
   expect(
     (await env.DIRECTORY.prepare('SELECT id FROM outbox').all<{ id: string }>()).results.map(
@@ -615,7 +617,11 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   // Running the DO alarm sweeps the unconfirmed feedback row into D1 outbox, clears retry KV, and restores baseline alarm (no 60s re-wake loop).
   at('2037-03-26T12:21:00Z');
   expect(await runDurableObjectAlarm(alphaStub)).toBe(true);
-  expect(await alarmStateOf()).toEqual({ alarm: baselineAlarm, retry: undefined });
+  expect(await alarmStateOf(alarmItem.id)).toEqual({
+    alarm: baselineAlarm,
+    retry: undefined,
+    legacy: undefined,
+  });
 
   const afterAlarm = (
     await env.DIRECTORY.prepare('SELECT id, message FROM outbox ORDER BY created_at').all<{
@@ -661,7 +667,11 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
 
   at('2037-03-26T12:31:00Z');
   expect(await runDurableObjectAlarm(alphaStub)).toBe(true);
-  expect(await alarmStateOf()).toEqual({ alarm: baselineAlarm, retry: undefined });
+  expect(await alarmStateOf(anonItem.id)).toEqual({
+    alarm: baselineAlarm,
+    retry: undefined,
+    legacy: undefined,
+  });
   const anonOutbox = await env.DIRECTORY.prepare('SELECT id, "to", link, message FROM outbox').all<{
     id: string;
     to: string;
@@ -715,7 +725,11 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   expect(
     (await env.DIRECTORY.prepare('SELECT id FROM outbox').all<{ id: string }>()).results,
   ).toEqual([]);
-  expect(await alarmStateOf()).toEqual({ alarm: baselineAlarm, retry: undefined });
+  expect(await alarmStateOf(deletedItem.id)).toEqual({
+    alarm: baselineAlarm,
+    retry: undefined,
+    legacy: undefined,
+  });
 
   // 5. Persistent D1 failure halts alarm retries cleanly after bounded exponential backoff (no infinite loop).
   const coord = await signedIn('alpha.coordinator');
@@ -729,6 +743,7 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   ).toBe(200);
   const boundedItem = (await coord.read()).data?.items[0];
   if (!boundedItem) throw new Error('Expected bounded retry item.');
+  const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const alwaysFail = vi.spyOn(env.DIRECTORY, 'prepare').mockImplementation((query: string) => {
     if (query.toLowerCase().includes('insert into') && query.toLowerCase().includes('outbox')) {
       throw new Error('Simulated persistent D1 outage');
@@ -739,26 +754,33 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   // An unrelated alarm firing before retry.retryAt (+30s) must not flush or consume an attempt.
   at(Date.parse('2037-03-26T13:00:30Z'));
   expect(await runDurableObjectAlarm(alphaStub)).toBe(true);
-  expect(await alarmStateOf()).toEqual({
+  expect(await alarmStateOf(boundedItem.id)).toEqual({
     alarm: Date.parse('2037-03-26T13:01:00Z'),
     retry: { attempts: 0, retryAt: Date.parse('2037-03-26T13:01:00Z') },
+    legacy: undefined,
   });
   for (let attempt = 1; attempt <= 6; attempt += 1) {
     const attemptAt = Date.parse('2037-03-26T13:00:00Z') + attempt * 60 * 60_000;
     at(attemptAt);
     expect(await runDurableObjectAlarm(alphaStub), `bounded attempt ${attempt}`).toBe(true);
-    const state = await alarmStateOf();
-    expect(state.retry?.attempts).toBe(attempt);
+    const state = await alarmStateOf(boundedItem.id);
     if (attempt < 6) {
-      expect(state.retry?.retryAt).toBe(attemptAt + 60_000 * 2 ** (attempt - 1));
+      expect(state.retry).toEqual({
+        attempts: attempt,
+        retryAt: attemptAt + 60_000 * 2 ** (attempt - 1),
+      });
     } else {
-      // After 6 failed alarm attempts, retryAt is null and alarm returns to baseline (no infinite re-wake).
-      expect(state.retry?.retryAt).toBeNull();
+      // After 6 failed alarm attempts, retry state is dropped and alarm returns to baseline (no infinite re-wake).
+      expect(state.retry).toBeUndefined();
       expect(state.alarm).toBe(baselineAlarm);
     }
   }
+  expect(errorLog).toHaveBeenCalledWith(
+    `dropping maintainer feedback delivery ${boundedItem.id} after 6 retries`,
+  );
   alwaysFail.mockRestore();
-  // Once retries are exhausted (retryAt === null), unrelated alarms do not flush again.
+  errorLog.mockRestore();
+  // Once retries are exhausted, unrelated alarms do not flush again.
   at('2037-03-26T20:00:00Z');
   await runInDurableObject(alphaStub, async (instance) => {
     await instance.alarm();
@@ -766,8 +788,9 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   expect(
     (await env.DIRECTORY.prepare('SELECT id FROM outbox').all<{ id: string }>()).results,
   ).toEqual([]);
-  expect(await alarmStateOf()).toEqual({
+  expect(await alarmStateOf(boundedItem.id)).toEqual({
     alarm: baselineAlarm,
-    retry: { attempts: 6, retryAt: null },
+    retry: undefined,
+    legacy: undefined,
   });
 });

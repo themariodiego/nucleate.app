@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, refusalOf } from './api';
 import { CouldNotLoad, invitedTo, Notice } from './home-screen';
+import { clearPendingProposalDrafts } from './pwa/last-place';
 import { invitationLinkWords, text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
@@ -68,6 +69,7 @@ export function InvitationScreen() {
       (joined) => {
         history.replaceState(null, '', location.pathname);
         if (joined?.signedIn) {
+          clearPendingProposalDrafts();
           setState({ kind: 'redirecting' });
           location.replace(`/${joined.chapter.slug}/home`);
         } else if (joined) {

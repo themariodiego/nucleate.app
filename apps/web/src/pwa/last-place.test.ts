@@ -317,8 +317,26 @@ describe('last-place storage lifecycle', () => {
       { channel: 'nucleate-session-changed', data: { reason: 'signed-out' } },
     ]);
 
+    // Accepting an invitation as a newly signed-in user also wipes pending proposal drafts and return markers.
+    sessionStorage.setItem(
+      'return-to-event-proposals',
+      JSON.stringify(['alpha', 'm1', 'new', 'proposals']),
+    );
+    sessionStorage.setItem('proposal:alpha:m1', '{"title":"Prior proposer draft"}');
+    localStorage.setItem('feedback:alpha:m1', '{"body":"Prior member feedback"}');
+    announceSessionChange('invitation-signed-in');
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
+    expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
+    expect(posted).toEqual([
+      { channel: 'nucleate-session-changed', data: { reason: 'account-deleted' } },
+      { channel: 'nucleate-session-changed', data: { reason: 'signed-out' } },
+      { channel: 'nucleate-session-changed', data: { reason: 'invitation-signed-in' } },
+    ]);
+
     expect(isWipeSessionMessage({ reason: 'account-deleted' })).toBe(true);
     expect(isWipeSessionMessage({ reason: 'signed-out' })).toBe(true);
+    expect(isWipeSessionMessage({ reason: 'invitation-signed-in' })).toBe(true);
     expect(isWipeSessionMessage(null)).toBe(false);
 
     // Deleting-account flag toggles cleanly.
@@ -382,6 +400,16 @@ describe('last-place storage lifecycle', () => {
       sessionStorage.setItem('proposal:alpha:m2', '{"title":"Draft on /sign-in tab"}');
       otherTab.postMessage({ reason: 'account-deleted' });
       expect(sessionStorage.getItem('proposal:alpha:m2')).toBeNull();
+
+      // Cross-tab invitation sign-in (new user) also wipes immediately.
+      sessionStorage.setItem(
+        'return-to-event-proposals',
+        JSON.stringify(['alpha', 'm1', 'new', 'proposals']),
+      );
+      sessionStorage.setItem('proposal:alpha:m1', '{"title":"Prior draft on shared tab"}');
+      otherTab.postMessage({ reason: 'invitation-signed-in' });
+      expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+      expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
       otherTab.close();
     } finally {
       stop();
