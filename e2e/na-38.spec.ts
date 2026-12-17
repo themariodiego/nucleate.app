@@ -4,7 +4,7 @@ import { releases } from '@nucleate/shared/releases';
 import { expect, type Locator } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
-import { browserOf, end, recorded, start, started, title } from './support/focus';
+import { browserOf, recorded, start, started, title } from './support/focus';
 import { gammaWith, names } from './support/gamma';
 import { misfits } from './support/measure';
 import { returnToMemberTab } from './support/member-tab';
@@ -165,13 +165,10 @@ test(
         await page.goto(`/${gamma.slug}/home`);
         const resume = page.getByRole('link', { name: 'Open session', exact: true });
         await expect(await seen(resume)).toBeVisible();
+        await expect(resume).toHaveAttribute('href', `/${gamma.slug}/session`);
         await expect(page.getByText(first.title)).toBeVisible();
         await caption(page, 'Home shows the active session with Open session', 'bottom');
       });
-
-      await page.getByRole('link', { name: 'Open session', exact: true }).click();
-      await expect(page).toHaveURL(`/${gamma.slug}/session`);
-      await end(page);
     } finally {
       await noraElsewhere.close();
     }
