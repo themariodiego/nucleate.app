@@ -5668,12 +5668,12 @@
       "story": "4.3",
       "title": "See my Home at a glance",
       "parent": "NA-4",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-43-see-my-home-at-a-glance",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T13:58",
-      "updates": 7,
+      "updated": "2026-12-17T14:03",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-17T11:07",
@@ -5716,6 +5716,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-17T14:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes code review (R2) and design review (R2) approved on b6f3126 with 0 must-fix and 0 should-fix. Recorded in docs/reviews/na-38-review.md."
         }
       ]
     },
