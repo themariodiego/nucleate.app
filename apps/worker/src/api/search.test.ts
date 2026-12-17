@@ -187,8 +187,8 @@ it('groups matching tasks, playbooks, events and people, folds accents, and rank
     'Prepare chairs',
   ]);
   expect(res.data?.playbooks.map((guide) => guide.title)).toEqual(['Solstice guide']);
-  expect(res.data?.events.map((event) => [event.title, event.kind])).toEqual([
-    ['Solstice gathering', 'event'],
+  expect(res.data?.events.map((event) => [event.title, event.kind, event.upcoming])).toEqual([
+    ['Solstice gathering', 'event', true],
   ]);
   expect(res.data?.people.map((person) => person.name)).toEqual(['Søren Solstice']);
 

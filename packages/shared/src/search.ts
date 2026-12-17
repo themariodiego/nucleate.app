@@ -1,7 +1,6 @@
 import { searchKey } from './people';
 import { roles } from './permissions';
 import { memberStatuses } from './profile';
-import { proposalStatuses } from './proposals';
 import { taskSizes, taskStates } from './tasks';
 import { z } from './zod';
 
@@ -9,7 +8,6 @@ import { z } from './zod';
 export const searchLimits = {
   maxQuery: 100,
   perGroup: 10,
-  maxTotal: 40,
 } as const;
 
 /** Query string validation for `GET /api/c/:chapter/search?q=...`. */
@@ -49,9 +47,9 @@ export const searchEventSchema = z.object({
   kind: z.enum(searchEventKinds),
   startsAt: z.iso.datetime().nullable(),
   endsAt: z.iso.datetime().nullable(),
+  upcoming: z.boolean(),
   roughDate: z.string().nullable(),
   location: z.string(),
-  proposalStatus: z.enum(proposalStatuses).nullable(),
 });
 export type SearchEvent = z.infer<typeof searchEventSchema>;
 

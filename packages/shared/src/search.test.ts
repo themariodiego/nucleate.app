@@ -79,9 +79,9 @@ describe('searchResultsSchema', () => {
           kind: 'event',
           startsAt: '2026-12-18T18:00:00.000Z',
           endsAt: '2026-12-18T19:30:00.000Z',
+          upcoming: true,
           roughDate: null,
           location: 'Commons Hall',
-          proposalStatus: null,
         },
       ],
       people: [
