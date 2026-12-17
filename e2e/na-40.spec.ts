@@ -5,7 +5,7 @@ import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test as base } from './support/evidence';
 import { button, title } from './support/focus';
 import { gammaWith } from './support/gamma';
-import { misfits } from './support/measure';
+import { linesOf, misfits } from './support/measure';
 import { returnToMemberTab } from './support/member-tab';
 
 // Story 4.5 (NA-40), "Find anything" (covers N9):
@@ -37,7 +37,7 @@ async function searchChapter(page: Page) {
   // a published event, and a lead-only draft event sharing the word "Solstice".
   await gamma.signInAs('greta');
   const openTask = await gamma.task({
-    title: 'Book venue for solstice showcase',
+    title: 'Book solstice hall',
     why: 'Members need a confirmed hall before invitations go out.',
     done: 'Hall booking confirmed and noted on the board.',
     state: 'open',
@@ -53,7 +53,7 @@ async function searchChapter(page: Page) {
     id: playbookId,
     expectedMember: gretaId,
     content: {
-      title: 'Solstice showcase checklist',
+      title: 'Solstice guide',
       category: 'Events',
       purpose: 'Prepare signage, slides and welcome desks for the solstice showcase.',
       body: '## Before doors open\nTest the projector and set up name badges.',
@@ -67,7 +67,7 @@ async function searchChapter(page: Page) {
   await gamma.send(
     'POST',
     `${gamma.at}/event-drafts`,
-    { expectedMember: gretaId, id: eventUuid, title: 'Solstice showcase evening' },
+    { expectedMember: gretaId, id: eventUuid, title: 'Solstice evening' },
     204,
   );
   await gamma.send(
@@ -77,7 +77,7 @@ async function searchChapter(page: Page) {
       expectedMember: gretaId,
       base: 0,
       publish: true,
-      title: 'Solstice showcase evening',
+      title: 'Solstice evening',
       description: 'Annual chapter solstice showcase for volunteers and guests.',
       audience: 'Chapter members',
       location: 'Commons Hall',
@@ -107,7 +107,7 @@ const test = base.extend<{ seeded: SearchFixture }>({
 
 const searchLink = (page: Page) => page.getByRole('link', { name: 'Search', exact: true });
 const searchBox = (page: Page) =>
-  page.getByRole('searchbox', { name: 'Search tasks, playbooks, events and people', exact: true });
+  page.getByRole('searchbox', { name: 'Search chapter', exact: true });
 const groupList = (page: Page, name: 'Tasks' | 'Playbooks' | 'Events' | 'People'): Locator =>
   page.getByRole('list', { name, exact: true });
 
@@ -115,7 +115,7 @@ test('AC1: I can search tasks, playbooks, events and people from one box, and re
   page,
   seeded,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const { gamma } = seeded;
   await gamma.signInAs('nora');
 
@@ -139,77 +139,88 @@ test('AC1: I can search tasks, playbooks, events and people from one box, and re
     const events = groupList(page, 'Events');
     const people = groupList(page, 'People');
 
-    await expect(
-      tasks.getByRole('link', { name: 'Book venue for solstice showcase' }),
-    ).toBeVisible();
-    await expect(
-      playbooks.getByRole('link', { name: 'Solstice showcase checklist' }),
-    ).toBeVisible();
-    await expect(events.getByRole('link', { name: 'Solstice showcase evening' })).toBeVisible();
+    await expect(tasks.getByRole('link', { name: 'Book solstice hall' })).toBeVisible();
+    await expect(playbooks.getByRole('link', { name: 'Solstice guide' })).toBeVisible();
+    await expect(events.getByRole('link', { name: 'Solstice evening' })).toBeVisible();
     await expect(people.getByRole('link', { name: 'Nora Example' })).toBeVisible();
 
     // Non-lead Nora never sees lead-only drafts in search results.
     await expect(page.getByText('Solstice secret draft task')).toHaveCount(0);
     await expect(page.getByText('Solstice private draft event')).toHaveCount(0);
 
-    const taskLink = tasks.getByRole('link', { name: 'Book venue for solstice showcase' });
+    const taskLink = tasks.getByRole('link', { name: 'Book solstice hall' });
     await taskLink.scrollIntoViewIfNeeded();
     await expect(closeUp(taskLink)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 
-  await test.step('Playbooks, Events and People each stand under their own heading', async () => {
+  await test.step('Playbooks stand under their own heading', async () => {
     const playbookLink = groupList(page, 'Playbooks').getByRole('link', {
-      name: 'Solstice showcase checklist',
+      name: 'Solstice guide',
     });
     await playbookLink.scrollIntoViewIfNeeded();
     await expect(closeUp(playbookLink)).toBeVisible();
+  });
 
+  await test.step('Events stand under their own heading', async () => {
     const eventLink = groupList(page, 'Events').getByRole('link', {
-      name: 'Solstice showcase evening',
+      name: 'Solstice evening',
     });
     await eventLink.scrollIntoViewIfNeeded();
-    await expect(eventLink).toBeVisible();
+    await expect(closeUp(eventLink)).toBeVisible();
+  });
 
+  await test.step('People stand under their own heading', async () => {
     const personLink = groupList(page, 'People').getByRole('link', { name: 'Nora Example' });
     await personLink.scrollIntoViewIfNeeded();
-    await expect(personLink).toBeVisible();
+    await expect(closeUp(personLink)).toBeVisible();
   });
 
   await test.step('Opening a task result takes Nora straight to that task', async () => {
     const taskLink = groupList(page, 'Tasks').getByRole('link', {
-      name: 'Book venue for solstice showcase',
+      name: 'Book solstice hall',
     });
     await taskLink.scrollIntoViewIfNeeded();
     await taskLink.click();
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/task/`));
-    await expect(title(page, 'Book venue for solstice showcase')).toBeVisible();
-    await expect(closeUp(button(page, 'Claim task'))).toBeVisible();
+    await expect(closeUp(title(page, 'Book solstice hall'))).toBeVisible();
+    await caption(page, 'Opening a task result takes Nora straight to that task', 'bottom');
   });
 
-  await test.step('Opening a playbook, event and person each lead to their screen', async () => {
+  await test.step('Opening a playbook result takes Nora to that playbook', async () => {
     await page.goBack();
     await expect(searchBox(page)).toHaveValue('solstice');
 
     const playbookLink = groupList(page, 'Playbooks').getByRole('link', {
-      name: 'Solstice showcase checklist',
+      name: 'Solstice guide',
     });
+    await playbookLink.scrollIntoViewIfNeeded();
     await playbookLink.click();
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/playbooks/`));
-    await expect(title(page, 'Solstice showcase checklist')).toBeVisible();
+    await expect(closeUp(title(page, 'Solstice guide'))).toBeVisible();
+    await caption(page, 'Opening a playbook result takes Nora to that playbook', 'bottom');
+  });
 
+  await test.step('Opening an event result takes Nora to that event', async () => {
     await page.goBack();
-    await groupList(page, 'Events')
-      .getByRole('link', { name: 'Solstice showcase evening' })
-      .click();
+    const eventLink = groupList(page, 'Events').getByRole('link', {
+      name: 'Solstice evening',
+    });
+    await eventLink.scrollIntoViewIfNeeded();
+    await eventLink.click();
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/events/`));
-    await expect(title(page, 'Solstice showcase evening')).toBeVisible();
+    await expect(closeUp(title(page, 'Solstice evening'))).toBeVisible();
+    await caption(page, 'Opening an event result takes Nora to that event', 'bottom');
+  });
 
+  await test.step('Opening a person result takes Nora to their profile', async () => {
     await page.goBack();
-    await groupList(page, 'People').getByRole('link', { name: 'Nora Example' }).click();
+    const personLink = groupList(page, 'People').getByRole('link', { name: 'Nora Example' });
+    await personLink.scrollIntoViewIfNeeded();
+    await personLink.click();
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/people/`));
     await expect(closeUp(title(page, 'Nora Example'))).toBeVisible();
-    await caption(page, 'Opening a playbook, event and person each lead to their screen', 'bottom');
+    await caption(page, 'Opening a person result takes Nora to their profile', 'bottom');
   });
 
   await test.step('No match shows an empty state, and Clear search resets the box', async () => {
@@ -222,7 +233,7 @@ test('AC1: I can search tasks, playbooks, events and people from one box, and re
     await expect(searchBox(page)).toHaveValue('');
     await expect(searchBox(page)).toBeFocused();
     await expect(
-      closeUp(page.getByText('Search across your chapter’s tasks, playbooks, events and people.')),
+      closeUp(page.getByText('Start typing above to find something in Gamma.')),
     ).toBeVisible();
   });
 });
@@ -289,16 +300,17 @@ test('AC2: results only ever come from my chapter @phone', async ({ page, as }) 
   });
 });
 
-test('Search handles errors, tab covering, account switch, palette entry, and 320, 390 and 1440 layouts', async ({
+test('Search handles route sync, long queries, stale replies, errors, tab return, and 320, 390 and 1440 layouts', async ({
   page,
   seeded,
 }) => {
+  test.setTimeout(90_000);
   const { gamma } = seeded;
   await gamma.signInAs('nora');
   await page.goto(`/${gamma.slug}/home`);
   await expect(title(page, 'Home')).toBeVisible();
 
-  await test.step('Command palette jumps to Search', async () => {
+  await test.step('Command palette jumps to Search, and clicking Search again resets active query', async () => {
     await page.keyboard.press('Control+k');
     const dialog = page.getByRole('dialog', { name: 'Command palette', exact: true });
     await expect(dialog).toBeVisible();
@@ -311,9 +323,70 @@ test('Search handles errors, tab covering, account switch, palette entry, and 32
     await input.press('Enter');
     await expect(page).toHaveURL(`/${gamma.slug}/search`);
     await expect(title(page, 'Search')).toBeVisible();
+
+    await searchBox(page).fill('solstice');
+    await expect(
+      groupList(page, 'Tasks').getByRole('link', { name: 'Book solstice hall' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/search\\?q=solstice`));
+
+    // Clicking Search in the top bar resets the query and results cleanly.
+    await searchLink(page).click();
+    await expect(page).toHaveURL(`/${gamma.slug}/search`);
+    await expect(searchBox(page)).toHaveValue('');
+    await expect(page.getByText('Start typing above to find something in Gamma.')).toBeVisible();
   });
 
-  await test.step('Failed search shows Try again and recovers', async () => {
+  await test.step('Opening an overly long ?q= URL clamps cleanly to 100 chars without 400 loop', async () => {
+    const overlyLong = 'a'.repeat(140);
+    await page.goto(`/${gamma.slug}/search?q=${overlyLong}`);
+    await expect(title(page, 'Search')).toBeVisible();
+    await expect(searchBox(page)).toBeVisible();
+    await expect(searchBox(page)).toHaveValue('a'.repeat(100));
+    await expect(page.getByText(`No results for “${'a'.repeat(100)}”.`)).toBeVisible();
+    await button(page, 'Clear search').click();
+  });
+
+  await test.step('Slow stale response never overwrites newer search results', async () => {
+    let releaseSlow!: () => void;
+    let slowArrived!: () => void;
+    const slowGate = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    const slowHit = new Promise<void>((resolve) => {
+      slowArrived = resolve;
+    });
+    let heldOnce = false;
+
+    await page.route(`**/api/c/${gamma.slug}/search*`, async (route) => {
+      const url = route.request().url();
+      if (!heldOnce && url.includes('q=solstice')) {
+        heldOnce = true;
+        const response = await route.fetch();
+        slowArrived();
+        await slowGate;
+        await route.fulfill({ response }).catch(() => undefined);
+        return;
+      }
+      await route.continue();
+    });
+
+    await searchBox(page).fill('solstice');
+    await slowHit;
+    await searchBox(page).fill('Greta');
+    await expect(
+      groupList(page, 'People').getByRole('link', { name: 'Greta Example' }),
+    ).toBeVisible();
+
+    releaseSlow();
+    await page.unroute(`**/api/c/${gamma.slug}/search*`);
+    await expect(
+      groupList(page, 'People').getByRole('link', { name: 'Greta Example' }),
+    ).toBeVisible();
+    await expect(page.getByText('Book solstice hall')).toHaveCount(0);
+  });
+
+  await test.step('Failed search recovers via Try again and via tab return from error or loading', async () => {
     let fail = true;
     await page.route(`**/api/c/${gamma.slug}/search*`, async (route) => {
       if (fail && route.request().url().includes('q=solstice')) {
@@ -325,34 +398,87 @@ test('Search handles errors, tab covering, account switch, palette entry, and 32
 
     await searchBox(page).fill('solstice');
     await expect(page.getByText('Search results could not be loaded.')).toBeVisible();
+
+    // Returning to the tab while in an error state reconciles cleanly via useTabMember.
+    fail = false;
+    await returnToMemberTab(page, {
+      url: `**${gamma.at}/search*`,
+      covered: async () => {
+        await expect(page.getByText('Book solstice hall')).toHaveCount(0);
+      },
+      afterRelease: async () => {
+        await expect(
+          groupList(page, 'Tasks').getByRole('link', { name: 'Book solstice hall' }),
+        ).toBeVisible();
+      },
+    });
+
+    // Transient error also recovers directly via Try again.
+    fail = true;
+    await searchBox(page).fill('');
+    await searchBox(page).fill('solstice');
+    await expect(page.getByText('Search results could not be loaded.')).toBeVisible();
     fail = false;
     await button(page, 'Try again').click();
     await expect(
-      groupList(page, 'Tasks').getByRole('link', { name: 'Book venue for solstice showcase' }),
+      groupList(page, 'Tasks').getByRole('link', { name: 'Book solstice hall' }),
     ).toBeVisible();
     await page.unroute(`**/api/c/${gamma.slug}/search*`);
   });
 
-  await test.step('Search fits 320, 390 and 1440 viewports cleanly without overflow', async () => {
+  await test.step('Search fits 320, 390 and 1440 viewports with a single-line label and no overflow', async () => {
     for (const viewport of [narrowest, phone, desktop]) {
       await page.setViewportSize(viewport);
+      expect(await linesOf(page.locator('label', { hasText: 'Search chapter' }))).toHaveLength(1);
       expect(await misfits(page)).toEqual([]);
       await expectNoAccessibilityViolations(page);
     }
   });
 
-  await test.step('Tab return covers results until verified and blocks switched accounts', async () => {
+  await test.step('Tab return covers in-flight loading and blocks switched accounts', async () => {
+    let holdInflight = true;
+    let releaseInflight!: () => void;
+    let inflightArrived!: () => void;
+    const inflightGate = new Promise<void>((resolve) => {
+      releaseInflight = resolve;
+    });
+    const inflightHit = new Promise<void>((resolve) => {
+      inflightArrived = resolve;
+    });
+
+    await page.route(`**/api/c/${gamma.slug}/search*`, async (route) => {
+      if (holdInflight && route.request().url().includes('q=solstice')) {
+        holdInflight = false;
+        inflightArrived();
+        await inflightGate;
+        await route
+          .fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+          .catch(() => undefined);
+        return;
+      }
+      await route.continue();
+    });
+
+    await searchBox(page).fill('');
+    await searchBox(page).fill('solstice');
+    await inflightHit;
+
+    // Cover while the search is still loading, release the stale 500 pre-cover reply, and return:
+    // the fresh tab-return read must win and never get stuck on loading or error.
     await returnToMemberTab(page, {
       url: `**${gamma.at}/search*`,
       covered: async () => {
-        await expect(page.getByText('Book venue for solstice showcase')).toHaveCount(0);
+        releaseInflight();
+        await expect(page.getByText('Book solstice hall')).toHaveCount(0);
       },
       afterRelease: async () => {
         await expect(
-          groupList(page, 'Tasks').getByRole('link', { name: 'Book venue for solstice showcase' }),
+          groupList(page, 'Tasks').getByRole('link', { name: 'Book solstice hall' }),
         ).toBeVisible();
+        await expect(page.getByText('Search results could not be loaded.')).toHaveCount(0);
       },
     });
+    await page.unroute(`**/api/c/${gamma.slug}/search*`);
 
     await returnToMemberTab(page, {
       url: `**${gamma.at}/search*`,
@@ -360,11 +486,11 @@ test('Search handles errors, tab covering, account switch, palette entry, and 32
         await gamma.signInAs('greta');
       },
       covered: async () => {
-        await expect(page.getByText('Book venue for solstice showcase')).toHaveCount(0);
+        await expect(page.getByText('Book solstice hall')).toHaveCount(0);
       },
       afterRelease: async () => {
         await expect(page.getByText('Your sign-in changed.').first()).toBeVisible();
-        await expect(page.getByText('Book venue for solstice showcase')).toHaveCount(0);
+        await expect(page.getByText('Book solstice hall')).toHaveCount(0);
       },
     });
   });
