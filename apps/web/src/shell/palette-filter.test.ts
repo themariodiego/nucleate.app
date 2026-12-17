@@ -52,6 +52,7 @@ describe('buildPalettePlaces (permission gating)', () => {
       'Teams',
       'Your profile',
       'Connect Claude',
+      'Search',
       'Feedback',
     ]);
     expect(labels).not.toContain('Settings');
