@@ -337,7 +337,7 @@ export const api = {
     ),
   signOut: async () => {
     await ask('/api/session', 'DELETE');
-    announceSessionChange();
+    announceSessionChange('signed-out');
   },
   /** Asks for a sign-in link to an email. The answer is the same whoever's email it is. */
   askForSignInLink: async (email: string) => {

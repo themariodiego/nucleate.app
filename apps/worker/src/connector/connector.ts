@@ -171,7 +171,7 @@ function connectorAt(env: Env, origin: string, exchanging?: (approval: Approval)
       return {
         newProps: grantApproval,
         accessTokenProps: tokenApproval,
-        scope: tokenScopes,
+        accessTokenScope: tokenScopes,
       };
     },
     // Nothing of a refused request is written to a log: what it says can repeat what was sent.

@@ -9,7 +9,10 @@ import type {
   OwnFeedbackItem,
   OwnFeedbackList,
 } from '@nucleate/shared/feedback';
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { outboxTakes } from '../auth/outbox';
+import { demoDomain } from '../demo/demo-data';
+import { deliverEmail, mailModeOf, publicOriginOf, reportMailFailure } from '../mail/deliver';
 import type { Transaction } from './chapter-store';
 import { feedback, feedbackNotifications, members } from './schema';
 import { settingsForWeek } from './settings';
@@ -19,7 +22,13 @@ interface Actor {
   role: Role;
 }
 
-/** Redacted maintainer handoff payload returned only on the first pass of a feedback item. */
+const kindLabels: Record<FeedbackKind, string> = {
+  problem: 'Problem',
+  idea: 'Idea',
+  praise: 'Praise',
+};
+
+/** Redacted maintainer handoff payload returned until delivery to maintainers is confirmed. */
 export interface MaintainerFeedbackHandoff {
   id: string;
   kind: FeedbackKind;
@@ -28,6 +37,86 @@ export interface MaintainerFeedbackHandoff {
   appVersion: string;
   /** Included ONLY when the sender explicitly opted in (`shareNameWithMaintainers === true`). */
   senderName: string | null;
+}
+
+export type MaintainerFeedbackDeliveryOutcome = 'delivered' | 'skipped' | 'retry' | 'failed';
+
+/**
+ * Delivers one maintainer feedback handoff through the environment-selected email channel
+ * (`apps/worker/src/mail/deliver.ts`) under a deterministic idempotency key
+ * (`maintainer-feedback:<id>`), so retries or alarm sweeps can never deliver the same item twice:
+ * - `local` / `preview` (`outbox`): deterministic D1 `outbox` insert with `onConflictDoNothing`.
+ * - `production` (`resend` with `MAINTAINER_EMAIL` set): sends via Resend to `env.MAINTAINER_EMAIL`
+ *   using trusted `APP_ORIGIN` and `Idempotency-Key: maintainer-feedback:<id>`.
+ * - Disabled or `MAINTAINER_EMAIL` unset: returns `'skipped'` without calling Resend or writing `outbox`.
+ */
+export async function deliverMaintainerFeedback(
+  env: Env,
+  chapter: { slug: string; name: string },
+  handoff: MaintainerFeedbackHandoff,
+  now: Date,
+  options: { requestUrl?: string; maxAttempts?: number } = {},
+): Promise<MaintainerFeedbackDeliveryOutcome> {
+  const senderLine = handoff.senderName
+    ? `Sender: ${handoff.senderName}`
+    : 'Sender: Anonymous (name not shared)';
+  const summary = `${kindLabels[handoff.kind]} passed from ${chapter.name}`;
+  const sections = [
+    {
+      heading: 'Feedback',
+      lines: [
+        handoff.body,
+        `Page: ${handoff.page}`,
+        `App version: ${handoff.appVersion}`,
+        senderLine,
+      ],
+    },
+  ];
+  const mailId = `maintainer-feedback:${handoff.id}`;
+  const relativeLink = `/${chapter.slug}/feedback`;
+  const mode = mailModeOf(env);
+  if (__LOCAL_OR_PREVIEW__ && mode === 'outbox') {
+    const maintainerAddress = `maintainers@${demoDomain}`;
+    if (!outboxTakes(env, maintainerAddress)) return 'skipped';
+    const outcome = await deliverEmail(env, {
+      kind: 'maintainer-feedback',
+      id: mailId,
+      to: maintainerAddress,
+      chapterName: chapter.name,
+      summary,
+      sections,
+      link: relativeLink,
+      outboxLink: relativeLink,
+      createdAt: now,
+    });
+    return outcome.ok ? 'delivered' : outcome.retryable ? 'retry' : 'failed';
+  }
+  if (mode === 'resend') {
+    const maintainerAddress = env.MAINTAINER_EMAIL?.trim();
+    if (!maintainerAddress) return 'skipped';
+    const origin = publicOriginOf(env, options.requestUrl);
+    const outcome = await deliverEmail(
+      env,
+      {
+        kind: 'maintainer-feedback',
+        id: mailId,
+        idempotencyKey: mailId,
+        to: maintainerAddress,
+        chapterName: chapter.name,
+        summary,
+        sections,
+        link: `${origin}${relativeLink}`,
+        createdAt: now,
+      },
+      options.maxAttempts !== undefined ? { maxAttempts: options.maxAttempts } : {},
+    );
+    if (!outcome.ok) {
+      console.error(reportMailFailure('maintainer-feedback', outcome));
+      return outcome.retryable ? 'retry' : 'failed';
+    }
+    return 'delivered';
+  }
+  return 'skipped';
 }
 
 /**
@@ -194,9 +283,12 @@ export function handleFeedback(
 }
 
 /**
- * Passes a feedback item to the app's maintainers in one click (story 10.2; R22). Idempotent:
- * subsequent calls keep the original timestamp and return `handoff: null` so no duplicate
- * maintainer message is sent. Omits sender identity unless `shareNameWithMaintainers` is true.
+ * Passes a feedback item to the app's maintainers in one click (story 10.2; R22).
+ * Records intent (`passedToMaintainersAt`) inside the chapter DO while leaving
+ * `maintainerDeliveredAt` null until the directory outbox write is confirmed. Retrying while
+ * `maintainerDeliveredAt` is still null keeps the original `passedToMaintainersAt` timestamp and
+ * returns the handoff payload again so transient D1 failures recover cleanly without duplicates.
+ * Once `maintainerDeliveredAt` is set, subsequent calls return `handoff: null`.
  */
 export function passFeedbackToMaintainers(
   tx: Transaction,
@@ -217,6 +309,7 @@ export function passFeedbackToMaintainers(
       appVersion: feedback.appVersion,
       shareNameWithMaintainers: feedback.shareNameWithMaintainers,
       passedToMaintainersAt: feedback.passedToMaintainersAt,
+      maintainerDeliveredAt: feedback.maintainerDeliveredAt,
       senderName: members.name,
     })
     .from(feedback)
@@ -224,11 +317,13 @@ export function passFeedbackToMaintainers(
     .where(eq(feedback.id, id))
     .get();
   if (!existing) return undefined;
-  if (existing.passedToMaintainersAt) {
+  if (existing.passedToMaintainersAt && existing.maintainerDeliveredAt) {
     const list = leadFeedbackFor(tx, actor);
     return list === 'not-allowed' ? list : { list, handoff: null };
   }
-  tx.update(feedback).set({ passedToMaintainersAt: now }).where(eq(feedback.id, id)).run();
+  if (!existing.passedToMaintainersAt) {
+    tx.update(feedback).set({ passedToMaintainersAt: now }).where(eq(feedback.id, id)).run();
+  }
   const list = leadFeedbackFor(tx, actor);
   if (list === 'not-allowed') return list;
   return {
@@ -242,6 +337,70 @@ export function passFeedbackToMaintainers(
       senderName: existing.shareNameWithMaintainers ? existing.senderName : null,
     },
   };
+}
+
+/** Records that a passed feedback item has been durably delivered to maintainers. */
+export function confirmMaintainerFeedbackDelivered(
+  tx: Transaction,
+  id: string,
+  now: Date,
+): boolean {
+  const [updated] = tx
+    .update(feedback)
+    .set({ maintainerDeliveredAt: now })
+    .where(
+      and(
+        eq(feedback.id, id),
+        isNotNull(feedback.passedToMaintainersAt),
+        isNull(feedback.maintainerDeliveredAt),
+      ),
+    )
+    .returning({ id: feedback.id })
+    .all();
+  return updated !== undefined;
+}
+
+/** Whether any passed feedback item is still awaiting confirmed maintainer delivery. */
+export function hasPendingMaintainerFeedback(tx: Transaction): boolean {
+  return (
+    tx
+      .select({ id: feedback.id })
+      .from(feedback)
+      .where(and(isNotNull(feedback.passedToMaintainersAt), isNull(feedback.maintainerDeliveredAt)))
+      .limit(1)
+      .get() !== undefined
+  );
+}
+
+/** Passed feedback items whose delivery to maintainers has not yet been acknowledged. */
+export function pendingMaintainerFeedback(
+  tx: Transaction,
+  limit = 25,
+): MaintainerFeedbackHandoff[] {
+  return tx
+    .select({
+      id: feedback.id,
+      kind: feedback.kind,
+      body: feedback.body,
+      page: feedback.page,
+      appVersion: feedback.appVersion,
+      shareNameWithMaintainers: feedback.shareNameWithMaintainers,
+      senderName: members.name,
+    })
+    .from(feedback)
+    .innerJoin(members, eq(members.id, feedback.memberId))
+    .where(and(isNotNull(feedback.passedToMaintainersAt), isNull(feedback.maintainerDeliveredAt)))
+    .orderBy(asc(feedback.passedToMaintainersAt), asc(feedback.id))
+    .limit(limit)
+    .all()
+    .map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      body: row.body,
+      page: row.page,
+      appVersion: row.appVersion,
+      senderName: row.shareNameWithMaintainers ? row.senderName : null,
+    }));
 }
 
 /** Short single-line snippet of a feedback message for notification sentences. */

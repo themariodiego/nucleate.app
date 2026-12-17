@@ -91,7 +91,7 @@ export const imports = new Hono<InChapter>()
     const actor = await store.profileOf(c.var.userId);
     if (actor && expected !== undefined && actor.id !== expected) return c.body(null, 412);
     if (!actor || !can(actor, 'import-data')) return c.body(null, 403);
-    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
+    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now, people.length);
     if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const known = await directory.select().from(users).where(inArray(users.email, emails));
     const withIds = people.map((person) => ({

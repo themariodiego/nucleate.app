@@ -1,4 +1,4 @@
-import { clearLastPlace } from './pwa/last-place';
+import { clearLastPlace, hasPendingProposalReturn } from './pwa/last-place';
 
 // A tab announces only that the session changed. Each listener asks its own chapter who signed in.
 export function sessionChannel() {
@@ -20,9 +20,40 @@ export function isDeletingAccount() {
   return deletingAccount;
 }
 
-export function announceSessionChange() {
-  clearLastPlace();
+export type SessionChangeReason = 'signed-out' | 'account-deleted';
+
+export function isWipeSessionMessage(data: unknown): boolean {
+  if (!data || typeof data !== 'object' || !('reason' in data)) return false;
+  const { reason } = data as { reason?: unknown };
+  return reason === 'signed-out' || reason === 'account-deleted';
+}
+
+export function announceSessionChange(reason?: SessionChangeReason) {
+  const wipeAll = reason === 'signed-out' || reason === 'account-deleted';
+  clearLastPlace(
+    !wipeAll && hasPendingProposalReturn() ? { keepSessionProposal: true } : undefined,
+  );
   const channel = sessionChannel();
-  channel?.postMessage(null);
+  channel?.postMessage(wipeAll ? { reason } : null);
   channel?.close();
+}
+
+/**
+ * Subscribes to cross-tab sign-out / account-deletion broadcasts so every tab — including
+ * non-chapter routes (`/`, `/privacy`, `/sign-in`) — wipes all stored drafts immediately.
+ */
+export function listenForSessionWipe(
+  onWipe: () => void = () => {
+    clearLastPlace();
+  },
+): () => void {
+  const changes = sessionChannel();
+  const onMessage = (event: MessageEvent) => {
+    if (isWipeSessionMessage(event.data)) onWipe();
+  };
+  changes?.addEventListener('message', onMessage);
+  return () => {
+    changes?.removeEventListener('message', onMessage);
+    changes?.close();
+  };
 }

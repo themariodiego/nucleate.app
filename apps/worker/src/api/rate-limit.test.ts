@@ -2,7 +2,13 @@ import { connectorScopes, consentSchema } from '@nucleate/shared';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clientIpOf, rateLimitRules, takeIpRateLimit } from '../auth/rate-limit';
+import {
+  clientIpOf,
+  rateLimitBucket,
+  rateLimitRules,
+  takeIpRateLimit,
+  takeRateLimit,
+} from '../auth/rate-limit';
 import { clock } from '../clock';
 import { resetDemoData } from '../demo/demo';
 import { openDirectory } from '../directory/directory';
@@ -446,6 +452,206 @@ describe('Invitation rate limits', () => {
     expect(Number(importBlocked.headers.get('Retry-After'))).toBeGreaterThan(0);
     expect(await importBlocked.json()).toMatchObject({ refused: 'tooManyRequests' });
   });
+
+  it('enforces weighted takeRateLimit atomically without burning remaining quota on oversized refusal', async () => {
+    const base = new Date('2026-12-13T12:40:00.000Z');
+    const rule = { limit: 10, windowSeconds: 60 };
+    const bucket = (weight: number) => rateLimitBucket('test:weighted', 'actor-1', rule, weight);
+
+    // Weight exceeding total limit or non-finite weight fails closed without mutating.
+    for (const badWeight of [11, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(await takeRateLimit(env, [await bucket(badWeight)], base)).toEqual({
+        allowed: false,
+        retryAfterSeconds: 60,
+      });
+    }
+
+    // Consume 7 of 10.
+    expect(await takeRateLimit(env, [await bucket(7)], base)).toEqual({ allowed: true });
+
+    // Request of weight 4 would exceed 10 (7 + 4 = 11): refused AND leaves counter at 7.
+    const refused = await takeRateLimit(env, [await bucket(4)], base);
+    expect(refused).toMatchObject({ allowed: false });
+    if (!refused.allowed) expect(refused.retryAfterSeconds).toBe(60);
+
+    // Request of weight 3 still fits cleanly (7 + 3 = 10).
+    expect(await takeRateLimit(env, [await bucket(3)], base)).toEqual({ allowed: true });
+
+    // Weight 1 now fails (10 + 1 = 11).
+    expect(await takeRateLimit(env, [await bucket(1)], base)).toMatchObject({ allowed: false });
+  });
+
+  it(
+    'enforces recipient-weighted hourly quotas per lead and per chapter across invite, import, and resend',
+    { timeout: 20_000 },
+    async () => {
+      const base = new Date('2026-12-13T12:45:00.000Z');
+      vi.spyOn(clock, 'now').mockReturnValue(base);
+      const [alphaLead, betaLead] = await Promise.all([
+        signedIn('alpha.lead'),
+        signedIn('beta.lead'),
+      ]);
+
+      // Promote two more leads in Alpha so we can exercise both lead (100/hr) and chapter (200/hr) recipient caps.
+      for (const id of ['member-demo-alpha.coordinator', 'member-demo-alpha.member1']) {
+        expect(
+          (
+            await ask(`/api/c/alpha/people/${id}`, {
+              method: 'PATCH',
+              headers: alphaLead,
+              body: JSON.stringify({ role: 'lead' }),
+            })
+          ).status,
+        ).toBe(200);
+      }
+      const [lead2, lead3] = await Promise.all([
+        signedIn('alpha.coordinator'),
+        signedIn('alpha.member1'),
+      ]);
+
+      const batchOf = (prefix: string, count: number) =>
+        Array.from({ length: count }, (_, idx) => ({
+          email: `${prefix}-${idx}@nucleate.test`,
+          role: 'member' as const,
+        }));
+
+      // Lead 1 invites 45 via POST /invitations and 35 via POST /imports/members (total 80/100 in 2 requests).
+      const firstInvite = await ask('/api/c/alpha/invitations', {
+        method: 'POST',
+        headers: alphaLead,
+        body: JSON.stringify({ people: batchOf('l1-a', 45) }),
+      });
+      expect(firstInvite.status).toBe(201);
+      const { invitations } = await firstInvite.json<{
+        invitations: { id: string; email: string }[];
+      }>();
+      const resendId = invitations[0]?.id;
+      expect(resendId).toBeTruthy();
+
+      const firstImport = await ask('/api/c/alpha/imports/members', {
+        method: 'POST',
+        headers: alphaLead,
+        body: JSON.stringify({ requestId: crypto.randomUUID(), people: batchOf('l1-b', 35) }),
+      });
+      expect(firstImport.status).toBe(201);
+
+      // Lead 1 tries 25 more (80 + 25 = 105 > 100): refused with 429 WITHOUT burning remaining 20 quota!
+      const tooLarge = await ask('/api/c/alpha/invitations', {
+        method: 'POST',
+        headers: alphaLead,
+        body: JSON.stringify({ people: batchOf('l1-over', 25) }),
+      });
+      expect(tooLarge.status).toBe(429);
+      expect(Number(tooLarge.headers.get('Retry-After'))).toBeGreaterThan(0);
+
+      // Lead 1 sends 19 more via invite (total 99/100) + 1 resend (total 100/100): both succeed!
+      expect(
+        (
+          await ask('/api/c/alpha/invitations', {
+            method: 'POST',
+            headers: alphaLead,
+            body: JSON.stringify({ people: batchOf('l1-c', 19) }),
+          })
+        ).status,
+      ).toBe(201);
+      expect(
+        (
+          await ask(`/api/c/alpha/invitations/${resendId}/resend`, {
+            method: 'POST',
+            headers: alphaLead,
+          })
+        ).status,
+      ).toBe(204);
+
+      // Lead 1 is now at 100/100 recipients (only 4 requests used): even 1 resend is refused with 429.
+      const lead1Done = await ask(`/api/c/alpha/invitations/${resendId}/resend`, {
+        method: 'POST',
+        headers: alphaLead,
+      });
+      expect(lead1Done.status).toBe(429);
+
+      // Lead 2 invites 50 + 40 = 90 recipients (chapter now 190/200).
+      expect(
+        (
+          await ask('/api/c/alpha/invitations', {
+            method: 'POST',
+            headers: lead2,
+            body: JSON.stringify({ people: batchOf('l2-a', 50) }),
+          })
+        ).status,
+      ).toBe(201);
+      expect(
+        (
+          await ask('/api/c/alpha/imports/members', {
+            method: 'POST',
+            headers: lead2,
+            body: JSON.stringify({ requestId: crypto.randomUUID(), people: batchOf('l2-b', 40) }),
+          })
+        ).status,
+      ).toBe(201);
+
+      // Lead 3 tries 15 recipients (chapter 190 + 15 = 205 > 200): refused with 429 without burning
+      // EITHER the chapter's last 10 OR Lead 3's own personal request/recipient buckets!
+      const chapterOver = await ask('/api/c/alpha/invitations', {
+        method: 'POST',
+        headers: lead3,
+        body: JSON.stringify({ people: batchOf('l3-over', 15) }),
+      });
+      expect(chapterOver.status).toBe(429);
+
+      const lead3RecipientBucket = (
+        await rateLimitBucket(
+          'invite:recipients:lead',
+          'demo-alpha:demo-alpha.member1',
+          rateLimitRules.inviteRecipientsLead,
+        )
+      ).bucket;
+      const lead3MemberBucket = (
+        await rateLimitBucket(
+          'invite:member',
+          'demo-alpha:demo-alpha.member1',
+          rateLimitRules.inviteMember,
+        )
+      ).bucket;
+      const lead3Rows = (
+        await env.DIRECTORY.prepare('SELECT bucket, count FROM rate_limits WHERE bucket IN (?, ?)')
+          .bind(lead3RecipientBucket, lead3MemberBucket)
+          .all<{ bucket: string; count: number }>()
+      ).results;
+      expect(lead3Rows).toEqual([]);
+
+      // Lead 3 sends 10 recipients (chapter 190 + 10 = 200): succeeds!
+      expect(
+        (
+          await ask('/api/c/alpha/invitations', {
+            method: 'POST',
+            headers: lead3,
+            body: JSON.stringify({ people: batchOf('l3-fit', 10) }),
+          })
+        ).status,
+      ).toBe(201);
+
+      // Chapter is now at 200/200 recipients: 1 more from Lead 3 gets 429, while Beta is unaffected.
+      expect(
+        (
+          await ask('/api/c/alpha/invitations', {
+            method: 'POST',
+            headers: lead3,
+            body: JSON.stringify({ people: batchOf('l3-blocked', 1) }),
+          })
+        ).status,
+      ).toBe(429);
+      expect(
+        (
+          await ask('/api/c/beta/invitations', {
+            method: 'POST',
+            headers: betaLead,
+            body: JSON.stringify({ people: batchOf('beta-ok', 5) }),
+          })
+        ).status,
+      ).toBe(201);
+    },
+  );
 });
 
 describe('Connector rate limits', () => {
@@ -673,6 +879,77 @@ describe('Connector rate limits', () => {
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
       });
       expect(otherMemberOk.status).toBe(200);
+    },
+  );
+
+  it(
+    'rate-limits GET /api/c/:chapter/connector/consent per member+chapter before writing D1 consent records',
+    { timeout: 20_000 },
+    async () => {
+      const base = new Date('2026-12-13T14:00:00.000Z');
+      vi.spyOn(clock, 'now').mockReturnValue(base);
+      const redirectUri = 'http://127.0.0.1:8977/callback';
+      const regRes = await ask('/oauth/register', {
+        method: 'POST',
+        headers: { 'X-Forwarded-For': '198.51.100.71', ...json },
+        body: JSON.stringify({
+          client_name: 'Consent GET Rate Limit Client',
+          redirect_uris: [redirectUri],
+          token_endpoint_auth_method: 'none',
+        }),
+      });
+      expect(regRes.status).toBe(201);
+      const { client_id: clientId } = await regRes.json<{ client_id: string }>();
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+        code_challenge_method: 'S256',
+        state: 'consent-get-rate-limit',
+        resource: `${origin}/mcp`,
+        scope: connectorScopes.join(' '),
+      });
+
+      const [leadHeaders, memberHeaders] = await Promise.all([
+        signedIn('alpha.lead'),
+        signedIn('alpha.member1'),
+      ]);
+
+      for (let i = 0; i < rateLimitRules.connectorConsentMember.limit; i += 1) {
+        const res = await ask(`/api/c/alpha/connector/consent?${params.toString()}`, {
+          headers: { Cookie: leadHeaders.Cookie },
+        });
+        expect(res.status, `consent GET ${i + 1}`).toBe(200);
+      }
+
+      const beforeBlockedCount =
+        (
+          await env.DIRECTORY.prepare(
+            "SELECT COUNT(*) AS n FROM connector_records WHERE key LIKE 'shown-to:%'",
+          ).first<{ n: number }>()
+        )?.n ?? 0;
+
+      const blocked = await ask(`/api/c/alpha/connector/consent?${params.toString()}`, {
+        headers: { Cookie: leadHeaders.Cookie },
+      });
+      expect(blocked.status).toBe(429);
+      expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+      expect(await blocked.json()).toMatchObject({ refused: 'tooManyRequests' });
+
+      const afterBlockedCount =
+        (
+          await env.DIRECTORY.prepare(
+            "SELECT COUNT(*) AS n FROM connector_records WHERE key LIKE 'shown-to:%'",
+          ).first<{ n: number }>()
+        )?.n ?? 0;
+      expect(afterBlockedCount).toBe(beforeBlockedCount);
+
+      // Another member in the same chapter is unaffected.
+      const otherMember = await ask(`/api/c/alpha/connector/consent?${params.toString()}`, {
+        headers: { Cookie: memberHeaders.Cookie },
+      });
+      expect(otherMember.status).toBe(200);
     },
   );
 });

@@ -9,7 +9,7 @@ import {
 import { flushSync } from 'react-dom';
 import { ChapterCovered, ChapterLive } from './api';
 import { reportMemberRefusal } from './notifications/recipient-check';
-import { sessionChannel } from './session-change';
+import { isDeletingAccount, sessionChannel } from './session-change';
 import { createTabMember, type ReadMember } from './tab-member';
 
 /** Supply a stable read that authenticates the chapter and returns the responding member's ID. */
@@ -78,7 +78,10 @@ export function useTabMember<T>(
       if (event.persisted) visibility();
     };
     const changes = sessionChannel();
-    changes?.addEventListener('message', guard.check);
+    const onSessionChange = () => {
+      if (!isDeletingAccount()) guard.check();
+    };
+    changes?.addEventListener('message', onSessionChange);
     window.addEventListener('blur', guard.leave);
     window.addEventListener('focus', focus);
     window.addEventListener('pagehide', guard.leave);

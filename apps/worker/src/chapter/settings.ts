@@ -15,6 +15,7 @@ import {
 import { historyShown } from '@nucleate/shared/settings-history';
 import { desc, eq, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
+import { keepUnchosenOffRank } from './rank';
 import { auditLog, members, settings, tasks, xpLedger, type AuditDetail } from './schema';
 
 const {
@@ -246,6 +247,9 @@ export function changeSettings(
     tx.update(settings)
       .set({ ...change, updatedAt: now })
       .run();
+    if (before.leaderboard !== 'opt-out' && change.leaderboard === 'opt-out') {
+      keepUnchosenOffRank(tx);
+    }
     for (const item of changed) {
       // Preserve the currency of both amounts even if later settings changes relabel the chapter.
       const detail =

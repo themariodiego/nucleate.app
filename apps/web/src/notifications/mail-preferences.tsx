@@ -143,35 +143,50 @@ type StopState =
  * keyboard focus onto the resulting status heading.
  */
 export function Unsubscribe({ token }: { token: string }) {
-  const [prevToken, setPrevToken] = useState(token);
-  const [activeToken, setActiveToken] = useState(token);
+  const [tokenEntry, setTokenEntry] = useState(() => ({
+    prev: token,
+    active: token,
+    generation: 0,
+  }));
   const [state, setState] = useState<StopState>(() =>
     token ? { kind: 'confirm' } : { kind: 'invalid', tried: false },
   );
-  const inFlight = useRef<string | null>(null);
+  const inFlight = useRef<{ id: number; generation: number } | null>(null);
+  const nextRequestId = useRef(0);
 
-  if (token !== prevToken) {
-    setPrevToken(token);
+  if (token !== tokenEntry.prev) {
     if (token) {
-      setActiveToken(token);
+      setTokenEntry({ prev: token, active: token, generation: tokenEntry.generation + 1 });
       setState({ kind: 'confirm' });
+    } else {
+      setTokenEntry({ ...tokenEntry, prev: token });
     }
   }
 
+  useLayoutEffect(() => {
+    // Discard any earlier stopMail request if a new non-empty token arrived or the screen unmounts.
+    inFlight.current = null;
+    return () => {
+      inFlight.current = null;
+    };
+  }, [tokenEntry.generation]);
+
   const submit = () => {
-    const current = activeToken;
-    if (!current || inFlight.current === current) return;
-    inFlight.current = current;
+    const current = tokenEntry.active;
+    const { generation } = tokenEntry;
+    if (!current || inFlight.current?.generation === generation) return;
+    const id = ++nextRequestId.current;
+    inFlight.current = { id, generation };
     setState({ kind: 'stopping' });
     void api.stopMail(current).then(
       (chapter) => {
-        if (inFlight.current !== current) return;
+        if (inFlight.current?.id !== id) return;
         inFlight.current = null;
         history.replaceState(null, '', location.pathname);
         setState({ kind: 'done', chapter });
       },
       (error: unknown) => {
-        if (inFlight.current !== current) return;
+        if (inFlight.current?.id !== id) return;
         inFlight.current = null;
         if (refusalOf(error) === 'not-found') {
           history.replaceState(null, '', location.pathname);

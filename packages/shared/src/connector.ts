@@ -181,7 +181,7 @@ export const upcomingEventsOutputSchema = z.object({
 });
 export type UpcomingEventsOutput = z.infer<typeof upcomingEventsOutputSchema>;
 
-/** Input schema for `claim_task`: previews by default; acts only when `confirmed` is `true`. */
+/** Input schema for `claim_task`: previews by default; acts only when `confirmed` is `true` with the preview’s `confirmToken`. */
 export const claimTaskInputSchema = z.object({
   taskId: z
     .string()
@@ -193,7 +193,16 @@ export const claimTaskInputSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'Leave false or omitted first to preview what will happen without changing anything. Set to true only after the member explicitly agrees.',
+      'Leave false or omitted first to preview what will happen without changing anything. Set to true alongside the confirmToken from that preview only after the member explicitly agrees.',
+    ),
+  confirmToken: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      'Single-use confirmation token returned by the preview call. Required when confirmed is true.',
     ),
 });
 export type ClaimTaskInput = z.infer<typeof claimTaskInputSchema>;
@@ -205,11 +214,12 @@ export const claimTaskOutputSchema = z.object({
   taskId: z.string(),
   taskTitle: z.string(),
   member: z.string(),
+  confirmToken: z.string().nullable(),
   summary: z.string(),
 });
 export type ClaimTaskOutput = z.infer<typeof claimTaskOutputSchema>;
 
-/** Input schema for `comment_on_task`: previews by default; posts only when `confirmed` is `true`. */
+/** Input schema for `comment_on_task`: previews by default; posts only when `confirmed` is `true` with the preview’s `confirmToken`. */
 export const commentOnTaskInputSchema = z.object({
   taskId: z
     .string()
@@ -227,7 +237,16 @@ export const commentOnTaskInputSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'Leave false or omitted first to preview the exact comment without posting it. Set to true only after the member explicitly agrees.',
+      'Leave false or omitted first to preview the exact comment without posting it. Set to true alongside the confirmToken from that preview only after the member explicitly agrees.',
+    ),
+  confirmToken: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      'Single-use confirmation token returned by the preview call. Required when confirmed is true.',
     ),
 });
 export type CommentOnTaskInput = z.infer<typeof commentOnTaskInputSchema>;
@@ -241,11 +260,12 @@ export const commentOnTaskOutputSchema = z.object({
   member: z.string(),
   body: z.string(),
   commentId: z.string().nullable(),
+  confirmToken: z.string().nullable(),
   summary: z.string(),
 });
 export type CommentOnTaskOutput = z.infer<typeof commentOnTaskOutputSchema>;
 
-/** Input schema for `submit_task`: previews by default; submits only when `confirmed` is `true`. */
+/** Input schema for `submit_task`: previews by default; submits only when `confirmed` is `true` with the preview’s `confirmToken`. */
 export const submitTaskInputSchema = z.object({
   taskId: z
     .string()
@@ -271,7 +291,16 @@ export const submitTaskInputSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'Leave false or omitted first to preview the submission without changing anything. Set to true only after the member explicitly agrees.',
+      'Leave false or omitted first to preview the submission without changing anything. Set to true alongside the confirmToken from that preview only after the member explicitly agrees.',
+    ),
+  confirmToken: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      'Single-use confirmation token returned by the preview call. Required when confirmed is true.',
     ),
 });
 export type SubmitTaskInput = z.infer<typeof submitTaskInputSchema>;
@@ -286,6 +315,7 @@ export const submitTaskOutputSchema = z.object({
   note: z.string(),
   links: z.array(z.string()),
   reviewer: z.string().nullable(),
+  confirmToken: z.string().nullable(),
   summary: z.string(),
 });
 export type SubmitTaskOutput = z.infer<typeof submitTaskOutputSchema>;

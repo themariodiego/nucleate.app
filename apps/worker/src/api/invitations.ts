@@ -106,7 +106,7 @@ export const invitations = new Hono<InChapter>()
     const actor = await store.profileOf(c.var.userId);
     if (actor && expected !== undefined && actor.id !== expected) return c.body(null, 412);
     if (!actor || !can(actor, 'invite')) return c.body(null, 403);
-    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
+    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now, people.length);
     if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const known = await directory.select().from(users).where(inArray(users.email, emails));
     const withIds = people.map((person) => ({
@@ -165,19 +165,10 @@ export const invitations = new Hono<InChapter>()
           const item = prepared[idx];
           return item ? [item.invitationId] : [];
         });
-        const failedAuditIds = outcome.failedIndexes.flatMap((idx) => {
-          const auditId = answer.auditIds[idx];
-          return auditId ? [auditId] : [];
-        });
+        const failedAuditIds = outcome.deliveredIndexes.length === 0 ? answer.auditIds : undefined;
         if (failedIds.length > 0) {
           await directory.delete(sent).where(ofThisChapter(chapterId, failedIds));
-          await store.cancelInvitations(
-            c.var.userId,
-            failedIds,
-            now,
-            undefined,
-            failedAuditIds.length > 0 ? failedAuditIds : undefined,
-          );
+          await store.cancelInvitations(c.var.userId, failedIds, now, undefined, failedAuditIds);
         }
         return c.body(null, 502);
       }
@@ -200,7 +191,7 @@ export const invitations = new Hono<InChapter>()
     const invited = waiting.find(({ id }) => id === c.req.param('id'));
     if (!invited || !mailTakes(c.env, invited.email)) return c.notFound();
     const now = clock.now();
-    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
+    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now, 1);
     if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const directory = openDirectory(c.env);
     const [{ email, id: invitationId }, origin] = [invited, publicOriginOf(c.env, c.req.url)];

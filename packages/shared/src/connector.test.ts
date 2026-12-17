@@ -90,18 +90,40 @@ describe('connector input schemas', () => {
 
   it('validates write tool inputs and connector status schema', () => {
     expect(claimTaskInputSchema.parse({ taskId: ' task-1 ' })).toEqual({ taskId: 'task-1' });
-    expect(claimTaskInputSchema.parse({ taskId: 'task-1', confirmed: true })).toEqual({
+    expect(
+      claimTaskInputSchema.parse({ taskId: 'task-1', confirmed: true, confirmToken: '  tok-1  ' }),
+    ).toEqual({
       taskId: 'task-1',
       confirmed: true,
+      confirmToken: 'tok-1',
     });
     expect(claimTaskInputSchema.safeParse({ taskId: '   ' }).success).toBe(false);
     expect(claimTaskInputSchema.safeParse({ taskId: 'task-1', confirmed: 'yes' }).success).toBe(
       false,
     );
+    expect(claimTaskInputSchema.safeParse({ taskId: 'task-1', confirmToken: '   ' }).success).toBe(
+      false,
+    );
+    expect(
+      claimTaskInputSchema.safeParse({ taskId: 'task-1', confirmToken: 'x'.repeat(129) }).success,
+    ).toBe(false);
 
     expect(commentOnTaskInputSchema.parse({ taskId: 'task-1', body: '  Update  ' })).toEqual({
       taskId: 'task-1',
       body: 'Update',
+    });
+    expect(
+      commentOnTaskInputSchema.parse({
+        taskId: 'task-1',
+        body: 'Update',
+        confirmed: true,
+        confirmToken: 'tok-2',
+      }),
+    ).toEqual({
+      taskId: 'task-1',
+      body: 'Update',
+      confirmed: true,
+      confirmToken: 'tok-2',
     });
     expect(commentOnTaskInputSchema.safeParse({ taskId: 'task-1', body: '   ' }).success).toBe(
       false,
@@ -122,6 +144,21 @@ describe('connector input schemas', () => {
       note: 'Done',
       links: ['https://example.com/proof'],
       confirmed: false,
+    });
+    expect(
+      submitTaskInputSchema.parse({
+        taskId: 'task-1',
+        note: 'Done',
+        links: ['https://example.com/proof'],
+        confirmed: true,
+        confirmToken: 'tok-3',
+      }),
+    ).toEqual({
+      taskId: 'task-1',
+      note: 'Done',
+      links: ['https://example.com/proof'],
+      confirmed: true,
+      confirmToken: 'tok-3',
     });
     expect(
       submitTaskInputSchema.safeParse({

@@ -1,4 +1,8 @@
-import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import {
+  createExecutionContext,
+  runInDurableObject,
+  waitOnExecutionContext,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../clock';
@@ -1013,5 +1017,187 @@ describe('end-to-end production Resend wiring across all 6 outbound email paths'
     );
     expect(passedWithoutMaintainer.status).toBe(200);
     expect(calls).toHaveLength(2);
+  });
+
+  it('7. ChapterStore.#flushMaintainerFeedback delivers via Resend in production mode on DO alarm retry, respects retryAt, and confirms delivery', async () => {
+    let nextStatuses: number[] = [503, 503, 503];
+    const { calls } = mockResendFetch(() => {
+      const status = nextStatuses.shift() ?? 200;
+      if (status >= 500) {
+        return new Response('temporarily unavailable', {
+          status,
+          headers: { 'Retry-After': '0' },
+        });
+      }
+      return new Response(JSON.stringify({ id: `email_${calls.length}` }), { status });
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const where = prodEnv();
+    const startAt = Date.parse('2037-03-26T10:00:00Z');
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(startAt));
+    expect(
+      (
+        await ask(
+          '/api/demo/reset',
+          { method: 'POST', headers: seedHeader },
+          env,
+          'https://nucleate.test',
+        )
+      ).status,
+    ).toBe(204);
+
+    const signInCookie = async (person: string) => {
+      const door = await ask(
+        `/api/demo/session/${person}`,
+        { method: 'POST', headers: { Origin: 'https://nucleate.test' } },
+        env,
+        'https://nucleate.test',
+      );
+      expect(door.status).toBe(204);
+      return (door.headers.get('Set-Cookie') ?? '').split(';', 1)[0] ?? '';
+    };
+    const leadCookie = await signInCookie('alpha.lead');
+    const member1Cookie = await signInCookie('alpha.member1');
+
+    const submitFeedback = await ask(
+      '/api/c/alpha/feedback',
+      {
+        method: 'POST',
+        headers: { Origin: productionOrigin, Cookie: member1Cookie, ...jsonHeader },
+        body: JSON.stringify({
+          clientId: crypto.randomUUID(),
+          kind: 'problem',
+          body: 'Alarm retry should deliver maintainer feedback via Resend.',
+          page: '/alpha/board',
+          appVersion: '0.1.0',
+          shareNameWithMaintainers: false,
+        }),
+      },
+      where,
+      productionOrigin,
+    );
+    expect(submitFeedback.status).toBe(200);
+    const { items } = await submitFeedback.json<{ items: { id: string }[] }>();
+    const feedbackId = items[0]?.id ?? '';
+    expect(feedbackId).toBeTruthy();
+
+    const alphaStub = env.CHAPTER.getByName('demo-alpha');
+    const readDoState = () =>
+      runInDurableObject(alphaStub, async (_, { storage }) => {
+        const row = storage.sql
+          .exec<{
+            passed_to_maintainers_at: number | null;
+            maintainer_delivered_at: number | null;
+          }>(
+            'SELECT passed_to_maintainers_at, maintainer_delivered_at FROM feedback WHERE id = ?',
+            feedbackId,
+          )
+          .one();
+        return {
+          passedAt: row.passed_to_maintainers_at,
+          deliveredAt: row.maintainer_delivered_at,
+          alarm: await storage.getAlarm(),
+          retry: storage.kv.get<{ attempts: number; retryAt: number | null }>(
+            'feedback.maintainerRetry',
+          ),
+        };
+      });
+
+    const baselineAlarm = (await readDoState()).alarm;
+
+    // 1. Inline POST /pass hits transient 503s: passedToMaintainersAt is saved, maintainerDeliveredAt stays null, and +60s alarm is armed.
+    const passed = await ask(
+      `/api/c/alpha/feedback/${feedbackId}/pass`,
+      {
+        method: 'POST',
+        headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+        body: JSON.stringify({}),
+      },
+      where,
+      productionOrigin,
+    );
+    expect(passed.status).toBe(200);
+    expect(calls).toHaveLength(3);
+    expect(await readDoState()).toEqual({
+      passedAt: startAt,
+      deliveredAt: null,
+      alarm: startAt + 60_000,
+      retry: { attempts: 0, retryAt: startAt + 60_000 },
+    });
+    expect(await outboxRows()).toEqual([]);
+
+    const runProdAlarmAt = async (momentMs: number) => {
+      vi.spyOn(clock, 'now').mockReturnValue(new Date(momentMs));
+      await runInDurableObject(alphaStub, async (instance) => {
+        const holder = instance as unknown as { env: Env };
+        const originalEnv = holder.env;
+        holder.env = where;
+        try {
+          await instance.alarm();
+        } finally {
+          holder.env = originalEnv;
+        }
+      });
+    };
+
+    // 2. An unrelated alarm firing BEFORE retry.retryAt (+30s) must NOT flush or call Resend early.
+    nextStatuses = [200];
+    await runProdAlarmAt(startAt + 30_000);
+    expect(calls).toHaveLength(3);
+    expect(await readDoState()).toEqual({
+      passedAt: startAt,
+      deliveredAt: null,
+      alarm: startAt + 60_000,
+      retry: { attempts: 0, retryAt: startAt + 60_000 },
+    });
+
+    // 3. Alarm firing AT retry.retryAt (+60s) makes a single Resend attempt (maxAttempts: 1); on 503 it backs off without confirming.
+    nextStatuses = [503];
+    await runProdAlarmAt(startAt + 60_000);
+    expect(calls).toHaveLength(4);
+    expect(await readDoState()).toEqual({
+      passedAt: startAt,
+      deliveredAt: null,
+      alarm: startAt + 120_000,
+      retry: { attempts: 1, retryAt: startAt + 120_000 },
+    });
+
+    // 4. Alarm firing AT next retry.retryAt (+120s) succeeds via Resend, confirms maintainerDeliveredAt, clears retry KV, and restores baseline alarm.
+    nextStatuses = [200];
+    await runProdAlarmAt(startAt + 120_000);
+    expect(calls).toHaveLength(5);
+    const deliveredCall = calls[4];
+    expect(deliveredCall?.url).toBe(resendEndpoint);
+    expect(deliveredCall?.headers.get('Idempotency-Key')).toBe(`maintainer-feedback:${feedbackId}`);
+    expect(deliveredCall?.body.to).toEqual([maintainerEmail]);
+    expect(deliveredCall?.body.subject).toBe('[nucleate.app feedback] Problem passed from Alpha');
+    expect(deliveredCall?.body.text).toContain(
+      'Alarm retry should deliver maintainer feedback via Resend.',
+    );
+    expect(deliveredCall?.body.text).toContain('Sender: Anonymous (name not shared)');
+    expect(deliveredCall?.body.text).toContain('https://dk.nucleate.app/alpha/feedback');
+    expect(deliveredCall?.body.text).not.toContain('Alma');
+    expect(await readDoState()).toEqual({
+      passedAt: startAt,
+      deliveredAt: startAt + 120_000,
+      alarm: baselineAlarm,
+      retry: undefined,
+    });
+    expect(await outboxRows()).toEqual([]);
+
+    // 5. Passing again after alarm confirmation is a no-op and never sends a duplicate Resend email.
+    const repass = await ask(
+      `/api/c/alpha/feedback/${feedbackId}/pass`,
+      {
+        method: 'POST',
+        headers: { Origin: productionOrigin, Cookie: leadCookie, ...jsonHeader },
+        body: JSON.stringify({}),
+      },
+      where,
+      productionOrigin,
+    );
+    expect(repass.status).toBe(200);
+    expect(calls).toHaveLength(5);
   });
 });

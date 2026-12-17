@@ -451,8 +451,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       window.removeEventListener(UPDATE_EVENT, sync);
     };
   }, []);
+  const isWithheld = Boolean(withheld);
   useEffect(() => {
-    if (accessLost) clearLastPlace();
+    if (accessLost) clearLastPlace(isWithheld ? { keepSessionProposal: true } : undefined);
     else if (navChapter && navMember) {
       rememberLastPlace(navChapter, navMember, pathname);
       if (hasSavedDrafts()) {
@@ -467,7 +468,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         };
       }
     }
-  }, [accessLost, navChapter, navMember, pathname]);
+  }, [accessLost, isWithheld, navChapter, navMember, pathname]);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteReturnFocus = useRef<HTMLElement | null>(null);

@@ -134,7 +134,10 @@ export function goalsFor(tx: Transaction, actor: Actor, now: Date): Goals {
   };
 }
 
-/** Creates a goal under the client-generated UUID; enforces the limit of three per season. */
+/**
+ * Creates a goal with a fresh server-generated `id` and a per-member `(memberId, clientId)`
+ * idempotency key; enforces the limit of three per season without leaking another member's goal IDs.
+ */
 export function createGoal(
   tx: Transaction,
   actor: Actor,
@@ -142,10 +145,13 @@ export function createGoal(
   now: Date,
 ): GoalRefusal | undefined {
   const seasonId = activeSeason(tx, now)?.id ?? null;
-  const made = tx.select().from(goals).where(eq(goals.id, asked.id)).get();
+  const made = tx
+    .select()
+    .from(goals)
+    .where(and(eq(goals.memberId, actor.id), eq(goals.clientId, asked.id)))
+    .get();
   if (made) {
     const same =
-      made.memberId === actor.id &&
       made.seasonId === seasonId &&
       made.title === asked.title &&
       made.note === asked.note &&
@@ -160,8 +166,9 @@ export function createGoal(
   if (!canAddGoal(current.length)) return 'limit';
   tx.insert(goals)
     .values({
-      id: asked.id,
+      id: crypto.randomUUID(),
       memberId: actor.id,
+      clientId: asked.id,
       seasonId,
       title: asked.title,
       note: asked.note,
