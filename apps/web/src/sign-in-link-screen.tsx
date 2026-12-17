@@ -92,7 +92,7 @@ export function SignInLinkScreen() {
   };
 
   if (state.kind === 'failed') {
-    return <CouldNotLoad retry={submit} />;
+    return <CouldNotLoad takesKeyboard retry={submit} />;
   }
   if (state.kind === 'too-many-requests') {
     return (

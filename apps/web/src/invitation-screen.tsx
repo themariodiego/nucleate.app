@@ -71,7 +71,11 @@ export function InvitationScreen() {
           setState({ kind: 'redirecting' });
           location.replace(`/${joined.chapter.slug}/home`);
         } else if (joined) {
-          localStorage.setItem(invitedTo, joined.chapter.slug);
+          try {
+            localStorage.setItem(invitedTo, joined.chapter.slug);
+          } catch {
+            // Private browsing or full storage must not block showing the confirmation notice.
+          }
           setState({ kind: 'joined', chapterName: joined.chapter.name });
         } else {
           setState({ kind: 'redirecting' });
@@ -96,7 +100,7 @@ export function InvitationScreen() {
   };
 
   if (state.kind === 'failed') {
-    return <CouldNotLoad retry={submit} />;
+    return <CouldNotLoad takesKeyboard retry={submit} />;
   }
   if (state.kind === 'too-many-requests') {
     return (
