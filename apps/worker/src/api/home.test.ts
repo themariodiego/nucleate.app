@@ -92,8 +92,11 @@ it('returns held tasks, active session, privacy flag, weekly summary, next due t
       ).json(),
     );
   await createTask('Unpublished draft due tomorrow', 'draft', '2037-03-27');
+  at('2037-03-26T09:00:01Z');
   const later = await createTask('Book meetup snacks', 'open', '2037-04-05');
+  at('2037-03-26T09:00:02Z');
   const sooner = await createTask('Send speaker brief', 'open', '2037-03-29');
+  at('2037-03-26T09:00:03Z');
   const doneTask = await createTask('Prepare slides', 'open', '2037-03-28');
 
   // Alma sets goal to 4h, works 50m (2 XP), finishes doneTask (25 XP), and holds both remaining tasks.
