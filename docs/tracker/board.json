@@ -13147,12 +13147,12 @@
       "story": "12.1",
       "title": "Install the app",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-121-install-the-app",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T23:29",
-      "updates": 7,
+      "updated": "2026-12-14T10:49",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-12T23:22",
@@ -13217,6 +13217,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 2 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, monochrome icons intact) and published live at https://nucleate-app-evidence.pages.dev/na-75/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-75/"
@@ -13227,12 +13233,12 @@
       "story": "12.2",
       "title": "Keep working on a weak connection",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-122-keep-working-on-a-weak-connection",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T01:57",
-      "updates": 8,
+      "updated": "2026-12-14T10:49",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-13T01:48",
@@ -13314,6 +13320,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 3 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, intact Nucleate logotypes, demo data only) and published live at https://nucleate-app-evidence.pages.dev/na-76/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-76/"
@@ -13324,12 +13336,12 @@
       "story": "12.3",
       "title": "See what is new",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-123-see-what-is-new",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T02:34",
-      "updates": 8,
+      "updated": "2026-12-14T10:49",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-13T02:25",
@@ -13408,6 +13420,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. In QA -> In Acceptance. All 3 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, intact Nucleate logotypes, demo data only) and published live at https://nucleate-app-evidence.pages.dev/na-77/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-77/"
@@ -13418,12 +13436,12 @@
       "story": "12.4",
       "title": "Take my data with me or delete it",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-124-take-my-data-with-me-or-delete-it",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T01:00",
-      "updates": 9,
+      "updated": "2026-12-14T10:49",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-13T00:54",
@@ -13522,6 +13540,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 4 acceptance criteria verified on video (0 no close-up annotations, phone-width frames crisp, Nucleate logotypes intact) and published live at https://nucleate-app-evidence.pages.dev/na-78/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-78/"
@@ -13532,12 +13556,12 @@
       "story": "12.5",
       "title": "Set up a new chapter in 30 minutes",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-125-set-up-a-new-chapter-in-30-minutes",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-12T22:46",
-      "updates": 8,
+      "updated": "2026-12-14T10:49",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-12T22:41",
@@ -13619,6 +13643,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 3 acceptance criteria passed, visually inspected at 1280x720 and 390px phone scale (0 no close-up annotations, demo data only), and published to https://nucleate-app-evidence.pages.dev/na-79/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-79/"
@@ -13629,12 +13659,12 @@
       "story": "12.6",
       "title": "Use every screen with a keyboard and a screen reader",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-126-use-every-screen-with-a-keyboard-and-a-screen-reader",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T06:21",
-      "updates": 8,
+      "updated": "2026-12-14T10:49",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-13T06:14",
@@ -13713,6 +13743,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. QA passed 3/3 ACs (5/5 tests, 0 no close-up, zero clipped logotypes, 390px phone readability confirmed across keyboard-only navigation, all 4 accent tints, and reduced-motion stillness) and published live at https://nucleate-app-evidence.pages.dev/na-80/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-80/"
@@ -13723,12 +13759,12 @@
       "story": "12.7",
       "title": "Stay fast on a mid-range phone",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-127-stay-fast-on-a-mid-range-phone",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T05:45",
-      "updates": 7,
+      "updated": "2026-12-14T10:49",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-13T05:39",
@@ -13793,6 +13829,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. QA passed 2/2 ACs (0 no close-up, zero clipped logotypes, 390px phone readability confirmed, 4G phone open <2s & tap <100ms, bundle budgets met) and published live at https://nucleate-app-evidence.pages.dev/na-81/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-81/"
@@ -13803,12 +13845,12 @@
       "story": "12.8",
       "title": "Be safe by default",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-128-be-safe-by-default",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T04:06",
-      "updates": 15,
+      "updated": "2026-12-14T10:49",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-13T03:17",
@@ -13962,6 +14004,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. Round 2 QA passed 3/3 ACs (0 no close-up, AC2 framing fix verified with zero clipped logotype, 390px readability confirmed, whole-app security review 0 High) and published live at https://nucleate-app-evidence.pages.dev/na-82/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-82/"
@@ -13972,12 +14020,12 @@
       "story": "12.9",
       "title": "Do anything from the keyboard",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-129-do-anything-from-the-keyboard",
       "criteria": 1,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T00:03",
-      "updates": 6,
+      "updated": "2026-12-14T10:49",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-12-12T23:59",
@@ -14025,6 +14073,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All 1 acceptance criterion verified on video (0 no close-up annotations, 1280x720 and 390px phone frames crisp, demo data only) and published live at https://nucleate-app-evidence.pages.dev/na-83/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-83/"
@@ -14035,12 +14089,12 @@
       "story": "12.10",
       "title": "Pilot with a demo chapter",
       "parent": "NA-12",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-12-stories.md#story-1210-pilot-with-a-demo-chapter",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-13T07:08",
-      "updates": 8,
+      "updated": "2026-12-14T10:49",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-13T06:59",
@@ -14119,6 +14173,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. QA passed 3/3 ACs (3/3 tests, 0 no close-up, zero clipped logotypes, 390px phone readability confirmed across 3-role 28-step walk-through, 2,270-string/218-toast writing-rules audit, and 0-blocker pilot findings) and published live at https://nucleate-app-evidence.pages.dev/na-84/."
+        },
+        {
+          "at": "2026-12-14T10:49",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 12."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-84/"
