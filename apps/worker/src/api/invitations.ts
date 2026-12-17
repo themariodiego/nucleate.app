@@ -106,7 +106,7 @@ export const invitations = new Hono<InChapter>()
     const actor = await store.profileOf(c.var.userId);
     if (actor && expected !== undefined && actor.id !== expected) return c.body(null, 412);
     if (!actor || !can(actor, 'invite')) return c.body(null, 403);
-    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
+    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now, people.length);
     if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const known = await directory.select().from(users).where(inArray(users.email, emails));
     const withIds = people.map((person) => ({
@@ -164,7 +164,7 @@ export const invitations = new Hono<InChapter>()
     const invited = waiting.find(({ id }) => id === c.req.param('id'));
     if (!invited || !outboxTakes(c.env, invited.email)) return c.notFound();
     const now = clock.now();
-    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
+    const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now, 1);
     if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const directory = openDirectory(c.env);
     const [{ email, id: invitationId }, origin] = [invited, new URL(c.req.url).origin];

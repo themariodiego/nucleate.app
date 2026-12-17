@@ -1,4 +1,4 @@
-import { lte, sql } from 'drizzle-orm';
+import { inArray, lte, sql } from 'drizzle-orm';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { rateLimits } from '../directory/schema';
@@ -7,6 +7,13 @@ import { hashOf } from './session';
 export interface RateLimitRule {
   readonly limit: number;
   readonly windowSeconds: number;
+}
+
+export interface RateLimitEntry {
+  readonly bucket: string;
+  readonly limit: number;
+  readonly windowSeconds: number;
+  readonly weight?: number;
 }
 
 /**
@@ -19,6 +26,8 @@ export const rateLimitRules = {
   signInOpenIp: { limit: 60, windowSeconds: 15 * 60 },
   inviteMember: { limit: 20, windowSeconds: 60 * 60 },
   inviteChapter: { limit: 30, windowSeconds: 60 * 60 },
+  inviteRecipientsLead: { limit: 100, windowSeconds: 60 * 60 },
+  inviteRecipientsChapter: { limit: 200, windowSeconds: 60 * 60 },
   connectorRegisterIp: { limit: 40, windowSeconds: 15 * 60 },
   connectorTokenIp: { limit: 60, windowSeconds: 60 },
   connectorConsentMember: { limit: 30, windowSeconds: 15 * 60 },
@@ -53,11 +62,13 @@ export async function rateLimitBucket(
   scope: string,
   identifier: string,
   rule: RateLimitRule,
-): Promise<{ bucket: string; limit: number; windowSeconds: number }> {
+  weight = 1,
+): Promise<{ bucket: string; limit: number; windowSeconds: number; weight: number }> {
   return {
     bucket: `${scope}:${await hashOf(identifier)}`,
     limit: rule.limit,
     windowSeconds: rule.windowSeconds,
+    weight,
   };
 }
 
@@ -83,65 +94,117 @@ export async function takeIpRateLimit(
 }
 
 /**
- * Atomically increments one or more fixed-window rate-limit buckets in the directory database.
- * Expired buckets are cleared in the same batch so stale counters never accumulate.
+ * Atomically checks and increments one or more fixed-window rate-limit buckets in the directory
+ * database. Supports weighted increments (`weight = 1` by default): when `count + weight > limit`
+ * on an active window, the bucket is left unmodified (atomic check-before-increment) and the
+ * verdict returns `429`-ready `retryAfterSeconds`. Expired buckets are purged in the same batch.
  */
 export async function takeRateLimit(
   env: Env,
-  entries: readonly { bucket: string; limit: number; windowSeconds: number }[],
+  entries: readonly RateLimitEntry[],
   now: Date = clock.now(),
 ): Promise<RateLimitVerdict> {
   if (entries.length === 0) return { allowed: true };
+  const normalized = entries.map((entry) => ({
+    ...entry,
+    weight: Math.max(1, Math.trunc(entry.weight ?? 1)),
+  }));
+  // A single request heavier than the entire bucket limit can never fit in any window.
+  let impossibleWait = 0;
+  for (const entry of normalized) {
+    if (entry.weight > entry.limit && entry.windowSeconds > impossibleWait) {
+      impossibleWait = entry.windowSeconds;
+    }
+  }
+  if (impossibleWait > 0) return { allowed: false, retryAfterSeconds: impossibleWait };
+
   const directory = openDirectory(env);
   const nowMs = now.getTime();
-  const upserts = entries.map(({ bucket, windowSeconds }) => {
+  const upserts = normalized.map(({ bucket, limit, windowSeconds, weight }) => {
     const nextResetMs = nowMs + windowSeconds * 1000;
     const nextReset = new Date(nextResetMs);
     return directory
       .insert(rateLimits)
-      .values({ bucket, count: 1, resetAt: nextReset })
+      .values({ bucket, count: weight, resetAt: nextReset })
       .onConflictDoUpdate({
         target: rateLimits.bucket,
         set: {
-          count: sql`CASE WHEN ${rateLimits.resetAt} <= ${nowMs} THEN 1 ELSE ${rateLimits.count} + 1 END`,
+          count: sql`CASE WHEN ${rateLimits.resetAt} <= ${nowMs} THEN ${weight} ELSE ${rateLimits.count} + ${weight} END`,
           resetAt: sql`CASE WHEN ${rateLimits.resetAt} <= ${nowMs} THEN ${nextResetMs} ELSE ${rateLimits.resetAt} END`,
         },
+        setWhere: sql`${rateLimits.resetAt} <= ${nowMs} OR ${rateLimits.count} + ${weight} <= ${limit}`,
       })
       .returning({ count: rateLimits.count, resetAt: rateLimits.resetAt });
   });
-  const [, ...rows] = await directory.batch([
+  const buckets = normalized.map(({ bucket }) => bucket);
+  const batchResult = await directory.batch([
     directory.delete(rateLimits).where(lte(rateLimits.resetAt, now)),
     ...upserts,
+    directory
+      .select({ bucket: rateLimits.bucket, resetAt: rateLimits.resetAt })
+      .from(rateLimits)
+      .where(inArray(rateLimits.bucket, buckets)),
   ]);
+  const currentRows = batchResult.at(-1) as { bucket: string; resetAt: Date }[] | undefined;
+  const resetByBucket = new Map((currentRows ?? []).map((row) => [row.bucket, row.resetAt]));
+
   let retryAfterSeconds = 0;
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index];
-    const row = (rows[index] as { count: number; resetAt: Date }[] | undefined)?.[0];
-    if (!entry || !row) continue;
-    if (row.count > entry.limit) {
-      const wait = Math.max(1, Math.ceil((row.resetAt.getTime() - nowMs) / 1000));
-      if (wait > retryAfterSeconds) retryAfterSeconds = wait;
-    }
+  for (let index = 0; index < normalized.length; index += 1) {
+    const entry = normalized[index];
+    const updated = (batchResult[index + 1] as { count: number; resetAt: Date }[] | undefined)?.[0];
+    if (!entry || updated) continue;
+    const resetAt = resetByBucket.get(entry.bucket);
+    const wait = resetAt
+      ? Math.max(1, Math.ceil((resetAt.getTime() - nowMs) / 1000))
+      : entry.windowSeconds;
+    if (wait > retryAfterSeconds) retryAfterSeconds = wait;
   }
   return retryAfterSeconds > 0 ? { allowed: false, retryAfterSeconds } : { allowed: true };
 }
 
 /**
- * Checks invitation rate limits: per acting member first, then per chapter, so one lead exceeding
- * their personal hourly cap cannot drain the chapter's shared hourly quota for other leads.
+ * Checks invitation rate limits: per acting lead first (recipient-weighted quota, then request
+ * count), then per chapter (recipient-weighted quota, then request count), so one lead exceeding
+ * their personal hourly cap cannot drain the chapter's shared hourly quota for other leads, and
+ * oversized batches cannot bypass hourly caps via max-size requests.
  */
 export async function checkInviteRateLimit(
   env: Env,
   chapterId: string,
   userId: string,
   now: Date = clock.now(),
+  recipientCount = 1,
 ): Promise<RateLimitVerdict> {
+  const weight = Math.max(1, Math.trunc(recipientCount));
+  const leadKey = `${chapterId}:${userId}`;
+  const leadRecipients = await takeRateLimit(
+    env,
+    [await rateLimitBucket('invite:recipients:lead', leadKey, rateLimitRules.inviteRecipientsLead, weight)],
+    now,
+  );
+  if (!leadRecipients.allowed) return leadRecipients;
+
   const memberVerdict = await takeRateLimit(
     env,
-    [await rateLimitBucket('invite:member', `${chapterId}:${userId}`, rateLimitRules.inviteMember)],
+    [await rateLimitBucket('invite:member', leadKey, rateLimitRules.inviteMember)],
     now,
   );
   if (!memberVerdict.allowed) return memberVerdict;
+
+  const chapterRecipients = await takeRateLimit(
+    env,
+    [
+      await rateLimitBucket(
+        'invite:recipients:chapter',
+        chapterId,
+        rateLimitRules.inviteRecipientsChapter,
+        weight,
+      ),
+    ],
+    now,
+  );
+  if (!chapterRecipients.allowed) return chapterRecipients;
+
   return takeRateLimit(
     env,
     [await rateLimitBucket('invite:chapter', chapterId, rateLimitRules.inviteChapter)],
