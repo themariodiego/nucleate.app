@@ -33,7 +33,6 @@ export const homeReleaseSchema = z.object({
     .trim()
     .regex(/^[0-9]+\.[0-9]+\.[0-9]+$/),
   title: z.string().min(1),
-  summary: z.string().min(1),
 });
 export type HomeRelease = z.infer<typeof homeReleaseSchema>;
 

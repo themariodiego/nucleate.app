@@ -90,15 +90,19 @@ export const upNextBodyWaiting = (
   <div aria-hidden className="grid grid-cols-1 divide-y divide-line">
     <div className="grid grid-cols-1 justify-items-start pb-16">
       {waitingLine(homeWords.upNext.nextTask)}
-      <div className="flex min-h-control-dense items-center">
-        {waitingLine(homeWords.upNext.noTasks, 'text-body')}
+      <div className="flex min-h-control-dense items-center py-8">
+        <p className="flex items-center text-body max-sm:min-h-two-lines">
+          <Bar>{homeWords.upNext.noTasks}</Bar>
+        </p>
       </div>
       {waitingLine(homeWords.upNext.openTask('Thu 19 Nov'))}
     </div>
     <div className="grid grid-cols-1 justify-items-start py-16">
       {waitingLine(homeWords.upNext.nextEvent)}
-      <div className="flex min-h-control-dense items-center">
-        {waitingLine(homeWords.upNext.noEvents, 'text-body')}
+      <div className="flex min-h-control-dense items-center py-8">
+        <p className="flex items-center text-body max-sm:min-h-two-lines">
+          <Bar>{homeWords.upNext.noEvents}</Bar>
+        </p>
       </div>
       {waitingLine('Thu 19 Nov, 18:00')}
     </div>

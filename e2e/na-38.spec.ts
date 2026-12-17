@@ -4,7 +4,7 @@ import { releases } from '@nucleate/shared/releases';
 import { expect, type Locator } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
-import { browserOf, end, recorded, start, title } from './support/focus';
+import { browserOf, end, recorded, start, started, title } from './support/focus';
 import { gammaWith, names } from './support/gamma';
 import { misfits } from './support/measure';
 import { returnToMemberTab } from './support/member-tab';
@@ -107,15 +107,23 @@ test(
     try {
       await page.goto(`/${gamma.slug}/home`);
 
-      await test.step('Home asks what Nora is working on and offers her held tasks', async () => {
+      await test.step('Home starts with What are you working on?', async () => {
         const question = page.getByLabel('What are you working on?', { exact: true });
         await expect(await seen(question)).toBeVisible();
-        await expect(start(page)).toBeVisible();
-        await expect(page.getByText('Your chapter sees this while you work.')).toBeVisible();
-        await expect(page.getByRole('button', { name: first.title, exact: true })).toBeVisible();
-        await expect(page.getByRole('button', { name: second.title, exact: true })).toBeVisible();
+        await expect(
+          closeUp(page.getByText('Your chapter sees this while you work.')),
+        ).toBeVisible();
         await expectNoAccessibilityViolations(page);
-        await caption(page, 'Home asks what she is working on and offers her held tasks', 'bottom');
+        await caption(page, 'Home starts with What are you working on?', 'bottom');
+      });
+
+      await test.step('Home offers her held tasks as choices beside Start session', async () => {
+        const firstChoice = page.getByRole('button', { name: first.title, exact: true });
+        const secondChoice = page.getByRole('button', { name: second.title, exact: true });
+        await expect(await seen(firstChoice)).toBeVisible();
+        await expect(closeUp(secondChoice)).toBeVisible();
+        await expect(closeUp(start(page))).toBeVisible();
+        await caption(page, 'Held tasks appear as choices above Start session', 'bottom');
       });
 
       await test.step('Starting with nothing chosen asks for a line or a task', async () => {
@@ -125,7 +133,7 @@ test(
         await expect(page.getByLabel('What are you working on?', { exact: true })).toBeFocused();
       });
 
-      await test.step('Changing visibility elsewhere guards the start before it runs', async () => {
+      await test.step('Changing visibility elsewhere guards the start and stays in sync', async () => {
         await noraElsewhere.show(false);
         const choice = page.getByRole('button', { name: first.title, exact: true });
         await choice.click();
@@ -136,6 +144,12 @@ test(
         );
         await expect(await seen(guard)).toBeVisible();
         await expect(page.getByText('Only you see this while you work.')).toBeVisible();
+        await expect(page).toHaveURL(`/${gamma.slug}/home`);
+
+        // Toggling visibility back on after a 409 updates cleanly with no sticky local shadow.
+        await noraElsewhere.show(true);
+        await start(page).click();
+        await expect(page.getByText('Your chapter sees this while you work.')).toBeVisible();
         await expect(page).toHaveURL(`/${gamma.slug}/home`);
       });
 
@@ -202,9 +216,11 @@ test(
     const weekCard = page.getByRole('region', { name: 'My week' });
 
     await test.step('Nora sees her week: XP, focus time against her goal, and tasks done', async () => {
-      await expect(weekCard).toBeVisible();
+      await expect(weekCard).toBeVisible({ timeout: 10_000 });
+      const statsGrid = weekCard.locator('[data-week-stats]');
       // 25 XP for medium task + 5 XP for 50 minutes of focus (1 XP per 10 min) = 30 XP.
-      await expect(await seen(weekCard.getByText('30', { exact: true }))).toBeVisible();
+      await expect(await seen(statsGrid)).toBeVisible();
+      await expect(weekCard.getByText('30', { exact: true })).toBeVisible();
       await expect(weekCard.getByText('50 min', { exact: true })).toBeVisible();
       await expect(weekCard.getByText('of 4 h goal', { exact: true })).toBeVisible();
       await expect(weekCard.getByText('1', { exact: true })).toBeVisible();
@@ -226,7 +242,8 @@ test(
       await gamma.signInAs('carl');
       await page.goto(`/${gamma.slug}/home`);
       const carlWeek = page.getByRole('region', { name: 'My week' });
-      await expect(await seen(carlWeek.getByText('0 min', { exact: true }))).toBeVisible();
+      await expect(await seen(carlWeek.locator('[data-week-stats]'))).toBeVisible();
+      await expect(carlWeek.getByText('0 min', { exact: true })).toBeVisible();
       await expect(carlWeek.getByText('of 2 h goal', { exact: true })).toBeVisible();
       await expect(carlWeek.getByText('50 min', { exact: true })).toHaveCount(0);
       await expect(carlWeek.getByText('of 4 h goal', { exact: true })).toHaveCount(0);
@@ -303,8 +320,9 @@ test(
 
       await test.step('Working now lists visible chapter members without showing times', async () => {
         const workingList = upNext.getByRole('list', { name: 'Working now' });
-        await expect(await seen(workingList.getByText(names.carl))).toBeVisible();
-        await expect(workingList.getByText('Preparing workshop slides')).toBeVisible();
+        const carlRow = workingList.getByRole('listitem').filter({ hasText: names.carl });
+        await expect(await seen(carlRow)).toBeVisible();
+        await expect(carlRow).toContainText('Preparing workshop slides');
         await expect(upNext.getByText(names.greta)).toHaveCount(0);
         await expect(upNext.getByText('Private lead review')).toHaveCount(0);
         await expect(workingList).not.toContainText(/\b(min|hour|50|25|ago)\b/i);
@@ -320,8 +338,12 @@ test(
 
       await test.step('Next due task shows Nora’s earliest due task', async () => {
         const taskLink = upNext.getByRole('link', { name: soonerTask.title, exact: true });
+        const dueLine = upNext.getByText(
+          `Your task · Due ${dayOfDate(soonerDue, 'Europe/Copenhagen')}`,
+          { exact: true },
+        );
         await expect(await seen(taskLink)).toBeVisible();
-        await expect(upNext.getByText(dayOfDate(soonerDue, 'Europe/Copenhagen'))).toBeVisible();
+        await expect(closeUp(dueLine)).toBeVisible();
         await expect(upNext.getByText('Hidden draft task')).toHaveCount(0);
         await expectNoAccessibilityViolations(page);
       });
@@ -426,7 +448,6 @@ test(
           body.latestRelease = {
             version: '1.4.0',
             title: 'Faster chapter planning',
-            summary: 'Plan events and tasks in fewer steps.',
           };
           await route.fulfill({ response: res, json: body });
         } catch {
@@ -447,11 +468,28 @@ test(
   },
 );
 
-test('Home fits cleanly from 320px to 1440px with calm empty states and zero accessibility violations', async ({
+test('Home fits cleanly from 320px to 1440px, shows one error alert on failure, and recovers on Try again', async ({
   page,
 }) => {
   const emptyGamma = await gammaWith(page);
+
+  let failHome = true;
+  const failOnce = (route: Parameters<Parameters<typeof page.route>[1]>[0]) =>
+    failHome ? route.fulfill({ status: 500, body: '' }) : route.continue();
+  await page.route(`**/api/c/${emptyGamma.slug}/home`, failOnce);
+
   await page.goto(`/${emptyGamma.slug}/home`);
+  await expect(page.getByText('Your home summary could not be loaded.')).toHaveCount(1, {
+    timeout: 10_000,
+  });
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'My week' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Up next' })).toHaveCount(0);
+
+  failHome = false;
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await page.unroute(`**/api/c/${emptyGamma.slug}/home`, failOnce);
+
   const emptyUpNext = page.getByRole('region', { name: 'Up next' });
   await expect(emptyUpNext.getByText('No upcoming events.')).toBeVisible({ timeout: 10_000 });
   await expect(emptyUpNext.getByText('No tasks with a due date yet.')).toBeVisible();
@@ -466,31 +504,66 @@ test('Home fits cleanly from 320px to 1440px with calm empty states and zero acc
   }
 });
 
-test('Private Home figures stay hidden behind VerifiedPanel while returning to the tab', async ({
+test('Private Home figures and session stay hidden across tab return and account switch (412)', async ({
   page,
 }) => {
   const zone = daytimeZone();
-  const gamma = await gammaWith(page, { nora: 'member' });
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member' });
   await gamma.send('PATCH', `${gamma.at}/settings`, { timeZone: zone });
+  const heldTask = await gamma.task({
+    title: 'Prepare private speaker notes',
+    why: 'Keep track of speaker timing.',
+    done: 'Notes ready.',
+    state: 'open',
+    due: addDays(dateIn(new Date(), zone), 4),
+  });
+
   await gamma.signInAs('nora');
   await gamma.send('PUT', `${gamma.at}/sessions/goal`, { hours: 4 });
+  await gamma.send('POST', `${gamma.at}/tasks/${heldTask.id}/claim`);
   await recorded(page, gamma, {
     on: 'Prepare partner summary',
     minutes: 50,
     done: 'Prepared partner summary.',
   });
+  await started(gamma, { label: 'Reviewing private notes', minutes: 25 });
 
   await page.goto(`/${gamma.slug}/home`);
   const weekCard = page.getByRole('region', { name: 'My week' });
   await expect(weekCard.getByText('50 min', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Reviewing private notes', { exact: true })).toBeVisible();
+  await expect(page.getByText(heldTask.title, { exact: true })).toBeVisible();
+
+  const privateHidden = async () => {
+    await expect(page.getByText('50 min', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('of 4 h goal', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Reviewing private notes', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(heldTask.title, { exact: true })).toHaveCount(0);
+  };
+
+  // Same-member return re-verifies and restores Nora's private Home panels.
   await returnToMemberTab(page, {
     url: `**/api/c/${gamma.slug}/home`,
-    covered: async () => {
-      await expect(page.getByText('50 min', { exact: true })).toHaveCount(0);
-      await expect(page.getByText('of 4 h goal', { exact: true })).toHaveCount(0);
-    },
+    covered: privateHidden,
     afterRelease: async () => {
       await expect(weekCard.getByText('50 min', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText('Reviewing private notes', { exact: true })).toBeVisible();
+    },
+  });
+
+  // Switching account in another tab triggers 412 and keeps Nora's private data permanently hidden.
+  await returnToMemberTab(page, {
+    url: `**/api/c/${gamma.slug}/home`,
+    switchAccount: async (other) => {
+      await gamma.signInAs('carl');
+      await other.goto(`/${gamma.slug}/home`);
+      await expect(other.getByText(`You are signed in as ${names.carl}`)).toBeVisible({
+        timeout: 10_000,
+      });
+    },
+    covered: privateHidden,
+    afterRelease: async () => {
+      await privateHidden();
     },
   });
 });

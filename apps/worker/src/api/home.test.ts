@@ -185,13 +185,7 @@ it('returns held tasks, active session, privacy flag, weekly summary, next due t
     title: 'Winter welcome evening',
   });
   expect(snapshot.latestRelease).toEqual(
-    releases[0]
-      ? {
-          version: releases[0].version,
-          title: releases[0].title,
-          summary: releases[0].summary,
-        }
-      : null,
+    releases[0] ? { version: releases[0].version, title: releases[0].title } : null,
   );
 
   // When Alma starts a session, Home exposes her active session and never includes her in workingNow.

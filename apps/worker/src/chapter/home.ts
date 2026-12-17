@@ -70,8 +70,6 @@ export function homeFor(tx: Transaction, memberId: string, now: Date): HomeSnaps
       ? { id: upcoming.id, title: upcoming.title, startsAt: upcoming.startsAt }
       : null,
     chapterTimeZone,
-    latestRelease: latest
-      ? { version: latest.version, title: latest.title, summary: latest.summary }
-      : null,
+    latestRelease: latest ? { version: latest.version, title: latest.title } : null,
   };
 }

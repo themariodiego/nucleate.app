@@ -23,7 +23,6 @@ const baseSnapshot = {
   latestRelease: {
     version: '1.3.0',
     title: 'Updates without losing your place',
-    summary: 'See what changed in each version.',
   },
 };
 

@@ -175,6 +175,7 @@ export function NotificationsCard({
     chapter.slug,
     {
       onEvent: (event) => {
+        if (event === liveEvents.events) refreshAtAGlance?.();
         if (event === liveEvents.eventProgress) {
           refreshFeed();
           refreshAtAGlance?.();
