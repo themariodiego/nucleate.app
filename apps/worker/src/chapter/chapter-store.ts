@@ -305,6 +305,7 @@ import {
 import { chooseRank, rankFor } from './rank';
 import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
 import { endSeason, startSeason } from './seasons';
+import { homeFor } from './home';
 import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
 import { feedFor, publicationFor } from './feed';
@@ -2016,6 +2017,11 @@ export class ChapterStore extends DurableObject<Env> {
   /** A member's own week, day by day, with the week before (story 7.4, `week.ts`). */
   weekFor(userId: string, expected?: string) {
     return this.#focus(userId, expected, weekFor);
+  }
+
+  /** A member's Home at-a-glance snapshot (story 4.3, `home.ts`). */
+  homeFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, homeFor);
   }
 
   /** Sets a member's own weekly goal, and answers their week. Nobody else is told, and no tab. */

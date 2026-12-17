@@ -27,7 +27,8 @@
     "./file-links": "./src/file-links.ts",
     "./imports": "./src/imports.ts",
     "./privacy-data": "./src/privacy-data.ts",
-    "./releases": "./src/releases.ts"
+    "./releases": "./src/releases.ts",
+    "./home": "./src/home.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

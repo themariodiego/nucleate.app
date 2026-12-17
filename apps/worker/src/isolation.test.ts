@@ -843,6 +843,7 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/templates',
       'DELETE /api/c/:chapter/templates/:id',
       'POST /api/demo/c/:chapter/days-pass',
+      'GET /api/c/:chapter/home',
       'GET /api/c/:chapter/sessions',
       'GET /api/c/:chapter/sessions/working',
       'GET /api/c/:chapter/sessions/week',
