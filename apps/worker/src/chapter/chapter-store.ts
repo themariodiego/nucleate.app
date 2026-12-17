@@ -188,6 +188,7 @@ import type {
   ReleasesList,
 } from '@nucleate/shared/releases';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
+import { searchChapter } from './search';
 import {
   enqueueSlackTest,
   enqueueSlackUpdate,
@@ -3449,6 +3450,20 @@ export class ChapterStore extends DurableObject<Env> {
       if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
       const exported = exportChapterContent(tx, actor, chapter, now);
       return exported ?? ('forbidden' as const);
+    });
+  }
+
+  /**
+   * Searches tasks, playbooks, events and people within this chapter for an active member
+   * (story 4.5; N9). Returns `member-changed` on `X-Expected-Member` mismatch and `undefined`
+   * for strangers or paused/removed members.
+   */
+  searchFor(userId: string, query: string, now: Date, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return searchChapter(tx, actor, query, now);
     });
   }
 

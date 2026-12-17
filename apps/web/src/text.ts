@@ -21,6 +21,7 @@ export { perkWords } from './text/perks';
 export { opportunityWords } from './text/opportunities';
 export { partnerWords } from './text/partners';
 export { rankWords } from './text/rank';
+export { searchWords } from './text/search';
 export { slackWords } from './text/slack';
 export { taskWords } from './text/tasks';
 
@@ -325,6 +326,8 @@ export const text = {
     places: 'Places',
     more: 'More',
     close: 'Close',
+    tools: 'Chapter tools',
+    search: 'Search',
     feedback: 'Feedback',
     // Under the member's name in the sheet: "Lead of Gamma".
     roleIn: (role: string, chapter: string) => `${role} of ${chapter}`,

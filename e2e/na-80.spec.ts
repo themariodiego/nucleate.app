@@ -72,6 +72,7 @@ export const auditedRoutes = [
   '/$chapter/profile/claude',
   '/$chapter/publications/$id',
   '/$chapter/rank',
+  '/$chapter/search',
   '/$chapter/seasons/new',
   '/$chapter/session',
   '/$chapter/settings',
@@ -131,6 +132,7 @@ const remainingWorkspaceAndEventRoutes: readonly AuditedRoute[] = [
   '/$chapter/seasons/new',
   '/$chapter/perks',
   '/$chapter/perks/new',
+  '/$chapter/search',
   '/$chapter/xp',
 ];
 
@@ -423,6 +425,7 @@ function resolveRoute(route: AuditedRoute, audit: AuditChapter): string {
     '/$chapter/profile/claude': `/${s}/profile/claude`,
     '/$chapter/publications/$id': `/${s}/publications/${audit.publicationId}`,
     '/$chapter/rank': `/${s}/rank`,
+    '/$chapter/search': `/${s}/search`,
     '/$chapter/seasons/new': `/${s}/seasons/new`,
     '/$chapter/session': `/${s}/session`,
     '/$chapter/settings': `/${s}/settings`,
