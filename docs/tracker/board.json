@@ -5672,8 +5672,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-43-see-my-home-at-a-glance",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T13:27",
-      "updates": 4,
+      "updated": "2026-12-17T13:58",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-12-17T11:07",
@@ -5695,6 +5695,24 @@
         },
         {
           "at": "2026-12-17T13:27",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-17T13:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Review -> In Progress. Addressing code and design review findings."
+        },
+        {
+          "at": "2026-12-17T13:58",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Addressed all code review and design review items on `story/na-38` (round 4):\n\n### Changes made\n1. **Must-fix — remove sticky 409 override (`apps/web/src/home/home-start-form.tsx`):** Removed local `override` state and updated the verified snapshot directly via `ticket.update(...)` with the 409 response's `session`, `heldTasks`, and `shown` (matching `useFocus`). Verified round-trip `showWorking` toggling (`true -> false -> true`) after 409 reflects fresh server state in `e2e/na-38.spec.ts` AC1.\n2. **Single Home error alert (`home-start-card.tsx`, `home-week-card.tsx`, `home-up-next-card.tsx`):** Card 0 reports `\"Your home summary could not be loaded.\"` with one `\"Try again\"` button on load failure; Cards 1 and 2 return `null` while failed so there are never duplicate error cards. Verified in `e2e/na-38.spec.ts` (count 1 alert, count 1 `\"Try again\"`, recovers cleanly).\n3. **429 & non-access-check refusal feedback (`home-start-form.tsx`):** Simplified error handling so any non-access-check refusal (including `429`) increments `notSent` and displays feedback instead of silently stopping the spinner.\n4. **Live `Next event` refresh (`apps/web/src/notifications/notifications-card.tsx`):** Added `liveEvents.events` to Home's shared live handler so newly published events update `Next event` live.\n5. **Module size (`home-start-form.tsx` + `home-start-card.tsx`):** Extracted `HomeStartForm` into `apps/web/src/home/home-start-form.tsx` so both files stay concise and well under 300 lines.\n6. **Up next visual polish (`home-up-next-card.tsx`, `home-waiting.tsx`):** Unified empty-state copy rhythm (`mt-8 text-body-sm text-ink-soft`) across all three sections and added `py-8 min-w-control-dense` on `linkLook` with matching `max-sm:min-h-two-lines` skeleton alignment (`0px` shift verified by `e2e/na-15.spec.ts`).\n7. **E2E close-ups & `switchAccount` 412 coverage (`e2e/na-38.spec.ts`):** Tightened AC1 (separate crisp close-ups for input and held-task choices + `Start session`), AC2 (full 3-column `[data-week-stats]` grid), and AC3 (`Working now` row + `Next due task` title and due-date line); added `switchAccount` 412 coverage verifying Nora's private week figures, held task, and active session stay hidden while held and after 412.\n8. **Nits:** Dropped unused `latestRelease.summary` from `@nucleate/shared/home` and `apps/worker/src/chapter/home.ts`; moved the What's new row inside `VerifiedPanel` for tab-return focus preservation and added `active:border-ink motion-safe:enabled:active:scale-pressed` on `Dismiss` and `motion-safe:active:scale-pressed` on `Open session`.\n\n### Verification\n- `pnpm typecheck`, `prettier --check .`, and ESLint on all touched files: **pass**.\n- `packages/shared/src/home.test.ts` + `apps/worker/src/api/home.test.ts`: **pass**.\n- `pnpm check` (`check:backlog`, `db:check`, `check:isolation` 358/358, `check:budgets`: `shell` 169.2/180 KB, `css` 8.6/25 KB, `initial-transfer` 178.5/210 KB, `home-page` 8.0/60 KB): **pass**.\n- `e2e/na-15.spec.ts` zero-shift Home placement (360/390/768/1440px): **pass**.\n- `pnpm e2e e2e/na-38.spec.ts` (`verify` + `phone`): **10/10 pass**.\n- `pnpm e2e:evidence -g \"AC[1-4]:\" e2e/na-38.spec.ts`: **4/4 pass with 0 `no close-up` warnings**; 390px frames visually verified.\n- `e2e/na-81.spec.ts`: AC1 passed under 2s on 4G + 4x CPU + CLS < 0.05 on `verify`, and AC2 passed on both `verify` and `phone`."
+        },
+        {
+          "at": "2026-12-17T13:58",
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
