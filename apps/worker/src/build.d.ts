@@ -8,4 +8,16 @@ interface Env {
    * owner reads in the Cloudflare dashboard (scripts/deploy-preview.mjs, docs/PREVIEW.md).
    */
   DEMO_CODE?: string | undefined;
+  /** Public HTTPS origin for production email links (e.g. `https://dk.nucleate.app`). */
+  APP_ORIGIN?: string | undefined;
+  /** Email delivery provider: `'outbox'` (local/preview/tests) or `'resend'` (production). */
+  EMAIL_PROVIDER?: string | undefined;
+  /** Verified Resend sender header (e.g. `Nucleate <noreply@nucleate.app>`). */
+  RESEND_FROM?: string | undefined;
+  /** Resend API key secret (production only). */
+  RESEND_API_KEY?: string | undefined;
+  /** Optional production destination for lead-escalated maintainer feedback handoffs. */
+  MAINTAINER_EMAIL?: string | undefined;
+  /** Production session secret (wrangler secret). */
+  SESSION_SECRET?: string | undefined;
 }

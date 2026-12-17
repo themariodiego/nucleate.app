@@ -259,11 +259,11 @@ export const connectorAddresses = ['/mcp', '/oauth/*', '/.well-known/*'];
  * OAuth endpoints a client finds it through and gets its tokens at. The consent screen is the
  * app's own, at `/authorize`, and asks `/api/c/:chapter/connector` (consent.ts).
  *
- * It answers where the app has a way to sign in: the local app and the preview. Anywhere else
- * these addresses answer 404, as if they did not exist.
+ * It answers where the app has a way to sign in: the local app, the preview, and production.
+ * Anywhere else these addresses answer 404, as if they did not exist.
  */
 export const connector = new Hono<{ Bindings: Env }>()
-  .use(servedIn('local', 'preview'))
+  .use(servedIn('local', 'preview', 'production'))
   .all('*', async (c) => {
     const { pathname, origin } = new URL(c.req.url);
     if (pathname === registration && c.req.method === 'POST') {

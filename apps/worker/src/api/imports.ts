@@ -15,12 +15,13 @@ import { inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { invitationTo } from '../auth/invitation';
-import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from '../auth/outbox';
+import { mailTakes, mayHaveEmailWritten, whereEmailIsKept } from '../auth/outbox';
 import { checkInviteRateLimit, tooManyRequestsResponse } from '../auth/rate-limit';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { users } from '../directory/schema';
+import { publicOriginOf, reportMailFailure, runInChunks } from '../mail/deliver';
 import type { InChapter } from './api';
 import { bodyOf } from './body';
 import { ofTheDemo } from './invitations';
@@ -63,7 +64,7 @@ export const imports = new Hono<InChapter>()
     const barred = [
       ...ofTheDemo(chapterId, emails),
       ...emails
-        .filter((email) => !outboxTakes(c.env, email))
+        .filter((email) => !mailTakes(c.env, email))
         .map((email) => ({ email, reason: 'address' as const })),
     ];
     const preview = await store.previewMembersImport(
@@ -78,7 +79,7 @@ export const imports = new Hono<InChapter>()
   .post('/members', whereEmailIsKept, mayHaveEmailWritten, limitBody, async (c) => {
     const asked = await bodyOf(c, confirmMembersImportSchema);
     if (!asked) return c.body(null, 400);
-    const { id: chapterId } = c.var.chapter;
+    const { id: chapterId, name: chapterName } = c.var.chapter;
     const { requestId, people } = asked;
     const emails = people.map(({ email }) => email);
     const [directory, store, now] = [
@@ -100,7 +101,7 @@ export const imports = new Hono<InChapter>()
     const barred = [
       ...ofTheDemo(chapterId, emails),
       ...emails
-        .filter((email) => !outboxTakes(c.env, email))
+        .filter((email) => !mailTakes(c.env, email))
         .map((email) => ({ email, reason: 'address' as const })),
     ];
     const committed = await store.commitMembersImport(
@@ -120,12 +121,14 @@ export const imports = new Hono<InChapter>()
     }
 
     if (!committed.replayed && committed.invited.length > 0) {
-      const origin = new URL(c.req.url).origin;
+      const origin = publicOriginOf(c.env, c.req.url);
+      const prepared = await Promise.all(
+        committed.invited.map(({ id, email }) =>
+          invitationTo(c.env, { email, chapterId, chapterName, invitationId: id }, origin, now),
+        ),
+      );
       try {
-        const writes = committed.invited.map(({ id, email }) =>
-          invitationTo(c.env, { email, chapterId, invitationId: id }, origin, now),
-        );
-        const [first, ...rest] = (await Promise.all(writes)).flat();
+        const [first, ...rest] = prepared.flatMap(({ statements }) => statements);
         if (first) await directory.batch([first, ...rest]);
       } catch (error) {
         await store.rollbackMembersImport(
@@ -135,6 +138,10 @@ export const imports = new Hono<InChapter>()
           committed.auditId,
         );
         throw error;
+      }
+      const outcomes = await runInChunks(prepared, 5, ({ send }) => send());
+      for (const outcome of outcomes) {
+        if (!outcome.ok) console.error(reportMailFailure('invitation', outcome));
       }
     }
 

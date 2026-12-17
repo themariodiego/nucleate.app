@@ -6,11 +6,19 @@ import {
 } from '@nucleate/shared';
 import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { hashOf, newId } from '../auth/session';
-import { outboxTakes } from '../auth/outbox';
+import { mailTakes } from '../auth/outbox';
 import { openDirectory } from '../directory/directory';
 import { chaptersOf } from '../directory/memberships';
-import { mailReceipts, outbox } from '../directory/schema';
+import { mailReceipts } from '../directory/schema';
 import { latestMailPreference } from '../directory/mail-preference-intents';
+import {
+  deliverEmail,
+  mailModeOf,
+  outboxInsertFor,
+  publicOriginOf,
+  reportMailFailure,
+  type OutboundEmail,
+} from '../mail/deliver';
 import type { Transaction } from './chapter-store';
 import {
   digestSchedule,
@@ -97,8 +105,9 @@ export const pendingMail = (tx: Transaction, now: Date) =>
     .limit(1)
     .get();
 
-// The directory accepts the email and its receipt in the same transaction. Losing that reply or
-// waking twice cannot publish the email again, even after the demo inbox has expired its row.
+// In local/preview, the directory accepts the email and its receipt in the same transaction so
+// losing that reply or waking twice cannot publish the email again. In production, Resend
+// receives the email with a per-job Idempotency-Key and the receipt is recorded on success.
 export async function deliver(
   env: Env,
   chapterId: string,
@@ -106,7 +115,9 @@ export async function deliver(
   now: Date,
 ): Promise<'complete' | 'retry'> {
   const { job, email, userId, status } = row;
-  if (status !== 'active' || !email || !outboxTakes(env, email)) return 'complete';
+  if (status !== 'active' || !email || !mailTakes(env, email)) return 'complete';
+  const mode = mailModeOf(env);
+  if (mode === 'disabled') return 'complete';
   const chapter = (await chaptersOf(env, userId)).find((c) => c.id === chapterId);
   // Resume changes the chapter first. Until its directory row is restored, keep the active
   // member's job for a later alarm without handing mail to somebody outside the membership gate.
@@ -125,17 +136,80 @@ export async function deliver(
   )
     return 'complete';
   const token = newId();
-  await directory.batch([
-    directory
-      .insert(mailReceipts)
-      .values({ id: job.id, chapterId, userId, kind: job.kind, stopHash: await hashOf(token) }),
-    directory.insert(outbox).values({
-      id: job.id,
-      to: email,
-      link: '/' + chapter.slug + job.path,
-      message: { ...job.message, stop: '/settings/unsubscribe#' + token },
-      createdAt: now,
-    }),
-  ]);
+  const stopHash = await hashOf(token);
+  const receiptRow = { id: job.id, chapterId, userId, kind: job.kind, stopHash };
+  const relativeLink = '/' + chapter.slug + job.path;
+  const relativeStop = '/settings/unsubscribe#' + token;
+
+  if (mode === 'outbox') {
+    const outbound: OutboundEmail =
+      job.kind === 'digest'
+        ? {
+            kind: 'digest',
+            id: job.id,
+            to: email,
+            chapterName: chapter.name,
+            summary: job.message.summary,
+            sections: job.message.sections,
+            link: relativeLink,
+            outboxLink: relativeLink,
+            unsubscribeLink: relativeStop,
+            outboxStop: relativeStop,
+            createdAt: now,
+          }
+        : {
+            kind: job.kind,
+            id: job.id,
+            to: email,
+            chapterName: chapter.name,
+            summary: job.message.summary,
+            link: relativeLink,
+            outboxLink: relativeLink,
+            unsubscribeLink: relativeStop,
+            outboxStop: relativeStop,
+            createdAt: now,
+          };
+    await directory.batch([
+      directory.insert(mailReceipts).values(receiptRow),
+      outboxInsertFor(env, outbound),
+    ]);
+    return 'complete';
+  }
+
+  const origin = publicOriginOf(env);
+  const absoluteLink = origin + relativeLink;
+  const absoluteStop = origin + relativeStop;
+  const idempotencyKey = `chapter-mail:${chapterId}:${job.id}`;
+  const outbound: OutboundEmail =
+    job.kind === 'digest'
+      ? {
+          kind: 'digest',
+          id: job.id,
+          idempotencyKey,
+          to: email,
+          chapterName: chapter.name,
+          summary: job.message.summary,
+          sections: job.message.sections,
+          link: absoluteLink,
+          unsubscribeLink: absoluteStop,
+          createdAt: now,
+        }
+      : {
+          kind: job.kind,
+          id: job.id,
+          idempotencyKey,
+          to: email,
+          chapterName: chapter.name,
+          summary: job.message.summary,
+          link: absoluteLink,
+          unsubscribeLink: absoluteStop,
+          createdAt: now,
+        };
+  const outcome = await deliverEmail(env, outbound);
+  if (!outcome.ok) {
+    console.error(reportMailFailure(job.kind, outcome));
+    return outcome.retryable ? 'retry' : 'complete';
+  }
+  await directory.insert(mailReceipts).values(receiptRow).onConflictDoNothing().run();
   return 'complete';
 }
