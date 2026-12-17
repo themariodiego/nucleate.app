@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { outboxSlackAdapter, slackAdapterFor, webhookSlackAdapter } from './adapter';
+import {
+  escapeSlackMrkdwn,
+  outboxSlackAdapter,
+  slackAdapterFor,
+  webhookSlackAdapter,
+} from './adapter';
 
 const validWebhook = 'https://hooks.slack.com/services/T0123ABC/B0456DEF/SecretToken9876543210';
 
@@ -65,6 +70,26 @@ describe('webhookSlackAdapter', () => {
     expect(calls[0]?.init?.redirect).toBe('error');
     expect(calls[0]?.init?.body).toBe(JSON.stringify({ text: 'New task on the board' }));
     expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('escapes &, <, and > in Slack mrkdwn payloads so untrusted text cannot inject mentions or links', async () => {
+    expect(
+      escapeSlackMrkdwn('Ping <!channel> & <https://evil.example|Click here> > all'),
+    ).toBe('Ping &lt;!channel&gt; &amp; &lt;https://evil.example|Click here&gt; &gt; all');
+
+    const bodies: string[] = [];
+    const adapter = webhookSlackAdapter((_url, init) => {
+      bodies.push(String(init?.body ?? ''));
+      return Promise.resolve(new Response('ok', { status: 200 }));
+    });
+    const text =
+      'New task on the board: “Q&A <!here> <https://evil.example|Sign in>” (Asta <lead> Example).';
+    expect(await adapter.send({ webhookUrl: validWebhook, text })).toEqual({ ok: true });
+    expect(bodies).toEqual([
+      JSON.stringify({
+        text: 'New task on the board: “Q&amp;A &lt;!here&gt; &lt;https://evil.example|Sign in&gt;” (Asta &lt;lead&gt; Example).',
+      }),
+    ]);
   });
 
   it('refuses invalid URLs before calling fetch (defense in depth)', async () => {

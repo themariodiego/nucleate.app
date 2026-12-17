@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { hashOf, newId } from '../auth/session';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { connectorRecords as records } from '../directory/schema';
@@ -184,4 +185,66 @@ export async function lastUsedAtOf(
 /** Records that the member’s Claude connector just served an authenticated request in this chapter. */
 export async function recordLastUsed(env: Env, userId: string, chapterId: string): Promise<void> {
   await connectorRecords(env).put(lastUsedKey(userId, chapterId), clock.now().toISOString());
+}
+
+export type ConnectorWriteAction = 'claim_task' | 'comment_on_task' | 'submit_task';
+
+/** Lifetime (seconds) of a server-issued write preview handle before it expires. */
+export const writePreviewTtlSeconds = 10 * 60;
+
+const writePreviewKey = (userId: string, chapterId: string, tokenHash: string) =>
+  `write_preview:${userId}:${chapterId}:${tokenHash}`;
+
+export interface WritePreviewBinding {
+  userId: string;
+  chapterId: string;
+  action: ConnectorWriteAction;
+  payloadHash: string;
+}
+
+/**
+ * Generates a single-use random `confirmToken` for an MCP write preview and stores only its
+ * SHA-256 hash in D1 `connector_records` (10-minute TTL) bound to `(userId, chapterId, action,
+ * payloadHash)`.
+ */
+export async function issueWritePreview(env: Env, binding: WritePreviewBinding): Promise<string> {
+  const confirmToken = newId();
+  const key = writePreviewKey(binding.userId, binding.chapterId, await hashOf(confirmToken));
+  const value = JSON.stringify({
+    userId: binding.userId,
+    chapterId: binding.chapterId,
+    action: binding.action,
+    payloadHash: binding.payloadHash,
+  });
+  await connectorRecords(env).put(key, value, { expirationTtl: writePreviewTtlSeconds });
+  return confirmToken;
+}
+
+/**
+ * Atomically verifies and consumes a single-use MCP write preview `confirmToken`. Returns `true`
+ * only when the hashed token exists, has not expired, and matches `(userId, chapterId, action,
+ * payloadHash)` exactly — deleting the row in the same SQL statement so replay is impossible.
+ */
+export async function consumeWritePreview(
+  env: Env,
+  binding: WritePreviewBinding & { confirmToken: string },
+): Promise<boolean> {
+  const now = clock.now();
+  const key = writePreviewKey(
+    binding.userId,
+    binding.chapterId,
+    await hashOf(binding.confirmToken),
+  );
+  const expectedValue = JSON.stringify({
+    userId: binding.userId,
+    chapterId: binding.chapterId,
+    action: binding.action,
+    payloadHash: binding.payloadHash,
+  });
+  const deleted = await openDirectory(env)
+    .delete(records)
+    .where(and(eq(records.key, key), eq(records.value, expectedValue), gt(records.expiresAt, now)))
+    .returning({ key: records.key })
+    .get();
+  return deleted !== undefined;
 }

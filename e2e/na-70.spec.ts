@@ -88,7 +88,14 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
       );
     });
 
-    await test.step('claim_task previews without claiming, then claims only when confirmed', async () => {
+    await test.step('claim_task previews without claiming, refuses without confirmToken, then claims only when confirmed', async () => {
+      const unpreviewed = await connected.callTool({
+        name: 'claim_task',
+        arguments: { taskId: task.id, confirmed: true },
+      });
+      expect(unpreviewed.isError).toBe(true);
+      expect((await readTask()).state).toBe('open');
+
       const preview = await connected.callTool({
         name: 'claim_task',
         arguments: { taskId: task.id },
@@ -101,12 +108,15 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
         taskTitle: 'Book workshop room',
         member: 'Carl Example',
       });
+      const claimToken = (preview.structuredContent as { confirmToken?: string | null })
+        ?.confirmToken;
+      expect(claimToken).toBeTruthy();
       expect((await readTask()).state).toBe('open');
       expect((await readTask()).holder).toBeNull();
 
       const confirmed = await connected.callTool({
         name: 'claim_task',
-        arguments: { taskId: task.id, confirmed: true },
+        arguments: { taskId: task.id, confirmed: true, confirmToken: claimToken ?? undefined },
       });
       expect(confirmed.isError).toBeFalsy();
       expect(confirmed.structuredContent).toMatchObject({
@@ -115,6 +125,7 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
         taskId: task.id,
         taskTitle: 'Book workshop room',
         member: 'Carl Example',
+        confirmToken: null,
       });
       expect((await readTask()).state).toBe('in progress');
       expect((await readTask()).holder?.name).toBe('Carl Example');
@@ -139,17 +150,21 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
         body,
         commentId: null,
       });
+      const commentToken = (preview.structuredContent as { confirmToken?: string | null })
+        ?.confirmToken;
+      expect(commentToken).toBeTruthy();
       expect((await readActivity()).filter((entry) => entry.kind === 'comment')).toHaveLength(0);
 
       const confirmed = await connected.callTool({
         name: 'comment_on_task',
-        arguments: { taskId: task.id, body, confirmed: true },
+        arguments: { taskId: task.id, body, confirmed: true, confirmToken: commentToken ?? undefined },
       });
       expect(confirmed.isError).toBeFalsy();
       expect(confirmed.structuredContent).toMatchObject({
         status: 'done',
         taskId: task.id,
         body,
+        confirmToken: null,
       });
       const comments = (await readActivity()).filter((entry) => entry.kind === 'comment');
       expect(comments).toHaveLength(1);
@@ -177,12 +192,21 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
         links,
         reviewer: 'Greta Example',
       });
+      const submitToken = (preview.structuredContent as { confirmToken?: string | null })
+        ?.confirmToken;
+      expect(submitToken).toBeTruthy();
       expect((await readTask()).state).toBe('in progress');
       expect((await readTask()).submission).toBeNull();
 
       const confirmed = await connected.callTool({
         name: 'submit_task',
-        arguments: { taskId: task.id, note, links, confirmed: true },
+        arguments: {
+          taskId: task.id,
+          note,
+          links,
+          confirmed: true,
+          confirmToken: submitToken ?? undefined,
+        },
       });
       expect(confirmed.isError).toBeFalsy();
       expect(confirmed.structuredContent).toMatchObject({
@@ -191,6 +215,7 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
         note,
         links,
         reviewer: 'Greta Example',
+        confirmToken: null,
       });
       const after = await readTask();
       expect(after.state).toBe('in review');
@@ -224,22 +249,48 @@ test('AC2: What Claude did appears in the app under my name, marked as done thro
   const { connected } =
     await test.step('Carl Example connects Claude and acts on the task', async () => {
       const conn = await connectCurrentMember(page, 'Claude (AC2)');
+      const claimPreview = await conn.connected.callTool({
+        name: 'claim_task',
+        arguments: { taskId: task.id },
+      });
+      const claimToken = (claimPreview.structuredContent as { confirmToken?: string | null })
+        ?.confirmToken;
       const claimed = await conn.connected.callTool({
         name: 'claim_task',
-        arguments: { taskId: task.id, confirmed: true },
+        arguments: { taskId: task.id, confirmed: true, confirmToken: claimToken ?? undefined },
       });
       expect(claimed.isError).toBeFalsy();
 
+      const commentPreview = await conn.connected.callTool({
+        name: 'comment_on_task',
+        arguments: {
+          taskId: task.id,
+          body: 'Poster draft ready for review.',
+        },
+      });
+      const commentToken = (commentPreview.structuredContent as { confirmToken?: string | null })
+        ?.confirmToken;
       const commented = await conn.connected.callTool({
         name: 'comment_on_task',
         arguments: {
           taskId: task.id,
           body: 'Poster draft ready for review.',
           confirmed: true,
+          confirmToken: commentToken ?? undefined,
         },
       });
       expect(commented.isError).toBeFalsy();
 
+      const submitPreview = await conn.connected.callTool({
+        name: 'submit_task',
+        arguments: {
+          taskId: task.id,
+          note: 'Uploaded final poster PDF.',
+          links: ['https://example.com/posters'],
+        },
+      });
+      const submitToken = (submitPreview.structuredContent as { confirmToken?: string | null })
+        ?.confirmToken;
       const submitted = await conn.connected.callTool({
         name: 'submit_task',
         arguments: {
@@ -247,6 +298,7 @@ test('AC2: What Claude did appears in the app under my name, marked as done thro
           note: 'Uploaded final poster PDF.',
           links: ['https://example.com/posters'],
           confirmed: true,
+          confirmToken: submitToken ?? undefined,
         },
       });
       expect(submitted.isError).toBeFalsy();
