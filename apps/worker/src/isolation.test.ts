@@ -914,6 +914,7 @@ it('asks the routes of every story so far, and a tool', () => {
       'PUT /api/c/:chapter/releases/preference',
       'GET /api/c/:chapter/releases/:version/preview',
       'POST /api/c/:chapter/releases/:version/send',
+      'GET /api/c/:chapter/search',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',
@@ -1293,5 +1294,42 @@ it('refuses non-lead release preview and send with 403 and keeps Beta isolated',
     previewed: true,
   });
   expect([crossPreview.status, crossSend.status]).toEqual([404, 404]);
+  expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+});
+
+it('keeps chapter search isolated from Beta and excludes private 1:1s, goals, focus sessions, partners, feedback and emails', async () => {
+  const cross = await asked(lead, 'GET', '/api/c/beta/search?q=Beta');
+  expect(cross.status).toBe(404);
+  expect(await cross.text()).not.toMatch(wordsOfBeta());
+  expect(reached()).toEqual([]);
+
+  for (const probe of [
+    'Beta',
+    'Birk',
+    'Spring open house',
+    'ISO_PRIVATE_FOCUS_MEMBER2',
+    'ISO_PRIVATE_GOAL_MEMBER2',
+    'ISO_PRIVATE_1ON1_MEMBER2',
+    'alpha.member2@nucleate.test',
+  ]) {
+    const res = await asked(lead, 'GET', `/api/c/alpha/search?q=${encodeURIComponent(probe)}`);
+    expect(res.status, probe).toBe(200);
+    const body = await res.text();
+    expect(body, probe).not.toMatch(wordsOfBeta());
+    expect(body, probe).not.toContain('ISO_PRIVATE_FOCUS_MEMBER2');
+    expect(body, probe).not.toContain('ISO_PRIVATE_GOAL_MEMBER2');
+    expect(body, probe).not.toContain('ISO_PRIVATE_1ON1_MEMBER2');
+    expect(body, probe).not.toContain('alpha.member2@nucleate.test');
+    const parsed = JSON.parse(body) as {
+      tasks: unknown[];
+      playbooks: unknown[];
+      events: unknown[];
+      people: unknown[];
+    };
+    expect(
+      [parsed.tasks, parsed.playbooks, parsed.events, parsed.people].flat(),
+      `No matches for ${probe}`,
+    ).toEqual([]);
+  }
   expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
 });
