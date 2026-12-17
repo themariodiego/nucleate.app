@@ -100,10 +100,7 @@ export function chooseRank(tx: Transaction, memberId: string, takingPart: boolea
 export function keepUnchosenOffRank(tx: Transaction): void {
   const everyone = tx.select({ id: members.id }).from(members).all();
   for (const { id } of everyone) {
-    tx.insert(rankChoices)
-      .values({ memberId: id, takingPart: false })
-      .onConflictDoNothing()
-      .run();
+    tx.insert(rankChoices).values({ memberId: id, takingPart: false }).onConflictDoNothing().run();
   }
 }
 

@@ -481,7 +481,7 @@ describe('Slack updates API (Story 11.4 / NA-72)', () => {
       sharedWithLeads: false,
     });
     expect(privateGoalRes.status).toBe(200);
-    const goalId = ((await privateGoalRes.json()) as { goals: { id: string }[] }).goals[0]?.id;
+    const goalId = (await privateGoalRes.json<{ goals: { id: string }[] }>()).goals[0]?.id;
     expect(goalId).toBeTruthy();
     expect(
       (

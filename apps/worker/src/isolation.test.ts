@@ -554,7 +554,7 @@ beforeAll(async () => {
     note: 'Private plan in Beta.',
     sharedWithLeads: true,
   });
-  const seasonGoalPayload = (await seasonGoal.clone().json()) as { goals: { id: string }[] };
+  const seasonGoalPayload = await seasonGoal.clone().json<{ goals: { id: string }[] }>();
   ofBeta.goals = seasonGoalPayload.goals[0]?.id ?? '';
   const linkedGoalTask = await asked(birk, 'POST', `/api/c/beta/goals/${ofBeta.goals}/tasks`, {
     taskId: 'demo-beta-task-1',

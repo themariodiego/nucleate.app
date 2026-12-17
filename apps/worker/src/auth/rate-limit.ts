@@ -179,7 +179,14 @@ export async function checkInviteRateLimit(
   const leadKey = `${chapterId}:${userId}`;
   const leadRecipients = await takeRateLimit(
     env,
-    [await rateLimitBucket('invite:recipients:lead', leadKey, rateLimitRules.inviteRecipientsLead, weight)],
+    [
+      await rateLimitBucket(
+        'invite:recipients:lead',
+        leadKey,
+        rateLimitRules.inviteRecipientsLead,
+        weight,
+      ),
+    ],
     now,
   );
   if (!leadRecipients.allowed) return leadRecipients;

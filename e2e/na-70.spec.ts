@@ -15,6 +15,12 @@ test.describe.configure({ mode: 'parallel', timeout: 60_000 });
 
 const allow = (page: Page) => page.getByRole('button', { name: 'Allow access' });
 
+function previewToken(result: { structuredContent?: unknown }): string | undefined {
+  const token = (result.structuredContent as { confirmToken?: string | null } | undefined)
+    ?.confirmToken;
+  return typeof token === 'string' ? token : undefined;
+}
+
 /** Approves a fresh MCP client for whichever member the page is currently signed in as. */
 async function connectCurrentMember(page: Page, label = 'Claude (test client)') {
   const client = connectorClient(label);
@@ -108,15 +114,14 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
         taskTitle: 'Book workshop room',
         member: 'Carl Example',
       });
-      const claimToken = (preview.structuredContent as { confirmToken?: string | null })
-        ?.confirmToken;
+      const claimToken = previewToken(preview);
       expect(claimToken).toBeTruthy();
       expect((await readTask()).state).toBe('open');
       expect((await readTask()).holder).toBeNull();
 
       const confirmed = await connected.callTool({
         name: 'claim_task',
-        arguments: { taskId: task.id, confirmed: true, confirmToken: claimToken ?? undefined },
+        arguments: { taskId: task.id, confirmed: true, confirmToken: claimToken },
       });
       expect(confirmed.isError).toBeFalsy();
       expect(confirmed.structuredContent).toMatchObject({
@@ -150,14 +155,18 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
         body,
         commentId: null,
       });
-      const commentToken = (preview.structuredContent as { confirmToken?: string | null })
-        ?.confirmToken;
+      const commentToken = previewToken(preview);
       expect(commentToken).toBeTruthy();
       expect((await readActivity()).filter((entry) => entry.kind === 'comment')).toHaveLength(0);
 
       const confirmed = await connected.callTool({
         name: 'comment_on_task',
-        arguments: { taskId: task.id, body, confirmed: true, confirmToken: commentToken ?? undefined },
+        arguments: {
+          taskId: task.id,
+          body,
+          confirmed: true,
+          confirmToken: commentToken,
+        },
       });
       expect(confirmed.isError).toBeFalsy();
       expect(confirmed.structuredContent).toMatchObject({
@@ -192,8 +201,7 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
         links,
         reviewer: 'Greta Example',
       });
-      const submitToken = (preview.structuredContent as { confirmToken?: string | null })
-        ?.confirmToken;
+      const submitToken = previewToken(preview);
       expect(submitToken).toBeTruthy();
       expect((await readTask()).state).toBe('in progress');
       expect((await readTask()).submission).toBeNull();
@@ -205,7 +213,7 @@ test('AC1: I can ask Claude to claim a task, comment on it or submit my work; Cl
           note,
           links,
           confirmed: true,
-          confirmToken: submitToken ?? undefined,
+          confirmToken: submitToken,
         },
       });
       expect(confirmed.isError).toBeFalsy();
@@ -253,11 +261,9 @@ test('AC2: What Claude did appears in the app under my name, marked as done thro
         name: 'claim_task',
         arguments: { taskId: task.id },
       });
-      const claimToken = (claimPreview.structuredContent as { confirmToken?: string | null })
-        ?.confirmToken;
       const claimed = await conn.connected.callTool({
         name: 'claim_task',
-        arguments: { taskId: task.id, confirmed: true, confirmToken: claimToken ?? undefined },
+        arguments: { taskId: task.id, confirmed: true, confirmToken: previewToken(claimPreview) },
       });
       expect(claimed.isError).toBeFalsy();
 
@@ -268,15 +274,13 @@ test('AC2: What Claude did appears in the app under my name, marked as done thro
           body: 'Poster draft ready for review.',
         },
       });
-      const commentToken = (commentPreview.structuredContent as { confirmToken?: string | null })
-        ?.confirmToken;
       const commented = await conn.connected.callTool({
         name: 'comment_on_task',
         arguments: {
           taskId: task.id,
           body: 'Poster draft ready for review.',
           confirmed: true,
-          confirmToken: commentToken ?? undefined,
+          confirmToken: previewToken(commentPreview),
         },
       });
       expect(commented.isError).toBeFalsy();
@@ -289,8 +293,6 @@ test('AC2: What Claude did appears in the app under my name, marked as done thro
           links: ['https://example.com/posters'],
         },
       });
-      const submitToken = (submitPreview.structuredContent as { confirmToken?: string | null })
-        ?.confirmToken;
       const submitted = await conn.connected.callTool({
         name: 'submit_task',
         arguments: {
@@ -298,7 +300,7 @@ test('AC2: What Claude did appears in the app under my name, marked as done thro
           note: 'Uploaded final poster PDF.',
           links: ['https://example.com/posters'],
           confirmed: true,
-          confirmToken: submitToken ?? undefined,
+          confirmToken: previewToken(submitPreview),
         },
       });
       expect(submitted.isError).toBeFalsy();

@@ -73,13 +73,13 @@ describe('webhookSlackAdapter', () => {
   });
 
   it('escapes &, <, and > in Slack mrkdwn payloads so untrusted text cannot inject mentions or links', async () => {
-    expect(
-      escapeSlackMrkdwn('Ping <!channel> & <https://evil.example|Click here> > all'),
-    ).toBe('Ping &lt;!channel&gt; &amp; &lt;https://evil.example|Click here&gt; &gt; all');
+    expect(escapeSlackMrkdwn('Ping <!channel> & <https://evil.example|Click here> > all')).toBe(
+      'Ping &lt;!channel&gt; &amp; &lt;https://evil.example|Click here&gt; &gt; all',
+    );
 
     const bodies: string[] = [];
     const adapter = webhookSlackAdapter((_url, init) => {
-      bodies.push(String(init?.body ?? ''));
+      bodies.push(typeof init?.body === 'string' ? init.body : '');
       return Promise.resolve(new Response('ok', { status: 200 }));
     });
     const text =

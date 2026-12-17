@@ -311,7 +311,7 @@ export function confirmMaintainerFeedbackDelivered(
   id: string,
   now: Date,
 ): boolean {
-  const updated = tx
+  const [updated] = tx
     .update(feedback)
     .set({ maintainerDeliveredAt: now })
     .where(
@@ -322,7 +322,7 @@ export function confirmMaintainerFeedbackDelivered(
       ),
     )
     .returning({ id: feedback.id })
-    .get();
+    .all();
   return updated !== undefined;
 }
 

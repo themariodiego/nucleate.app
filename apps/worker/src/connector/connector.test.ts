@@ -2305,9 +2305,7 @@ it('refuses confirmed write tools without a matching, unexpired, single-use serv
 
   const readTask = async () =>
     tasksSchema
-      .parse(
-        await (await ask('/api/c/alpha/tasks', { headers: { Cookie: alma.session } })).json(),
-      )
+      .parse(await (await ask('/api/c/alpha/tasks', { headers: { Cookie: alma.session } })).json())
       .tasks.find((entry) => entry.id === taskId);
   const readComments = async () =>
     activitySchema
