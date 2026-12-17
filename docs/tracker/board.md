@@ -48,7 +48,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-37 | 4.2 Cheer and comment | Done | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-37/) |
 | NA-38 | 4.3 See my Home at a glance | New |  |
 | NA-39 | 4.4 Get notifications in the app and by email | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-39/) |
-| NA-40 | 4.5 Find anything | New |  |
+| NA-40 | 4.5 Find anything | In Review |  |
 
 ## Epic 5: Playbooks and onboarding (4/4 done)
 
