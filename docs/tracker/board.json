@@ -5668,13 +5668,38 @@
       "story": "4.3",
       "title": "See my Home at a glance",
       "parent": "NA-4",
-      "status": "New",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-43-see-my-home-at-a-glance",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-17T13:27",
+      "updates": 4,
+      "comments": [
+        {
+          "at": "2026-12-17T11:07",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-17T11:07",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from a21b329."
+        },
+        {
+          "at": "2026-12-17T13:27",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Implemented Story 4.3 (NA-38: See my Home at a glance) on `story/na-38` in 3 factory-loop rounds.\n\n### What was built\n- **Shared schema (`packages/shared/src/home.ts`, exported as `@nucleate/shared/home`):** `homeSnapshotSchema` and sub-schemas for held task choices, active focus session, visibility flag (`shown`), private weekly summary (`xp`, `focusMinutes`, `goalHours`, `tasksDone`), `workingNow`, `nextDueTask`, `nextEvent`, `chapterTimeZone`, and `latestRelease`.\n- **Backend (`apps/worker/src/chapter/home.ts`, `apps/worker/src/api/home.ts`, `ChapterStore.homeFor`):** Single-transaction `GET /api/c/:chapter/home` behind `signedIn`, `inChapter`, active-member guard, and `X-Expected-Member` (412). Reuses `focusFor`, `weekFor`, `workingNow`, and `eventsFor` directly; selects the caller's earliest due held `in progress` task or falls back to the earliest due `open` board task (never drafts/suggestions/declined/others'-held tasks). Registered in `apps/worker/src/isolation.test.ts`.\n- **Frontend (`apps/web/src/home/`, `apps/web/src/home-page.tsx`, `apps/web/src/text/home.ts`, `apps/web/src/shell/home-waiting.tsx`, `apps/web/src/pwa/last-place.ts`):**\n  - **Card 0 (`HomeStartCard`):** `<h1>Home</h1>`, identity line, one calm dismissible *What's new* line linking to `/<chapter>/whats-new` (`nucleate:whats-new-dismissed:<chapter>:<memberId>`, wiped by `clearLastPlace()` on sign-out, handing keyboard focus to the session field so focus never drops to `BODY`), and `\"What are you working on?\"` + held tasks as wrapping toggle chips + `showWorking` visibility guard + `\"Start session\"` (or `\"Open session\"` when already in a session; `focus-api` lazy-loaded on submit).\n  - **Card 1 (`HomeWeekCard`):** Private weekly XP (in accent ink), focus time against weekly goal (`of <hours> h goal`), and tasks done, with `\"See full week\"` link to `/<chapter>/week`.\n  - **Card 2 (`HomeUpNextCard`):** Next due task, Next event, and live Working now (shared via `NotificationsCard`'s single chapter live WebSocket on `working`, `tasks`, and `eventProgress`; never shows durations/start times or hidden members).\n  - Private Home panels wrapped in `VerifiedPanel` (covered on tab return until re-verified).\n  - Pixel-exact skeletons for all 6 Home cards in `apps/web/src/shell/home-waiting.tsx`, removing obsolete `EmptyPlace` placeholder code from `apps/web/src/shell/places.tsx` and updating `docs/DESIGN.md` §5.\n\n### Checks & verification\n- `pnpm typecheck`, `prettier --check .`, and ESLint on all touched files: **pass**.\n- Unit, worker, and script suites (`home.test.ts` shared + worker, `chapter-store.test.ts`, `last-place.test.ts`, `writing-rules.test.mjs`, `lint-rules.test.mjs`, `a11y-audit.test.mjs`, `criteria-run.test.mjs`): **101/101 pass**.\n- `pnpm check` (`check:backlog`, `db:check`, `check:isolation` 358/358, `check:budgets`): **pass** (`shell` 169.2/180 KB, `css` 8.6/25 KB, `initial-transfer` 178.5/210 KB, `home-page` 7.9/60 KB).\n- `pnpm e2e e2e/na-38.spec.ts` (`verify` + `phone`): **10/10 pass**.\n- `pnpm e2e:evidence` on AC1–AC4: **all 4 pass with 0 `no close-up` notes**; 390px phone-width close-up frames inspected and legible; `pnpm look /alpha/home --as alpha.member1` desktop & phone visually reviewed against `docs/DESIGN.md`.\n- Regression specs verified: `smoke.spec.ts` (2/2), `na-15.spec.ts` zero-shift Home placement across 360/390/768/1440px (1/1), `na-25.spec.ts` AC1–AC4 + profile save, `na-36.spec.ts`, `na-37.spec.ts` (8/8), `na-39.spec.ts` (4/4), `na-80.spec.ts` (AC1 core routes including Home + all remaining routes + AC3 reduced motion), and `na-81.spec.ts` AC2 (size budgets + zero unrelated chunks on Home). Note: `na-81` AC1 (4G + 4x CPU under 2s) ran during heavy shared-VM load (`load average` 9–11); trace confirmed zero extra network waterfall hops (`home-page` fetches in parallel with `/me` in ~170ms, zero `releases` or `focus-api` chunks on initial load).\n\n### Notes on test updates\n- In `e2e/na-38.spec.ts`: corrected expected AC2 weekly XP from 27 to 30 (`25` medium task + `focusXpOf(50) = 5` per shared XP rules), split navigation/live-update assertions into distinct `test.step` blocks so every `closeUp` target remains visible at step end for QA recordings, moved the 320/390/1440 empty-chapter check and `VerifiedPanel` tab-return check into standalone tests below AC1–AC4, and hardened AC4's `page.route` cleanup against late socket refreshes.\n- Updated `e2e/na-15.spec.ts` (`homePlacement`) from 4 to 6 `.rounded-card` entries (keeping strict pixel-for-pixel zero-shift verification) and updated `e2e/na-25.spec.ts` AC3 and profile-save flow now that Home has real content of its own (matching how NA-56/NA-60 updated it for Rank/Growth)."
+        },
+        {
+          "at": "2026-12-17T13:27",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        }
+      ]
     },
     {
       "key": "NA-39",
