@@ -357,6 +357,7 @@ test(
           .getByRole('navigation', { name: 'Places' })
           .getByRole('link', { name: 'Home' })
           .click();
+        await expect(page).toHaveURL(`/${gamma.slug}/home`);
         const eventLink = upNext.getByRole('link', { name: 'Founder Q&A evening', exact: true });
         await expect(await seen(eventLink)).toBeVisible();
         await expect(upNext.getByText('Secret draft meetup')).toHaveCount(0);
@@ -400,8 +401,12 @@ test(
     await test.step('Opening the line takes her to What’s new', async () => {
       await whatsNewLink.click();
       await expect(page).toHaveURL('/alpha/whats-new');
+      // Wait for the release heading inside VerifiedPanel so the loading fallback's h1 has swapped
+      // out before scrolling the settled page title into view.
+      await expect(page.getByRole('heading', { name: latest.title })).toBeVisible({
+        timeout: 10_000,
+      });
       await expect(await seen(title(page, 'What’s new'))).toBeVisible();
-      await expect(page.getByRole('heading', { name: latest.title })).toBeVisible();
       await caption(page, 'Opening What’s new shows the release notes', 'bottom');
     });
 
@@ -410,7 +415,8 @@ test(
         .getByRole('navigation', { name: 'Places' })
         .getByRole('link', { name: 'Home' })
         .click();
-      await expect(whatsNewLink).toBeVisible();
+      await expect(page).toHaveURL('/alpha/home');
+      await expect(whatsNewLink).toBeVisible({ timeout: 10_000 });
       await dismissButton.focus();
       await page.keyboard.press('Enter');
       await expect(whatsNewLink).toHaveCount(0);
