@@ -330,6 +330,7 @@ export const text = {
     places: 'Places',
     more: 'More',
     close: 'Close',
+    tools: 'Chapter tools',
     search: 'Search',
     feedback: 'Feedback',
     // Under the member's name in the sheet: "Lead of Gamma".

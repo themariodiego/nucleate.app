@@ -97,7 +97,7 @@ function TaskRow({
 
 function PlaybookRow({ chapter, guide }: { chapter: string; guide: SearchPlaybook }) {
   return (
-    <li className="grid grid-cols-1 gap-4 py-12 first:pt-0 last:pb-0">
+    <li className="grid grid-cols-1 gap-8 py-12 first:pt-0 last:pb-0">
       <Link
         to="/$chapter/playbooks/$id"
         params={{ chapter, id: guide.id }}
@@ -114,6 +114,37 @@ function PlaybookRow({ chapter, guide }: { chapter: string; guide: SearchPlayboo
   );
 }
 
+function EventTitleLink({ chapter, event }: { chapter: string; event: SearchEvent }) {
+  const params = { chapter, id: event.id };
+  const common = { params, state: { pressed: true as const }, className: titleLink };
+  if (event.kind === 'event') {
+    return (
+      <Link to="/$chapter/events/$id" {...common}>
+        {event.title}
+      </Link>
+    );
+  }
+  if (event.kind === 'draft') {
+    return (
+      <Link to="/$chapter/events/drafts/{-$id}" {...common}>
+        {event.title}
+      </Link>
+    );
+  }
+  if (event.kind === 'proposal') {
+    return (
+      <Link to="/$chapter/events/proposals/$id" {...common}>
+        {event.title}
+      </Link>
+    );
+  }
+  return (
+    <Link to="/$chapter/events/review/{-$id}" {...common}>
+      {event.title}
+    </Link>
+  );
+}
+
 function EventRow({
   chapter,
   event,
@@ -123,8 +154,7 @@ function EventRow({
   event: SearchEvent;
   readerZone: string;
 }) {
-  const isPast =
-    event.kind === 'event' && event.endsAt !== null && Date.parse(event.endsAt) <= Date.now();
+  const isPast = event.kind === 'event' && !event.upcoming;
   const when =
     event.startsAt !== null
       ? text.when(
@@ -146,48 +176,9 @@ function EventRow({
             : null;
   const details = [when, event.location || null].filter(Boolean);
 
-  const link =
-    event.kind === 'event' ? (
-      <Link
-        to="/$chapter/events/$id"
-        params={{ chapter, id: event.id }}
-        state={{ pressed: true }}
-        className={titleLink}
-      >
-        {event.title}
-      </Link>
-    ) : event.kind === 'draft' ? (
-      <Link
-        to="/$chapter/events/drafts/{-$id}"
-        params={{ chapter, id: event.id }}
-        state={{ pressed: true }}
-        className={titleLink}
-      >
-        {event.title}
-      </Link>
-    ) : event.kind === 'proposal' ? (
-      <Link
-        to="/$chapter/events/proposals/$id"
-        params={{ chapter, id: event.id }}
-        state={{ pressed: true }}
-        className={titleLink}
-      >
-        {event.title}
-      </Link>
-    ) : (
-      <Link
-        to="/$chapter/events/review/{-$id}"
-        params={{ chapter, id: event.id }}
-        state={{ pressed: true }}
-        className={titleLink}
-      >
-        {event.title}
-      </Link>
-    );
-
   return (
     <li className="grid grid-cols-1 gap-8 py-12 first:pt-0 last:pb-0">
-      {link}
+      <EventTitleLink chapter={chapter} event={event} />
       {(tag !== null || details.length > 0) && (
         <div className="flex flex-wrap items-center gap-8">
           {tag && <Tag>{tag}</Tag>}
@@ -209,8 +200,10 @@ function PersonRow({ chapter, person }: { chapter: string; person: SearchPerson 
 
   return (
     <li className="flex items-start gap-12 py-12 first:pt-0 last:pb-0">
-      <Avatar size="small" name={person.name} src={photoAt(chapter, person.photo)} alt="" />
-      <div className="-mt-8 grid min-w-0 flex-1 grid-cols-1 gap-4">
+      <div className="pt-4">
+        <Avatar size="small" name={person.name} src={photoAt(chapter, person.photo)} alt="" />
+      </div>
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
         <Link
           to="/$chapter/people/$id"
           params={{ chapter, id: person.id }}
