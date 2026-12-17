@@ -5668,12 +5668,12 @@
       "story": "4.3",
       "title": "See my Home at a glance",
       "parent": "NA-4",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-43-see-my-home-at-a-glance",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T15:01",
-      "updates": 16,
+      "updated": "2026-12-17T15:20",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-12-17T11:07",
@@ -5814,6 +5814,86 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Delta code review approved on 5623ffa (test-only AC1 teardown fix, 0 findings). Returning to In QA for Pass 2 verification."
+        },
+        {
+          "at": "2026-12-17T15:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — What are you working on?, Start session, and held tasks as choices: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "What are you working on?, Start session, and held tasks as choices",
+              "path": "evidence/NA-38/ac1.webm",
+              "bytes": 2847661,
+              "url": "https://nucleate-app-evidence.pages.dev/na-38/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T15:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — My week shows XP, focus time against goal, and tasks done: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "My week shows XP, focus time against goal, and tasks done",
+              "path": "evidence/NA-38/ac2.webm",
+              "bytes": 1414904,
+              "url": "https://nucleate-app-evidence.pages.dev/na-38/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T15:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Working now, next due task, and next event: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Working now, next due task, and next event",
+              "path": "evidence/NA-38/ac3.webm",
+              "bytes": 3038384,
+              "url": "https://nucleate-app-evidence.pages.dev/na-38/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T15:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — One What's new line to open or dismiss: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "One What's new line to open or dismiss",
+              "path": "evidence/NA-38/ac4.webm",
+              "bytes": 2905596,
+              "url": "https://nucleate-app-evidence.pages.dev/na-38/ac4.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T15:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Unattended QA evidence verification (Pass 2) for NA-38 (Story 4.3: See my Home at a glance) at `d4a26f9` (including AC1 test-only teardown fix `5043924`) on freshly seeded demo data (`http://localhost:5183`). Recorded AC1–AC4 on `evidence` project (4/4 Playwright tests passed, 0 `no close-up` warnings, demo identities only). Inspected all four newly recorded MP4s via `ffmpeg` frames at full 1280×720 and 390px phone width (every 2s, last 2s at 2fps, 1fps across AC1's final 8s, and exact final frames in `evidence/NA-38/frames/`).\n\n- **AC1 — PASS:** Frames at full size and 390px cleanly show `What are you working on?`, held task choices (`Draft speaker invite list`, `Confirm catering headcount`) above `Start session`, empty validation, the visibility-change guard, starting a session on a held task, and returning to Home showing `You are in a session now. / Draft speaker invite list / Open session` — holding cleanly for 4+ seconds through the exact final frame (`63.08s`) under the matching bottom caption `\"Home shows the active session with Open session\"`, with zero stale teardown or caption mismatch.\n- **AC2 — PASS:** Frames at full size and 390px show Nora Example's `My week` card (`30 XP`, `50 min of 4 h goal`, `1 Tasks done`, `See full week`) readable in close-up for ≥2s, opening the detailed `My week` page (`Focus time this week / 50 min / of 4 hours. 3 h 10 min to your goal.`), and Carl Example seeing only his own week (`0 XP`, `0 min of 2 h goal`, `0 Tasks done`) resting cleanly at the final frame (`47.80s`).\n- **AC3 — PASS:** Frames at full size and 390px show `Working now` listing `Carl Example — Preparing workshop slides` without times (Greta hidden), live-updating to the empty message when Carl ends his session, `Next due task` (`Reserve seminar projector / Your task · Due Sun 20 Dec`) opening straight to its task page, and `Next event` (`Founder Q&A evening / Mon 21 Dec, 15:08`) opening straight to its event details page resting cleanly at the final frame (`60.56s`), each readable for ≥2s.\n- **AC4 — PASS:** Frames at full size and 390px show one calm `What's new: Updates without losing your place` line with `Dismiss`, opening `/alpha/whats-new` (`What's new`, Version 1.3.0), dismissing by keyboard and staying hidden after reload, `Anton Example` still seeing the line, and a newer release (`What's new: Faster chapter planning`) reappearing automatically for `Alma Example` resting cleanly at the final frame (`61.08s`), each readable for ≥2s.\n\nPublished all four Pass 2 recordings to https://nucleate-app-evidence.pages.dev/na-38/ — verified `HTTP 200` on the story page and `HTTP 206` byte-range serving plus exact SHA-256 match against `evidence/NA-38/ac1.mp4`–`ac4.mp4`.\n\nAll four criteria pass; moving NA-38 to **In Acceptance** for product owner review.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-38.spec.ts` (or `pnpm seed && pnpm e2e:evidence -g \"AC[1-4]:\" e2e/na-38.spec.ts` under heavy shared-VM load)."
+        },
+        {
+          "at": "2026-12-17T15:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-38/"
