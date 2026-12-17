@@ -165,6 +165,7 @@ test('AC1: on the staging site, the test script can be completed by a lead, a co
   await test.step('Member opens invite and sets up profile', async () => {
     await context.clearCookies();
     await page.goto(noraInviteLink);
+    await button(page, 'Accept invitation').click();
     await expect(page).toHaveURL(`/${gamma.slug}/home`);
     await expect(title(page, 'Welcome to Gamma')).toBeVisible();
     await field(page, 'Name').fill(names.nora);

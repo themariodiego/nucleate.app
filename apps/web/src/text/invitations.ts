@@ -13,6 +13,10 @@ export const invitationLinkWords = {
   // Also read by somebody signed in as another person: the words say whose sign-in is meant.
   signInToOpen: (chapter: string) =>
     `The invitation did not sign you in, because its email has an account already. Sign in with that email to open ${chapter}.`,
+  // Confirmation step so email link scanners cannot burn a one-time invitation on page load (Q48).
+  confirmTitle: 'Accept your invitation',
+  confirmSays: 'Press Accept invitation to join your chapter workspace.',
+  confirmAction: 'Accept invitation',
 } as const;
 
 export const invitationWords = {

@@ -52,6 +52,7 @@ async function gamma(page: Page, newBrowser: () => Promise<APIRequestContext>) {
   });
   expect(started.status()).toBe(201);
   await page.goto(await linkTo(page.request, email('greta')));
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
   await expect(page).toHaveURL(`/${slug}/home`);
   const asPage = { headers: ownPage() };
   const at = `/api/c/${slug}`;
@@ -104,6 +105,7 @@ async function signInAs(page: Page, email: string, arrival = /\/home$/) {
   });
   expect(asked.status()).toBe(204);
   await page.goto(await linkTo(page.request, email));
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(arrival);
 }
 

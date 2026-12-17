@@ -247,6 +247,7 @@ test('AC3: after a reload, and on another device, my session is still running wi
     await page.context().clearCookies();
     await page.setViewportSize(onPhone);
     await page.goto(await signInLink(page, gamma, 'nora'));
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(closeUp(title(page, 'Home'))).toBeVisible();
   });
   await test.step('On the phone she presses Focus: the same session, with the same time', async () => {
@@ -342,6 +343,7 @@ test('The session card goes at once when somebody else signs in on this browser,
   const other = await page.context().newPage();
   try {
     await other.goto(carls);
+    await other.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(title(other, 'Home')).toBeVisible();
     // The tab that was left says nothing of Nora's session any more, before anybody returns to it.
     await expect(title(page, on)).toHaveCount(0);

@@ -45,6 +45,13 @@ async function minutesPass(page: Page, email: string, minutes: number) {
 
 const home = (page: Page) => page.getByRole('heading', { name: 'Home' });
 const oldLink = (page: Page) => page.getByRole('heading', { name: 'This link no longer works' });
+const confirmSignInButton = (page: Page) =>
+  page.getByRole('button', { name: 'Sign in', exact: true });
+
+async function openSignInLink(page: Page, link: string) {
+  await page.goto(link);
+  await confirmSignInButton(page).click();
+}
 
 test('AC1: I ask for a sign-in link with my email, and opening the link signs me in', async ({
   page,
@@ -58,6 +65,9 @@ test('AC1: I ask for a sign-in link with my email, and opening the link signs me
   });
   await test.step('He opens the link from the email: he is signed in, at Alpha’s home', async () => {
     await page.goto(link);
+    await expect(page.getByRole('heading', { name: 'Finish signing in' })).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await confirmSignInButton(page).click();
     await expect(page).toHaveURL('/alpha/home');
     await expect(
       closeUp(page.getByText('You are signed in as Anton Example, a member of Alpha.')),
@@ -97,7 +107,8 @@ test('AC3: a link works once and for 15 minutes; an old link says so and offers 
     await test.step('Agnes opens her link 14 minutes after asking: signed in', async () => {
       const link = await (await askForALink(page, email))();
       await minutesPass(page, email, 14);
-      await page.goto(link);
+      await openSignInLink(page, link);
+      await expect(page).toHaveURL('/alpha/home');
       await expect(
         closeUp(page.getByText('You are signed in as Agnes Example, a member of Alpha.')),
       ).toBeVisible();
@@ -108,7 +119,7 @@ test('AC3: a link works once and for 15 minutes; an old link says so and offers 
     await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(sendButton(page)).toBeVisible();
-    await page.goto(link);
+    await openSignInLink(page, link);
     await expect(closeUp(oldLink(page))).toBeVisible();
     await expect(
       closeUp(page.getByText('A sign-in link works once, for 15 minutes.')),
@@ -122,7 +133,7 @@ test('AC3: a link works once and for 15 minutes; an old link says so and offers 
   await test.step('A new link, opened 16 minutes after asking: it no longer works either', async () => {
     const second = await (await askForALink(page, email))();
     await minutesPass(page, email, 16);
-    await page.goto(second);
+    await openSignInLink(page, second);
     await expect(closeUp(oldLink(page))).toBeVisible();
     expect((await page.request.get('/api/session')).status()).toBe(401);
   });
@@ -135,7 +146,8 @@ test('AC4: I stay signed in when I close and reopen the app, and I can sign out'
   const email = 'beta.member1@nucleate.test';
   await test.step('Birk signs in with a link', async () => {
     const sent = await askForALink(page, email);
-    await page.goto(await sent());
+    await openSignInLink(page, await sent());
+    await expect(page).toHaveURL('/beta/home');
     await expect(
       closeUp(page.getByText('You are signed in as Birk Sample, a member of Beta.')),
     ).toBeVisible();
@@ -261,15 +273,19 @@ test('A link that could not be checked says so and is not spent: “Try again”
       await page.context().clearCookies();
       const link = await (await askForALink(page, email))();
       await page.route(check, (route) => route.abort());
-      await page.goto(link);
+      await openSignInLink(page, link);
       await expect(
         closeUp(page.getByRole('heading', { name: 'This screen could not be loaded' })),
       ).toBeVisible();
       await page.unroute(check);
     });
     await test.step(`After ${again}, he is signed in: the link was not spent`, async () => {
-      if (again === 'a reload of the page') await page.reload();
-      else await page.getByRole('button', { name: 'Try again' }).click();
+      if (again === 'a reload of the page') {
+        await page.reload();
+        await confirmSignInButton(page).click();
+      } else {
+        await page.getByRole('button', { name: 'Try again' }).click();
+      }
       await expect(page).toHaveURL('/beta/home');
       await expect(
         closeUp(page.getByText('You are signed in as Bjarke Sample, a coordinator of Beta.')),
@@ -282,12 +298,41 @@ test('A used link, opened again by its owner who is still signed in, leads to th
   page,
 }) => {
   const link = await (await askForALink(page, 'alpha.coordinator@nucleate.test'))();
-  await page.goto(link);
+  await openSignInLink(page, link);
   await expect(home(page)).toBeVisible();
-  await page.goto(link);
+  await openSignInLink(page, link);
   await expect(page).toHaveURL('/alpha/home');
   await expect(
     closeUp(page.getByText('You are signed in as Aksel Example, a coordinator of Alpha.')),
   ).toBeVisible();
   await expect(oldLink(page)).toBeHidden();
+});
+
+test('Visiting a sign-in link without pressing Sign in never consumes the one-time token (link-scanner safe)', async ({
+  page,
+}) => {
+  const email = 'beta.member3@nucleate.test';
+  const link = await (await askForALink(page, email))();
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/sign-in') {
+      posts.push(request.url());
+    }
+  });
+
+  // Simulating an email security scanner opening the link and executing JavaScript without clicking.
+  await page.goto(link, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: 'Finish signing in' })).toBeVisible();
+  expect(posts).toEqual([]);
+  expect((await page.request.get('/api/session')).status()).toBe(401);
+
+  // Reloading / opening the same link a second time and pressing Sign in still succeeds.
+  await page.reload({ waitUntil: 'networkidle' });
+  expect(posts).toEqual([]);
+  await confirmSignInButton(page).click();
+  await expect(page).toHaveURL('/beta/home');
+  await expect(
+    closeUp(page.getByText('You are signed in as Bo Sample, a member of Beta.')),
+  ).toBeVisible();
+  expect(posts).toHaveLength(1);
 });

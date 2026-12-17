@@ -42,6 +42,7 @@ test('a lead matches two invitations to their unfinished registrations and remov
       contexts.push(context);
       const holder = await context.newPage();
       await holder.goto(link);
+      await holder.getByRole('button', { name: 'Accept invitation', exact: true }).click();
       await expect(holder.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
       await expect(holder.getByText(reference, { exact: true })).toBeVisible();
     }

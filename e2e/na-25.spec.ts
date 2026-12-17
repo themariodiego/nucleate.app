@@ -397,6 +397,7 @@ async function ownChapter(page: Page, name = 'Gamma') {
     headers: { Authorization: `Bearer ${SEED_TOKEN}` },
   });
   await page.goto(outboxSchema.parse(await outbox.json())[0]?.link ?? '');
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
   await expect(title(page, `Welcome to ${name}`)).toBeVisible();
   return slug;
 }
