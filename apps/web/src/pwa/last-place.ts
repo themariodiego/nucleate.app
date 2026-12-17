@@ -139,8 +139,10 @@ function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: stri
  * Clears stored last place, pending update drafts, offline data, and (by default) all unsent member
  * drafts across `localStorage` and `sessionStorage` (on sign-out, account deletion, switch, or
  * invalidation).
- * - Pass `{ keepSessionProposal: true }` only while a tab's passive session-expiry recovery UI is
- *   actively guiding the same member back to their unsent proposal, review, or event draft.
+ * - Pass `{ keepSessionProposal: true }` only while a tab's passive session-expiry recovery UI or
+ *   a withheld chapter refusal (`403`/`404`) is retaining the owner's unsent proposal, review, or
+ *   event draft for reload recovery (still wiping `localStorage` drafts, `last-place`, `offline:*`,
+ *   and `update-drafts`).
  * - Pass `{ keepMemberDrafts: true }` only when a mounted tab is passively withheld (`401`/`412`/
  *   transient `503`) so shell resume/offline state is cleared immediately without letting a stale
  *   tab wipe another member's or same-member's member-keyed drafts before explicit sign-out/switch.

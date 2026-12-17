@@ -469,16 +469,26 @@ describe('last-place storage lifecycle', () => {
     const crewBudgetKey = '["alpha","m1","evt1"]:budget:DKK';
     const crewRoleKey = '["alpha","m1","evt1"]:role';
 
-    // Passive proposal/planning return preserves both proposal:* and ["planning", while wiping localStorage drafts.
+    // Passive proposal/planning return (and 403/404 withheld recovery) preserves only proposal:* and ["planning", while wiping last-place, offline:*, update-drafts, localStorage drafts, and other sessionStorage drafts.
+    rememberLastPlace('alpha', 'm1', '/alpha/events/proposals/new');
+    localStorage.setItem(`${OFFLINE_PREFIX}tasks:alpha:m1`, '[]');
+    sessionStorage.setItem(DRAFT_STORAGE_KEY, '{"draft":true}');
     keepProposalReturn('alpha', 'm1', 'alpha-lab', 'review');
     sessionStorage.setItem(planningKey, '{"text":"My pending question"}');
     sessionStorage.setItem('proposal:alpha:m1', '{"title":"Draft event"}');
+    sessionStorage.setItem('focus-record:alpha:m1:sess1', '{"notes":"Focus"}');
+    sessionStorage.setItem('notification-read:alpha:m1:n1:r1', '1');
     sessionStorage.setItem(crewBudgetKey, '{"name":"Room supplies"}');
     localStorage.setItem('feedback:alpha:m1', '{"body":"Unsent feedback"}');
     clearLastPlace({ keepSessionProposal: true });
     expect(sessionStorage.getItem(planningKey)).toBe('{"text":"My pending question"}');
     expect(sessionStorage.getItem('proposal:alpha:m1')).toBe('{"title":"Draft event"}');
+    expect(sessionStorage.getItem('focus-record:alpha:m1:sess1')).toBeNull();
+    expect(sessionStorage.getItem('notification-read:alpha:m1:n1:r1')).toBeNull();
     expect(sessionStorage.getItem(crewBudgetKey)).toBeNull();
+    expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
+    expect(localStorage.getItem(`${OFFLINE_PREFIX}tasks:alpha:m1`)).toBeNull();
     expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
 
     // Explicit sign-out wipes planning drafts too.
