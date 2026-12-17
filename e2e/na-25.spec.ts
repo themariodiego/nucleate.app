@@ -8,16 +8,8 @@ import { caption, closeUp, test } from './support/evidence';
 import { misfits } from './support/measure';
 
 const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
-// What each place says will appear there, the first step it offers to a member who has not taken
-// it, and the part of her profile the step opens with the keyboard on it. Board, Focus, Rank,
-// Events, Playbooks and Growth (since story 9.1) have content and first steps of their own.
-type EmptyPlace = Exclude<
-  (typeof places)[number],
-  'Board' | 'Focus' | 'Rank' | 'Events' | 'Playbooks' | 'Growth'
->;
-const emptyStates: Record<EmptyPlace, [string, string, string]> = {
-  Home: ['Your tasks and your week will be here.', 'Fill in your profile', 'A line about you'],
-};
+// Every place now has content and first steps of its own (Home since story 4.3, Board since 3.1,
+// Focus since 7.1, Rank since 8.2, Events since 6.1, Playbooks since 5.1, Growth since 9.1).
 const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Places' });
@@ -174,17 +166,13 @@ test('AC3: every place says what will appear there and what I can do first', asy
 }) => {
   await as('alpha.member2');
   await page.goto('/alpha/home');
-  const emptyPlaces = Object.keys(emptyStates) as EmptyPlace[];
-  for (const place of emptyPlaces) {
-    await test.step(`${place}: what will appear, and a first step`, async () => {
-      await rail(page).getByRole('link', { name: place }).click();
-      await expect(title(page, place)).toBeVisible();
-      const [toCome, firstStep] = emptyStates[place];
-      await expect(closeUp(page.getByText(toCome, { exact: true }))).toBeVisible();
-      await expect(closeUp(page.getByRole('button', { name: firstStep }))).toBeVisible();
-      await expectNoAccessibilityViolations(page);
-    });
-  }
+  await test.step('Home has content since story 4.3: it asks what she is working on, and offers Start session', async () => {
+    await rail(page).getByRole('link', { name: 'Home' }).click();
+    await expect(title(page, 'Home')).toBeVisible();
+    await expect(closeUp(page.getByLabel('What are you working on?'))).toBeVisible();
+    await expect(closeUp(page.getByRole('button', { name: 'Start session' }))).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
   await test.step('Focus has content since story 7.1: it asks what she is working on, and starts a session', async () => {
     await rail(page).getByRole('link', { name: 'Focus' }).click();
     await expect(title(page, 'Focus')).toBeVisible();
@@ -216,25 +204,11 @@ test('AC3: every place says what will appear there and what I can do first', asy
     await expect(open.getByRole('link').first()).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
-  for (const place of emptyPlaces) {
-    await test.step(`${place}’s first step: her profile, at what it names`, async () => {
-      await page.goto(`/alpha/${place.toLowerCase()}`);
-      const [, firstStep, part] = emptyStates[place];
-      await page.getByRole('button', { name: firstStep, exact: true }).click();
-      await expect(page).toHaveURL(/\/alpha\/profile#/);
-      const named =
-        part === 'Add a photo'
-          ? page.getByRole('button', { name: part, exact: true })
-          : page.getByLabel(part, { exact: true });
-      await expect(closeUp(named)).toBeFocused();
-      await expect(named).toBeInViewport();
-    });
-  }
   await test.step('On a phone too: Home, under the logo', async () => {
     await page.setViewportSize(onPhone);
     await page.goto('/alpha/home');
-    await expect(closeUp(page.getByText(emptyStates.Home[0]))).toBeVisible();
-    await expect(closeUp(page.getByRole('button', { name: 'Fill in your profile' }))).toBeVisible();
+    await expect(closeUp(page.getByLabel('What are you working on?'))).toBeVisible();
+    await expect(closeUp(page.getByRole('button', { name: 'Start session' }))).toBeVisible();
     expect(await misfits(page)).toEqual([]);
   });
 });
@@ -441,7 +415,8 @@ test('What she saves is what she finds: her profile, Home, the sheet and the rai
     if (request.url().endsWith('/me')) asked.push(request.method());
   });
 
-  await page.getByRole('button', { name: 'Fill in your profile' }).click();
+  await more(page).click();
+  await sheet(page).getByRole('link', { name: 'Your profile', exact: true }).click();
   await page.getByLabel('Name', { exact: true }).fill('Gudrun Sample');
   await page.getByLabel('A line about you', { exact: true }).fill('Biotech student');
   await page.getByLabel('Skills you have', { exact: true }).fill('Writing');
@@ -470,12 +445,6 @@ test('What she saves is what she finds: her profile, Home, the sheet and the rai
   await sheet(page).getByRole('link', { name: 'Your profile', exact: true }).click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Gudrun Sample');
   await expect(page.getByLabel('Skills you have', { exact: true })).toHaveValue('Writing');
-  // A place's first step now offers a change of what she added. (Board offered her skills until
-  // story 3.1 gave it content of its own, Rank her photo until story 8.2, and Growth her wants until story 9.1.)
-  await rail(page).getByRole('link', { name: 'Home' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Change your profile', exact: true }),
-  ).toBeVisible();
   // Only the saves were sent: the chapter was not asked who she is again.
   expect(asked.filter((method) => method === 'GET')).toEqual([]);
 });

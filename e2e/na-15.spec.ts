@@ -251,18 +251,20 @@ const placed = (page: Page) =>
     ].map((part) => part.boundingBox()),
   );
 
-/** Home's feed can grow down the page. Its top and width, and both cards above it, stay put. */
+/** Home's feed can grow down the page. Its top and width, and all cards above it, stay put. */
 async function homePlacement(page: Page) {
   const main = page.getByRole('main');
   const cards = main.locator('.rounded-card');
-  await expect(cards).toHaveCount(4);
-  const feed = await cards.nth(3).boundingBox();
+  await expect(cards).toHaveCount(6);
+  const feed = await cards.nth(5).boundingBox();
   return {
     header: await page.getByRole('banner').boundingBox(),
     logo: await page.getByRole('banner').getByAltText('Nucleate', { exact: true }).boundingBox(),
     home: await cards.nth(0).boundingBox(),
-    onboarding: await cards.nth(1).boundingBox(),
-    notifications: await cards.nth(2).boundingBox(),
+    week: await cards.nth(1).boundingBox(),
+    upNext: await cards.nth(2).boundingBox(),
+    onboarding: await cards.nth(3).boundingBox(),
+    notifications: await cards.nth(4).boundingBox(),
     feed: feed && { x: feed.x, y: feed.y, width: feed.width },
   };
 }
@@ -314,7 +316,7 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
       await expect(anythingBusy).toHaveCount(0);
       expect(
         await homePlacement(page),
-        'The logo, Home, onboarding, notifications and the start of the feed remain in place',
+        'The logo, Home, My week, Up next, onboarding, notifications and the start of the feed remain in place',
       ).toEqual(skeleton);
       expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
       await expectNoAccessibilityViolations(page);
