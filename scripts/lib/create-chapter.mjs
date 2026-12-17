@@ -1,5 +1,7 @@
 import { homeCurrencyOf } from '../../packages/shared/src/home-currency.ts';
 
+const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+
 /**
  * Validates and normalizes the optional `--origin` flag for `pnpm chapter:create`.
  * Allows `https://` origins (for live production deployments) and `http://localhost` /
@@ -18,9 +20,14 @@ export function parseRemoteOrigin(raw) {
     return undefined;
   }
   if (parsed.protocol === 'https:' && parsed.hostname) return parsed.origin;
-  const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
   if (parsed.protocol === 'http:' && localHosts.has(parsed.hostname)) return parsed.origin;
   return undefined;
+}
+
+/** Whether a normalized origin points at a local dev loopback host rather than a live HTTPS deployment. @param {string} origin */
+export function isLocalOrigin(origin) {
+  const parsed = URL.parse(origin);
+  return parsed !== null && parsed.protocol === 'http:' && localHosts.has(parsed.hostname);
 }
 
 /**
@@ -30,7 +37,8 @@ export function parseRemoteOrigin(raw) {
  */
 export function formatChapterCreated({ name, slug, country, lead, origin, remote }) {
   const home = country.toUpperCase();
-  const deliveryLine = remote
+  const liveEmail = remote && !isLocalOrigin(origin);
+  const deliveryLine = liveEmail
     ? `The invitation email was sent to ${lead}.\n`
     : 'No email leaves this machine: the invitation is in the local app’s outbox.\n';
   return (

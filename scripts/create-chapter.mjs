@@ -79,6 +79,8 @@ try {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ name, slug, country, lead }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(15_000),
   });
   /** @type {unknown} */
   const said = await answer.json().catch(() => undefined);

@@ -28,11 +28,11 @@ import {
   builtConfig,
   builtFiles,
   refusalToDeployToPreview,
+  refusalToDeployToProduction,
   serveBuild,
 } from './lib/builds.mjs';
 import { demoCodeName, deployOfThePreview } from './lib/demo-code.mjs';
 import { measureClientBundle } from './lib/perf-budget.mjs';
-import { production } from './lib/published.mjs';
 import { wrangler } from './lib/wrangler.mjs';
 
 /** What a build that carries them has in it, for each part of a build. */
@@ -75,24 +75,27 @@ function marksInBuild() {
  * A page's, at the first address, at addresses that only the app knows, and at any other that is no
  * file's. A file's, for each file of the build that is not the page: what a page loads. The API's,
  * for an answer of the Worker. Only a page forbids changing it on the way (`no-transform`).
+ * @param {{ indexed?: boolean }} [options]
  * @returns {{ path: string, as: 'a page' | 'a file' | 'an answer of the API', wanted: Record<string, string> }[]}
  */
-function addressesWithTheirHeaders() {
-  const ofAPage = { ...pageHeaders, ...notIndexed };
+function addressesWithTheirHeaders({ indexed = false } = {}) {
+  const indexing = indexed ? {} : notIndexed;
+  const ofAPage = { ...pageHeaders, ...indexing };
   const ofAFile = { ...ofAPage, ...fileHeaders };
+  const pages = indexed
+    ? ['/', '/sign-in', '/invitation', '/alpha/home', '/no/such/address']
+    : ['/', '/demo', '/demo/inbox', '/components', '/alpha/home', '/no/such/address'];
   const files = builtFiles()
     .map(({ name }) => /^client(\/.+)$/.exec(name)?.[1])
     .filter((path) => path !== undefined)
     // The page itself, and the two files beside it that tell Cloudflare how to serve the rest.
     .filter((path) => !['/index.html', '/_headers', '/.assetsignore'].includes(path));
   return [
-    ...['/', '/demo', '/demo/inbox', '/components', '/alpha/home', '/no/such/address'].map(
-      (path) => ({
-        path,
-        as: /** @type {const} */ ('a page'),
-        wanted: ofAPage,
-      }),
-    ),
+    ...pages.map((path) => ({
+      path,
+      as: /** @type {const} */ ('a page'),
+      wanted: ofAPage,
+    })),
     ...files.map((path) => ({
       path,
       as: /** @type {const} */ ('a file'),
@@ -101,20 +104,21 @@ function addressesWithTheirHeaders() {
     {
       path: '/api/health',
       as: /** @type {const} */ ('an answer of the API'),
-      wanted: { ...apiHeaders, ...notIndexed },
+      wanted: { ...apiHeaders, ...indexing },
     },
   ];
 }
 
 /**
- * What a build for the preview is not served with, of the headers it must carry. A policy that
- * refuses nothing proves little by itself: no policy at all refuses nothing too. Each address must
- * also be answered by what it is taken for: an address that is no file's answers with the page, so
- * a script's headers would pass unseen if its address were wrong.
+ * What a build is not served with, of the headers it must carry. A policy that refuses nothing
+ * proves little by itself: no policy at all refuses nothing too. Each address must also be
+ * answered by what it is taken for: an address that is no file's answers with the page, so a
+ * script's headers would pass unseen if its address were wrong.
  * @param {string} origin where the build is served
+ * @param {{ indexed?: boolean }} [options]
  */
-async function headersNotServedAt(origin) {
-  const addresses = addressesWithTheirHeaders();
+async function headersNotServedAt(origin, { indexed = false } = {}) {
+  const addresses = addressesWithTheirHeaders({ indexed });
   /** @type {string[]} */
   const missing = [];
   if (!addresses.some(({ as }) => as === 'a file')) {
@@ -134,6 +138,11 @@ async function headersNotServedAt(origin) {
       if (sent === value) continue;
       missing.push(
         `${path}, ${as}, is served ${sent === null ? 'without' : 'with another'} ${name}${sent === null ? '' : `: ${sent}`}`,
+      );
+    }
+    if (indexed && answer.headers.get('X-Robots-Tag') !== null) {
+      missing.push(
+        `${path}, ${as}, sent X-Robots-Tag in production: ${answer.headers.get('X-Robots-Tag')}`,
       );
     }
     // Held here whatever the list says: a page, and nothing else, forbids changing it on the way.
@@ -314,20 +323,9 @@ async function servedProductionBuild() {
   const served = await serveBuild('production');
   const browser = await chromium.launch();
   try {
-    /** @type {string[]} */
-    const issues = [];
+    const issues = await headersNotServedAt(served.origin, { indexed: true });
     /** @type {string[]} */
     const refused = [];
-    const pageAnswer = await fetch(`${served.origin}/`);
-    if (pageAnswer.headers.get('X-Robots-Tag') !== null) {
-      issues.push(`production / sent X-Robots-Tag: ${pageAnswer.headers.get('X-Robots-Tag')}`);
-    }
-    const apiAnswer = await fetch(`${served.origin}/api/health`);
-    if (apiAnswer.headers.get('X-Robots-Tag') !== null) {
-      issues.push(
-        `production /api/health sent X-Robots-Tag: ${apiAnswer.headers.get('X-Robots-Tag')}`,
-      );
-    }
     const demoAnswer = await fetch(`${served.origin}/api/demo/people`);
     if (demoAnswer.status !== 404) {
       issues.push(`production /api/demo/people answered ${demoAnswer.status}, not 404`);
@@ -451,22 +449,9 @@ for (const { mark, in: files } of marksInBuild()) {
     );
   }
 }
-const prodHost = new URL(production).host;
-const prodRoutes = (prod.routes ?? []).map(({ pattern }) => pattern);
-if (
-  prod.targetEnvironment !== 'production' ||
-  prod.vars?.ENVIRONMENT !== 'production' ||
-  prod.vars.APP_ORIGIN !== production ||
-  prod.vars.EMAIL_PROVIDER !== 'resend' ||
-  prod.workers_dev !== false ||
-  prod.preview_urls !== false ||
-  prodRoutes.length !== 1 ||
-  prodRoutes[0] !== prodHost
-) {
-  say(
-    'wrong',
-    `a build for production has unexpected config: env=${JSON.stringify(prod.targetEnvironment)} vars=${JSON.stringify(prod.vars)} routes=${JSON.stringify(prodRoutes)}`,
-  );
+const prodRefusal = refusalToDeployToProduction(prod);
+if (prodRefusal) {
+  say('wrong', `a build for production was refused: ${prodRefusal}`);
 }
 if (!refusalToDeployToPreview(prod)) {
   say('wrong', 'pnpm deploy:preview would send a production build to the preview');

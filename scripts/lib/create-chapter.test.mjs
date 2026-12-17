@@ -40,4 +40,17 @@ test('formatChapterCreated prints accurate live-email confirmation for remote de
   expect(localText).toContain(
     'No email leaves this machine: the invitation is in the local app’s outbox.',
   );
+
+  const explicitLocalText = formatChapterCreated({
+    name: 'Gamma',
+    slug: 'gamma',
+    country: 'DK',
+    lead: 'lead@nucleate.test',
+    origin: 'http://localhost:5181',
+    remote: true,
+  });
+  expect(explicitLocalText).toContain(
+    'No email leaves this machine: the invitation is in the local app’s outbox.',
+  );
+  expect(explicitLocalText).not.toContain('email was sent');
 });

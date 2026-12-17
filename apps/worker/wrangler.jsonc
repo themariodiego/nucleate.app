@@ -34,8 +34,7 @@
     // The preview at demo.nucleate.app: demo data only, reset on each deploy by
     // `pnpm deploy:preview`. Everything it stores is its own and carries its name: this Worker
     // with its chapter stores, and this directory, created in the EU jurisdiction. Nothing here is
-    // production's, and there is no production section: a person adds it, with its own names, in
-    // Epic 12.
+    // production's: production lives in its own `env.production` section below.
     "preview": {
       "name": "nucleate-app-preview",
       "account_id": "e38e3f368f8ecc7f86e754703d5d1c44",
@@ -67,6 +66,9 @@
     // and replace the placeholder `database_id` UUID below with the real UUID Wrangler prints.
     "production": {
       "name": "nucleate-app-production",
+      // Intentionally shares this Cloudflare account with preview for the Denmark pilot at
+      // `dk.nucleate.app` per product owner decision on 2026-12-17 (Q60); data and secrets stay
+      // strictly separate via a dedicated production Worker, EU D1 directory, and DO namespace.
       "account_id": "e38e3f368f8ecc7f86e754703d5d1c44",
       "routes": [{ "pattern": "dk.nucleate.app", "custom_domain": true }],
       // One address only: no workers.dev address and no per-version preview URLs.
