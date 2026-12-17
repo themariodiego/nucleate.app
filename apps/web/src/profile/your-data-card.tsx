@@ -103,7 +103,7 @@ export function YourDataCard({
               showToast({ message: words.lastLeadToast });
             });
           }
-          clearLastPlace({ forceWipeProposals: true });
+          clearLastPlace();
           announceSessionChange('account-deleted');
           location.replace('/?deleted=1');
         },

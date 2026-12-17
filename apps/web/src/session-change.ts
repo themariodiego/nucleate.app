@@ -1,4 +1,4 @@
-import { clearLastPlace } from './pwa/last-place';
+import { clearLastPlace, hasPendingProposalReturn } from './pwa/last-place';
 
 // A tab announces only that the session changed. Each listener asks its own chapter who signed in.
 export function sessionChannel() {
@@ -30,7 +30,9 @@ export function isWipeSessionMessage(data: unknown): boolean {
 
 export function announceSessionChange(reason?: SessionChangeReason) {
   const wipeAll = reason === 'signed-out' || reason === 'account-deleted';
-  clearLastPlace(wipeAll ? { forceWipeProposals: true } : undefined);
+  clearLastPlace(
+    !wipeAll && hasPendingProposalReturn() ? { keepSessionProposal: true } : undefined,
+  );
   const channel = sessionChannel();
   channel?.postMessage(wipeAll ? { reason } : null);
   channel?.close();

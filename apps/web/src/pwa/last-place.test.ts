@@ -283,16 +283,16 @@ describe('last-place storage lifecycle', () => {
     localStorage.setItem('feedback:alpha:m1', '{"body":"Unsent feedback"}');
     localStorage.setItem('xp-correction:alpha:m1:m2', '{"reason":"Draft correction"}');
 
-    // Passive clearLastPlace preserves only the matching pending proposal return draft.
-    clearLastPlace();
+    // Passive recovery clear preserves only proposal:* while still wiping localStorage drafts.
+    clearLastPlace({ keepSessionProposal: true });
     expect(sessionStorage.getItem('proposal:alpha:m1')).not.toBeNull();
-    expect(sessionStorage.getItem('proposal:alpha:m2')).toBeNull();
     expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
     expect(localStorage.getItem('xp-correction:alpha:m1:m2')).toBeNull();
 
-    // Explicit account deletion force-wipes even pending proposal recovery and broadcasts to other tabs.
+    // Explicit account deletion wipes even pending proposal recovery and broadcasts to other tabs.
     announceSessionChange('account-deleted');
     expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(sessionStorage.getItem('proposal:alpha:m2')).toBeNull();
     expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
     expect(posted).toEqual([
       { channel: 'nucleate-session-changed', data: { reason: 'account-deleted' } },

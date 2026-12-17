@@ -24,6 +24,7 @@ import { requestKept } from './connector/pending';
 import { isStandalone } from './pwa/boot';
 import {
   clearLastPlace,
+  hasPendingProposalReturn,
   readLastPlaceFor,
   shouldResumeLastPlace,
   verifyLastPlace,
@@ -309,7 +310,7 @@ function Start() {
   const chapters = session.state === 'ready' ? session.data.chapters : undefined;
   useEffect(() => {
     if (signedOut) {
-      clearLastPlace();
+      clearLastPlace(hasPendingProposalReturn() ? { keepSessionProposal: true } : undefined);
       return;
     }
     const list = chapters ?? [];

@@ -411,7 +411,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   useEffect(() => {
     const changes = sessionChannel();
     const onMessage = (event: MessageEvent) => {
-      if (isWipeSessionMessage(event.data)) clearLastPlace({ forceWipeProposals: true });
+      if (isWipeSessionMessage(event.data)) clearLastPlace();
     };
     changes?.addEventListener('message', onMessage);
     return () => {
@@ -463,7 +463,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     };
   }, []);
   useEffect(() => {
-    if (accessLost) clearLastPlace();
+    if (accessLost) clearLastPlace(withheld ? { keepSessionProposal: true } : undefined);
     else if (navChapter && navMember) {
       rememberLastPlace(navChapter, navMember, pathname);
       if (hasSavedDrafts()) {

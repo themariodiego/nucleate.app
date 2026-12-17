@@ -87,25 +87,14 @@ const SESSION_DRAFT_PREFIXES = [
 const CREW_DRAFT_KEY_RE = /^\["[^"]+","[^"]+","[^"]+"\]:(?:role|wrap|budget:)/;
 const PROPOSAL_RETURN_KEY = 'return-to-event-proposals';
 
-function pendingProposalDraftKey(): string | null {
-  if (typeof sessionStorage === 'undefined') return null;
+/** Whether this tab has an active passive-expiry proposal sign-in recovery in progress. */
+export function hasPendingProposalReturn(): boolean {
+  if (typeof sessionStorage === 'undefined') return false;
   try {
-    const raw = sessionStorage.getItem(PROPOSAL_RETURN_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      Array.isArray(parsed) &&
-      typeof parsed[0] === 'string' &&
-      parsed[0] &&
-      typeof parsed[1] === 'string' &&
-      parsed[1]
-    ) {
-      return `proposal:${parsed[0]}:${parsed[1]}`;
-    }
+    return Boolean(sessionStorage.getItem(PROPOSAL_RETURN_KEY));
   } catch {
-    // Ignore malformed return state.
+    return false;
   }
-  return null;
 }
 
 function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: string) => boolean) {
@@ -123,8 +112,10 @@ function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: stri
 /**
  * Clears stored last place, pending update drafts, offline data, and all unsent member drafts
  * across `localStorage` and `sessionStorage` (on sign-out, account deletion, switch, or invalidation).
+ * Pass `{ keepSessionProposal: true }` only while a tab's passive session-expiry recovery UI is
+ * actively guiding the same member back to their unsent proposal draft.
  */
-export function clearLastPlace(options?: { forceWipeProposals?: boolean }): void {
+export function clearLastPlace(options?: { keepSessionProposal?: boolean }): void {
   clearSavedDrafts();
   try {
     localStorage.removeItem(LAST_PLACE_KEY);
@@ -136,21 +127,20 @@ export function clearLastPlace(options?: { forceWipeProposals?: boolean }): void
     (key) =>
       LOCAL_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) || CREW_DRAFT_KEY_RE.test(key),
   );
-  const keepProposal = options?.forceWipeProposals ? null : pendingProposalDraftKey();
-  if (options?.forceWipeProposals && typeof sessionStorage !== 'undefined') {
+  const keepProposal = Boolean(options?.keepSessionProposal);
+  if (!keepProposal && typeof sessionStorage !== 'undefined') {
     try {
       sessionStorage.removeItem(PROPOSAL_RETURN_KEY);
     } catch {
       // Storage may be refused.
     }
   }
-  wipeMatchingKeys(
-    typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
-    (key) =>
-      key !== keepProposal &&
-      (SESSION_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
-        CREW_DRAFT_KEY_RE.test(key)),
-  );
+  wipeMatchingKeys(typeof sessionStorage === 'undefined' ? undefined : sessionStorage, (key) => {
+    if (keepProposal && key.startsWith('proposal:')) return false;
+    return (
+      SESSION_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) || CREW_DRAFT_KEY_RE.test(key)
+    );
+  });
   clearOfflineData();
 }
 
