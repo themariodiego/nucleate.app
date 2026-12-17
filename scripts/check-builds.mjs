@@ -24,12 +24,15 @@ import {
 } from '../packages/shared/src/headers.ts';
 import {
   build,
+  buildFolder,
   builtConfig,
   builtFiles,
   refusalToDeployToPreview,
   serveBuild,
 } from './lib/builds.mjs';
 import { demoCodeName, deployOfThePreview } from './lib/demo-code.mjs';
+import { measureClientBundle } from './lib/perf-budget.mjs';
+import { production } from './lib/published.mjs';
 import { wrangler } from './lib/wrangler.mjs';
 
 /** What a build that carries them has in it, for each part of a build. */
@@ -302,6 +305,95 @@ async function promisedWithoutAnOutbox() {
   }
 }
 
+/**
+ * Serves the production build (`CLOUDFLARE_ENV=production`) and verifies that sign-in links and
+ * invitations are enabled, zero preview/demo notices or links appear, production pages are not
+ * marked `noindex`, and the CSP refuses nothing.
+ */
+async function servedProductionBuild() {
+  const served = await serveBuild('production');
+  const browser = await chromium.launch();
+  try {
+    /** @type {string[]} */
+    const issues = [];
+    /** @type {string[]} */
+    const refused = [];
+    const pageAnswer = await fetch(`${served.origin}/`);
+    if (pageAnswer.headers.get('X-Robots-Tag') !== null) {
+      issues.push(`production / sent X-Robots-Tag: ${pageAnswer.headers.get('X-Robots-Tag')}`);
+    }
+    const apiAnswer = await fetch(`${served.origin}/api/health`);
+    if (apiAnswer.headers.get('X-Robots-Tag') !== null) {
+      issues.push(
+        `production /api/health sent X-Robots-Tag: ${apiAnswer.headers.get('X-Robots-Tag')}`,
+      );
+    }
+    const demoAnswer = await fetch(`${served.origin}/api/demo/people`);
+    if (demoAnswer.status !== 404) {
+      issues.push(`production /api/demo/people answered ${demoAnswer.status}, not 404`);
+    }
+    const page = await browser.newPage();
+    await page.exposeFunction('refused', (/** @type {string} */ what) => refused.push(what));
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        // @ts-expect-error `refused` is the function exposed above
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+        window.refused(
+          `${event.violatedDirective} refused ${event.blockedURI} on ${location.pathname}`,
+        );
+      });
+    });
+    await page.goto(served.origin, { waitUntil: 'networkidle' });
+    const logo = page.getByRole('img', { name: 'Nucleate' });
+    const drawn = await logo.evaluate(
+      (/** @type {HTMLImageElement} */ image) => image.naturalWidth,
+    );
+    if (drawn === 0) refused.push('the logo is not drawn in production');
+    await page
+      .getByLabel('Email')
+      .waitFor({ state: 'visible', timeout: 5000 })
+      .catch(() => undefined);
+    if ((await page.getByLabel('Email').count()) !== 1) {
+      issues.push('production sign-in screen does not offer the Email field');
+    }
+    if ((await page.getByRole('button', { name: 'Email me a sign-in link' }).count()) !== 1) {
+      issues.push('production sign-in screen does not offer “Email me a sign-in link”');
+    }
+    if ((await page.getByText('Sign-in links are not switched on yet.').count()) > 0) {
+      issues.push('production sign-in screen says sign-in links are not switched on');
+    }
+    if ((await page.getByRole('link', { name: 'Try it with demo data' }).count()) > 0) {
+      issues.push('production sign-in screen leads to a demo page');
+    }
+    await asALeadOfAlpha(page);
+    await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });
+    if (!(await offersInvitations(page))) {
+      issues.push('production More sheet does not offer a lead the way to Invitations');
+    }
+    await page.route('**/api/c/alpha/invitations', (route) =>
+      route.fulfill({ json: { invitations: [] } }),
+    );
+    await page.goto(`${served.origin}/alpha/invitations`, { waitUntil: 'networkidle' });
+    if ((await page.getByLabel('Email addresses').count()) !== 1) {
+      issues.push('production invitations page does not offer the Email addresses field');
+    }
+    if (
+      (await page.getByText('Invitations are not switched on yet.', { exact: false }).count()) > 0
+    ) {
+      issues.push('production invitations page says invitations are not switched on');
+    }
+    if (
+      (await page.getByText('This is a preview: no email is sent.', { exact: false }).count()) > 0
+    ) {
+      issues.push('production invitations page still carries the preview no-email notice');
+    }
+    return { issues, refused };
+  } finally {
+    await browser.close();
+    await served.stop();
+  }
+}
+
 /** @param {'ok' | 'found' | 'blind' | 'wrong' | 'refused'} verdict @param {string} words */
 function say(verdict, words) {
   process.stdout.write(`  ${verdict.padEnd(8)} ${words}\n`);
@@ -348,7 +440,63 @@ const { unserved, refused } = await servedUnderItsHeaders([
 for (const what of unserved) say('wrong', `a build for the preview: ${what}`);
 for (const what of refused) say('refused', `the content security policy of the pages: ${what}`);
 
-// The real build, in the control's place.
+// The production build: zero demo/components marks, live Resend config, sign-in & invitations on.
+build('production');
+const prod = builtConfig();
+for (const { mark, in: files } of marksInBuild()) {
+  for (const file of files) {
+    say(
+      'found',
+      `"${mark}" in ${file}: a production build carries what is for local and preview only`,
+    );
+  }
+}
+const prodHost = new URL(production).host;
+const prodRoutes = (prod.routes ?? []).map(({ pattern }) => pattern);
+if (
+  prod.targetEnvironment !== 'production' ||
+  prod.vars?.ENVIRONMENT !== 'production' ||
+  prod.vars.APP_ORIGIN !== production ||
+  prod.vars.EMAIL_PROVIDER !== 'resend' ||
+  prod.workers_dev !== false ||
+  prod.preview_urls !== false ||
+  prodRoutes.length !== 1 ||
+  prodRoutes[0] !== prodHost
+) {
+  say(
+    'wrong',
+    `a build for production has unexpected config: env=${JSON.stringify(prod.targetEnvironment)} vars=${JSON.stringify(prod.vars)} routes=${JSON.stringify(prodRoutes)}`,
+  );
+}
+if (!refusalToDeployToPreview(prod)) {
+  say('wrong', 'pnpm deploy:preview would send a production build to the preview');
+}
+const prodToPreview = wrangler(['deploy', '--dry-run', '--env', 'preview', '--cwd', '../web'], {
+  quiet: true,
+});
+if (
+  prodToPreview.ok ||
+  !prodToPreview.output.includes('does not match the target environment "production"')
+) {
+  say('wrong', 'Wrangler did not refuse a production build to the preview environment');
+}
+const prodDryRun = wrangler(['deploy', '--dry-run', '--env', 'production', '--cwd', '../web'], {
+  quiet: true,
+});
+if (!prodDryRun.ok) {
+  say('wrong', `Wrangler dry-run for production failed: ${prodDryRun.output.trim()}`);
+}
+const prodBundle = measureClientBundle(new URL('client/', buildFolder));
+if (!prodBundle.ok) {
+  say('wrong', `a production build exceeded bundle budgets: ${prodBundle.errors.join('; ')}`);
+}
+const { issues: prodIssues, refused: prodRefused } = await servedProductionBuild();
+for (const what of prodIssues) say('wrong', `a build for production: ${what}`);
+for (const what of prodRefused) {
+  say('refused', `the content security policy of production pages: ${what}`);
+}
+
+// The real build for no named environment, in the earlier builds' place.
 build();
 const real = builtConfig();
 for (const { mark, in: files } of marksInBuild()) {
@@ -381,6 +529,10 @@ if (!process.exitCode) {
   say(
     'ok',
     'a build for the preview has all three, says it runs in "preview", and Wrangler refuses it to any other environment',
+  );
+  say(
+    'ok',
+    'a build for production has no components page, no demo page and no demo routes, targets dk.nucleate.app with Resend, enables sign-in and invitations without preview notices, stays within bundle budgets, and cannot be deployed to preview',
   );
   say(
     'ok',

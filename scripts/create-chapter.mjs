@@ -1,7 +1,9 @@
-// pnpm chapter:create: starts a chapter's workspace and invites its first lead. It asks the local
-// app, as `pnpm seed` does, with the operator's token of this machine, which opens nothing else.
+// pnpm chapter:create: starts a chapter's workspace and invites its first lead.
+// Without `--origin`, it asks the local app (as `pnpm seed` does) with the local machine's
+// `OPERATOR_TOKEN` from `apps/worker/.dev.vars`. With `--origin https://<domain>`, it skips the
+// local dev server, reads `process.env.OPERATOR_TOKEN`, and posts directly to the live deployment.
 import { parseArgs } from 'node:util';
-import { homeCurrencyOf } from '../packages/shared/src/home-currency.ts';
+import { formatChapterCreated, parseRemoteOrigin } from './lib/create-chapter.mjs';
 import { appForTheMoment } from './lib/dev-server.mjs';
 import { readSettings } from './lib/local-settings.mjs';
 
@@ -34,50 +36,63 @@ function stop(words) {
 const text = /** @type {const} */ ({ type: 'string' });
 const asked = (() => {
   try {
-    return parseArgs({ options: { name: text, slug: text, country: text, lead: text } }).values;
+    return parseArgs({
+      options: { name: text, slug: text, country: text, lead: text, origin: text },
+    }).values;
   } catch {
     return {};
   }
 })();
-const { name, slug, lead } = asked;
+const { name, slug, lead, origin: rawOrigin } = asked;
 // Sent as it was typed: whether it is a country is the route's to say.
 const country = asked.country?.trim();
 if (!name || !slug || !country || !lead) {
   stop(
     'Usage: pnpm chapter:create --name "<Chapter>" --slug <short-name> --country <two letters> ' +
-      '--lead <email>',
+      '--lead <email> [--origin <https://domain>]',
   );
 }
-const token = readSettings().OPERATOR_TOKEN;
-if (!token) stop('This machine has no operator’s token yet. Run `pnpm app:setup` first.');
 
-const app = await appForTheMoment('no chapter was started');
+const remote = rawOrigin !== undefined;
+const remoteOrigin = remote ? parseRemoteOrigin(rawOrigin) : undefined;
+if (remote && !remoteOrigin) {
+  stop('The --origin address must start with https:// (or http://localhost).');
+}
+
+const token = remote ? process.env.OPERATOR_TOKEN?.trim() : readSettings().OPERATOR_TOKEN;
+if (!token) {
+  stop(
+    remote
+      ? 'Set the OPERATOR_TOKEN environment variable before creating a chapter against a remote deployment.'
+      : 'This machine has no operator’s token yet. Run `pnpm app:setup` first.',
+  );
+}
+
+const app = remoteOrigin
+  ? { origin: remoteOrigin, stop: () => Promise.resolve() }
+  : await appForTheMoment('no chapter was started');
 try {
   const answer = await fetch(`${app.origin}/api/operator/chapters`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({ name, slug, country, lead }),
   });
   /** @type {unknown} */
   const said = await answer.json().catch(() => undefined);
   const refused = typeof said === 'object' && said !== null && 'refused' in said && said.refused;
   if (answer.status === 201) {
-    // The route took the country, so it is two plain letters: in capitals, the code it read.
-    const home = country.toUpperCase();
     process.stdout.write(
-      `Created the chapter ${name} at ${app.origin}/${slug}.\n` +
-        `It starts in ${homeCurrencyOf(home)}, the currency of its home country (${home}). ` +
-        'A lead can choose another in its settings.\n' +
-        `Invited ${lead} to lead it. The invitation is the only way in, and works once, ` +
-        'within 14 days.\n' +
-        'No email leaves this machine: the invitation is in the local app’s outbox.\n' +
-        `You are not a member of ${name}, and the operator’s token opens nothing of it.\n`,
+      formatChapterCreated({ name, slug, country, lead, origin: app.origin, remote }),
     );
   } else {
-    const why =
-      refusals[String(refused)]?.(slug) ??
-      `The app at ${app.origin} refused (status ${answer.status}). Run \`pnpm app:setup\`, ` +
+    const fallback = remote
+      ? `The app at ${app.origin} refused (status ${answer.status}). Check OPERATOR_TOKEN and the deployment’s production settings.`
+      : `The app at ${app.origin} refused (status ${answer.status}). Run \`pnpm app:setup\`, ` +
         'and check that no other checkout is running on this address.';
+    const why = refusals[String(refused)]?.(slug) ?? fallback;
     process.stderr.write(`No chapter was started. ${why}\n`);
     process.exitCode = 1;
   }

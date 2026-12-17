@@ -6,17 +6,17 @@ import { hasProductionMailConfig } from '../mail/origin';
 // Outbound email rules:
 // - In local and preview (where `__LOCAL_OR_PREVIEW__` is true): emails go to the D1 `outbox`
 //   table (the local outbox for tests, or the preview's demo inbox behind the demo door's code
-//   for `@nucleate.test` addresses only). Nothing leaves the machine.
+//   for demo addresses only). Nothing leaves the machine.
 // - In production with Resend + HTTPS `APP_ORIGIN` configured: emails go through Resend (never
 //   to `outbox`), with no demo door code needed.
 // - Anywhere else (including unconfigured environments): routes answer 404 and write nothing.
 
-const hasDemoOutbox = (env: Env): boolean =>
-  __LOCAL_OR_PREVIEW__ && (env.ENVIRONMENT === 'local' || env.ENVIRONMENT === 'preview');
-
 /** Lets a request through where outbound email is active: local/preview outbox or configured production Resend. */
 export const whereEmailIsKept = createMiddleware<{ Bindings: Env }>(async (c, next) => {
-  if (hasDemoOutbox(c.env) || hasProductionMailConfig(c.env)) {
+  if (
+    (__LOCAL_OR_PREVIEW__ && (c.env.ENVIRONMENT === 'local' || c.env.ENVIRONMENT === 'preview')) ||
+    hasProductionMailConfig(c.env)
+  ) {
     await next();
     return;
   }
@@ -41,8 +41,13 @@ export const mayHaveEmailWritten = createMiddleware<{ Bindings: Env }>(async (c,
 
 /** Whether an email to this address is written to the D1 outbox (local and preview ONLY). */
 export const outboxTakes = (env: Env, email: string): boolean =>
-  hasDemoOutbox(env) && inboxTakes(env, email);
+  __LOCAL_OR_PREVIEW__ &&
+  (env.ENVIRONMENT === 'local' || env.ENVIRONMENT === 'preview') &&
+  inboxTakes(env, email);
 
 /** Whether an email to this address can be delivered here (local/preview outbox or production Resend). */
 export const mailTakes = (env: Env, email: string): boolean =>
-  hasProductionMailConfig(env) || outboxTakes(env, email);
+  hasProductionMailConfig(env) ||
+  (__LOCAL_OR_PREVIEW__ &&
+    (env.ENVIRONMENT === 'local' || env.ENVIRONMENT === 'preview') &&
+    inboxTakes(env, email));
