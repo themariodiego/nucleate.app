@@ -46,16 +46,14 @@ export async function invitationTo(
     ...(chapterName !== undefined && { chapterName }),
     createdAt: now,
   };
-  const record = directory
-    .insert(invitations)
-    .values({
-      email,
-      chapterId,
-      invitationId,
-      tokenHash: await hashOf(token),
-      expiresAt,
-      createdAt: now,
-    });
+  const record = directory.insert(invitations).values({
+    email,
+    chapterId,
+    invitationId,
+    tokenHash: await hashOf(token),
+    expiresAt,
+    createdAt: now,
+  });
   if (mailModeOf(env) === 'outbox') {
     return {
       statements: [record, outboxInsertFor(env, outbound)] as const,
