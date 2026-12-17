@@ -12,8 +12,7 @@ import { outboxTakes } from '../auth/outbox';
 import { clock } from '../clock';
 import { chapterStore } from '../chapter/doors';
 import { demoDomain } from '../demo/demo-data';
-import { openDirectory } from '../directory/directory';
-import { outbox } from '../directory/schema';
+import { deliverEmail, mailModeOf, publicOriginOf, reportMailFailure } from '../mail/deliver';
 import type { InChapter } from './api';
 import { bodyOf, idIn } from './body';
 
@@ -78,38 +77,58 @@ export const feedback = new Hono<InChapter>()
       c.req.header('X-Expected-Member'),
     );
     if (!answer || typeof answer === 'string') return told(c, answer);
-    if (__LOCAL_OR_PREVIEW__ && answer.handoff) {
-      const maintainerAddress = `maintainers@${demoDomain}`;
-      if (outboxTakes(c.env, maintainerAddress)) {
-        const { handoff } = answer;
-        const senderLine = handoff.senderName
-          ? `Sender: ${handoff.senderName}`
-          : 'Sender: Anonymous (name not shared)';
-        await openDirectory(c.env)
-          .insert(outbox)
-          .values({
-            id: `maintainer-feedback:${handoff.id}`,
+    if (answer.handoff) {
+      const { handoff } = answer;
+      const senderLine = handoff.senderName
+        ? `Sender: ${handoff.senderName}`
+        : 'Sender: Anonymous (name not shared)';
+      const summary = `${kindLabels[handoff.kind]} passed from ${c.var.chapter.name}`;
+      const sections = [
+        {
+          heading: 'Feedback',
+          lines: [
+            handoff.body,
+            `Page: ${handoff.page}`,
+            `App version: ${handoff.appVersion}`,
+            senderLine,
+          ],
+        },
+      ];
+      const mailId = `maintainer-feedback:${handoff.id}`;
+      const relativeLink = `/${c.var.chapter.slug}/feedback`;
+      const mode = mailModeOf(c.env);
+      if (__LOCAL_OR_PREVIEW__ && mode === 'outbox') {
+        const maintainerAddress = `maintainers@${demoDomain}`;
+        if (outboxTakes(c.env, maintainerAddress)) {
+          await deliverEmail(c.env, {
+            kind: 'maintainer-feedback',
+            id: mailId,
             to: maintainerAddress,
-            link: `/${c.var.chapter.slug}/feedback`,
-            message: {
-              kind: 'maintainer-feedback',
-              summary: `${kindLabels[handoff.kind]} passed from ${c.var.chapter.name}`,
-              sections: [
-                {
-                  heading: 'Feedback',
-                  lines: [
-                    handoff.body,
-                    `Page: ${handoff.page}`,
-                    `App version: ${handoff.appVersion}`,
-                    senderLine,
-                  ],
-                },
-              ],
-            },
+            chapterName: c.var.chapter.name,
+            summary,
+            sections,
+            link: relativeLink,
+            outboxLink: relativeLink,
             createdAt: clock.now(),
-          })
-          .onConflictDoNothing()
-          .run();
+          });
+        }
+      } else if (mode === 'resend') {
+        const maintainerAddress = c.env.MAINTAINER_EMAIL?.trim();
+        if (maintainerAddress) {
+          const origin = publicOriginOf(c.env, c.req.url);
+          const outcome = await deliverEmail(c.env, {
+            kind: 'maintainer-feedback',
+            id: mailId,
+            idempotencyKey: mailId,
+            to: maintainerAddress,
+            chapterName: c.var.chapter.name,
+            summary,
+            sections,
+            link: `${origin}${relativeLink}`,
+            createdAt: clock.now(),
+          });
+          if (!outcome.ok) console.error(reportMailFailure('maintainer-feedback', outcome));
+        }
       }
     }
     return c.json(answer.list, 200);

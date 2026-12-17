@@ -11,7 +11,7 @@ import {
   pwaFileHeaders,
 } from '../../packages/shared/src/headers';
 import { brandDrawing } from '../../scripts/lib/brand-drawing.mjs';
-import { isForLocalOrPreview } from '../../scripts/lib/build-switches.mjs';
+import { hasSignInLinks, isForLocalOrPreview } from '../../scripts/lib/build-switches.mjs';
 import { appOrigin } from '../../scripts/lib/local-settings.mjs';
 
 // Local runs never call Cloudflare: no lookup of request metadata, no remote bindings.
@@ -146,6 +146,7 @@ export default defineConfig(({ command, mode }) => {
   // Decided here, when the web app and the Worker are built, and not by the running app: where this
   // is false, the components page, the demo page and the Worker's demo routes are not in the build.
   const forLocalOrPreview = isForLocalOrPreview({ command, cloudflareEnv });
+  const signInLinks = hasSignInLinks({ command, cloudflareEnv });
   // The local app: the dev server tells the Worker so, below.
   const isLocalApp = command === 'serve' && cloudflareEnv === undefined;
 
@@ -176,10 +177,9 @@ export default defineConfig(({ command, mode }) => {
     ],
     define: {
       __LOCAL_OR_PREVIEW__: forLocalOrPreview,
-      // Sign-in by link and invitations answer where an email is a row of an outbox: the local app
-      // and, since the demo inbox (answer A20), the preview. The Worker says the same in
-      // apps/worker/src/auth/outbox.ts, and the two change together (question Q48).
-      __SIGN_IN_LINKS__: forLocalOrPreview,
+      // Sign-in by link and invitations answer in local dev, on the preview (via the demo inbox),
+      // and in production (via live Resend email). A build for no named environment leaves both off.
+      __SIGN_IN_LINKS__: signInLinks,
       __APP_VERSION__: JSON.stringify(appVersion),
     },
     environments: {

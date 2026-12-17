@@ -2,13 +2,15 @@ import { can, inviteSchema, type InviteRefused, type PendingInvitations } from '
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { invitationTo } from '../auth/invitation';
-import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from '../auth/outbox';
+import { mailTakes, mayHaveEmailWritten, whereEmailIsKept } from '../auth/outbox';
 import { checkInviteRateLimit, tooManyRequestsResponse } from '../auth/rate-limit';
+import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { demoChapters } from '../demo/demo-data';
 import { openDirectory } from '../directory/directory';
 import { invitations as sent, users } from '../directory/schema';
+import { deliverEmailBatch, mailModeOf, publicOriginOf, reportMailFailure } from '../mail/deliver';
 import type { InChapter } from './api';
 
 const day = 24 * 60 * 60_000;
@@ -74,10 +76,8 @@ const ofThisChapter = (chapterId: string, ids: string[]) =>
  * session and the membership check like every route of a chapter; who may is decided in the
  * chapter's store, by the one permissions function, and anybody else is answered 403.
  *
- * It answers where the outbox is, like signing in by link: an invitation is an email, and
- * elsewhere none can be sent and no link is kept (question Q49). On the preview the two routes
- * that make a link ask for the demo door's code as well, and make one for a demo address only
- * (answer A20, auth/outbox.ts).
+ * It answers in the local app, on the preview (behind the demo door's code, for demo addresses
+ * only), and in production when Resend and an HTTPS `APP_ORIGIN` are configured.
  */
 export const invitations = new Hono<InChapter>()
   .use(whereEmailIsKept)
@@ -87,13 +87,13 @@ export const invitations = new Hono<InChapter>()
     return pending ? c.json(pending) : c.body(null, 403);
   })
   // All of a list or nobody. The chapter's store is written first and says who is refused; then
-  // one batch in the directory writes every link and its email, and if that fails the store takes
-  // its rows back. Whether the directory knows an address is asked for every address alike, and
-  // tells the store only who is a member here already: no answer says more of an address.
+  // one batch in the directory writes every link (and outbox rows in local/preview), and if that
+  // fails the store takes its rows back. In production, emails are delivered via Resend once the
+  // batch commits.
   .post('/', mayHaveEmailWritten, async (c) => {
     const asked = inviteSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
-    const [{ id: chapterId }, { people }] = [c.var.chapter, asked.data];
+    const [{ id: chapterId, name: chapterName }, { people }] = [c.var.chapter, asked.data];
     const emails = people.map(({ email }) => email);
     const [directory, store, now] = [
       openDirectory(c.env),
@@ -115,9 +115,9 @@ export const invitations = new Hono<InChapter>()
     }));
     const barred = [
       ...ofTheDemo(chapterId, emails),
-      // An address the outbox does not take here is refused like those, and nothing of it is kept.
+      // An address the environment's email channel does not take is refused, keeping nothing of it.
       ...emails
-        .filter((email) => !outboxTakes(c.env, email))
+        .filter((email) => !mailTakes(c.env, email))
         .map((email) => ({ email, reason: 'address' as const })),
     ];
     const answer = await store.invite(
@@ -129,12 +129,14 @@ export const invitations = new Hono<InChapter>()
     );
     if (!answer) return c.body(null, 403);
     if ('refused' in answer) return c.json<InviteRefused>(answer, 409);
-    const origin = new URL(c.req.url).origin;
+    const origin = publicOriginOf(c.env, c.req.url);
+    const prepared = await Promise.all(
+      answer.invited.map(({ id, email }) =>
+        invitationTo(c.env, { email, chapterId, chapterName, invitationId: id }, origin, now),
+      ),
+    );
     try {
-      const writes = answer.invited.map(({ id, email }) =>
-        invitationTo(c.env, { email, chapterId, invitationId: id }, origin, now),
-      );
-      const [first, ...rest] = (await Promise.all(writes)).flat();
+      const [first, ...rest] = prepared.flatMap(({ statements }) => statements);
       if (first) await directory.batch([first, ...rest]);
     } catch (error) {
       await store.cancelInvitations(
@@ -146,6 +148,40 @@ export const invitations = new Hono<InChapter>()
       );
       throw error;
     }
+    if (mailModeOf(c.env) === 'resend' && prepared.length > 0) {
+      const batchHash = await hashOf(
+        `${chapterId}:${prepared.map(({ invitationId }) => invitationId).join(',')}`,
+      );
+      const outcome = await deliverEmailBatch(
+        c.env,
+        prepared.map(({ outbound }) => outbound),
+        { idempotencyKey: `invitations:${batchHash.slice(0, 32)}` },
+      );
+      if (outcome.failedIndexes.length > 0) {
+        if (outcome.firstFailure) {
+          console.error(reportMailFailure('invitation', outcome.firstFailure));
+        }
+        const failedIds = outcome.failedIndexes.flatMap((idx) => {
+          const item = prepared[idx];
+          return item ? [item.invitationId] : [];
+        });
+        const failedAuditIds = outcome.failedIndexes.flatMap((idx) => {
+          const auditId = answer.auditIds[idx];
+          return auditId ? [auditId] : [];
+        });
+        if (failedIds.length > 0) {
+          await directory.delete(sent).where(ofThisChapter(chapterId, failedIds));
+          await store.cancelInvitations(
+            c.var.userId,
+            failedIds,
+            now,
+            undefined,
+            failedAuditIds.length > 0 ? failedAuditIds : undefined,
+          );
+        }
+        return c.body(null, 502);
+      }
+    }
     const pending = await pendingIn(c);
     return pending === 'member-changed'
       ? c.body(null, 412)
@@ -154,7 +190,7 @@ export const invitations = new Hono<InChapter>()
   // A new link in the old one's place, for fourteen days from now: only a hash of a link is kept,
   // so the same one cannot be sent twice, and the one before opens nothing from here on.
   .post('/:id/resend', mayHaveEmailWritten, async (c) => {
-    const { id: chapterId } = c.var.chapter;
+    const { id: chapterId, name: chapterName } = c.var.chapter;
     const waiting = await chapterStore(c.env, c.var.chapter).invitationsFor(
       c.var.userId,
       c.req.header('X-Expected-Member'),
@@ -162,16 +198,27 @@ export const invitations = new Hono<InChapter>()
     if (waiting === 'member-changed') return c.body(null, 412);
     if (!waiting) return c.body(null, 403);
     const invited = waiting.find(({ id }) => id === c.req.param('id'));
-    if (!invited || !outboxTakes(c.env, invited.email)) return c.notFound();
+    if (!invited || !mailTakes(c.env, invited.email)) return c.notFound();
     const now = clock.now();
     const verdict = await checkInviteRateLimit(c.env, chapterId, c.var.userId, now);
     if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const directory = openDirectory(c.env);
-    const [{ email, id: invitationId }, origin] = [invited, new URL(c.req.url).origin];
+    const [{ email, id: invitationId }, origin] = [invited, publicOriginOf(c.env, c.req.url)];
+    const prepared = await invitationTo(
+      c.env,
+      { email, chapterId, chapterName, invitationId },
+      origin,
+      now,
+    );
     await directory.batch([
       directory.delete(sent).where(ofThisChapter(chapterId, [invitationId])),
-      ...(await invitationTo(c.env, { email, chapterId, invitationId }, origin, now)),
+      ...prepared.statements,
     ]);
+    const outcome = await prepared.send();
+    if (!outcome.ok) {
+      console.error(reportMailFailure('invitation', outcome));
+      return c.body(null, 502);
+    }
     return c.body(null, 204);
   })
   // The store's row goes first, and with it the right to join; then the link.

@@ -4,7 +4,13 @@ import { Hono } from 'hono';
 import { storeWithoutMembership } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
-import { chapters, invitations, memberships, outbox, users } from '../directory/schema';
+import { chapters, invitations, memberships, users } from '../directory/schema';
+import {
+  deliverEmail,
+  mailModeOf,
+  outboxInsertFor,
+  type EmailDeliveryResult,
+} from '../mail/deliver';
 import { whereEmailIsKept } from './outbox';
 import { rateLimitRules, takeIpRateLimit, tooManyRequestsResponse } from './rate-limit';
 import { hashOf, newId, startSession } from './session';
@@ -13,33 +19,55 @@ import { hashOf, newId, startSession } from './session';
 const lifetime = 14 * 24 * 60 * 60_000;
 
 /**
- * What sending an invitation writes, as statements for one batch with whatever the invitation
- * belongs to: the directory's row, with a hash of the token and the id the invitation has in its
- * chapter's store, and the email. The link is `/invitation#<token>`: like a sign-in link's, its
- * token is in the part of an address that a browser sends to no server.
- *
- * The email is a row of the outbox, token and all, so this runs only where the outbox is, like a
- * sign-in link (questions Q48 and Q49, answer A20): the routes that invite answer nowhere else,
- * and they ask first whether the outbox takes the address there (outbox.ts).
+ * Prepares an invitation write and its email delivery:
+ * - In `local` and `preview` (`outbox` mode): returns `[insert invitations, insert outbox]` so the
+ *   caller commits both in one D1 batch, and `send()` is a no-op returning `{ ok: true }`.
+ * - In `production` (`resend` mode): returns `[insert invitations]` alone (production never stores
+ *   raw invitation tokens in `outbox`), and `send()` delivers the email via Resend once the D1
+ *   batch has committed.
  */
 export async function invitationTo(
   env: Env,
-  invited: { email: string; chapterId: string; invitationId: string },
+  invited: { email: string; chapterId: string; chapterName?: string; invitationId: string },
   origin: string,
   now: Date,
 ) {
   const directory = openDirectory(env);
   const token = newId();
   const expiresAt = new Date(now.getTime() + lifetime);
-  const { email } = invited;
-  return [
-    directory
-      .insert(invitations)
-      .values({ ...invited, tokenHash: await hashOf(token), expiresAt, createdAt: now }),
-    directory
-      .insert(outbox)
-      .values({ id: newId(), to: email, link: `${origin}/invitation#${token}`, createdAt: now }),
-  ] as const;
+  const { email, chapterId, invitationId, chapterName } = invited;
+  const mailId = newId();
+  const outbound = {
+    kind: 'invitation' as const,
+    id: mailId,
+    idempotencyKey: `invitation:${invitationId}:${mailId}`,
+    to: email,
+    link: `${origin}/invitation#${token}`,
+    ...(chapterName !== undefined && { chapterName }),
+    createdAt: now,
+  };
+  const record = directory.insert(invitations).values({
+    email,
+    chapterId,
+    invitationId,
+    tokenHash: await hashOf(token),
+    expiresAt,
+    createdAt: now,
+  });
+  if (__LOCAL_OR_PREVIEW__ && mailModeOf(env) === 'outbox') {
+    return {
+      invitationId,
+      outbound,
+      statements: [record, outboxInsertFor(env, outbound)] as const,
+      send: (): Promise<EmailDeliveryResult> => Promise.resolve({ ok: true }),
+    };
+  }
+  return {
+    invitationId,
+    outbound,
+    statements: [record] as const,
+    send: (): Promise<EmailDeliveryResult> => deliverEmail(env, outbound),
+  };
 }
 
 /**
@@ -100,10 +128,10 @@ async function openInvitation(env: Env, token: string) {
 /**
  * Where an invitation's link leads. Mounted at `/api/invitation`. With the route that starts a
  * chapter, this is a way to a chapter's store with no member to check yet, and what bounds it is
- * above: the chapter is the invitation's own, never the request's. It answers where an
- * invitation can be sent, which is where the outbox is (question Q49, answer A20). Opening asks
- * for no code of the demo door: a link works for whoever holds it, as an email's does, and on the
- * preview only a browser that has typed the code can read one.
+ * above: the chapter is the invitation's own, never the request's. It answers where invitations
+ * can be sent: local dev, preview (via the demo inbox), and configured production (via Resend).
+ * Opening asks for no code of the demo door: a link works for whoever holds it, as an email's
+ * does, and on the preview only a browser that has typed the code can read one.
  */
 export const invitation = new Hono<{ Bindings: Env }>()
   .use(whereEmailIsKept)

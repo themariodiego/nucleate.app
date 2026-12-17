@@ -1106,10 +1106,10 @@ it('refuses a page of another site at the connector, with or without a token', a
   }
 });
 
-it('answers at none of its addresses where the app has no way to sign in', async () => {
+it('answers in production and answers 404 where the environment is unconfigured or unknown', async () => {
   const { tokens, request, session } = await approvedBy('alpha.lead');
 
-  for (const environment of [undefined, 'production']) {
+  for (const environment of [undefined, '', 'staging']) {
     const elsewhere = { ...env, ENVIRONMENT: environment } as typeof env;
     const answers = [
       await askAt(connector, { method: 'POST' }, elsewhere),
@@ -1133,6 +1133,24 @@ it('answers at none of its addresses where the app has no way to sign in', async
       String(environment),
     ).toEqual(answers.map(() => 404));
   }
+
+  const production = {
+    ...env,
+    ENVIRONMENT: 'production',
+    CHAPTER: { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'],
+  };
+  expect(
+    (await askAt(`${origin}/.well-known/oauth-authorization-server`, {}, production)).status,
+  ).toBe(200);
+  expect(
+    (
+      await askAt(
+        `${origin}/api/c/alpha/connector/consent?${request.toString()}`,
+        { headers: { Cookie: session } },
+        production,
+      )
+    ).status,
+  ).toBe(200);
 });
 
 it('sends every answer of the connector, a refusal too, with the headers of the API', async () => {

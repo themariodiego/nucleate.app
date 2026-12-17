@@ -32,6 +32,8 @@ test('a lead can revoke a redeemed invitation while the new member is naming the
       await route.continue();
     });
     await newMember.goto(link);
+    await newMember.getByRole('button', { name: 'Accept invitation', exact: true }).click();
+    await expect(newMember).toHaveURL('/' + gamma.slug + '/home');
     const heading = newMember.getByRole('heading', { name: 'Welcome to Gamma' });
     async function expectCardToFit(state: 'loading' | 'ready') {
       for (const width of [320, 390, 1440]) {
@@ -185,6 +187,7 @@ test('a lead can retry the unfinished list and returns to Search if a registrati
   try {
     const arrival = await context.newPage();
     await arrival.goto(link);
+    await arrival.getByRole('button', { name: 'Accept invitation', exact: true }).click();
     await expect(arrival.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
     const listUrl = gamma.at + '/people?awaitingName=1';
     await page.route(listUrl, (route) => route.fulfill({ status: 503 }));

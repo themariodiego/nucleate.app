@@ -177,6 +177,7 @@ import {
   releasePreferenceFor,
   releasePreviewFor,
   releasesFor,
+  rollbackReleaseSend,
   sendReleaseNotes,
   setReleasePreference,
   type PreparedReleaseSend,
@@ -1452,23 +1453,38 @@ export class ChapterStore extends DurableObject<Env> {
     }
     if (state.moved) this.broadcast(liveEvents.tasks);
     if (hasMail) {
+      // Bounded exponential backoff (1m, 2m, 4m, 8m, 16m; drop after 5 failed retries) tracked in
+      // DO KV so a prolonged Resend outage cannot wake chapter Durable Objects every 60s forever.
+      const mailRetryBackoffsMs = [60_000, 120_000, 240_000, 480_000, 960_000] as const;
+      const mailRetryKey = (id: string) => `mail-retry:${id}`;
       for (let attempted = 0; attempted < 25; attempted++) {
         const result = await this.ctx.blockConcurrencyWhile(async () => {
           const row = this.#db.transaction((tx) => pendingMail(tx, clock.now()));
           if (!row) return 'empty';
+          const retryKey = mailRetryKey(row.job.id);
           try {
             const chapterId = this.ctx.id.name;
             if (!chapterId) throw new Error('Missing chapter identity');
             if ((await deliver(this.env, chapterId, row, clock.now())) === 'complete') {
               this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
+              this.ctx.storage.kv.delete(retryKey);
               return 'complete';
             }
           } catch {
             // A failed handoff is deferred like a membership reconciliation, without blocking others.
           }
+          const priorAttempts = this.ctx.storage.kv.get<number>(retryKey) ?? 0;
+          const delayMs = mailRetryBackoffsMs[priorAttempts];
+          if (delayMs === undefined) {
+            this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
+            this.ctx.storage.kv.delete(retryKey);
+            console.error(`dropping ${row.job.kind} email after ${priorAttempts} retries`);
+            return 'complete';
+          }
+          this.ctx.storage.kv.put(retryKey, priorAttempts + 1);
           this.#db
             .update(mailQueue)
-            .set({ retryAt: new Date(clock.now().getTime() + 60_000) })
+            .set({ retryAt: new Date(clock.now().getTime() + delayMs) })
             .where(eq(mailQueue.id, row.job.id))
             .run();
           return 'retry';
@@ -3380,6 +3396,15 @@ export class ChapterStore extends DurableObject<Env> {
       if (!actor) return undefined;
       if (expected !== undefined && actor.id !== expected) return 'member-changed';
       return sendReleaseNotes(tx, actor, version, chapterName, now);
+    });
+  }
+
+  /** Rolls back a release notes send record when zero outbound emails were delivered. */
+  rollbackReleaseNotes(userId: string, version: string, auditId: string): void {
+    this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      rollbackReleaseSend(tx, version, auditId);
     });
   }
 

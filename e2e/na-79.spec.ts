@@ -84,6 +84,7 @@ test('AC1: following the setup guide, a new chapter is live with its first lead 
 
   await test.step('The first lead signs in: chapter live in under 30 minutes', async () => {
     await page.goto(invitationLink);
+    await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
     await expect(page).toHaveURL(`/${chapter.slug}/home`);
     await completeFirstSignIn(page, chapter.name, leadName);
 
@@ -171,6 +172,7 @@ test('AC3: the chapter’s starter content is there and ready to edit', async ({
   expect(link).toMatch(/\/invitation#[0-9a-f]{64}$/);
 
   await page.goto(link);
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
   await expect(page).toHaveURL(`/${chapter.slug}/home`);
   await completeFirstSignIn(page, chapter.name, leadName);
 

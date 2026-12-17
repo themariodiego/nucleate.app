@@ -27,6 +27,7 @@ for (const view of ['lead invitations', 'unfinished welcome'] as const) {
       if (!href) throw new Error('Missing demo invitation');
       await page.context().clearCookies();
       await page.goto(href);
+      await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
     }
     const field =
       view === 'lead invitations'

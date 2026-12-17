@@ -38,6 +38,7 @@ async function signInAgain(other: Page, email: string) {
     .find((mail) => new URL(mail.link).pathname === '/sign-in');
   if (!link) throw new Error('The synthetic member received no sign-in link');
   await other.goto(link.link);
+  await other.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(other).toHaveURL(/\/home$/);
 }
 

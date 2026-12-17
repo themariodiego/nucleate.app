@@ -34,8 +34,7 @@
     // The preview at demo.nucleate.app: demo data only, reset on each deploy by
     // `pnpm deploy:preview`. Everything it stores is its own and carries its name: this Worker
     // with its chapter stores, and this directory, created in the EU jurisdiction. Nothing here is
-    // production's, and there is no production section: a person adds it, with its own names, in
-    // Epic 12.
+    // production's: production lives in its own `env.production` section below.
     "preview": {
       "name": "nucleate-app-preview",
       "account_id": "e38e3f368f8ecc7f86e754703d5d1c44",
@@ -55,6 +54,40 @@
           "binding": "DIRECTORY",
           "database_name": "nucleate-directory-preview",
           "database_id": "463e3982-7113-42c7-93f9-f8ea9338654f",
+          "migrations_dir": "migrations/directory",
+        },
+      ],
+      "durable_objects": { "bindings": [{ "name": "CHAPTER", "class_name": "ChapterStore" }] },
+    },
+    // Production pilot at dk.nucleate.app: real member data only, live Resend delivery, zero demo
+    // routes or /components. Everything it stores is its own (EU D1 + EU Durable Objects).
+    // Before first deploy, create the EU D1 database once with:
+    //   pnpm --filter @nucleate/worker exec wrangler d1 create nucleate-directory-production --jurisdiction eu
+    // and replace the placeholder `database_id` UUID below with the real UUID Wrangler prints.
+    "production": {
+      "name": "nucleate-app-production",
+      // Intentionally shares this Cloudflare account with preview for the Denmark pilot at
+      // `dk.nucleate.app` per product owner decision on 2026-12-17 (Q60); data and secrets stay
+      // strictly separate via a dedicated production Worker, EU D1 directory, and DO namespace.
+      "account_id": "e38e3f368f8ecc7f86e754703d5d1c44",
+      "routes": [{ "pattern": "dk.nucleate.app", "custom_domain": true }],
+      // One address only: no workers.dev address and no per-version preview URLs.
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": {
+        "ENVIRONMENT": "production",
+        "APP_ORIGIN": "https://dk.nucleate.app",
+        "EMAIL_PROVIDER": "resend",
+        "RESEND_FROM": "Nucleate <noreply@nucleate.app>",
+      },
+      // Upload each secret via `wrangler secret put <NAME> --env production`. Never commit values.
+      "secrets": { "required": ["OPERATOR_TOKEN", "SESSION_SECRET", "RESEND_API_KEY"] },
+      "d1_databases": [
+        {
+          "binding": "DIRECTORY",
+          "database_name": "nucleate-directory-production",
+          // Placeholder UUID — replace with the real EU D1 UUID from `wrangler d1 create` before first deploy.
+          "database_id": "00000000-0000-0000-0000-000000000000",
           "migrations_dir": "migrations/directory",
         },
       ],

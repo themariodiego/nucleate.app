@@ -26,6 +26,7 @@ async function signInByMail(page: Page, person: string) {
     .getByRole('link', { name: 'Open sign-in link to ' + email, exact: true })
     .first()
     .click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 test('An expired proposer signs back in to the same draft and submitting clears it @phone', async ({

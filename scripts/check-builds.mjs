@@ -24,12 +24,15 @@ import {
 } from '../packages/shared/src/headers.ts';
 import {
   build,
+  buildFolder,
   builtConfig,
   builtFiles,
   refusalToDeployToPreview,
+  refusalToDeployToProduction,
   serveBuild,
 } from './lib/builds.mjs';
 import { demoCodeName, deployOfThePreview } from './lib/demo-code.mjs';
+import { measureClientBundle } from './lib/perf-budget.mjs';
 import { wrangler } from './lib/wrangler.mjs';
 
 /** What a build that carries them has in it, for each part of a build. */
@@ -72,24 +75,27 @@ function marksInBuild() {
  * A page's, at the first address, at addresses that only the app knows, and at any other that is no
  * file's. A file's, for each file of the build that is not the page: what a page loads. The API's,
  * for an answer of the Worker. Only a page forbids changing it on the way (`no-transform`).
+ * @param {{ indexed?: boolean }} [options]
  * @returns {{ path: string, as: 'a page' | 'a file' | 'an answer of the API', wanted: Record<string, string> }[]}
  */
-function addressesWithTheirHeaders() {
-  const ofAPage = { ...pageHeaders, ...notIndexed };
+function addressesWithTheirHeaders({ indexed = false } = {}) {
+  const indexing = indexed ? {} : notIndexed;
+  const ofAPage = { ...pageHeaders, ...indexing };
   const ofAFile = { ...ofAPage, ...fileHeaders };
+  const pages = indexed
+    ? ['/', '/sign-in', '/invitation', '/alpha/home', '/no/such/address']
+    : ['/', '/demo', '/demo/inbox', '/components', '/alpha/home', '/no/such/address'];
   const files = builtFiles()
     .map(({ name }) => /^client(\/.+)$/.exec(name)?.[1])
     .filter((path) => path !== undefined)
     // The page itself, and the two files beside it that tell Cloudflare how to serve the rest.
     .filter((path) => !['/index.html', '/_headers', '/.assetsignore'].includes(path));
   return [
-    ...['/', '/demo', '/demo/inbox', '/components', '/alpha/home', '/no/such/address'].map(
-      (path) => ({
-        path,
-        as: /** @type {const} */ ('a page'),
-        wanted: ofAPage,
-      }),
-    ),
+    ...pages.map((path) => ({
+      path,
+      as: /** @type {const} */ ('a page'),
+      wanted: ofAPage,
+    })),
     ...files.map((path) => ({
       path,
       as: /** @type {const} */ ('a file'),
@@ -98,20 +104,21 @@ function addressesWithTheirHeaders() {
     {
       path: '/api/health',
       as: /** @type {const} */ ('an answer of the API'),
-      wanted: { ...apiHeaders, ...notIndexed },
+      wanted: { ...apiHeaders, ...indexing },
     },
   ];
 }
 
 /**
- * What a build for the preview is not served with, of the headers it must carry. A policy that
- * refuses nothing proves little by itself: no policy at all refuses nothing too. Each address must
- * also be answered by what it is taken for: an address that is no file's answers with the page, so
- * a script's headers would pass unseen if its address were wrong.
+ * What a build is not served with, of the headers it must carry. A policy that refuses nothing
+ * proves little by itself: no policy at all refuses nothing too. Each address must also be
+ * answered by what it is taken for: an address that is no file's answers with the page, so a
+ * script's headers would pass unseen if its address were wrong.
  * @param {string} origin where the build is served
+ * @param {{ indexed?: boolean }} [options]
  */
-async function headersNotServedAt(origin) {
-  const addresses = addressesWithTheirHeaders();
+async function headersNotServedAt(origin, { indexed = false } = {}) {
+  const addresses = addressesWithTheirHeaders({ indexed });
   /** @type {string[]} */
   const missing = [];
   if (!addresses.some(({ as }) => as === 'a file')) {
@@ -131,6 +138,11 @@ async function headersNotServedAt(origin) {
       if (sent === value) continue;
       missing.push(
         `${path}, ${as}, is served ${sent === null ? 'without' : 'with another'} ${name}${sent === null ? '' : `: ${sent}`}`,
+      );
+    }
+    if (indexed && answer.headers.get('X-Robots-Tag') !== null) {
+      missing.push(
+        `${path}, ${as}, sent X-Robots-Tag in production: ${answer.headers.get('X-Robots-Tag')}`,
       );
     }
     // Held here whatever the list says: a page, and nothing else, forbids changing it on the way.
@@ -302,6 +314,84 @@ async function promisedWithoutAnOutbox() {
   }
 }
 
+/**
+ * Serves the production build (`CLOUDFLARE_ENV=production`) and verifies that sign-in links and
+ * invitations are enabled, zero preview/demo notices or links appear, production pages are not
+ * marked `noindex`, and the CSP refuses nothing.
+ */
+async function servedProductionBuild() {
+  const served = await serveBuild('production');
+  const browser = await chromium.launch();
+  try {
+    const issues = await headersNotServedAt(served.origin, { indexed: true });
+    /** @type {string[]} */
+    const refused = [];
+    const demoAnswer = await fetch(`${served.origin}/api/demo/people`);
+    if (demoAnswer.status !== 404) {
+      issues.push(`production /api/demo/people answered ${demoAnswer.status}, not 404`);
+    }
+    const page = await browser.newPage();
+    await page.exposeFunction('refused', (/** @type {string} */ what) => refused.push(what));
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        // @ts-expect-error `refused` is the function exposed above
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+        window.refused(
+          `${event.violatedDirective} refused ${event.blockedURI} on ${location.pathname}`,
+        );
+      });
+    });
+    await page.goto(served.origin, { waitUntil: 'networkidle' });
+    const logo = page.getByRole('img', { name: 'Nucleate' });
+    const drawn = await logo.evaluate(
+      (/** @type {HTMLImageElement} */ image) => image.naturalWidth,
+    );
+    if (drawn === 0) refused.push('the logo is not drawn in production');
+    await page
+      .getByLabel('Email')
+      .waitFor({ state: 'visible', timeout: 5000 })
+      .catch(() => undefined);
+    if ((await page.getByLabel('Email').count()) !== 1) {
+      issues.push('production sign-in screen does not offer the Email field');
+    }
+    if ((await page.getByRole('button', { name: 'Email me a sign-in link' }).count()) !== 1) {
+      issues.push('production sign-in screen does not offer “Email me a sign-in link”');
+    }
+    if ((await page.getByText('Sign-in links are not switched on yet.').count()) > 0) {
+      issues.push('production sign-in screen says sign-in links are not switched on');
+    }
+    if ((await page.getByRole('link', { name: 'Try it with demo data' }).count()) > 0) {
+      issues.push('production sign-in screen leads to a demo page');
+    }
+    await asALeadOfAlpha(page);
+    await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });
+    if (!(await offersInvitations(page))) {
+      issues.push('production More sheet does not offer a lead the way to Invitations');
+    }
+    await page.route('**/api/c/alpha/invitations', (route) =>
+      route.fulfill({ json: { invitations: [] } }),
+    );
+    await page.goto(`${served.origin}/alpha/invitations`, { waitUntil: 'networkidle' });
+    if ((await page.getByLabel('Email addresses').count()) !== 1) {
+      issues.push('production invitations page does not offer the Email addresses field');
+    }
+    if (
+      (await page.getByText('Invitations are not switched on yet.', { exact: false }).count()) > 0
+    ) {
+      issues.push('production invitations page says invitations are not switched on');
+    }
+    if (
+      (await page.getByText('This is a preview: no email is sent.', { exact: false }).count()) > 0
+    ) {
+      issues.push('production invitations page still carries the preview no-email notice');
+    }
+    return { issues, refused };
+  } finally {
+    await browser.close();
+    await served.stop();
+  }
+}
+
 /** @param {'ok' | 'found' | 'blind' | 'wrong' | 'refused'} verdict @param {string} words */
 function say(verdict, words) {
   process.stdout.write(`  ${verdict.padEnd(8)} ${words}\n`);
@@ -348,7 +438,50 @@ const { unserved, refused } = await servedUnderItsHeaders([
 for (const what of unserved) say('wrong', `a build for the preview: ${what}`);
 for (const what of refused) say('refused', `the content security policy of the pages: ${what}`);
 
-// The real build, in the control's place.
+// The production build: zero demo/components marks, live Resend config, sign-in & invitations on.
+build('production');
+const prod = builtConfig();
+for (const { mark, in: files } of marksInBuild()) {
+  for (const file of files) {
+    say(
+      'found',
+      `"${mark}" in ${file}: a production build carries what is for local and preview only`,
+    );
+  }
+}
+const prodRefusal = refusalToDeployToProduction(prod);
+if (prodRefusal) {
+  say('wrong', `a build for production was refused: ${prodRefusal}`);
+}
+if (!refusalToDeployToPreview(prod)) {
+  say('wrong', 'pnpm deploy:preview would send a production build to the preview');
+}
+const prodToPreview = wrangler(['deploy', '--dry-run', '--env', 'preview', '--cwd', '../web'], {
+  quiet: true,
+});
+if (
+  prodToPreview.ok ||
+  !prodToPreview.output.includes('does not match the target environment "production"')
+) {
+  say('wrong', 'Wrangler did not refuse a production build to the preview environment');
+}
+const prodDryRun = wrangler(['deploy', '--dry-run', '--env', 'production', '--cwd', '../web'], {
+  quiet: true,
+});
+if (!prodDryRun.ok) {
+  say('wrong', `Wrangler dry-run for production failed: ${prodDryRun.output.trim()}`);
+}
+const prodBundle = measureClientBundle(new URL('client/', buildFolder));
+if (!prodBundle.ok) {
+  say('wrong', `a production build exceeded bundle budgets: ${prodBundle.errors.join('; ')}`);
+}
+const { issues: prodIssues, refused: prodRefused } = await servedProductionBuild();
+for (const what of prodIssues) say('wrong', `a build for production: ${what}`);
+for (const what of prodRefused) {
+  say('refused', `the content security policy of production pages: ${what}`);
+}
+
+// The real build for no named environment, in the earlier builds' place.
 build();
 const real = builtConfig();
 for (const { mark, in: files } of marksInBuild()) {
@@ -381,6 +514,10 @@ if (!process.exitCode) {
   say(
     'ok',
     'a build for the preview has all three, says it runs in "preview", and Wrangler refuses it to any other environment',
+  );
+  say(
+    'ok',
+    'a build for production has no components page, no demo page and no demo routes, targets dk.nucleate.app with Resend, enables sign-in and invitations without preview notices, stays within bundle budgets, and cannot be deployed to preview',
   );
   say(
     'ok',

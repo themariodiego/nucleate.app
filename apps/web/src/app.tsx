@@ -490,7 +490,7 @@ function Task(): ReactNode {
 function StopEmail(): ReactNode {
   const { Unsubscribe } = getRouteApi('/settings/unsubscribe').useLoaderData();
   const token = useLocation({ select: ({ hash }) => hash });
-  return <Unsubscribe key={token} token={token} />;
+  return <Unsubscribe token={token} />;
 }
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();

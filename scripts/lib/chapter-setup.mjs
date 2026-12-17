@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { demoCodeName } from './demo-code.mjs';
-import { preview, previewBefore } from './published.mjs';
+import { preview, production } from './published.mjs';
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
 const hostOf = (/** @type {string} */ address) => new URL(address).host;
@@ -167,7 +167,7 @@ export function auditChapterSetup() {
     domainPlanA25:
       guide.includes('A25') &&
       guide.includes(hostOf(preview)) &&
-      guide.includes(hostOf(previewBefore)),
+      guide.includes(hostOf(production)),
     domainNoteQ60: guide.includes('Q60'),
     resendUsNoteQ19: guide.includes('Q19') && /United States/i.test(guide),
     productionDemoCheck: guide.includes('pnpm check') && guide.includes('/api/demo/people'),
