@@ -5668,12 +5668,12 @@
       "story": "4.3",
       "title": "See my Home at a glance",
       "parent": "NA-4",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-43-see-my-home-at-a-glance",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T14:59",
-      "updates": 15,
+      "updated": "2026-12-17T15:01",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-17T11:07",
@@ -5808,6 +5808,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review. Test-only fix for QA Pass 1 AC1 video ending mismatch (commit 5043924; only file changed: e2e/na-38.spec.ts).\n\nWhat changed:\n- Removed the post-step UI teardown in AC1 (clicking Open session and calling end(page) outside test.step, plus the now-unused end import) and asserted href=/<gamma>/session on the Open session link inside the final test.step.\n\nDecision made without asking:\n- Did not call POST /sessions/:id/end in finally while page is open on /<gamma>/home, because ending a visible session broadcasts liveEvents.working (chapter-store.ts), which triggers NotificationsCard -> refreshAtAGlance() -> home.refresh() and live-updates the filmed page back to 'What are you working on?' before evidence.ts runs its final rest(page, holdTime, true). Leaving the active session in AC1's ephemeral isolated gamma-<mark> chapter matches AC3, NA-38 test 6, e2e/na-51.spec.ts AC3/AC4, and e2e/na-53.spec.ts AC2.\n\nChecks (Round 1):\n- pnpm typecheck: pass\n- pnpm exec eslint e2e/na-38.spec.ts && pnpm exec prettier --check e2e/na-38.spec.ts: pass\n- pnpm e2e e2e/na-38.spec.ts (verify + phone on localhost:5183): 10/10 pass\n- pnpm e2e:evidence -g 'AC1:' e2e/na-38.spec.ts: 1/1 pass, 0 'no close-up' warnings; tail frames (-6s through 61.96s end, 1280x720 and 390px) verified resting cleanly on 'You are in a session now. / Draft speaker invite list / Open session' under bottom caption 'Home shows the active session with Open session'."
+        },
+        {
+          "at": "2026-12-17T15:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Delta code review approved on 5623ffa (test-only AC1 teardown fix, 0 findings). Returning to In QA for Pass 2 verification."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-38/"
