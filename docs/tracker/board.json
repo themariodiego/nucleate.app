@@ -5966,12 +5966,12 @@
       "story": "4.5",
       "title": "Find anything",
       "parent": "NA-4",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-45-find-anything",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T14:35",
-      "updates": 7,
+      "updated": "2026-12-17T14:40",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-17T11:05",
@@ -6014,6 +6014,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "All Code Review and Design Review items addressed on branch story/na-40 (commits 819730b..dc234bb):\n\nMust-fix (Code Review):\n1. Tab-return & stale-request race (apps/web/src/search/use-search.ts): passed beforeCover to useTabMember to cancel debounce timers, abort in-flight requests, bump orderRef, and reset transient status; captured guard.ticket() before calling searchApi.search and gated both success and error handlers on ticket.current(); reconciled status inside useTabMember read on tab return. Added browser tests in e2e/na-40.spec.ts covering slow stale replies and tab-return recovery from error and in-flight loading states.\n2. Long ?q= clamping & external route sync (apps/web/src/search/use-search.ts): clamped incoming initialQuery to searchLimits.maxQuery (100 chars) inside SearchScreen/useSearch (keeping @nucleate/shared/search out of the shell bundle), normalized oversized ?q= URLs via replace, and synced query/results when external navigation changes initialQuery (e.g., clicking Search in the top bar while already on /<chapter>/search?q=solstice).\n\nMust-fix (Design Review):\n3. Dropped off-token placeholder on the search <Field>, replacing it with a high-contrast hint ('Match a title, skill, place or keyword.') and a concise 1-line label ('Search chapter', verified 1 line at 320/390/1440).\n4. Removed the shrinking side Clear button and switched the input to type='text' role='searchbox' inside <form role='search'> so there is no layout jump when typing, no 320px width squeeze, and no off-brand blue Chromium clear icon; kept Clear search in the no-results state.\n\nShould-fix & Nits:\n5. Updated e2e/na-40.spec.ts with dedicated closeUp(...) framing for all 4 result groups (Tasks, Playbooks, Events, People) and all 4 destination headings (Book solstice hall, Solstice guide, Solstice evening, Nora Example), verified 0 close-up warnings under pnpm e2e:evidence.\n6. Replaced hand-rolled draft check in apps/worker/src/chapter/search-events.ts with can(actor, 'edit-event-drafts', { owner: row.ownerId }).\n7. Made the chapter search test in apps/worker/src/isolation.test.ts completely standalone by seeding its own private focus, goal, 1:1, partner, and feedback probes.\n8. Split search backend and frontend into focused modules (search.ts 69L, search-tasks.ts 143L, search-events.ts 229L, use-search.ts 176L, search-results.tsx 295L, search-screen.tsx 212L).\n9. Used waitingBlock('h-control rounded-field') in fieldWaiting, deduplicated copy across title/hint/idle prompt, removed -mt-8 on PersonRow, matched gap-8 on PlaybookRow, added aria-[current]:underline on active top utility links, mirrored group rows/dividers in searchingCard, removed unused maxTotal/proposalStatus, added server clock.now()-based SearchEvent.upcoming, and gated state.kind==='refused' on !requiresAccessCheck(state.error).\n10. Landmark note on Search & Feedback links: wrapped both in <nav aria-label='Chapter tools'> beside <header> rather than inside <header>, because six existing E2E specs (notification-controls, person-notification, inbox-verification, proposal-recovery, chapter-recipient-return, chapter-route-boundary) query getByRole('banner').getByRole('link') in strict mode expecting only NotificationBell, and na-15 asserts homePlacement header parity.\n\nRe-verification:\n- pnpm typecheck: PASS\n- eslint (all touched files) & prettier --check .: PASS (0 errors, 0 warnings)\n- pnpm check (check:backlog, db:check, check:isolation 359/359, check:budgets): PASS — shell 168.3 KB / 180 KB, css 8.6 KB / 25 KB, initial-transfer 177.7 KB / 210 KB, search-screen chunk 4.1 KB / 60 KB\n- Vitest: shared search.test.ts (6/6), worker api/search.test.ts (5/5), chapter-store.test.ts (27/27), scripts/lib/a11y-audit.test.mjs (3/3) PASS\n- Playwright E2E: e2e/na-40.spec.ts 5/5 PASS (verify + phone), pnpm e2e:evidence AC1 & AC2 PASS with 0 close-up warnings, e2e/na-80.spec.ts 5/5 PASS (all 57 routes WCAG 2.2 AA), e2e/na-15.spec.ts homePlacement PASS, e2e/na-26.spec.ts 320x568 More sheet PASS, e2e/na-64.spec.ts AC1 PASS, e2e/na-83.spec.ts 3/3 PASS, e2e/notification-controls.spec.ts 10/10 PASS\n- Visual inspection: reviewed updated pnpm look phone & desktop PNGs for idle and grouped results."
+        },
+        {
+          "at": "2026-12-17T14:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fresh-eyes code review (R2) and design review (R2) approved on e7026d5 with 0 must-fix, 0 should-fix, and 0 nits. Recorded in docs/reviews/na-40-review.md."
         }
       ]
     },
