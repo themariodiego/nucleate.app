@@ -11,7 +11,7 @@ import {
   type ImportRequestChanged,
   type PreviewMembersImportResult,
 } from '@nucleate/shared/imports';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { invitationTo } from '../auth/invitation';
@@ -20,8 +20,8 @@ import { checkInviteRateLimit, tooManyRequestsResponse } from '../auth/rate-limi
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
-import { users } from '../directory/schema';
-import { publicOriginOf, reportMailFailure, runInChunks } from '../mail/deliver';
+import { invitations as sent, users } from '../directory/schema';
+import { deliverEmailBatch, mailModeOf, publicOriginOf, reportMailFailure } from '../mail/deliver';
 import type { InChapter } from './api';
 import { bodyOf } from './body';
 import { ofTheDemo } from './invitations';
@@ -139,9 +139,37 @@ export const imports = new Hono<InChapter>()
         );
         throw error;
       }
-      const outcomes = await runInChunks(prepared, 5, ({ send }) => send());
-      for (const outcome of outcomes) {
-        if (!outcome.ok) console.error(reportMailFailure('invitation', outcome));
+      if (mailModeOf(c.env) === 'resend' && prepared.length > 0) {
+        const outcome = await deliverEmailBatch(
+          c.env,
+          prepared.map(({ outbound }) => outbound),
+          { idempotencyKey: `import-members:${chapterId}:${requestId}` },
+        );
+        if (outcome.failedIndexes.length > 0) {
+          if (outcome.firstFailure) {
+            console.error(reportMailFailure('invitation', outcome.firstFailure));
+          }
+          const failedIds = outcome.failedIndexes.flatMap((idx) => {
+            const item = prepared[idx];
+            return item ? [item.invitationId] : [];
+          });
+          if (failedIds.length > 0) {
+            await directory
+              .delete(sent)
+              .where(and(eq(sent.chapterId, chapterId), inArray(sent.invitationId, failedIds)));
+          }
+          if (outcome.deliveredIndexes.length === 0) {
+            await store.rollbackMembersImport(
+              c.var.userId,
+              requestId,
+              committed.invited.map(({ id }) => id),
+              committed.auditId,
+            );
+          } else if (failedIds.length > 0) {
+            await store.cancelInvitations(c.var.userId, failedIds, now);
+          }
+          return c.body(null, 502);
+        }
       }
     }
 

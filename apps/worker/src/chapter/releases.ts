@@ -24,6 +24,7 @@ export interface PreparedReleaseSend {
   sent: ReleaseSendRecord;
   email: ReturnType<typeof formatReleaseEmail>;
   recipients: { memberId: string; email: string }[];
+  auditId: string;
 }
 
 function sendRecordFor(tx: Transaction, version: string): ReleaseSendRecord | null {
@@ -192,9 +193,10 @@ export function sendReleaseNotes(
     })
     .run();
 
+  const auditId = crypto.randomUUID();
   tx.insert(auditLog)
     .values({
-      id: crypto.randomUUID(),
+      id: auditId,
       memberId: actor.id,
       kind: 'release-notes-sent',
       detail: { version: release.version, recipientCount: recipients.length },
@@ -211,5 +213,12 @@ export function sendReleaseNotes(
     },
     email: formatReleaseEmail(release, nameKept(tx) ?? chapterName),
     recipients,
+    auditId,
   };
+}
+
+/** Rolls back a release notes send record and its audit row when zero emails were delivered. */
+export function rollbackReleaseSend(tx: Transaction, version: string, auditId: string): void {
+  tx.delete(releaseNoteSends).where(eq(releaseNoteSends.version, version)).run();
+  tx.delete(auditLog).where(eq(auditLog.id, auditId)).run();
 }

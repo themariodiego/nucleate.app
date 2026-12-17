@@ -4,12 +4,13 @@ import { Hono, type Context } from 'hono';
 import { invitationTo } from '../auth/invitation';
 import { mailTakes, mayHaveEmailWritten, whereEmailIsKept } from '../auth/outbox';
 import { checkInviteRateLimit, tooManyRequestsResponse } from '../auth/rate-limit';
+import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { demoChapters } from '../demo/demo-data';
 import { openDirectory } from '../directory/directory';
 import { invitations as sent, users } from '../directory/schema';
-import { publicOriginOf, reportMailFailure, runInChunks } from '../mail/deliver';
+import { deliverEmailBatch, mailModeOf, publicOriginOf, reportMailFailure } from '../mail/deliver';
 import type { InChapter } from './api';
 
 const day = 24 * 60 * 60_000;
@@ -147,9 +148,39 @@ export const invitations = new Hono<InChapter>()
       );
       throw error;
     }
-    const outcomes = await runInChunks(prepared, 5, ({ send }) => send());
-    for (const outcome of outcomes) {
-      if (!outcome.ok) console.error(reportMailFailure('invitation', outcome));
+    if (mailModeOf(c.env) === 'resend' && prepared.length > 0) {
+      const batchHash = await hashOf(
+        `${chapterId}:${prepared.map(({ invitationId }) => invitationId).join(',')}`,
+      );
+      const outcome = await deliverEmailBatch(
+        c.env,
+        prepared.map(({ outbound }) => outbound),
+        { idempotencyKey: `invitations:${batchHash.slice(0, 32)}` },
+      );
+      if (outcome.failedIndexes.length > 0) {
+        if (outcome.firstFailure) {
+          console.error(reportMailFailure('invitation', outcome.firstFailure));
+        }
+        const failedIds = outcome.failedIndexes.flatMap((idx) => {
+          const item = prepared[idx];
+          return item ? [item.invitationId] : [];
+        });
+        const failedAuditIds = outcome.failedIndexes.flatMap((idx) => {
+          const auditId = answer.auditIds[idx];
+          return auditId ? [auditId] : [];
+        });
+        if (failedIds.length > 0) {
+          await directory.delete(sent).where(ofThisChapter(chapterId, failedIds));
+          await store.cancelInvitations(
+            c.var.userId,
+            failedIds,
+            now,
+            undefined,
+            failedAuditIds.length > 0 ? failedAuditIds : undefined,
+          );
+        }
+        return c.body(null, 502);
+      }
     }
     const pending = await pendingIn(c);
     return pending === 'member-changed'

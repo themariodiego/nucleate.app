@@ -44,7 +44,9 @@ export function publicOriginOf(
   const configured = env.APP_ORIGIN?.trim();
   if (configured) {
     const parsed = URL.parse(configured);
-    if (parsed) return parsed.origin;
+    if (parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) {
+      return parsed.origin;
+    }
   }
   throw new Error('Cannot determine public origin without a request URL.');
 }

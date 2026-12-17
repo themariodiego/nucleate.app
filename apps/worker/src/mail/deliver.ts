@@ -7,27 +7,43 @@ import {
   type MailConfigEnv,
 } from './origin';
 import {
+  resendBatchEndpoint,
+  resendBatchMaxSize,
   resendEmailAdapter,
   resendEndpoint,
   resendTimeoutMs,
+  type BatchEmailDeliveryResult,
   type EmailDeliveryResult,
+  type ResendEmailPayload,
+  type ResendOptions,
 } from './resend';
 import { renderEmail, type EmailSection, type EmailTemplateInput } from './templates';
 
 export { hasProductionMailConfig, httpsOriginOf, publicOriginOf };
-export { resendEmailAdapter, resendEndpoint, resendTimeoutMs, renderEmail };
-export type { EmailDeliveryResult, EmailSection, MailConfigEnv };
+export {
+  resendBatchEndpoint,
+  resendBatchMaxSize,
+  resendEmailAdapter,
+  resendEndpoint,
+  resendTimeoutMs,
+  renderEmail,
+};
+export type { BatchEmailDeliveryResult, EmailDeliveryResult, EmailSection, MailConfigEnv };
 
 /**
- * Selects email delivery strictly by environment (`CLAUDE.md` Rule 6):
- * - In `local` and `preview` (and tests): ALWAYS `'outbox'` — NEVER makes outbound HTTP calls,
- *   even if `EMAIL_PROVIDER='resend'` and `RESEND_API_KEY` are present!
+ * Selects email delivery strictly by build + runtime environment (`CLAUDE.md` Rule 6):
+ * - In `local` and `preview` builds (`__LOCAL_OR_PREVIEW__` true): ALWAYS `'outbox'` — NEVER
+ *   makes outbound HTTP calls, even if `EMAIL_PROVIDER='resend'` and `RESEND_API_KEY` are set.
+ * - In production builds (`__LOCAL_OR_PREVIEW__` false): NEVER returns `'outbox'`, even if
+ *   `ENVIRONMENT` were misconfigured, so raw tokens can never be written to D1 `outbox`.
  * - In `production` with complete Resend configuration (`EMAIL_PROVIDER === 'resend'`,
  *   `RESEND_API_KEY`, `RESEND_FROM`, HTTPS `APP_ORIGIN`): `'resend'`.
- * - Anywhere else (unset or unconfigured environment): `'disabled'`.
+ * - Anywhere else: `'disabled'`.
  */
 export function mailModeOf(env: MailConfigEnv): 'outbox' | 'resend' | 'disabled' {
-  if (env.ENVIRONMENT === 'local' || env.ENVIRONMENT === 'preview') return 'outbox';
+  if (__LOCAL_OR_PREVIEW__ && (env.ENVIRONMENT === 'local' || env.ENVIRONMENT === 'preview')) {
+    return 'outbox';
+  }
   if (hasProductionMailConfig(env)) return 'resend';
   return 'disabled';
 }
@@ -194,35 +210,104 @@ function templateInputFor(email: OutboundEmail): EmailTemplateInput {
   }
 }
 
-/**
- * Delivers one outbound email through the environment-selected channel:
- * - `'outbox'` (`local` / `preview`): writes to D1 `outbox`, never calls `fetch`.
- * - `'resend'` (`production` with Resend configured): sends via Resend API, never writes `outbox`.
- * - `'disabled'`: refuses without touching `outbox` or the network.
- */
-export async function deliverEmail(
-  env: Env,
-  email: OutboundEmail,
-  options: { fetch?: typeof fetch } = {},
-): Promise<EmailDeliveryResult> {
-  const mode = mailModeOf(env);
-  if (mode === 'disabled') {
-    return { ok: false, retryable: false, reason: 'misconfigured' };
-  }
-  if (mode === 'outbox') {
-    await outboxInsertFor(env, email).onConflictDoNothing().run();
-    return { ok: true };
-  }
+function resendPayloadFor(env: Env, email: OutboundEmail): ResendEmailPayload {
   const rendered = renderEmail(templateInputFor(email));
-  const adapter = resendEmailAdapter(env.RESEND_API_KEY ?? '', options.fetch);
-  return adapter.send({
+  return {
     from: env.RESEND_FROM ?? '',
     to: email.to,
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,
     idempotencyKey: email.idempotencyKey ?? email.id,
-  });
+  };
+}
+
+/**
+ * Delivers one outbound email through the environment-selected channel:
+ * - `'outbox'` (`local` / `preview` only): writes to D1 `outbox`, never calls `fetch`.
+ * - `'resend'` (`production` with Resend configured): sends via Resend API, never writes `outbox`.
+ * - `'disabled'`: refuses without touching `outbox` or the network.
+ */
+export async function deliverEmail(
+  env: Env,
+  email: OutboundEmail,
+  options: ResendOptions = {},
+): Promise<EmailDeliveryResult> {
+  const mode = mailModeOf(env);
+  if (mode === 'disabled') {
+    return { ok: false, retryable: false, reason: 'misconfigured' };
+  }
+  if (__LOCAL_OR_PREVIEW__ && mode === 'outbox') {
+    await outboxInsertFor(env, email).onConflictDoNothing().run();
+    return { ok: true };
+  }
+  const adapter = resendEmailAdapter(env.RESEND_API_KEY ?? '', options);
+  return adapter.send(resendPayloadFor(env, email));
+}
+
+/**
+ * Sends a batch of rendered emails directly through Resend's Batch API (`POST /emails/batch`,
+ * chunked at <= 100 emails per request with bounded 429/5xx retry). Refuses unless `env` is in
+ * `'resend'` mode so local/preview can never make outbound HTTP calls.
+ */
+export async function sendResendBatch(
+  env: Env,
+  emails: readonly OutboundEmail[],
+  idempotencyKey?: string,
+  options: ResendOptions = {},
+): Promise<BatchEmailDeliveryResult> {
+  if (emails.length === 0) return { deliveredIndexes: [], failedIndexes: [] };
+  if (mailModeOf(env) !== 'resend') {
+    return {
+      deliveredIndexes: [],
+      failedIndexes: emails.map((_, index) => index),
+      firstFailure: { ok: false, retryable: false, reason: 'misconfigured' },
+    };
+  }
+  const adapter = resendEmailAdapter(env.RESEND_API_KEY ?? '', options);
+  return adapter.sendBatch(
+    emails.map((email) => resendPayloadFor(env, email)),
+    idempotencyKey,
+  );
+}
+
+/**
+ * Delivers 1 or more outbound emails through the environment-selected channel:
+ * - `'outbox'` (`local` / `preview` only): writes chunked D1 `outbox` inserts, never calls `fetch`.
+ * - `'resend'`: uses single `POST /emails` when `emails.length === 1` and Resend Batch API
+ *   (`POST /emails/batch`) when `emails.length > 1`, both with bounded 429/5xx retry.
+ */
+export async function deliverEmailBatch(
+  env: Env,
+  emails: readonly OutboundEmail[],
+  options: ResendOptions & { idempotencyKey?: string } = {},
+): Promise<BatchEmailDeliveryResult> {
+  if (emails.length === 0) return { deliveredIndexes: [], failedIndexes: [] };
+  const mode = mailModeOf(env);
+  if (mode === 'disabled') {
+    return {
+      deliveredIndexes: [],
+      failedIndexes: emails.map((_, index) => index),
+      firstFailure: { ok: false, retryable: false, reason: 'misconfigured' },
+    };
+  }
+  if (__LOCAL_OR_PREVIEW__ && mode === 'outbox') {
+    const directory = openDirectory(env);
+    const rows = emails.map((email) => outboxInsertFor(env, email).onConflictDoNothing());
+    const chunkSize = 25;
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const [first, ...rest] = rows.slice(i, i + chunkSize);
+      if (first) await directory.batch([first, ...rest]);
+    }
+    return { deliveredIndexes: emails.map((_, index) => index), failedIndexes: [] };
+  }
+  if (emails.length === 1 && emails[0]) {
+    const outcome = await deliverEmail(env, emails[0], options);
+    return outcome.ok
+      ? { deliveredIndexes: [0], failedIndexes: [] }
+      : { deliveredIndexes: [], failedIndexes: [0], firstFailure: outcome };
+  }
+  return sendResendBatch(env, emails, options.idempotencyKey, options);
 }
 
 /**
@@ -235,18 +320,4 @@ export function reportMailFailure(
 ): string {
   const status = outcome.status !== undefined ? ` status=${outcome.status}` : '';
   return `delivering ${kind} email failed: ${outcome.reason}${status}`;
-}
-
-/** Runs async delivery callbacks in small concurrent chunks to stay bounded under Worker limits. */
-export async function runInChunks<T, R>(
-  items: readonly T[],
-  chunkSize: number,
-  task: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = [];
-  for (let i = 0; i < items.length; i += chunkSize) {
-    const chunk = items.slice(i, i + chunkSize);
-    results.push(...(await Promise.all(chunk.map(task))));
-  }
-  return results;
 }

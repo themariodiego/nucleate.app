@@ -5,7 +5,7 @@ import {
   type NotificationKind,
 } from '@nucleate/shared';
 import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
-import { hashOf, newId } from '../auth/session';
+import { hashOf } from '../auth/session';
 import { mailTakes } from '../auth/outbox';
 import { openDirectory } from '../directory/directory';
 import { chaptersOf } from '../directory/memberships';
@@ -105,9 +105,44 @@ export const pendingMail = (tx: Transaction, now: Date) =>
     .limit(1)
     .get();
 
+/**
+ * Derives a deterministic 64-hex unsubscribe token per `(chapterId, jobId)` using HMAC-SHA256
+ * keyed by `SESSION_SECRET` (with a local/preview fallback when `SESSION_SECRET` is unset).
+ * Keeping the token deterministic ensures that retrying a failed or timed-out Resend call sends
+ * a byte-identical payload under the same `Idempotency-Key` (avoiding 409 idempotency mismatches)
+ * and always stores a matching `mail_receipts.stop_hash`.
+ */
+async function unsubscribeTokenFor(env: Env, chapterId: string, jobId: string): Promise<string> {
+  const configured = env.SESSION_SECRET?.trim();
+  const secret =
+    configured && configured.length > 0
+      ? configured
+      : env.ENVIRONMENT === 'production'
+        ? undefined
+        : `dev-unsubscribe:${env.SEED_TOKEN ?? 'local'}`;
+  if (!secret) throw new Error('SESSION_SECRET must be set in production.');
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    encoder.encode(`unsubscribe:${chapterId}:${jobId}`),
+  );
+  return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, '0')).join(
+    '',
+  );
+}
+
 // In local/preview, the directory accepts the email and its receipt in the same transaction so
 // losing that reply or waking twice cannot publish the email again. In production, Resend
-// receives the email with a per-job Idempotency-Key and the receipt is recorded on success.
+// receives a byte-identical email per job under a deterministic Idempotency-Key and the receipt
+// is recorded on success; transient failures return `'retry'` for the DO alarm's exponential backoff.
 export async function deliver(
   env: Env,
   chapterId: string,
@@ -135,40 +170,31 @@ export async function deliver(
       .get()
   )
     return 'complete';
-  const token = newId();
+
+  const token = await unsubscribeTokenFor(env, chapterId, job.id);
   const stopHash = await hashOf(token);
   const receiptRow = { id: job.id, chapterId, userId, kind: job.kind, stopHash };
   const relativeLink = '/' + chapter.slug + job.path;
   const relativeStop = '/settings/unsubscribe#' + token;
+  const origin = mode === 'resend' ? publicOriginOf(env) : '';
+  const base = {
+    id: job.id,
+    idempotencyKey: `chapter-mail:${chapterId}:${job.id}`,
+    to: email,
+    chapterName: chapter.name,
+    summary: job.message.summary,
+    link: origin + relativeLink,
+    outboxLink: relativeLink,
+    unsubscribeLink: origin + relativeStop,
+    outboxStop: relativeStop,
+    createdAt: now,
+  };
+  const outbound: OutboundEmail =
+    job.kind === 'digest'
+      ? { ...base, kind: 'digest', sections: job.message.sections }
+      : { ...base, kind: job.kind };
 
-  if (mode === 'outbox') {
-    const outbound: OutboundEmail =
-      job.kind === 'digest'
-        ? {
-            kind: 'digest',
-            id: job.id,
-            to: email,
-            chapterName: chapter.name,
-            summary: job.message.summary,
-            sections: job.message.sections,
-            link: relativeLink,
-            outboxLink: relativeLink,
-            unsubscribeLink: relativeStop,
-            outboxStop: relativeStop,
-            createdAt: now,
-          }
-        : {
-            kind: job.kind,
-            id: job.id,
-            to: email,
-            chapterName: chapter.name,
-            summary: job.message.summary,
-            link: relativeLink,
-            outboxLink: relativeLink,
-            unsubscribeLink: relativeStop,
-            outboxStop: relativeStop,
-            createdAt: now,
-          };
+  if (__LOCAL_OR_PREVIEW__ && mode === 'outbox') {
     await directory.batch([
       directory.insert(mailReceipts).values(receiptRow),
       outboxInsertFor(env, outbound),
@@ -176,36 +202,9 @@ export async function deliver(
     return 'complete';
   }
 
-  const origin = publicOriginOf(env);
-  const absoluteLink = origin + relativeLink;
-  const absoluteStop = origin + relativeStop;
-  const idempotencyKey = `chapter-mail:${chapterId}:${job.id}`;
-  const outbound: OutboundEmail =
-    job.kind === 'digest'
-      ? {
-          kind: 'digest',
-          id: job.id,
-          idempotencyKey,
-          to: email,
-          chapterName: chapter.name,
-          summary: job.message.summary,
-          sections: job.message.sections,
-          link: absoluteLink,
-          unsubscribeLink: absoluteStop,
-          createdAt: now,
-        }
-      : {
-          kind: job.kind,
-          id: job.id,
-          idempotencyKey,
-          to: email,
-          chapterName: chapter.name,
-          summary: job.message.summary,
-          link: absoluteLink,
-          unsubscribeLink: absoluteStop,
-          createdAt: now,
-        };
-  const outcome = await deliverEmail(env, outbound);
+  // Single attempt per DO wake: transient 429/5xx/network failures return `'retry'` and let the
+  // Durable Object alarm schedule bounded exponential backoff without holding DO concurrency.
+  const outcome = await deliverEmail(env, outbound, { maxAttempts: 1 });
   if (!outcome.ok) {
     console.error(reportMailFailure(job.kind, outcome));
     return outcome.retryable ? 'retry' : 'complete';

@@ -54,13 +54,17 @@ export async function invitationTo(
     expiresAt,
     createdAt: now,
   });
-  if (mailModeOf(env) === 'outbox') {
+  if (__LOCAL_OR_PREVIEW__ && mailModeOf(env) === 'outbox') {
     return {
+      invitationId,
+      outbound,
       statements: [record, outboxInsertFor(env, outbound)] as const,
       send: (): Promise<EmailDeliveryResult> => Promise.resolve({ ok: true }),
     };
   }
   return {
+    invitationId,
+    outbound,
     statements: [record] as const,
     send: (): Promise<EmailDeliveryResult> => deliverEmail(env, outbound),
   };
@@ -124,10 +128,10 @@ async function openInvitation(env: Env, token: string) {
 /**
  * Where an invitation's link leads. Mounted at `/api/invitation`. With the route that starts a
  * chapter, this is a way to a chapter's store with no member to check yet, and what bounds it is
- * above: the chapter is the invitation's own, never the request's. It answers where an
- * invitation can be sent, which is where the outbox is (question Q49, answer A20). Opening asks
- * for no code of the demo door: a link works for whoever holds it, as an email's does, and on the
- * preview only a browser that has typed the code can read one.
+ * above: the chapter is the invitation's own, never the request's. It answers where invitations
+ * can be sent: local dev, preview (via the demo inbox), and configured production (via Resend).
+ * Opening asks for no code of the demo door: a link works for whoever holds it, as an email's
+ * does, and on the preview only a browser that has typed the code can read one.
  */
 export const invitation = new Hono<{ Bindings: Env }>()
   .use(whereEmailIsKept)

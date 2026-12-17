@@ -12,15 +12,7 @@ import { Hono, type Context } from 'hono';
 import { mailTakes } from '../auth/outbox';
 import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
-import { openDirectory } from '../directory/directory';
-import {
-  deliverEmail,
-  mailModeOf,
-  outboxInsertFor,
-  publicOriginOf,
-  reportMailFailure,
-  runInChunks,
-} from '../mail/deliver';
+import { deliverEmailBatch, mailModeOf, publicOriginOf, reportMailFailure } from '../mail/deliver';
 import type { InChapter } from './api';
 import { bodyOf } from './body';
 
@@ -85,6 +77,10 @@ export const releases = new Hono<InChapter>()
     );
   })
   .post('/:version/send', async (c) => {
+    // Fail closed before touching the chapter store so an unconfigured environment never burns
+    // `release_note_sends` without delivering email.
+    const mode = mailModeOf(c.env);
+    if (mode === 'disabled') return c.notFound();
     const asked = await bodyOf(c, sendReleaseEmailSchema);
     if (!asked) return c.body(null, 400);
     const parsedVersion = releaseVersionSchema.safeParse(c.req.param('version'));
@@ -100,57 +96,38 @@ export const releases = new Hono<InChapter>()
     );
     if (!answer || typeof answer === 'string' || 'refused' in answer) return told(c, answer);
 
-    let deliveredCount = 0;
-    const mode = mailModeOf(c.env);
     const eligible = answer.recipients.filter(({ email }) => mailTakes(c.env, email));
     const relativeLink = `/${c.var.chapter.slug}/whats-new`;
-    if (mode === 'outbox' && eligible.length > 0) {
-      const directory = openDirectory(c.env);
-      const rows = eligible.map(({ memberId, email }) =>
-        outboxInsertFor(c.env, {
-          kind: 'release-notes',
-          id: `release-notes:${c.var.chapter.id}:${answer.sent.version}:${memberId}`,
-          to: email,
-          chapterName: c.var.chapter.name,
-          version: answer.sent.version,
-          subject: answer.email.subject,
-          summary: answer.email.summary,
-          sections: answer.email.sections,
-          link: relativeLink,
-          outboxLink: relativeLink,
-          createdAt: now,
-        }).onConflictDoNothing(),
-      );
-      // Chunk batches conservatively to respect D1 parameter/statement limits.
-      const chunkSize = 25;
-      for (let i = 0; i < rows.length; i += chunkSize) {
-        const chunk = rows.slice(i, i + chunkSize);
-        const [first, ...rest] = chunk;
-        if (first) await directory.batch([first, ...rest]);
-      }
-      deliveredCount = eligible.length;
-    } else if (mode === 'resend' && eligible.length > 0) {
-      const origin = publicOriginOf(c.env, c.req.url);
-      const outcomes = await runInChunks(eligible, 5, ({ memberId, email }) => {
-        const id = `release-notes:${c.var.chapter.id}:${answer.sent.version}:${memberId}`;
-        return deliverEmail(c.env, {
-          kind: 'release-notes',
-          id,
-          idempotencyKey: id,
-          to: email,
-          chapterName: c.var.chapter.name,
-          version: answer.sent.version,
-          subject: answer.email.subject,
-          summary: answer.email.summary,
-          sections: answer.email.sections,
-          link: `${origin}${relativeLink}`,
-          createdAt: now,
-        });
-      });
-      for (const outcome of outcomes) {
-        if (outcome.ok) deliveredCount += 1;
-        else console.error(reportMailFailure('release-notes', outcome));
-      }
+    const link =
+      mode === 'resend' ? `${publicOriginOf(c.env, c.req.url)}${relativeLink}` : relativeLink;
+    const outbound = eligible.map(({ memberId, email }) => {
+      const id = `release-notes:${c.var.chapter.id}:${answer.sent.version}:${memberId}`;
+      return {
+        kind: 'release-notes' as const,
+        id,
+        idempotencyKey: id,
+        to: email,
+        chapterName: c.var.chapter.name,
+        version: answer.sent.version,
+        subject: answer.email.subject,
+        summary: answer.email.summary,
+        sections: answer.email.sections,
+        link,
+        outboxLink: relativeLink,
+        createdAt: now,
+      };
+    });
+
+    const outcome = await deliverEmailBatch(c.env, outbound, {
+      idempotencyKey: `release-notes:${c.var.chapter.id}:${answer.sent.version}`,
+    });
+    if (outcome.firstFailure) {
+      console.error(reportMailFailure('release-notes', outcome.firstFailure));
+    }
+    const deliveredCount = outcome.deliveredIndexes.length;
+    if (eligible.length > 0 && deliveredCount === 0) {
+      await store.rollbackReleaseNotes(c.var.userId, answer.sent.version, answer.auditId);
+      return c.body(null, 502);
     }
 
     const result: SendReleaseEmailResult = {
