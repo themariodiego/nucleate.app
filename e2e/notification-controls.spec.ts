@@ -166,7 +166,7 @@ test('A chapter named unsubscribe still has its own home', async ({ page }) => {
           })
         ).json(),
       )
-      .map(({ link }) => new URL(link));
+      .map(({ link }) => new URL(link, 'http://localhost'));
   const joining = started.status() === 201;
   const before = joining ? [] : (await mailbox()).map((u) => u.hash);
   if (!joining) {

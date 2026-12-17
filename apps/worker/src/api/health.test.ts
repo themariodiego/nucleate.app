@@ -8,7 +8,7 @@ const origin = 'https://nucleate.test';
 const baseTime = Date.parse('2037-04-02T12:00:00Z'); // Thursday
 const day = 86_400_000;
 const hour = 3_600_000;
-const seed = { Authorization: 'Bearer ' + env.SEED_TOKEN };
+const seed = { Authorization: `Bearer ${env.SEED_TOKEN ?? ''}` };
 const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
 const at = (ms: number) => {
