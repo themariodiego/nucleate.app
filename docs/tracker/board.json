@@ -5668,12 +5668,12 @@
       "story": "4.3",
       "title": "See my Home at a glance",
       "parent": "NA-4",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-43-see-my-home-at-a-glance",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T14:03",
-      "updates": 8,
+      "updated": "2026-12-17T14:43",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-17T11:07",
@@ -5722,8 +5722,89 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Fresh-eyes code review (R2) and design review (R2) approved on b6f3126 with 0 must-fix and 0 should-fix. Recorded in docs/reviews/na-38-review.md."
+        },
+        {
+          "at": "2026-12-17T14:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — What are you working on?, Start session, and held tasks as choices: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "fail",
+              "label": "What are you working on?, Start session, and held tasks as choices",
+              "path": "evidence/NA-38/ac1.webm",
+              "bytes": 3073209,
+              "url": "https://nucleate-app-evidence.pages.dev/na-38/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T14:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — My week shows XP, focus time against goal, and tasks done: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "My week shows XP, focus time against goal, and tasks done",
+              "path": "evidence/NA-38/ac2.webm",
+              "bytes": 1307491,
+              "url": "https://nucleate-app-evidence.pages.dev/na-38/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T14:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Working now, next due task, and next event: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Working now, next due task, and next event",
+              "path": "evidence/NA-38/ac3.webm",
+              "bytes": 3035253,
+              "url": "https://nucleate-app-evidence.pages.dev/na-38/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T14:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — One What's new line to open or dismiss: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "One What's new line to open or dismiss",
+              "path": "evidence/NA-38/ac4.webm",
+              "bytes": 2957832,
+              "url": "https://nucleate-app-evidence.pages.dev/na-38/ac4.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-17T14:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Unattended QA evidence verification for NA-38 (Story 4.3: See my Home at a glance) at `d1fb51e` on freshly seeded demo data (`http://localhost:5183`). Recorded AC1–AC4 on `evidence` project (4/4 Playwright tests passed, 0 `no close-up` warnings, demo identities only). Inspected all four MP4 recordings via `ffmpeg` frames at full 1280×720 and 390px phone width (every 2s plus finer 0.5s tail and 1s transition slices in `evidence/NA-38/frames/`).\n\n- **AC1 — FAIL (video ending mismatch):** Steps 1–6 (0–57s) cleanly show `What are you working on?`, both held tasks (`Draft speaker invite list`, `Confirm catering headcount`), `Start session`, empty validation, the visibility-change guard, starting a session on a held task, and returning to Home showing `You are in a session now. / Draft speaker invite list / Open session` (54–57s). However, after the last `test.step`, `e2e/na-38.spec.ts` clicks `Open session` and calls `end(page)` on the filmed page outside any step, so from 58s through the final 3.2s (60–63.20s, including all `tail_*.png` frames) the film retains the stale caption `\"Home shows the active session with Open session\"` and stale crop while showing the `/session` end prompt, loading skeletons, and finally resting on the Focus start form (`Or pick one of your tasks / No task / How long? / 25 minutes / 50 minute[clipped]`). Per `qa-evidence` step 5, a close-up showing a different part of the screen than its caption speaks of is a fail (no product defect observed — fix the test teardown on `page`, e.g., end the session via `noraElsewhere.end()` in `finally` instead of clicking through UI teardown after the last step, or wrap opening the session in its own step with matching caption/close-up and end via API in `finally`).\n- **AC2 — PASS:** Frames at full size and 390px show Nora Example's `My week` card (`30 XP`, `50 min of 4 h goal`, `1 Tasks done`, `See full week`) readable in close-up for ≥2s, opening the full `My week` page (`Focus time this week / 50 min / of 4 hours. 3 h 10 min to your goal.`), and Carl Example seeing only his own week (`0 XP`, `0 min of 2 h goal`, `0 Tasks done`) at the end.\n- **AC3 — PASS:** Frames at full size and 390px show `Working now` listing `Carl Example — Preparing workshop slides` without times (Greta hidden), live-updating to the empty copy when Carl ends his session, `Next due task` (`Reserve seminar projector / Your task · Due Sun 20 Dec`) opening straight to its task page, and `Next event` (`Founder Q&A evening / Mon 21 Dec, 14:23`) opening straight to its event details page, each readable for ≥2s.\n- **AC4 — PASS:** Frames at full size and 390px show one calm `What's new: Updates without losing your place` line with `Dismiss`, opening `/alpha/whats-new` (`What's new`, Version 1.3.0), dismissing by keyboard and staying hidden after reload, `Anton Example` still seeing the line, and a newer release (`What's new: Faster chapter planning`) reappearing automatically for `Alma Example` at the end, each readable for ≥2s.\n\nPublished all four recordings (including the failed AC1 recording as evidence) to https://nucleate-app-evidence.pages.dev/na-38/ (verified HTTP 200 on the story page and HTTP 206 byte ranges on `ac1.mp4`–`ac4.mp4`). Local MP4/WebM copies and inspected frames are in `evidence/NA-38/`.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-38.spec.ts` (or `pnpm seed && pnpm e2e:evidence -g \"AC[1-4]:\" e2e/na-38.spec.ts` if shared-VM load exceeds command timeout on non-AC tests)."
+        },
+        {
+          "at": "2026-12-17T14:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC1 evidence failed visual inspection at 58s–63.20s. After the last test.step, e2e/na-38.spec.ts lines 172–174 click Open session and call end(page) directly on the filmed page outside any step, so the video retains the stale bottom caption 'Home shows the active session with Open session' and stale crop while showing the /session end confirmation (58s), skeletons (59s), and resting for the final 3.2s (60s–63.20s) zoomed into the Focus start form ('Or pick one of your tasks / How long? / 25 minutes / 50 minute[clipped]'). End Nora's session via noraElsewhere.end() in finally (or wrap opening the session in its own matching step and end via API in finally) so AC1 ends cleanly on its matching Home/session close-up. AC2, AC3, and AC4 passed."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-38/"
     },
     {
       "key": "NA-39",
