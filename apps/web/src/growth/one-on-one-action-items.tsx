@@ -13,6 +13,7 @@ import { sendOnEnter, TextArea } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { Tag } from '../ui/tag';
 import { inSentence } from '../ui/title-link';
+import { removeActionItemWithFocus } from './action-item-focus';
 import { OneOnOneTaskSheet } from './one-on-one-task-sheet';
 
 export function OneOnOneActionItems({
@@ -69,27 +70,19 @@ export function OneOnOneActionItems({
 
   const handleRemove = async (item: OneOnOneActionItem, index: number) => {
     if (removingId === item.id) return;
-    // Decide the next keyboard stop before the row leaves so focus never drops to document.body.
-    const remaining = oneOnOne.actionItems.filter((entry) => entry.id !== item.id);
-    const neighbor = remaining[index] ?? remaining[index - 1];
-    setRemovingId(item.id);
-    const moveFocus = () => {
-      if (neighbor) {
-        const container = rowRefs.current.get(neighbor.id);
-        const stop = container?.querySelector<HTMLElement>('a[href], button');
-        if (stop) {
-          stop.focus();
-          return;
-        }
-      }
-      inputRef.current?.focus();
-    };
-    requestAnimationFrame(moveFocus);
-    try {
-      await onRemove(item);
-    } finally {
-      setRemovingId(null);
-    }
+    // Move focus synchronously before optimistic removal unmounts this row so
+    // document.activeElement never transiently drops to document.body.
+    await removeActionItemWithFocus({
+      items: oneOnOne.actionItems,
+      item,
+      index,
+      rows: rowRefs.current,
+      fallback: inputRef.current,
+      onRemove,
+      onPendingChange: (id) => {
+        setRemovingId((current) => id ?? (current === item.id ? null : current));
+      },
+    });
   };
 
   const closeSheet = (createdForId?: string) => {
