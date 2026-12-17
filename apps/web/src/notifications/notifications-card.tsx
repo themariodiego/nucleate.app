@@ -149,9 +149,11 @@ const readHistory = async (chapter: string, memberId: string) => ({
 export function NotificationsCard({
   refreshSteps,
   refreshFeed,
+  refreshAtAGlance,
 }: {
   refreshSteps: () => void;
   refreshFeed: () => void;
+  refreshAtAGlance?: () => void;
 }) {
   const { chapter, member } = useMe();
   const { remember, restore } = useMemberFocus();
@@ -167,14 +169,22 @@ export function NotificationsCard({
     refresh();
     refreshSteps();
     refreshFeed();
+    refreshAtAGlance?.();
   };
   useLive(
     chapter.slug,
     {
       onEvent: (event) => {
-        if (event === liveEvents.eventProgress) refreshFeed();
+        if (event === liveEvents.eventProgress) {
+          refreshFeed();
+          refreshAtAGlance?.();
+        }
         if (event === liveEvents.notifications) refresh();
-        if (event === liveEvents.onboarding || event === liveEvents.tasks) refreshSteps();
+        if (event === liveEvents.onboarding || event === liveEvents.tasks) {
+          refreshSteps();
+          refreshAtAGlance?.();
+        }
+        if (event === liveEvents.working) refreshAtAGlance?.();
       },
       onFirstOpen: refreshHome,
       onReopen: refreshHome,
