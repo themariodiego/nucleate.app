@@ -2,18 +2,14 @@ import {
   handleFeedbackSchema,
   newFeedbackSchema,
   passFeedbackSchema,
-  type FeedbackKind,
   type FeedbackRefusal,
   type LeadFeedbackList,
   type OwnFeedbackList,
 } from '@nucleate/shared/feedback';
 import { Hono, type Context } from 'hono';
-import { outboxTakes } from '../auth/outbox';
-import { clock } from '../clock';
+import { deliverMaintainerFeedback } from '../chapter/app-feedback';
 import { chapterStore } from '../chapter/doors';
-import { demoDomain } from '../demo/demo-data';
-import { openDirectory } from '../directory/directory';
-import { outbox } from '../directory/schema';
+import { clock } from '../clock';
 import type { InChapter } from './api';
 import { bodyOf, idIn } from './body';
 
@@ -24,12 +20,6 @@ type Answer =
   | 'member-changed'
   | 'not-allowed'
   | undefined;
-
-const kindLabels: Record<FeedbackKind, string> = {
-  problem: 'Problem',
-  idea: 'Idea',
-  praise: 'Praise',
-};
 
 /**
  * App feedback (stories 10.1 and 10.2; R22), under `/api/c/:chapter`, behind the session and
@@ -78,39 +68,10 @@ export const feedback = new Hono<InChapter>()
       c.req.header('X-Expected-Member'),
     );
     if (!answer || typeof answer === 'string') return told(c, answer);
-    if (__LOCAL_OR_PREVIEW__ && answer.handoff) {
-      const maintainerAddress = `maintainers@${demoDomain}`;
-      if (outboxTakes(c.env, maintainerAddress)) {
-        const { handoff } = answer;
-        const senderLine = handoff.senderName
-          ? `Sender: ${handoff.senderName}`
-          : 'Sender: Anonymous (name not shared)';
-        await openDirectory(c.env)
-          .insert(outbox)
-          .values({
-            id: `maintainer-feedback:${handoff.id}`,
-            to: maintainerAddress,
-            link: `/${c.var.chapter.slug}/feedback`,
-            message: {
-              kind: 'maintainer-feedback',
-              summary: `${kindLabels[handoff.kind]} passed from ${c.var.chapter.name}`,
-              sections: [
-                {
-                  heading: 'Feedback',
-                  lines: [
-                    handoff.body,
-                    `Page: ${handoff.page}`,
-                    `App version: ${handoff.appVersion}`,
-                    senderLine,
-                  ],
-                },
-              ],
-            },
-            createdAt: clock.now(),
-          })
-          .onConflictDoNothing()
-          .run();
-      }
+    if (answer.handoff) {
+      const now = clock.now();
+      await deliverMaintainerFeedback(c.env, c.var.chapter, answer.handoff, now);
+      await store.confirmMaintainerFeedbackDelivered(c.var.userId, id, now);
     }
     return c.json(answer.list, 200);
   });

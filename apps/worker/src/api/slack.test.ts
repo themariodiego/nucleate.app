@@ -474,17 +474,15 @@ describe('Slack updates API (Story 11.4 / NA-72)', () => {
     );
 
     // 2. Season goals (private + shared with leads) + linked task.
-    const goalId = crypto.randomUUID();
-    expect(
-      (
-        await send(member, 'POST', '/api/c/alpha/goals', {
-          id: goalId,
-          title: 'PRIVATE-GOAL',
-          note: 'Private note',
-          sharedWithLeads: false,
-        })
-      ).status,
-    ).toBe(200);
+    const privateGoalRes = await send(member, 'POST', '/api/c/alpha/goals', {
+      id: crypto.randomUUID(),
+      title: 'PRIVATE-GOAL',
+      note: 'Private note',
+      sharedWithLeads: false,
+    });
+    expect(privateGoalRes.status).toBe(200);
+    const goalId = ((await privateGoalRes.json()) as { goals: { id: string }[] }).goals[0]?.id;
+    expect(goalId).toBeTruthy();
     expect(
       (
         await send(member, 'POST', '/api/c/alpha/goals', {

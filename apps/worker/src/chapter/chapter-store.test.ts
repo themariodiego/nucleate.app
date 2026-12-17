@@ -102,8 +102,9 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 11.6 attached file links on tasks, playbooks and events (0056),
   // story 11.5 chapter data imports and imported event attendance/signups (0057),
   // story 11.2 through-Claude task attribution on task_events, comments, and submissions (0058),
-  // and story 12.3 release notes opt-ins and chapter send history (0059).
-  expect(first.applied).toHaveLength(60);
+  // story 12.3 release notes opt-ins and chapter send history (0059),
+  // and security hardening for durable maintainer feedback delivery and per-member goal client IDs (0060).
+  expect(first.applied).toHaveLength(61);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

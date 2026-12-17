@@ -1,3 +1,4 @@
+import { runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { ownFeedbackListSchema, type NewFeedback } from '@nucleate/shared/feedback';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -497,4 +498,122 @@ it('passes feedback to maintainers idempotently, omitting sender identity unless
   expect(namedPayload).toContain('Anton Example');
   expect(namedPayload).not.toContain('alpha.member2@nucleate.test');
   expect(namedPayload).not.toContain(idOf('member2'));
+});
+
+it('recovers from transient D1 failure on maintainer feedback pass via retry and via DO alarm, delivering exactly once (Epic 10 M1)', async () => {
+  await env.DIRECTORY.exec('DELETE FROM outbox');
+  const [lead, alma] = await Promise.all([signedIn('alpha.lead'), signedIn('alpha.member1')]);
+
+  // Create two feedback items: one recovered by lead retry, one self-healed by DO alarm.
+  expect(
+    (
+      await alma.submit(
+        sample({
+          kind: 'problem',
+          body: 'Retry-recovered maintainer bug',
+          page: '/alpha/board',
+          shareNameWithMaintainers: false,
+        }),
+      )
+    ).status,
+  ).toBe(200);
+  at('2037-03-26T12:05:00Z');
+  expect(
+    (
+      await alma.submit(
+        sample({
+          kind: 'idea',
+          body: 'Alarm-recovered maintainer idea',
+          page: '/alpha/home',
+          shareNameWithMaintainers: true,
+        }),
+      )
+    ).status,
+  ).toBe(200);
+
+  const items = (await alma.read()).data?.items ?? [];
+  const retryItem = items.find((item) => item.body === 'Retry-recovered maintainer bug');
+  const alarmItem = items.find((item) => item.body === 'Alarm-recovered maintainer idea');
+  if (!retryItem || !alarmItem) throw new Error('Expected both feedback items.');
+
+  // 1. Simulate a transient D1 failure during the first POST /pass on retryItem.
+  at('2037-03-26T12:10:00Z');
+  const prepareOriginal = env.DIRECTORY.prepare.bind(env.DIRECTORY);
+  const failOutboxOnce = vi.spyOn(env.DIRECTORY, 'prepare').mockImplementation((query: string) => {
+    if (query.toLowerCase().includes('insert into') && query.toLowerCase().includes('outbox')) {
+      throw new Error('Simulated transient D1 outage');
+    }
+    return prepareOriginal(query);
+  });
+
+  const failedFirstPass = await lead.send(`/feedback/${retryItem.id}/pass`, {}, 'POST');
+  expect(failedFirstPass.status).toBe(500);
+  failOutboxOnce.mockRestore();
+
+  // Outbox still has 0 rows because D1 failed before writing.
+  expect(
+    (await env.DIRECTORY.prepare('SELECT id FROM outbox').all<{ id: string }>()).results,
+  ).toHaveLength(0);
+
+  // Retrying POST /pass at a later timestamp preserves original passedToMaintainersAt and delivers once.
+  at('2037-03-26T12:12:00Z');
+  const recoveredPass = await lead.send(`/feedback/${retryItem.id}/pass`, {}, 'POST');
+  expect(recoveredPass.status).toBe(200);
+  const recoveredList = await recoveredPass.json<{
+    items: { id: string; passedToMaintainersAt: string | null }[];
+  }>();
+  expect(recoveredList.items.find((i) => i.id === retryItem.id)?.passedToMaintainersAt).toBe(
+    '2037-03-26T12:10:00.000Z',
+  );
+
+  // Calling pass a third time after confirmation does not duplicate the outbox row.
+  const thirdPass = await lead.send(`/feedback/${retryItem.id}/pass`, {}, 'POST');
+  expect(thirdPass.status).toBe(200);
+
+  const afterRetry = (
+    await env.DIRECTORY.prepare('SELECT id, message FROM outbox').all<{
+      id: string;
+      message: string;
+    }>()
+  ).results;
+  expect(afterRetry.map((row) => row.id)).toEqual([`maintainer-feedback:${retryItem.id}`]);
+
+  // 2. Simulate a transient D1 failure on alarmItem, then let the chapter DO alarm self-heal without any retry click.
+  at('2037-03-26T12:20:00Z');
+  const failOutboxForAlarm = vi
+    .spyOn(env.DIRECTORY, 'prepare')
+    .mockImplementation((query: string) => {
+      if (query.toLowerCase().includes('insert into') && query.toLowerCase().includes('outbox')) {
+        throw new Error('Simulated Worker crash before D1 write');
+      }
+      return prepareOriginal(query);
+    });
+  expect((await lead.send(`/feedback/${alarmItem.id}/pass`, {}, 'POST')).status).toBe(500);
+  failOutboxForAlarm.mockRestore();
+
+  // Outbox still has only retryItem before alarm fires.
+  expect(
+    (await env.DIRECTORY.prepare('SELECT id FROM outbox').all<{ id: string }>()).results.map(
+      (r) => r.id,
+    ),
+  ).toEqual([`maintainer-feedback:${retryItem.id}`]);
+
+  // Running the DO alarm sweeps the unconfirmed feedback row into D1 outbox and confirms it.
+  at('2037-03-26T12:21:00Z');
+  const ran = await runDurableObjectAlarm(env.CHAPTER.getByName('demo-alpha'));
+  expect(ran).toBe(true);
+
+  const afterAlarm = (
+    await env.DIRECTORY.prepare('SELECT id, message FROM outbox ORDER BY created_at').all<{
+      id: string;
+      message: string;
+    }>()
+  ).results;
+  expect(afterAlarm.map((row) => row.id)).toEqual([
+    `maintainer-feedback:${retryItem.id}`,
+    `maintainer-feedback:${alarmItem.id}`,
+  ]);
+  const alarmRow = afterAlarm.find((row) => row.id === `maintainer-feedback:${alarmItem.id}`);
+  expect(alarmRow?.message).toContain('Alarm-recovered maintainer idea');
+  expect(alarmRow?.message).toContain('Alma Example');
 });

@@ -84,11 +84,15 @@ it('lets a member write up to three goals per season, handles retries, edits, de
     expect((await alma.create(bad)).status).toBe(400);
   }
 
-  // First goal created (defaults to private) and idempotent retry succeeds.
+  // First goal created (defaults to private) with server-generated id and idempotent retry succeeds.
   const first = { id: g1, title: 'Lead a workshop', note: 'Build speaking skills.' };
+  const firstRes = await alma.create(first);
+  expect(firstRes.status).toBe(200);
+  const firstCreated = goalsSchema.parse(await firstRes.json()).goals[0];
+  expect(firstCreated).toBeTruthy();
+  expect(firstCreated?.id).not.toBe(g1);
   expect((await alma.create(first)).status).toBe(200);
-  expect((await alma.create(first)).status).toBe(200);
-  // Same id with different words returns 409 changed.
+  // Same client id with different words returns 409 changed.
   const changed = await alma.create({ ...first, title: 'Different title' });
   expect([changed.status, await changed.json()]).toEqual([409, { refused: 'changed' }]);
 
@@ -109,20 +113,22 @@ it('lets a member write up to three goals per season, handles retries, edits, de
     ['Write two playbooks', false],
     ['Grow partner list', false],
   ]);
+  const [serverG1, serverG2] = loaded.goals.map((g) => g.id);
+  if (!serverG1 || !serverG2) throw new Error('Expected created goal IDs');
 
   // Empty PATCH is 400; valid PATCH updates title/note.
-  expect((await alma.update(g1, {})).status).toBe(400);
-  expect((await alma.update(g1, { title: 'Lead two workshops', note: 'Updated.' })).status).toBe(
-    200,
-  );
+  expect((await alma.update(serverG1, {})).status).toBe(400);
+  expect(
+    (await alma.update(serverG1, { title: 'Lead two workshops', note: 'Updated.' })).status,
+  ).toBe(200);
   expect((await alma.goals()).goals[0]).toMatchObject({
-    id: g1,
+    id: serverG1,
     title: 'Lead two workshops',
     note: 'Updated.',
   });
 
   // Deleting frees a slot for a third goal.
-  expect((await alma.remove(g2)).status).toBe(200);
+  expect((await alma.remove(serverG2)).status).toBe(200);
   expect((await alma.create({ id: crypto.randomUUID(), title: 'Third replacement' })).status).toBe(
     200,
   );
@@ -156,16 +162,25 @@ it('scopes goals to the active season when one runs', async () => {
 
 it('keeps goals private by default and exposes shared goals only to active chapter leads', async () => {
   const [asta, aksel, alma, otherMember] = await fourOfAlpha();
-  const privateId = crypto.randomUUID();
-  const sharedId = crypto.randomUUID();
   expect(
-    (await alma.create({ id: privateId, title: 'Private career prep', sharedWithLeads: false }))
-      .status,
+    (
+      await alma.create({
+        id: crypto.randomUUID(),
+        title: 'Private career prep',
+        sharedWithLeads: false,
+      })
+    ).status,
   ).toBe(200);
-  expect(
-    (await alma.create({ id: sharedId, title: 'Coordinate autumn meetup', sharedWithLeads: true }))
-      .status,
-  ).toBe(200);
+  const sharedRes = await alma.create({
+    id: crypto.randomUUID(),
+    title: 'Coordinate autumn meetup',
+    sharedWithLeads: true,
+  });
+  expect(sharedRes.status).toBe(200);
+  const sharedId = goalsSchema
+    .parse(await sharedRes.json())
+    .goals.find((g) => g.title === 'Coordinate autumn meetup')?.id;
+  if (!sharedId) throw new Error('Expected shared goal id');
 
   // Lead sees only the shared goal; never the private goal.
   const leadView = await asta.goals();
@@ -204,12 +219,69 @@ it('keeps goals private by default and exposes shared goals only to active chapt
   expect((await asta.goals()).sharedGoals).toEqual([]);
 });
 
+it('prevents a private-vs-deleted goal UUID oracle by scoping idempotency keys per member (Epic 9 M1)', async () => {
+  const [asta, , alma] = await fourOfAlpha();
+  const almaClientId = crypto.randomUUID();
+  expect(
+    (
+      await alma.create({
+        id: almaClientId,
+        title: 'Run spring career panel',
+        sharedWithLeads: true,
+      })
+    ).status,
+  ).toBe(200);
+
+  // Lead learns the shared goal's server ID from GET /goals.
+  const learnedId = (await asta.goals()).sharedGoals[0]?.id;
+  if (!learnedId) throw new Error('Expected lead to see shared goal');
+  expect(learnedId).not.toBe(almaClientId);
+
+  // Lead fills all 3 of her own goal slots.
+  for (let i = 1; i <= 3; i += 1) {
+    expect((await asta.create({ id: crypto.randomUUID(), title: `Lead goal ${i}` })).status).toBe(
+      200,
+    );
+  }
+
+  // Case 1: Alma makes the goal private (stops sharing). Lead probes with both learnedId and almaClientId -> always 409 limit (never changed).
+  expect((await alma.update(learnedId, { sharedWithLeads: false })).status).toBe(200);
+  for (const probeId of [learnedId, almaClientId]) {
+    const probe = await asta.create({ id: probeId, title: 'Probe while private' });
+    expect([probe.status, await probe.json()]).toEqual([409, { refused: 'limit' }]);
+  }
+
+  // Case 2: Alma deletes the goal. Lead probes again -> identical 409 limit response (zero oracle).
+  expect((await alma.remove(learnedId)).status).toBe(200);
+  for (const probeId of [learnedId, almaClientId]) {
+    const probe = await asta.create({ id: probeId, title: 'Probe after delete' });
+    expect([probe.status, await probe.json()]).toEqual([409, { refused: 'limit' }]);
+  }
+
+  // Two different members can also reuse the exact same clientId independently without collision.
+  const sharedClientId = crypto.randomUUID();
+  const almaGoal = await alma.create({ id: sharedClientId, title: 'Alma independent goal' });
+  expect(almaGoal.status).toBe(200);
+  const [, , , anton] = await fourOfAlpha();
+  const antonGoal = await anton.create({ id: sharedClientId, title: 'Anton independent goal' });
+  expect(antonGoal.status).toBe(200);
+  const almaId = goalsSchema.parse(await almaGoal.json()).goals[0]?.id;
+  const antonId = goalsSchema.parse(await antonGoal.json()).goals[0]?.id;
+  expect(almaId).toBeTruthy();
+  expect(antonId).toBeTruthy();
+  expect(almaId).not.toBe(antonId);
+});
+
 it('links and unlinks on-board tasks under a goal, rejects drafts, and enforces X-Expected-Member', async () => {
   const [asta, , alma] = await fourOfAlpha();
-  const goalId = crypto.randomUUID();
-  expect(
-    (await alma.create({ id: goalId, title: 'Ship event prep', sharedWithLeads: true })).status,
-  ).toBe(200);
+  const created = await alma.create({
+    id: crypto.randomUUID(),
+    title: 'Ship event prep',
+    sharedWithLeads: true,
+  });
+  expect(created.status).toBe(200);
+  const goalId = goalsSchema.parse(await created.json()).goals[0]?.id;
+  if (!goalId) throw new Error('Expected created goal id');
 
   // Draft task is off-board and cannot be linked.
   const draft = await asta.send('/tasks', {

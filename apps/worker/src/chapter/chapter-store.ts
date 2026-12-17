@@ -52,6 +52,8 @@ import {
   acknowledgeMailPreference,
   requestMailPreference,
 } from '../directory/mail-preference-intents';
+import { openDirectory } from '../directory/directory';
+import { chapters as directoryChapters } from '../directory/schema';
 import { askerHeader } from './doors';
 import {
   activityFor,
@@ -274,11 +276,15 @@ import {
   updateGoal,
 } from './goals';
 import {
+  confirmMaintainerFeedbackDelivered,
+  deliverMaintainerFeedback,
   handleFeedback,
+  hasPendingMaintainerFeedback,
   leadFeedbackFor,
   openFeedbackStatusNotice,
   ownFeedbackFor,
   passFeedbackToMaintainers,
+  pendingMaintainerFeedback,
   sendFeedback,
   unreadFeedbackStatusCount,
 } from './app-feedback';
@@ -1357,10 +1363,12 @@ export class ChapterStore extends DurableObject<Env> {
       .orderBy(slackPosts.retryAt)
       .limit(1)
       .get();
+    const pendingFeedback = this.#db.transaction((tx) => hasPendingMaintainerFeedback(tx));
     return earliest(
       wake,
       queuedMail ? (queuedMail.at ?? now) : undefined,
       queuedSlack ? (queuedSlack.at ?? now) : undefined,
+      pendingFeedback ? new Date(now.getTime() + 60_000) : undefined,
     );
   }
 
@@ -1374,6 +1382,12 @@ export class ChapterStore extends DurableObject<Env> {
       .get();
     if (!queued) return;
     const due = (queued.at ?? now).getTime();
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || due < current) await this.ctx.storage.setAlarm(due);
+  }
+
+  async #wakeForMaintainerFeedback(now: Date): Promise<void> {
+    const due = now.getTime() + 60_000;
     const current = await this.ctx.storage.getAlarm();
     if (current === null || due < current) await this.ctx.storage.setAlarm(due);
   }
@@ -1433,6 +1447,39 @@ export class ChapterStore extends DurableObject<Env> {
     }
   }
 
+  async #flushMaintainerFeedback(): Promise<void> {
+    const chapterId = this.ctx.id.name;
+    if (!chapterId) return;
+    let chapter: { slug: string; name: string } | undefined;
+    try {
+      chapter = await openDirectory(this.env)
+        .select({ slug: directoryChapters.slug, name: directoryChapters.name })
+        .from(directoryChapters)
+        .where(eq(directoryChapters.id, chapterId))
+        .get();
+    } catch {
+      return;
+    }
+    if (!chapter) return;
+    const displayName = this.#db.transaction(nameKept) ?? chapter.name;
+    const target = { slug: chapter.slug, name: displayName };
+    const batch = this.#db.transaction((tx) => pendingMaintainerFeedback(tx, 25));
+    for (const handoff of batch) {
+      const done = await this.ctx.blockConcurrencyWhile(async () => {
+        try {
+          await deliverMaintainerFeedback(this.env, target, handoff, clock.now());
+        } catch {
+          return false;
+        }
+        this.#db.transaction((tx) => {
+          confirmMaintainerFeedbackDelivered(tx, handoff.id, clock.now());
+        });
+        return true;
+      });
+      if (!done) break;
+    }
+  }
+
   // Only the final membership check and handoff of one email need to be ordered with a
   // change of preferences or a removal. Take the next job afresh after releasing that gate.
   async #deliverAt(now: Date): Promise<void> {
@@ -1446,7 +1493,8 @@ export class ChapterStore extends DurableObject<Env> {
         .where(eq(slackPosts.status, 'queued'))
         .get(),
     );
-    if (!hasMail && !hasSlack) {
+    const hasMaintainerFeedback = this.#db.transaction((tx) => hasPendingMaintainerFeedback(tx));
+    if (!hasMail && !hasSlack && !hasMaintainerFeedback) {
       await this.#woken(state);
       return;
     }
@@ -1477,6 +1525,7 @@ export class ChapterStore extends DurableObject<Env> {
       }
     }
     if (hasSlack) await this.#flushSlack();
+    if (hasMaintainerFeedback) await this.#flushMaintainerFeedback();
     // A task or membership may have changed between handoffs; compute the current wake.
     await this.#woken(pass());
   }
@@ -2302,12 +2351,27 @@ export class ChapterStore extends DurableObject<Env> {
     return result && typeof result === 'object' && 'list' in result ? result.list : result;
   }
 
-  passFeedbackToMaintainers(userId: string, id: string, expected?: string) {
-    return this.#db.transaction((tx) => {
+  async passFeedbackToMaintainers(userId: string, id: string, expected?: string) {
+    const now = clock.now();
+    const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
-      return passFeedbackToMaintainers(tx, actor, id, clock.now());
+      return passFeedbackToMaintainers(tx, actor, id, now);
+    });
+    if (result && typeof result === 'object' && result.handoff) {
+      await this.#wakeForMaintainerFeedback(now);
+    }
+    return result;
+  }
+
+  /** Confirms that a passed feedback handoff reached the directory outbox, clearing alarm retries. */
+  confirmMaintainerFeedbackDelivered(userId: string, id: string, now: Date = clock.now()): boolean {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor || !can(actor, 'handle-feedback')) return false;
+      confirmMaintainerFeedbackDelivered(tx, id, now);
+      return true;
     });
   }
 

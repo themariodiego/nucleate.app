@@ -548,13 +548,14 @@ beforeAll(async () => {
     shared: true,
   });
   // Birk sets a season goal in Beta and links a task to it (story 9.2): both must stand.
-  ofBeta.goals = crypto.randomUUID();
   const seasonGoal = await asked(birk, 'POST', '/api/c/beta/goals', {
-    id: ofBeta.goals,
+    id: crypto.randomUUID(),
     title: 'Beta’s workshop goal',
     note: 'Private plan in Beta.',
     sharedWithLeads: true,
   });
+  const seasonGoalPayload = (await seasonGoal.clone().json()) as { goals: { id: string }[] };
+  ofBeta.goals = seasonGoalPayload.goals[0]?.id ?? '';
   const linkedGoalTask = await asked(birk, 'POST', `/api/c/beta/goals/${ofBeta.goals}/tasks`, {
     taskId: 'demo-beta-task-1',
   });
