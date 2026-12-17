@@ -14,7 +14,7 @@ import {
 } from 'react';
 import { api, ChapterLive, requiresAccessCheck, useAnswer } from '../api';
 import { onRecipientDenial } from '../notifications/recipient-check';
-import { isDeletingAccount, isWipeSessionMessage, sessionChannel } from '../session-change';
+import { isDeletingAccount, sessionChannel } from '../session-change';
 import { ChapterRoute } from './chapter-route';
 import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
@@ -408,17 +408,6 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       location.replace('/');
     }
   }, [signedOut]);
-  useEffect(() => {
-    const changes = sessionChannel();
-    const onMessage = (event: MessageEvent) => {
-      if (isWipeSessionMessage(event.data)) clearLastPlace();
-    };
-    changes?.addEventListener('message', onMessage);
-    return () => {
-      changes?.removeEventListener('message', onMessage);
-      changes?.close();
-    };
-  }, []);
 
   const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
   const chapterNow = me.state === 'ready' ? { ...me.data.chapter, ...keptOfChapter } : undefined;
@@ -462,8 +451,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       window.removeEventListener(UPDATE_EVENT, sync);
     };
   }, []);
+  const isWithheld = Boolean(withheld);
   useEffect(() => {
-    if (accessLost) clearLastPlace(withheld ? { keepSessionProposal: true } : undefined);
+    if (accessLost) clearLastPlace(isWithheld ? { keepSessionProposal: true } : undefined);
     else if (navChapter && navMember) {
       rememberLastPlace(navChapter, navMember, pathname);
       if (hasSavedDrafts()) {
@@ -478,7 +468,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         };
       }
     }
-  }, [accessLost, navChapter, navMember, pathname]);
+  }, [accessLost, isWithheld, navChapter, navMember, pathname]);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteReturnFocus = useRef<HTMLElement | null>(null);

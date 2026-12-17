@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { requiresAccessCheck } from '../api';
 import { privacyApi, saveDownload } from '../privacy/privacy-api';
-import { clearLastPlace } from '../pwa/last-place';
 import { announceSessionChange, setDeletingAccount } from '../session-change';
 import { yourDataWords as words } from '../text/privacy';
 import { AskSheet } from '../ui/ask-sheet';
@@ -103,7 +102,6 @@ export function YourDataCard({
               showToast({ message: words.lastLeadToast });
             });
           }
-          clearLastPlace();
           announceSessionChange('account-deleted');
           location.replace('/?deleted=1');
         },

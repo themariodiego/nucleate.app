@@ -1,4 +1,4 @@
-import { runDurableObjectAlarm } from 'cloudflare:test';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { ownFeedbackListSchema, type NewFeedback } from '@nucleate/shared/feedback';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -578,8 +578,18 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   ).results;
   expect(afterRetry.map((row) => row.id)).toEqual([`maintainer-feedback:${retryItem.id}`]);
 
+  const alphaStub = env.CHAPTER.getByName('demo-alpha');
+  const alarmStateOf = () =>
+    runInDurableObject(alphaStub, async (_, { storage }) => ({
+      alarm: await storage.getAlarm(),
+      retry: storage.kv.get<{ attempts: number; retryAt: number | null }>(
+        'feedback.maintainerRetry',
+      ),
+    }));
+
   // 2. Simulate a transient D1 failure on alarmItem, then let the chapter DO alarm self-heal without any retry click.
   at('2037-03-26T12:20:00Z');
+  const baselineAlarm = (await alarmStateOf()).alarm;
   const failOutboxForAlarm = vi
     .spyOn(env.DIRECTORY, 'prepare')
     .mockImplementation((query: string) => {
@@ -591,17 +601,21 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   expect((await lead.send(`/feedback/${alarmItem.id}/pass`, {}, 'POST')).status).toBe(500);
   failOutboxForAlarm.mockRestore();
 
-  // Outbox still has only retryItem before alarm fires.
+  // Maintainer fallback alarm is scheduled for +60s and outbox still has only retryItem before alarm fires.
+  expect(await alarmStateOf()).toEqual({
+    alarm: Date.parse('2037-03-26T12:21:00Z'),
+    retry: { attempts: 0, retryAt: Date.parse('2037-03-26T12:21:00Z') },
+  });
   expect(
     (await env.DIRECTORY.prepare('SELECT id FROM outbox').all<{ id: string }>()).results.map(
       (r) => r.id,
     ),
   ).toEqual([`maintainer-feedback:${retryItem.id}`]);
 
-  // Running the DO alarm sweeps the unconfirmed feedback row into D1 outbox and confirms it.
+  // Running the DO alarm sweeps the unconfirmed feedback row into D1 outbox, clears retry KV, and restores baseline alarm (no 60s re-wake loop).
   at('2037-03-26T12:21:00Z');
-  const ran = await runDurableObjectAlarm(env.CHAPTER.getByName('demo-alpha'));
-  expect(ran).toBe(true);
+  expect(await runDurableObjectAlarm(alphaStub)).toBe(true);
+  expect(await alarmStateOf()).toEqual({ alarm: baselineAlarm, retry: undefined });
 
   const afterAlarm = (
     await env.DIRECTORY.prepare('SELECT id, message FROM outbox ORDER BY created_at').all<{
@@ -616,4 +630,125 @@ it('recovers from transient D1 failure on maintainer feedback pass via retry and
   const alarmRow = afterAlarm.find((row) => row.id === `maintainer-feedback:${alarmItem.id}`);
   expect(alarmRow?.message).toContain('Alarm-recovered maintainer idea');
   expect(alarmRow?.message).toContain('Alma Example');
+
+  // 3. Alarm-recovered anonymous feedback (shareNameWithMaintainers: false) must redact name, email, and memberId.
+  await env.DIRECTORY.exec('DELETE FROM outbox');
+  at('2037-03-26T12:30:00Z');
+  expect(
+    (
+      await alma.submit(
+        sample({
+          kind: 'problem',
+          body: 'Anonymous alarm-recovered bug',
+          page: '/alpha/focus',
+          shareNameWithMaintainers: false,
+        }),
+      )
+    ).status,
+  ).toBe(200);
+  const anonItem = (await alma.read()).data?.items.find(
+    (i) => i.body === 'Anonymous alarm-recovered bug',
+  );
+  if (!anonItem) throw new Error('Expected anonymous alarm item.');
+  const failAnon = vi.spyOn(env.DIRECTORY, 'prepare').mockImplementation((query: string) => {
+    if (query.toLowerCase().includes('insert into') && query.toLowerCase().includes('outbox')) {
+      throw new Error('Simulated D1 outage for anonymous item');
+    }
+    return prepareOriginal(query);
+  });
+  expect((await lead.send(`/feedback/${anonItem.id}/pass`, {}, 'POST')).status).toBe(500);
+  failAnon.mockRestore();
+
+  at('2037-03-26T12:31:00Z');
+  expect(await runDurableObjectAlarm(alphaStub)).toBe(true);
+  expect(await alarmStateOf()).toEqual({ alarm: baselineAlarm, retry: undefined });
+  const anonOutbox = await env.DIRECTORY.prepare('SELECT id, "to", link, message FROM outbox').all<{
+    id: string;
+    to: string;
+    link: string;
+    message: string;
+  }>();
+  expect(anonOutbox.results).toHaveLength(1);
+  const anonJson = JSON.stringify(anonOutbox.results[0]);
+  expect(anonJson).toContain('Anonymous alarm-recovered bug');
+  expect(anonJson).toContain('Anonymous (name not shared)');
+  expect(anonJson).not.toContain('Alma');
+  expect(anonJson).not.toContain('alpha.member1@nucleate.test');
+  expect(anonJson).not.toContain(idOf('member1'));
+
+  // 4. If a member is removed before the alarm flushes, their deleted feedback and name must NOT be delivered.
+  await env.DIRECTORY.exec('DELETE FROM outbox');
+  at('2037-03-26T12:40:00Z');
+  expect(
+    (
+      await alma.submit(
+        sample({
+          kind: 'idea',
+          body: 'Deleted member secret feedback',
+          page: '/alpha/board',
+          shareNameWithMaintainers: true,
+        }),
+      )
+    ).status,
+  ).toBe(200);
+  const deletedItem = (await alma.read()).data?.items.find(
+    (i) => i.body === 'Deleted member secret feedback',
+  );
+  if (!deletedItem) throw new Error('Expected item to delete before flush.');
+  const failBeforeRemoval = vi
+    .spyOn(env.DIRECTORY, 'prepare')
+    .mockImplementation((query: string) => {
+      if (query.toLowerCase().includes('insert into') && query.toLowerCase().includes('outbox')) {
+        throw new Error('Simulated transient D1 outage before member removal');
+      }
+      return prepareOriginal(query);
+    });
+  expect((await lead.send(`/feedback/${deletedItem.id}/pass`, {}, 'POST')).status).toBe(500);
+  failBeforeRemoval.mockRestore();
+
+  // Lead removes Alma before the alarm fires -> her feedback rows are erased.
+  expect(
+    (await lead.send(`/people/${idOf('member1')}`, { status: 'removed' }, 'PATCH')).status,
+  ).toBe(200);
+  at('2037-03-26T12:41:00Z');
+  await runDurableObjectAlarm(alphaStub);
+  expect(
+    (await env.DIRECTORY.prepare('SELECT id FROM outbox').all<{ id: string }>()).results,
+  ).toEqual([]);
+  expect(await alarmStateOf()).toEqual({ alarm: baselineAlarm, retry: undefined });
+
+  // 5. Persistent D1 failure halts alarm retries cleanly after bounded exponential backoff (no infinite loop).
+  const coord = await signedIn('alpha.coordinator');
+  at('2037-03-26T13:00:00Z');
+  expect(
+    (
+      await coord.submit(
+        sample({ kind: 'problem', body: 'Bounded retry item', page: '/alpha/board' }),
+      )
+    ).status,
+  ).toBe(200);
+  const boundedItem = (await coord.read()).data?.items[0];
+  if (!boundedItem) throw new Error('Expected bounded retry item.');
+  const alwaysFail = vi.spyOn(env.DIRECTORY, 'prepare').mockImplementation((query: string) => {
+    if (query.toLowerCase().includes('insert into') && query.toLowerCase().includes('outbox')) {
+      throw new Error('Simulated persistent D1 outage');
+    }
+    return prepareOriginal(query);
+  });
+  expect((await lead.send(`/feedback/${boundedItem.id}/pass`, {}, 'POST')).status).toBe(500);
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    const attemptAt = Date.parse('2037-03-26T13:00:00Z') + attempt * 60 * 60_000;
+    at(attemptAt);
+    expect(await runDurableObjectAlarm(alphaStub), `bounded attempt ${attempt}`).toBe(true);
+    const state = await alarmStateOf();
+    expect(state.retry?.attempts).toBe(attempt);
+    if (attempt < 6) {
+      expect(state.retry?.retryAt).toBe(attemptAt + 60_000 * 2 ** (attempt - 1));
+    } else {
+      // After 6 failed alarm attempts, retryAt is null and alarm returns to baseline (no infinite re-wake).
+      expect(state.retry?.retryAt).toBeNull();
+      expect(state.alarm).toBe(baselineAlarm);
+    }
+  }
+  alwaysFail.mockRestore();
 });

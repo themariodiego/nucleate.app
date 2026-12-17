@@ -74,9 +74,10 @@ test('A different member signing in on the same tab cannot recover the proposerâ
   await as('beta.member2');
   await page.goto('/beta/events/proposals/new');
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
+  // Signing in as a different member on the shared tab wiped the prior proposer's sessionStorage draft.
   await as('alpha.member2');
   await page.goto(form);
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
 });
 
 test('A full 60-character lead name wraps inside the proposal comment at each width @phone', async ({

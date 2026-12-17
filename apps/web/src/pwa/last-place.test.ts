@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearLastPlace,
+  clearPendingProposalDrafts,
   LAST_PLACE_KEY,
   readLastPlaceFor,
   rememberLastPlace,
@@ -10,7 +11,14 @@ import {
 } from './last-place';
 import { DRAFT_STORAGE_KEY } from './boot';
 import { OFFLINE_PREFIX } from './offline-shell';
-import { announceSessionChange, isWipeSessionMessage } from '../session-change';
+import {
+  announceSessionChange,
+  isDeletingAccount,
+  isWipeSessionMessage,
+  listenForSessionWipe,
+  setDeletingAccount,
+} from '../session-change';
+import { keepProposalReturn, proposalAfterSignIn } from '../events/proposal-return';
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -297,8 +305,126 @@ describe('last-place storage lifecycle', () => {
     expect(posted).toEqual([
       { channel: 'nucleate-session-changed', data: { reason: 'account-deleted' } },
     ]);
+
+    // Explicit sign-out also wipes everything and broadcasts 'signed-out'.
+    sessionStorage.setItem('proposal:alpha:m1', '{"title":"Before sign-out"}');
+    localStorage.setItem('feedback:alpha:m1', '{"body":"Before sign-out"}');
+    announceSessionChange('signed-out');
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
+    expect(posted).toEqual([
+      { channel: 'nucleate-session-changed', data: { reason: 'account-deleted' } },
+      { channel: 'nucleate-session-changed', data: { reason: 'signed-out' } },
+    ]);
+
     expect(isWipeSessionMessage({ reason: 'account-deleted' })).toBe(true);
     expect(isWipeSessionMessage({ reason: 'signed-out' })).toBe(true);
     expect(isWipeSessionMessage(null)).toBe(false);
+
+    // Deleting-account flag toggles cleanly.
+    expect(isDeletingAccount()).toBe(false);
+    setDeletingAccount(true);
+    expect(isDeletingAccount()).toBe(true);
+    setDeletingAccount(false);
+    expect(isDeletingAccount()).toBe(false);
+  });
+
+  it('wipes stored drafts on non-chapter tabs when another tab broadcasts sign-out or account deletion', () => {
+    const channels = new Set<FakeHubChannel>();
+    class FakeHubChannel {
+      readonly name: string;
+      private readonly listeners = new Set<(event: MessageEvent) => void>();
+      constructor(name: string) {
+        this.name = name;
+        channels.add(this);
+      }
+      addEventListener(type: string, listener: (event: MessageEvent) => void) {
+        if (type === 'message') this.listeners.add(listener);
+      }
+      removeEventListener(type: string, listener: (event: MessageEvent) => void) {
+        if (type === 'message') this.listeners.delete(listener);
+      }
+      postMessage(data: unknown) {
+        for (const peer of channels) {
+          if (peer !== this && peer.name === this.name) {
+            for (const listener of peer.listeners) listener({ data } as MessageEvent);
+          }
+        }
+      }
+      close() {
+        channels.delete(this);
+        this.listeners.clear();
+      }
+    }
+    vi.stubGlobal('BroadcastChannel', FakeHubChannel);
+
+    const stop = listenForSessionWipe();
+    try {
+      sessionStorage.setItem(
+        'return-to-event-proposals',
+        JSON.stringify(['alpha', 'm1', '', 'proposals']),
+      );
+      sessionStorage.setItem('proposal:alpha:m1', '{"title":"Draft on /privacy tab"}');
+      localStorage.setItem('feedback:alpha:m1', '{"body":"Draft feedback on / tab"}');
+
+      // Plain account-switch (null payload) does not wipe this tab's sessionStorage proposal draft.
+      const otherTab = new FakeHubChannel('nucleate-session-changed');
+      otherTab.postMessage(null);
+      expect(sessionStorage.getItem('proposal:alpha:m1')).not.toBeNull();
+
+      // Cross-tab sign-out immediately wipes both localStorage and sessionStorage drafts.
+      otherTab.postMessage({ reason: 'signed-out' });
+      expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+      expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
+      expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
+
+      // Cross-tab account deletion also wipes immediately.
+      sessionStorage.setItem('proposal:alpha:m2', '{"title":"Draft on /sign-in tab"}');
+      otherTab.postMessage({ reason: 'account-deleted' });
+      expect(sessionStorage.getItem('proposal:alpha:m2')).toBeNull();
+      otherTab.close();
+    } finally {
+      stop();
+    }
+  });
+
+  it('wipes leftover proposal drafts when proposalAfterSignIn rejects a member mismatch or error, and clears stale proposals on signed-in Start', async () => {
+    // Matching member returns the proposal URL and keeps their own proposal draft intact.
+    keepProposalReturn('alpha', 'm1', 'new', 'proposals');
+    sessionStorage.setItem('proposal:alpha:m1', '{"title":"My own proposal"}');
+    const matched = await proposalAfterSignIn(() =>
+      Promise.resolve({ chapter: { slug: 'alpha' }, member: { id: 'm1' } }),
+    );
+    expect(matched).toBe('/alpha/events/proposals/new');
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBe('{"title":"My own proposal"}');
+
+    // Different member (member ID mismatch) wipes Member A's proposal:* and localStorage drafts!
+    keepProposalReturn('alpha', 'm1', 'new', 'proposals');
+    sessionStorage.setItem('proposal:alpha:m1', '{"title":"Member A secret proposal"}');
+    localStorage.setItem('feedback:alpha:m1', '{"body":"Member A feedback"}');
+    const mismatched = await proposalAfterSignIn(() =>
+      Promise.resolve({ chapter: { slug: 'alpha' }, member: { id: 'm2' } }),
+    );
+    expect(mismatched).toBeUndefined();
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
+    expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
+
+    // Verification error (e.g. 412 X-Expected-Member refusal) also wipes leftover drafts!
+    keepProposalReturn('alpha', 'm1', 'new', 'proposals');
+    sessionStorage.setItem('proposal:alpha:m1', '{"title":"Member A draft before 412"}');
+    const errored = await proposalAfterSignIn(() => Promise.reject(new Error('412')));
+    expect(errored).toBeUndefined();
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
+
+    // clearPendingProposalDrafts clears stale proposals when Start mounts signed-in without erasing last-place.
+    rememberLastPlace('alpha', 'm2', '/alpha/board');
+    keepProposalReturn('alpha', 'm1', 'new', 'proposals');
+    sessionStorage.setItem('proposal:alpha:m1', '{"title":"Stale proposal"}');
+    clearPendingProposalDrafts();
+    expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
+    expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
+    expect(readLastPlaceFor(['alpha'])).toMatchObject({ path: '/alpha/board' });
   });
 });

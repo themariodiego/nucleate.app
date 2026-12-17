@@ -37,3 +37,23 @@ export function announceSessionChange(reason?: SessionChangeReason) {
   channel?.postMessage(wipeAll ? { reason } : null);
   channel?.close();
 }
+
+/**
+ * Subscribes to cross-tab sign-out / account-deletion broadcasts so every tab — including
+ * non-chapter routes (`/`, `/privacy`, `/sign-in`) — wipes all stored drafts immediately.
+ */
+export function listenForSessionWipe(
+  onWipe: () => void = () => {
+    clearLastPlace();
+  },
+): () => void {
+  const changes = sessionChannel();
+  const onMessage = (event: MessageEvent) => {
+    if (isWipeSessionMessage(event.data)) onWipe();
+  };
+  changes?.addEventListener('message', onMessage);
+  return () => {
+    changes?.removeEventListener('message', onMessage);
+    changes?.close();
+  };
+}

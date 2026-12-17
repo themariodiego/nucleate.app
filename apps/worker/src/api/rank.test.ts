@@ -1,3 +1,4 @@
+import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { rankSchema } from '@nucleate/shared/rank';
@@ -300,4 +301,47 @@ it('keeps a removed member off Rank if re-invited later until they explicitly op
     listed: true,
     rows: ['1 Alma Example 35', '2 Anton Example 25'],
   });
+});
+
+it('keeps a pre-0060 removed member (null rank_choices) off Rank when re-invited into an opt-out chapter (Epic 8 M1)', async () => {
+  const asta = await signedIn('alpha.lead');
+  expect((await asta.give(agnes, 40)).status).toBe(200);
+  expect((await asta.send(`/people/${agnes}`, { status: 'removed' }, 'PATCH')).status).toBe(200);
+
+  // Simulate pre-0060 state where removing a member deleted their rank_choices row (null).
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) => {
+    storage.sql.exec('DELETE FROM rank_choices WHERE member_id = ?', agnes);
+  });
+
+  // Re-invite Agnes into the opt-out chapter and accept the invitation.
+  await env.DIRECTORY.exec('DELETE FROM outbox');
+  expect(
+    (
+      await asta.send('/invitations', {
+        people: [{ email: 'alpha.member3@nucleate.test', role: 'member' }],
+      })
+    ).status,
+  ).toBe(201);
+  const inviteRow = await env.DIRECTORY.prepare(
+    'SELECT link FROM outbox WHERE "to" = ? ORDER BY created_at DESC LIMIT 1',
+  )
+    .bind('alpha.member3@nucleate.test')
+    .first<{ link: string }>();
+  const token = new URL(inviteRow?.link ?? '', origin).hash.slice(1);
+  expect(
+    (
+      await ask('/api/invitation', {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      })
+    ).status,
+  ).toBe(200);
+
+  // Even though rank_choices was null before join(), join() persisted taking_part = false!
+  const agnesReturned = await signedIn('alpha.member3');
+  const returnedRank = await agnesReturned.rank();
+  expect(returnedRank.choice).toBe(false);
+  expect(returnedRank.listed).toBe(false);
+  expect(await asta.board()).toMatchObject({ listed: true, rows: ['1 Anton Example 25'] });
 });

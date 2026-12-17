@@ -97,6 +97,17 @@ export function hasPendingProposalReturn(): boolean {
   }
 }
 
+/** Clears any leftover `return-to-event-proposals` marker and `proposal:*` drafts from `sessionStorage`. */
+export function clearPendingProposalDrafts(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.removeItem(PROPOSAL_RETURN_KEY);
+  } catch {
+    // Storage may be refused.
+  }
+  wipeMatchingKeys(sessionStorage, (key) => key.startsWith('proposal:'));
+}
+
 function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: string) => boolean) {
   if (!storage) return;
   try {

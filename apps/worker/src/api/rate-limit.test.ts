@@ -458,11 +458,13 @@ describe('Invitation rate limits', () => {
     const rule = { limit: 10, windowSeconds: 60 };
     const bucket = (weight: number) => rateLimitBucket('test:weighted', 'actor-1', rule, weight);
 
-    // Weight exceeding total limit is refused without mutating.
-    expect(await takeRateLimit(env, [await bucket(11)], base)).toEqual({
-      allowed: false,
-      retryAfterSeconds: 60,
-    });
+    // Weight exceeding total limit or non-finite weight fails closed without mutating.
+    for (const badWeight of [11, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(await takeRateLimit(env, [await bucket(badWeight)], base)).toEqual({
+        allowed: false,
+        retryAfterSeconds: 60,
+      });
+    }
 
     // Consume 7 of 10.
     expect(await takeRateLimit(env, [await bucket(7)], base)).toEqual({ allowed: true });
@@ -588,13 +590,35 @@ describe('Invitation rate limits', () => {
         ).status,
       ).toBe(201);
 
-      // Lead 3 tries 15 recipients (chapter 190 + 15 = 205 > 200): refused with 429 without burning chapter's last 10.
+      // Lead 3 tries 15 recipients (chapter 190 + 15 = 205 > 200): refused with 429 without burning
+      // EITHER the chapter's last 10 OR Lead 3's own personal request/recipient buckets!
       const chapterOver = await ask('/api/c/alpha/invitations', {
         method: 'POST',
         headers: lead3,
         body: JSON.stringify({ people: batchOf('l3-over', 15) }),
       });
       expect(chapterOver.status).toBe(429);
+
+      const lead3RecipientBucket = (
+        await rateLimitBucket(
+          'invite:recipients:lead',
+          'demo-alpha:demo-alpha.member1',
+          rateLimitRules.inviteRecipientsLead,
+        )
+      ).bucket;
+      const lead3MemberBucket = (
+        await rateLimitBucket(
+          'invite:member',
+          'demo-alpha:demo-alpha.member1',
+          rateLimitRules.inviteMember,
+        )
+      ).bucket;
+      const lead3Rows = (
+        await env.DIRECTORY.prepare('SELECT bucket, count FROM rate_limits WHERE bucket IN (?, ?)')
+          .bind(lead3RecipientBucket, lead3MemberBucket)
+          .all<{ bucket: string; count: number }>()
+      ).results;
+      expect(lead3Rows).toEqual([]);
 
       // Lead 3 sends 10 recipients (chapter 190 + 10 = 200): succeeds!
       expect(
