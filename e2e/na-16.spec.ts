@@ -13,6 +13,7 @@ import {
   checks,
   keptOf,
   runOfTheChecks,
+  shardArtifactName,
   workflowFile,
 } from '../scripts/lib/checks-workflow.mjs';
 import {
@@ -223,7 +224,7 @@ test('AC2: when a check fails its log can be opened, and for a browser test the 
   await test.step('The workflow keeps that folder when the browser tests of a run fail', async () => {
     const kept = keptOf(await readFile(join(repository, workflowFile), 'utf8'));
     expect(kept.when, 'When the workflow keeps it').toBe('${{ failure() }}');
-    expect(kept.name, 'The name of the artifact it keeps it as').toBe(artifactName);
+    expect(kept.name, 'The name of the artifact it keeps it as').toBe(shardArtifactName);
     // Where every failed test of a run leaves its screenshot and its trace, as this run's do.
     const results = `${relative(repository, testInfo.project.outputDir)}/`;
     const [folder, ...leftOut] = kept.paths;
