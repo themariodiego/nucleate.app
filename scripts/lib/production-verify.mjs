@@ -8,8 +8,28 @@ const retryableChapterStatuses = new Set([401, 502, 503, 504]);
 /** @typedef {{ name: string, slug: string, country: string, leadEmail: string }} ChapterRequest */
 
 /**
+ * Fetches one live check URL with a 10 s timeout, separating transport errors from HTTP responses.
+ * @param {typeof fetch} fetchIt
+ * @param {string} url
+ * @returns {Promise<{ response: Response, networkError: undefined } | { response: undefined, networkError: string }>}
+ */
+async function probeLive(fetchIt, url) {
+  try {
+    const response = await fetchIt(url, { signal: AbortSignal.timeout(10_000) });
+    return { response, networkError: undefined };
+  } catch (error) {
+    return {
+      response: undefined,
+      networkError: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+/**
  * Waits until production answers healthy, confirms demo routes are absent (404), and confirms the
- * root page serves 200 without a `noindex` `X-Robots-Tag` header.
+ * root page serves 200 without a `noindex` `X-Robots-Tag` header. Shares the `timeoutMs` deadline
+ * across all three checks so transient cold-edge 5xx or network errors settle cleanly while
+ * security/config regressions (e.g. non-5xx demo responses or `noindex`) fail immediately.
  * @param {object} options
  * @param {typeof fetch} options.fetch
  * @param {string} [options.origin]
@@ -44,21 +64,51 @@ export async function verifyProductionLive({
     }
     await wait(intervalMs);
   }
-  const demo = await fetchIt(`${origin}/api/demo/people`, { signal: AbortSignal.timeout(10_000) });
-  if (demo.status !== 404) {
+  for (;;) {
+    const { response: demo, networkError } = await probeLive(fetchIt, `${origin}/api/demo/people`);
+    if (!demo) {
+      if (now() < until) {
+        await wait(intervalMs);
+        continue;
+      }
+      throw new Error(
+        `Production demo guard failed: GET ${origin}/api/demo/people failed (${networkError}).`,
+      );
+    }
+    await demo.body?.cancel();
+    if (demo.status === 404) break;
+    if (demo.status >= 500 && now() < until) {
+      await wait(intervalMs);
+      continue;
+    }
     throw new Error(
       `Production demo guard failed: GET ${origin}/api/demo/people returned ${demo.status}, expected 404.`,
     );
   }
-  const home = await fetchIt(`${origin}/`, { signal: AbortSignal.timeout(10_000) });
-  if (home.status !== 200) {
+  for (;;) {
+    const { response: home, networkError } = await probeLive(fetchIt, `${origin}/`);
+    if (!home) {
+      if (now() < until) {
+        await wait(intervalMs);
+        continue;
+      }
+      throw new Error(`Production root check failed: GET ${origin}/ failed (${networkError}).`);
+    }
+    const robots = home.headers.get('X-Robots-Tag') ?? '';
+    await home.body?.cancel();
+    if (home.status === 200) {
+      if (/noindex/i.test(robots)) {
+        throw new Error(`Production root page returned X-Robots-Tag with noindex (${robots}).`);
+      }
+      break;
+    }
+    if (home.status >= 500 && now() < until) {
+      await wait(intervalMs);
+      continue;
+    }
     throw new Error(
       `Production root check failed: GET ${origin}/ returned ${home.status}, expected 200.`,
     );
-  }
-  const robots = home.headers.get('X-Robots-Tag') ?? '';
-  if (/noindex/i.test(robots)) {
-    throw new Error(`Production root page returned X-Robots-Tag with noindex (${robots}).`);
   }
 }
 

@@ -941,6 +941,7 @@ describe('refusalForProductionArtifact & assertNoSymlinksInDirectory', () => {
 
       expect(() => {
         assertNoSymlinksInDirectory(distDir);
+        assertNoSymlinksInDirectory(`${distDir}/`);
       }).not.toThrow();
 
       const fileLink = join(clientDir, 'leaked.txt');
@@ -970,6 +971,9 @@ describe('refusalForProductionArtifact & assertNoSymlinksInDirectory', () => {
       symlinkSync(distDir, rootLink);
       expect(() => {
         assertNoSymlinksInDirectory(rootLink);
+      }).toThrow(/not a regular directory/);
+      expect(() => {
+        assertNoSymlinksInDirectory(`${rootLink}/`);
       }).toThrow(/not a regular directory/);
     } finally {
       rmSync(tempRoot, { recursive: true, force: true });
@@ -1114,7 +1118,10 @@ describe('verifyProductionLive', () => {
     expect(healthTries).toBe(3);
   });
 
-  it('fails if /api/demo/people ever responds with anything other than 404', async () => {
+  it('retries transient 500 and network errors on /api/demo/people before succeeding with 404', async () => {
+    let demoTries = 0;
+    let clock = 0;
+    let waitCalls = 0;
     /** @type {typeof fetch} */
     const mockFetch = (input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -1122,17 +1129,111 @@ describe('verifyProductionLive', () => {
         return Promise.resolve(jsonResponse({ app: 'nucleate.app' }, 200));
       }
       if (url === `${production}/api/demo/people`) {
-        return Promise.resolve(new Response('Unauthorized', { status: 401 }));
+        demoTries += 1;
+        if (demoTries === 1) return Promise.resolve(new Response('cold edge', { status: 500 }));
+        if (demoTries === 2) return Promise.reject(new Error('edge reset'));
+        return Promise.resolve(new Response('Not Found', { status: 404 }));
       }
-      return Promise.resolve(new Response('ok', { status: 200 }));
+      if (url === `${production}/`) {
+        return Promise.resolve(new Response('<!doctype html>', { status: 200 }));
+      }
+      return Promise.reject(new Error(`Unexpected URL ${url}`));
     };
 
-    await expect(
-      verifyProductionLive({ fetch: mockFetch, origin: production, timeoutMs: 1000 }),
-    ).rejects.toThrow(/demo guard failed.*401.*expected 404/);
+    await verifyProductionLive({
+      fetch: mockFetch,
+      origin: production,
+      timeoutMs: 10_000,
+      intervalMs: 1000,
+      wait: (ms) => {
+        waitCalls += 1;
+        clock += ms;
+        return Promise.resolve();
+      },
+      now: () => clock,
+    });
+    expect(demoTries).toBe(3);
+    expect(waitCalls).toBe(2);
   });
 
-  it('fails if / carries X-Robots-Tag noindex or health times out', async () => {
+  it.each([200, 401])(
+    'fails immediately without waiting or retrying if /api/demo/people responds with %i',
+    async (leakedStatus) => {
+      let demoTries = 0;
+      let waitCalls = 0;
+      /** @type {typeof fetch} */
+      const mockFetch = (input) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (url === `${production}/api/health`) {
+          return Promise.resolve(jsonResponse({ app: 'nucleate.app' }, 200));
+        }
+        if (url === `${production}/api/demo/people`) {
+          demoTries += 1;
+          return Promise.resolve(new Response('leaked', { status: leakedStatus }));
+        }
+        return Promise.resolve(new Response('ok', { status: 200 }));
+      };
+
+      await expect(
+        verifyProductionLive({
+          fetch: mockFetch,
+          origin: production,
+          timeoutMs: 10_000,
+          intervalMs: 1000,
+          wait: () => {
+            waitCalls += 1;
+            return Promise.resolve();
+          },
+          now: () => 0,
+        }),
+      ).rejects.toThrow(new RegExp(`demo guard failed.*${leakedStatus}.*expected 404`));
+      expect(demoTries).toBe(1);
+      expect(waitCalls).toBe(0);
+    },
+  );
+
+  it('retries transient 503 and network errors on / before succeeding with 200', async () => {
+    let homeTries = 0;
+    let clock = 0;
+    let waitCalls = 0;
+    /** @type {typeof fetch} */
+    const mockFetch = (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === `${production}/api/health`) {
+        return Promise.resolve(jsonResponse({ app: 'nucleate.app' }, 200));
+      }
+      if (url === `${production}/api/demo/people`) {
+        return Promise.resolve(new Response('Not Found', { status: 404 }));
+      }
+      if (url === `${production}/`) {
+        homeTries += 1;
+        if (homeTries === 1) return Promise.resolve(new Response('warming', { status: 503 }));
+        if (homeTries === 2) return Promise.reject(new Error('edge timeout'));
+        return Promise.resolve(new Response('<!doctype html>', { status: 200 }));
+      }
+      return Promise.reject(new Error(`Unexpected URL ${url}`));
+    };
+
+    await verifyProductionLive({
+      fetch: mockFetch,
+      origin: production,
+      timeoutMs: 10_000,
+      intervalMs: 1000,
+      wait: (ms) => {
+        waitCalls += 1;
+        clock += ms;
+        return Promise.resolve();
+      },
+      now: () => clock,
+    });
+    expect(homeTries).toBe(3);
+    expect(waitCalls).toBe(2);
+  });
+
+  it('fails immediately on X-Robots-Tag noindex without retrying, and fails once deadline expires on persistent 5xx', async () => {
+    let homeTries = 0;
+    let waitCalls = 0;
     /** @type {typeof fetch} */
     const noindexFetch = (input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -1142,16 +1243,29 @@ describe('verifyProductionLive', () => {
       if (url === `${production}/api/demo/people`) {
         return Promise.resolve(new Response('', { status: 404 }));
       }
+      homeTries += 1;
       return Promise.resolve(
         new Response('<html></html>', { status: 200, headers: { 'X-Robots-Tag': 'noindex' } }),
       );
     };
 
     await expect(
-      verifyProductionLive({ fetch: noindexFetch, origin: production, timeoutMs: 1000 }),
+      verifyProductionLive({
+        fetch: noindexFetch,
+        origin: production,
+        timeoutMs: 10_000,
+        intervalMs: 1000,
+        wait: () => {
+          waitCalls += 1;
+          return Promise.resolve();
+        },
+        now: () => 0,
+      }),
     ).rejects.toThrow(/noindex/);
+    expect(homeTries).toBe(1);
+    expect(waitCalls).toBe(0);
 
-    let clock = 0;
+    let healthClock = 0;
     await expect(
       verifyProductionLive({
         fetch: () => Promise.resolve(new Response('', { status: 503 })),
@@ -1159,12 +1273,59 @@ describe('verifyProductionLive', () => {
         timeoutMs: 2000,
         intervalMs: 1000,
         wait: (ms) => {
-          clock += ms;
+          healthClock += ms;
           return Promise.resolve();
         },
-        now: () => clock,
+        now: () => healthClock,
       }),
     ).rejects.toThrow(/did not return 200/);
+
+    let demoClock = 0;
+    await expect(
+      verifyProductionLive({
+        fetch: (input) => {
+          const url =
+            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          if (url === `${production}/api/health`) {
+            return Promise.resolve(jsonResponse({ app: 'nucleate.app' }, 200));
+          }
+          return Promise.resolve(new Response('still 500', { status: 500 }));
+        },
+        origin: production,
+        timeoutMs: 2000,
+        intervalMs: 1000,
+        wait: (ms) => {
+          demoClock += ms;
+          return Promise.resolve();
+        },
+        now: () => demoClock,
+      }),
+    ).rejects.toThrow(/demo guard failed.*500.*expected 404/);
+
+    let homeClock = 0;
+    await expect(
+      verifyProductionLive({
+        fetch: (input) => {
+          const url =
+            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          if (url === `${production}/api/health`) {
+            return Promise.resolve(jsonResponse({ app: 'nucleate.app' }, 200));
+          }
+          if (url === `${production}/api/demo/people`) {
+            return Promise.resolve(new Response('', { status: 404 }));
+          }
+          return Promise.resolve(new Response('still 503', { status: 503 }));
+        },
+        origin: production,
+        timeoutMs: 2000,
+        intervalMs: 1000,
+        wait: (ms) => {
+          homeClock += ms;
+          return Promise.resolve();
+        },
+        now: () => homeClock,
+      }),
+    ).rejects.toThrow(/root check failed.*503.*expected 200/);
   });
 });
 

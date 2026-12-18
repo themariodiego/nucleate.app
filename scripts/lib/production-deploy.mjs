@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { lstatSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refusalToDeployToProduction } from './builds.mjs';
 import { chapterCreationArgs, normalizeEmail } from './create-chapter.mjs';
@@ -508,17 +508,18 @@ export function refusalForProductionArtifact(config, { allowMaintainerEmail = fa
  * @param {string} rootDir
  */
 export function assertNoSymlinksInDirectory(rootDir) {
-  const rootStats = lstatSync(rootDir);
+  const normalizedRoot = resolve(rootDir);
+  const rootStats = lstatSync(normalizedRoot);
   if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) {
     throw new Error(
-      `Refused build artifact: "${rootDir}" is not a regular directory (symbolic links and special files are forbidden).`,
+      `Refused build artifact: "${normalizedRoot}" is not a regular directory (symbolic links and special files are forbidden).`,
     );
   }
   /** @param {string} dir */
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const entryPath = join(dir, entry.name);
-      const relPath = relative(rootDir, entryPath).replaceAll('\\', '/');
+      const relPath = relative(normalizedRoot, entryPath).replaceAll('\\', '/');
       const stats = lstatSync(entryPath);
       if (entry.isSymbolicLink() || stats.isSymbolicLink()) {
         throw new Error(
@@ -533,7 +534,7 @@ export function assertNoSymlinksInDirectory(rootDir) {
       }
     }
   };
-  walk(rootDir);
+  walk(normalizedRoot);
 }
 
 /**
