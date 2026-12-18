@@ -58,12 +58,18 @@ export async function runsOfTheChecks(read, filter) {
 }
 
 /**
+ * Where GitHub lists the jobs of a run: up to 100 so a sharded run never truncates on page 1.
+ * @param {number} id
+ */
+export const jobsPath = (id) => `/actions/runs/${id}/jobs?per_page=100`;
+
+/**
  * The jobs of a run. For a run that was started again, GitHub lists those of its last attempt.
  * @param {Read} read
  * @param {Run} run
  */
 export async function jobsOf(read, { id, run_number }) {
-  const body = await given(read, `the jobs of run ${run_number}`, `/actions/runs/${id}/jobs`);
+  const body = await given(read, `the jobs of run ${run_number}`, jobsPath(id));
   return /** @type {{ jobs: Job[] }} */ (body).jobs;
 }
 
@@ -76,13 +82,28 @@ export const stepsOf = async (read, run) =>
   (await jobsOf(read, run)).flatMap((job) => (job.steps ?? []).map((step) => ({ ...step, job })));
 
 /**
- * What a run did with a check: how its step ended, or that it is running, or that it did not run.
+ * What a run did with a check: how its step (or all shards of its step) ended, or that it is
+ * running, or that it did not run.
  * @param {Step[]} steps
  * @param {string} check the name of the check's step
  */
 export function resultOf(steps, check) {
-  const step = steps.find(({ name }) => name === check);
-  return step?.conclusion ?? (step?.status === 'in_progress' ? 'running' : 'not run');
+  const matching = steps.filter(({ name }) => name === check);
+  if (matching.length === 0) return 'not run';
+  if (matching.some(({ status }) => status === 'in_progress')) return 'running';
+  if (matching.some(({ conclusion }) => conclusion === 'failure' || conclusion === 'timed_out')) {
+    return 'failure';
+  }
+  if (matching.some(({ conclusion }) => conclusion === 'cancelled')) return 'cancelled';
+  if (matching.every(({ conclusion }) => conclusion === 'success')) return 'success';
+  if (
+    matching.some(({ conclusion }) => conclusion === 'success') &&
+    matching.some(({ status }) => status === 'queued')
+  ) {
+    return 'running';
+  }
+  const other = matching.find(({ conclusion }) => conclusion !== null && conclusion !== 'success');
+  return other?.conclusion ?? 'not run';
 }
 
 /**

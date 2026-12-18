@@ -8,9 +8,14 @@
 // nothing here throws for what a run left, or for what GitHub no longer has. A run that does not
 // show a failed browser test with both files is passed over, and that is said.
 import { dirname } from 'node:path';
-import { listIn, runsPath } from './checks-runs.mjs';
-import { artifactName, browserTests } from './checks-workflow.mjs';
-import { jobLog } from './job-log.mjs';
+import { jobsPath, listIn, runsPath } from './checks-runs.mjs';
+import {
+  artifactName,
+  browserTests,
+  isBrowserResultsArtifact,
+  shardNumberOf,
+} from './checks-workflow.mjs';
+import { jobLogReader } from './job-log.mjs';
 import { GitHubNotReached, refusal } from './github.mjs';
 
 /**
@@ -114,33 +119,51 @@ export const readerUntil = (read, until) => async (path, options) => {
  */
 async function failedTestOf(read, run) {
   const it = `Run ${run.run_number}`;
-  const answer = await read(`/actions/runs/${run.id}/jobs`);
+  const answer = await read(jobsPath(run.id));
   const jobs = /** @type {Job[] | undefined} */ (listIn(answer, 'jobs'));
   if (!jobs) return `${it}: ${refusal('its jobs', answer)}`;
-  const job = jobs.find(({ steps = [] }) =>
+  const failedJobs = jobs.filter(({ steps = [] }) =>
     steps.some(({ name, conclusion }) => name === browserTests && conclusion === 'failure'),
   );
-  if (!job) return undefined;
+  if (failedJobs.length === 0) return undefined;
 
-  const log = await jobLog(read, run, job, jobs);
-  if (log.status !== 200 || typeof log.body !== 'string') {
-    return `${it}: ${refusal('its log', log)}`;
+  const logs = jobLogReader(read, run, jobs);
+  /** @type {string | undefined} */
+  let firstReason;
+  try {
+    for (const job of failedJobs) {
+      const log = await logs.readLog(job);
+      if (log.status !== 200 || typeof log.body !== 'string') {
+        firstReason ??= `${it}: ${refusal('its log', log)}`;
+        continue;
+      }
+      // Each line of a log starts with the moment it was written.
+      const lines = log.body.split('\n').map((line) => line.replace(/^\S+Z /, '').trimEnd());
+      // Playwright counts the failed tests when it has run any. It has not when a spec could not be
+      // loaded, or was left with `.only`, or the app did not start: such a run keeps an artifact too.
+      const counted = lines.findIndex((line) => /^\s*\d+ failed$/.test(line));
+      if (counted === -1) {
+        firstReason ??= `${it} stopped before any test ran: its log counts no failed test.`;
+        continue;
+      }
+      const named = traceAndScreenshot(
+        lines.map((line) => line.trim()),
+        'test-results/',
+      );
+      if (!named) {
+        firstReason ??= `${it} failed in a test that left no screenshot beside its trace.`;
+        continue;
+      }
+      if (!/\/actions\/runs\/\d+\/job\/\d+$/.test(job.html_url)) {
+        firstReason ??= `${it}: GitHub gave no address for its log.`;
+        continue;
+      }
+      return { run, job, counted: lines.slice(counted, counted + 2), named };
+    }
+  } finally {
+    await logs.close();
   }
-  // Each line of a log starts with the moment it was written.
-  const lines = log.body.split('\n').map((line) => line.replace(/^\S+Z /, '').trimEnd());
-  // Playwright counts the failed tests when it has run any. It has not when a spec could not be
-  // loaded, or was left with `.only`, or the app did not start: such a run keeps an artifact too.
-  const counted = lines.findIndex((line) => /^\s*\d+ failed$/.test(line));
-  if (counted === -1) return `${it} stopped before any test ran: its log counts no failed test.`;
-  const named = traceAndScreenshot(
-    lines.map((line) => line.trim()),
-    'test-results/',
-  );
-  if (!named) return `${it} failed in a test that left no screenshot beside its trace.`;
-  if (!/\/actions\/runs\/\d+\/job\/\d+$/.test(job.html_url)) {
-    return `${it}: GitHub gave no address for its log.`;
-  }
-  return { run, job, counted: lines.slice(counted, counted + 2), named };
+  return firstReason;
 }
 
 /**
@@ -158,32 +181,47 @@ async function reportedByARun(read, failedRun, artifact) {
   );
   const later = (passed ?? []).filter((run) => run.run_number > failedRun.run_number);
   for (const run of later.slice(0, 3)) {
-    const jobs = /** @type {Job[] | undefined} */ (
-      listIn(await read(`/actions/runs/${run.id}/jobs`), 'jobs')
-    );
+    const jobs = /** @type {Job[] | undefined} */ (listIn(await read(jobsPath(run.id)), 'jobs'));
     if (!jobs) continue;
-    for (const job of jobs) {
-      const log = await jobLog(read, run, job, jobs);
-      if (log.status !== 200 || typeof log.body !== 'string') continue;
-      const [, wrote = ''] = log.body.split(says, 2);
-      const holds = traceAndScreenshot((wrote.split('\n', 1)[0] ?? '').trim().split(' and '));
-      if (holds) return { run, job, holds };
+    const browserJobs = jobs.filter(
+      ({ steps }) => !steps || steps.some(({ name }) => name === browserTests),
+    );
+    const logs = jobLogReader(read, run, jobs);
+    try {
+      for (const job of browserJobs) {
+        const log = await logs.readLog(job);
+        if (log.status !== 200 || typeof log.body !== 'string') continue;
+        const [, wrote = ''] = log.body.split(says, 2);
+        const holds = traceAndScreenshot((wrote.split('\n', 1)[0] ?? '').trim().split(' and '));
+        if (holds) return { run, job, holds };
+      }
+    } finally {
+      await logs.close();
     }
   }
   return undefined;
 }
 
 /**
- * What there is to open of a failed run's artifact, and what came of opening it.
+ * What there is to open of a failed run's artifact, and what came of opening it. Prefers the
+ * artifact uploaded by the failed shard (for sharded runs) before falling back to the legacy
+ * single-job name or any other non-expired browser-test-results artifact.
  * @param {{ read: Read, open: Open }} github
  * @param {Run} run
+ * @param {Job} [job]
  * @returns {Promise<Pick<FailedRun, 'artifact' | 'holds' | 'gone' | 'notOpened' | 'reported'>>}
  */
-async function artifactOf({ read, open }, run) {
+async function artifactOf({ read, open }, run, job) {
   const answer = await read(`/actions/runs/${run.id}/artifacts`);
   const listed = /** @type {Artifact[] | undefined} */ (listIn(answer, 'artifacts'));
   if (!listed) return { gone: refusal('its artifacts', answer) };
-  const artifact = listed.find(({ name, expired }) => name === artifactName && !expired);
+  const shard = shardNumberOf(job?.name);
+  const preferred = shard ? `${artifactName}-shard-${shard}` : undefined;
+  const live = listed.filter(({ expired }) => !expired);
+  const artifact =
+    (preferred ? live.find(({ name }) => name === preferred) : undefined) ??
+    live.find(({ name }) => name === artifactName) ??
+    live.find(({ name }) => isBrowserResultsArtifact(name));
   if (!artifact) return { gone: 'GitHub no longer keeps its artifact.' };
 
   const opening = await open(artifact);
@@ -225,7 +263,7 @@ async function lookForAFailedRun({ read, open }) {
     const found =
       typeof failed === 'string'
         ? failed
-        : { ...failed, ...(await artifactOf({ read, open }, run)) };
+        : { ...failed, ...(await artifactOf({ read, open }, run, failed.job)) };
     looked.push(found);
     if (typeof found !== 'string' && showsBothFiles(found)) break;
   }
