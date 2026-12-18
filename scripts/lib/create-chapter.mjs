@@ -51,3 +51,75 @@ export function formatChapterCreated({ name, slug, country, lead, origin, remote
     `You are not a member of ${name}, and the operator’s token opens nothing of it.\n`
   );
 }
+
+/** Matches `packages/shared/src/chapter.ts` so scripts reject bad inputs before calling Cloudflare. */
+const slugForm = /^(?=.{2,32}$)[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const oneLinePlainText = /^[^\p{Cc}\u2028\u2029]+$/u;
+const emailForm = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const reservedSlugs = new Set([
+  ...['api', 'assets', 'authorize', 'components', 'demo', 'mcp', 'oauth', 'sign-in', 'ws'],
+  ...['about', 'admin', 'help', 'invitation', 'new', 'nucleate', 'privacy', 'settings', 'terms'],
+]);
+
+/**
+ * Validates and normalizes an email address (trimmed, lowercased, single `@`, valid local/domain
+ * parts, length <= 254, no whitespace or control characters).
+ * Never echoes the address in error messages so personal data stays out of CI logs.
+ * @param {string} value
+ * @param {string} [label]
+ * @returns {string}
+ */
+export function normalizeEmail(value, label = 'email address') {
+  const normalized = value.trim().toLowerCase();
+  const atIndex = normalized.indexOf('@');
+  const local = atIndex > 0 ? normalized.slice(0, atIndex) : '';
+  const domain = atIndex > 0 ? normalized.slice(atIndex + 1) : '';
+  const hasValidDomain =
+    domain.length > 0 &&
+    !domain.includes('@') &&
+    !domain.startsWith('.') &&
+    !domain.endsWith('.') &&
+    !domain.includes('..') &&
+    domain.includes('.');
+  if (
+    normalized.length === 0 ||
+    normalized.length > 254 ||
+    local.length > 64 ||
+    !oneLinePlainText.test(normalized) ||
+    !emailForm.test(normalized) ||
+    !hasValidDomain
+  ) {
+    throw new Error(`The ${label} is not a valid email address.`);
+  }
+  return normalized;
+}
+
+/**
+ * Validates and normalizes the four fields required to start a chapter.
+ * Never echoes the lead email in error messages so personal data stays out of CI logs.
+ * @param {{ name: string, slug: string, country: string, leadEmail: string }} raw
+ */
+export function chapterCreationArgs(raw) {
+  const name = raw.name.trim();
+  const slug = raw.slug.trim();
+  const country = raw.country.trim().toUpperCase();
+
+  if (name.length < 1 || name.length > 60 || !oneLinePlainText.test(name)) {
+    throw new Error('Chapter name must be 1 to 60 characters on one line.');
+  }
+  if (!slugForm.test(slug)) {
+    throw new Error(
+      'Chapter slug must be 2 to 32 lowercase letters, digits, and single hyphens, starting with a letter.',
+    );
+  }
+  if (reservedSlugs.has(slug)) {
+    throw new Error(`The chapter slug "${slug}" is reserved for the app itself. Choose another.`);
+  }
+  if (!/^[A-Z]{2}$/.test(country) || !homeCurrencyOf(country)) {
+    throw new Error(
+      `Chapter country "${country}" must be a valid two-letter ISO 3166-1 code with a currency (for example, DK).`,
+    );
+  }
+  const leadEmail = normalizeEmail(raw.leadEmail, 'chapter lead email');
+  return { name, slug, country, leadEmail };
+}

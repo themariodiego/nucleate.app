@@ -128,7 +128,7 @@ Every setting in the codebase (`apps/worker/wrangler.jsonc`, `apps/worker/worker
 | `APP_ORIGIN` | `env.production.vars` & `.dev.vars` | Trusted public `https://` origin used for all outbound email links in production (never trusting untrusted request `Host` headers, per Q48); locally defaults to `http://localhost:5173` | `"https://dk.nucleate.app"` (or your chapter’s `https://` domain) |
 | `EMAIL_PROVIDER` | `.dev.vars` / `env.production.vars` | Selects email delivery mode (`outbox` in local/tests/preview; `resend` for live production email via `apps/worker/src/mail/`). Local and preview always use `outbox` even if set to `resend` | `"resend"` |
 | `RESEND_FROM` | `env.production.vars` | Verified sender address on your Resend domain (for example, `Nucleate <noreply@nucleate.app>`) | Your verified Resend sender address |
-| `MAINTAINER_EMAIL` | `env.production.vars` *(optional)* | Destination address for lead-escalated maintainer feedback handoffs in production (omitted to keep handoffs recorded in-chapter without sending external email) | Optional maintainer inbox address |
+| `MAINTAINER_EMAIL` | `env.production.vars` *(optional)* | Destination address for lead-escalated maintainer feedback handoffs in production (omitted to keep handoffs recorded in-chapter without sending external email) | Optional non-personal role inbox (for example, `maintainers@nucleate.app`) |
 | `SLACK_PROVIDER` | `env.production.vars` *(optional)* | Controls outbound Slack webhook delivery (`apps/worker/src/slack/adapter.ts`). Defaults to safe `outbox` (zero outbound network calls) | Omit or `"outbox"` to keep Slack offline; set `"webhook"` to enable live Slack incoming webhooks |
 | `DEMO_CODE` | Preview Worker only | Plain variable managed by `pnpm deploy:preview` to gate the preview demo door | **Never set in production** |
 
@@ -140,7 +140,8 @@ Every setting in the codebase (`apps/worker/wrangler.jsonc`, `apps/worker/worker
 | `SESSION_SECRET` | Worker secret (`wrangler secret put`) | 32-byte secret listed in `.dev.vars.example` (session tokens themselves are random 256-bit values stored hashed in D1 with `__Host-session` cookies) | `openssl rand -hex 32` (64 hex characters) |
 | `RESEND_API_KEY` | Worker secret (`wrangler secret put`) | Authenticates transactional email requests to Resend when `EMAIL_PROVIDER=resend` | Resend Dashboard → API Keys → Create API Key (Sending access only, restricted to your domain) |
 | `SEED_TOKEN` | Local `.dev.vars` / preview deploy only | Authorizes demo reset (`POST /api/demo/reset`) in local and preview builds | **Never set in production** |
-| `CLOUDFLARE_API_TOKEN` | GitHub Actions environment secret *(optional)* | Used only if deploying via GitHub Actions; never a Worker secret | Cloudflare Dashboard → Manage Account → Account API Tokens (scoped to the production account & zone only) |
+| `CLOUDFLARE_API_TOKEN` | GitHub Actions `production` environment secret *(optional)* | Used only if deploying via GitHub Actions; never a Worker secret | Cloudflare Dashboard → Manage Account → Account API Tokens (scoped to the production account & zone only) |
+| `FIRST_LEAD_EMAIL` | GitHub Actions `production` environment secret *(optional)* | Encrypted first-lead email used only when creating a chapter during one-click GitHub Actions deploy (never a Worker secret and never a plaintext workflow input) | GitHub → Settings → Environments → `production` → Add environment secret (can be cleared after the chapter is created) |
 
 > **No KV namespace or `CONNECTOR_SIGNING_KEY` needed:** The Claude MCP connector (`@cloudflare/workers-oauth-provider`) stores hashed OAuth codes, tokens and client registrations directly in the EU D1 `connector_records` table (`apps/worker/src/connector/records.ts`).
 
@@ -259,6 +260,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://dk.nucleate.app/api/demo/people
 # Expected: 404 (demo routes are not present in production)
 ```
 
+> **One-click GitHub Actions deploy (`dk.nucleate.app`):** For the `dk.nucleate.app` pilot hosted from this repository, you can skip Steps 2–7 above and deploy directly from a phone or browser via **Actions → Deploy production → Run workflow** on `main` (`.github/workflows/deploy-production.yml`, backed by `pnpm deploy:production`). Under **Settings → Environments → `production`**, lock **Deployment branches and tags** to **`main` only** (and enable **Required reviewers** where your GitHub plan supports it—note that GitHub Free on a private repository does not enforce environment branch protection outside the workflow YAML), then add `CLOUDFLARE_API_TOKEN` and `RESEND_API_KEY` as environment secrets (plus an optional `MAINTAINER_EMAIL` environment variable set to a non-personal role inbox such as `maintainers@nucleate.app`). The workflow builds the production bundle in a secret-free `build` job, hands the bundle to an isolated `deploy` job (`--ignore-scripts`, direct Node + Wrangler execution in an allowlisted environment), verifies EU jurisdiction on the existing or newly created `DIRECTORY` D1 database, applies remote migrations, preserves any existing `SESSION_SECRET`, and verifies `/api/health`, `/api/demo/people` (`404`) and `/` (indexable). To create a chapter during the same deploy without exposing a personal email in plaintext workflow inputs, set the encrypted `FIRST_LEAD_EMAIL` secret in the `production` environment and fill in all three non-PII chapter inputs (`chapter_name`, `chapter_slug`, `chapter_country`).
+
 #### Step 7 — Create your chapter and sign in as the first lead (minutes 20–24)
 
 Create your chapter against the live production deployment using `pnpm chapter:create --origin`:
@@ -324,7 +327,9 @@ Every new chapter starts with its own editable copy of these items (`apps/worker
 
 ## Security checklist before inviting real members
 
-- [ ] **Never commit or share secrets.** Keep `OPERATOR_TOKEN`, `SESSION_SECRET`, `RESEND_API_KEY`, and `apps/worker/.dev.vars` out of git, chat messages and logs.
+- [ ] **Never commit or share secrets.** Keep `OPERATOR_TOKEN`, `SESSION_SECRET`, `RESEND_API_KEY`, `FIRST_LEAD_EMAIL`, and `apps/worker/.dev.vars` out of git, chat messages and logs.
+- [ ] **Lock GitHub’s `production` environment to `main` only.** Under **Settings → Environments → `production`**, restrict **Deployment branches and tags** to `main` and enable **Required reviewers** where supported. (Warning: GitHub Free on private repositories does not enforce environment branch protection rules outside the workflow YAML—upgrade to Pro/Team/Enterprise or use a public repository if you rely on GitHub-enforced environment guards.)
+- [ ] **Keep personal emails out of plaintext workflow inputs and variables.** When creating a chapter during one-click deploy, store the first lead’s address in the encrypted `FIRST_LEAD_EMAIL` environment secret (never in `workflow_dispatch` inputs), and use a non-personal role inbox (such as `maintainers@nucleate.app`) for `vars.MAINTAINER_EMAIL`.
 - [ ] **Separate production Cloudflare account (A24).** Production runs in its own Cloudflare account whose API token no preview workflow or build session holds.
 - [ ] **No demo code or seed token in production.** Confirm `pnpm check` passes, `SEED_TOKEN` and `DEMO_CODE` are unset, and `GET /api/demo/people` returns `404`.
 - [ ] **Custom domain only.** Confirm `workers_dev: false` and `preview_urls: false` in `env.production` so the app answers only on your chapter’s domain.

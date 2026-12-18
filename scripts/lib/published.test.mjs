@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { preview, production } from './published.mjs';
+import { preview, production, productionAccount } from './published.mjs';
 
 // The preview has one address (`demo.nucleate.app`) and production has its own (`dk.nucleate.app`,
 // answer A25). `apps/worker/wrangler.jsonc` routes each environment strictly to its own address,
@@ -29,9 +29,10 @@ test('the Worker’s configuration routes preview and production each to its one
   const [, previewBlock = ''] = /"preview":\s*\{([\s\S]*?)\n {4}\},/.exec(wrangler) ?? [];
   expect(previewBlock).toContain(`"pattern": "${hostOf(preview)}"`);
   expect(previewBlock).not.toContain(hostOf(production));
-  // Production block never mentions preview's host.
+  // Production block never mentions preview's host and matches productionAccount.
   const [, prodBlock = ''] = /"production":\s*\{([\s\S]*?)\n {4}\},/.exec(wrangler) ?? [];
   expect(prodBlock).toContain(`"pattern": "${hostOf(production)}"`);
+  expect(prodBlock).toContain(`"account_id": "${productionAccount}"`);
   expect(prodBlock).not.toContain(hostOf(preview));
 });
 
