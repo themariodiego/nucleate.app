@@ -67,15 +67,17 @@ interface CapturedResendCall {
 function mockResendFetch(responder?: (call: CapturedResendCall) => Response | Promise<Response>) {
   const calls: CapturedResendCall[] = [];
   const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url =
-      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    // Construct a real workerd Request so runtime-invalid RequestInit options (such as
+    // redirect: 'error' under compatibility_date 2026-11-19) fail loudly in tests.
+    const request = new Request(input instanceof URL ? input.toString() : input, init);
+    const url = request.url;
     const rawBody = typeof init?.body === 'string' ? init.body : '';
     const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
     const isBatch = Array.isArray(parsed);
     const call: CapturedResendCall = {
       url,
-      method: init?.method ?? 'GET',
-      headers: new Headers(init?.headers),
+      method: request.method,
+      headers: request.headers,
       rawBody,
       body: isBatch ? ({} as SingleResendBody) : (parsed as SingleResendBody),
       batchBody: isBatch ? (parsed as SingleResendBody[]) : [],
@@ -231,10 +233,15 @@ describe('HTTPS APP_ORIGIN and environment selection (Q48 & Rule 6)', () => {
 });
 
 describe('resendEmailAdapter', () => {
-  it('posts expected Resend JSON payload, Bearer auth, Idempotency-Key, redirect:error, and timeout signal', async () => {
-    const calls: { url: string | URL | Request; init: RequestInit | undefined }[] = [];
+  it('posts expected Resend JSON payload, Bearer auth, Idempotency-Key, redirect:manual, and timeout signal', async () => {
+    const calls: {
+      url: string | URL | Request;
+      init: RequestInit | undefined;
+      request: Request;
+    }[] = [];
     const adapter = resendEmailAdapter(resendApiKey, (url, init) => {
-      calls.push({ url, init });
+      const request = new Request(url instanceof URL ? url.toString() : url, init);
+      calls.push({ url, init, request });
       return Promise.resolve(new Response(JSON.stringify({ id: 're_msg_1' }), { status: 200 }));
     });
     const res = await adapter.send({
@@ -249,7 +256,8 @@ describe('resendEmailAdapter', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(resendEndpoint);
     expect(calls[0]?.init?.method).toBe('POST');
-    expect(calls[0]?.init?.redirect).toBe('error');
+    expect(calls[0]?.init?.redirect).toBe('manual');
+    expect(calls[0]?.request.redirect).toBe('manual');
     expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
     const headers = new Headers(calls[0]?.init?.headers);
     expect(headers.get('Authorization')).toBe(`Bearer ${resendApiKey}`);
@@ -266,14 +274,78 @@ describe('resendEmailAdapter', () => {
     });
   });
 
+  it('immediately rejects 302, 307, and opaque redirect responses without retrying or following, and cancels bodies', async () => {
+    const instantSleep = vi.fn(() => Promise.resolve());
+    for (const status of [302, 307] as const) {
+      let attempts = 0;
+      const cancel = vi.fn(() => Promise.resolve());
+      const outcome = await resendEmailAdapter(resendApiKey, {
+        maxAttempts: 3,
+        sleep: instantSleep,
+        fetch: (url, init) => {
+          const request = new Request(url instanceof URL ? url.toString() : url, init);
+          expect(request.redirect).toBe('manual');
+          attempts += 1;
+          const response = new Response('redirect body', {
+            status,
+            headers: { Location: 'https://evil.example/steal-auth' },
+          });
+          if (response.body) vi.spyOn(response.body, 'cancel').mockImplementation(cancel);
+          return Promise.resolve(response);
+        },
+      }).send({
+        from: resendFrom,
+        to: 'member@example.org',
+        subject: 'Test',
+        text: 'Hi',
+        html: '<p>Hi</p>',
+      });
+      expect(outcome).toEqual({ ok: false, retryable: false, status, reason: 'rejected' });
+      expect(attempts).toBe(1);
+      expect(cancel).toHaveBeenCalledTimes(1);
+    }
+
+    let opaqueAttempts = 0;
+    const opaqueCancel = vi.fn(() => Promise.resolve());
+    const opaqueOutcome = await resendEmailAdapter(resendApiKey, {
+      maxAttempts: 3,
+      sleep: instantSleep,
+      fetch: (url, init) => {
+        const request = new Request(url instanceof URL ? url.toString() : url, init);
+        expect(request.redirect).toBe('manual');
+        opaqueAttempts += 1;
+        return Promise.resolve({
+          ok: false,
+          status: 0,
+          type: 'opaqueredirect',
+          headers: new Headers(),
+          body: { cancel: opaqueCancel },
+        } as unknown as Response);
+      },
+    }).send({
+      from: resendFrom,
+      to: 'member@example.org',
+      subject: 'Test',
+      text: 'Hi',
+      html: '<p>Hi</p>',
+    });
+    expect(opaqueOutcome).toEqual({ ok: false, retryable: false, status: 0, reason: 'rejected' });
+    expect(opaqueAttempts).toBe(1);
+    expect(opaqueCancel).toHaveBeenCalledTimes(1);
+    expect(instantSleep).not.toHaveBeenCalled();
+  });
+
   it('classifies 429/5xx/network as retryable, 4xx as non-retryable, cancels error bodies, and omits sensitive data from reports', async () => {
     const cancel = vi.fn(() => Promise.resolve());
     const instantSleep = vi.fn(() => Promise.resolve());
-    const makeError = (status: number) => () => {
-      const response = new Response('secret recipient@example.org details', { status });
-      if (response.body) vi.spyOn(response.body, 'cancel').mockImplementation(cancel);
-      return Promise.resolve(response);
-    };
+    const makeError =
+      (status: number): typeof fetch =>
+      (url, init) => {
+        new Request(url instanceof URL ? url.toString() : url, init);
+        const response = new Response('secret recipient@example.org details', { status });
+        if (response.body) vi.spyOn(response.body, 'cancel').mockImplementation(cancel);
+        return Promise.resolve(response);
+      };
 
     const rateLimited = await resendEmailAdapter(resendApiKey, {
       fetch: makeError(429),
@@ -356,7 +428,8 @@ describe('resendEmailAdapter', () => {
     let singleAttempt = 0;
     const retriedSingle = await resendEmailAdapter(resendApiKey, {
       sleep,
-      fetch: () => {
+      fetch: (url, init) => {
+        new Request(url instanceof URL ? url.toString() : url, init);
         singleAttempt += 1;
         if (singleAttempt === 1) {
           return Promise.resolve(
@@ -395,12 +468,14 @@ describe('resendEmailAdapter', () => {
     const batchResult = await sendResendBatch(prodEnv(), emails, 'batch-key', {
       sleep,
       fetch: (input, init) => {
-        const url =
-          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-        const headers = new Headers(init?.headers);
+        const request = new Request(input instanceof URL ? input.toString() : input, init);
         const raw = typeof init?.body === 'string' ? init.body : '[]';
         const items = JSON.parse(raw) as unknown[];
-        batchCalls.push({ url, key: headers.get('Idempotency-Key'), size: items.length });
+        batchCalls.push({
+          url: request.url,
+          key: request.headers.get('Idempotency-Key'),
+          size: items.length,
+        });
         if (batchCalls.length === 1) {
           return Promise.resolve(new Response(JSON.stringify({ data: [] }), { status: 200 }));
         }

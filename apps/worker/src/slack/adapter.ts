@@ -41,7 +41,8 @@ export function escapeSlackMrkdwn(text: string): string {
 /**
  * Production Slack incoming webhook adapter. Re-validates the URL against SSRF rules before
  * posting JSON `{ text }` (with Slack `mrkdwn` control characters escaped) using
- * `redirect: 'error'` and an explicit timeout.
+ * `redirect: 'manual'` (explicitly rejecting all `3xx` / opaque redirect responses) and an
+ * explicit timeout.
  */
 export function webhookSlackAdapter(fetchFn: typeof fetch = fetch): SlackAdapter {
   return {
@@ -54,10 +55,17 @@ export function webhookSlackAdapter(fetchFn: typeof fetch = fetch): SlackAdapter
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: escapeSlackMrkdwn(text) }),
-          redirect: 'error',
+          redirect: 'manual',
           signal: AbortSignal.timeout(slackWebhookTimeoutMs),
         });
         await response.body?.cancel();
+        const responseType: string = response.type;
+        if (
+          responseType === 'opaqueredirect' ||
+          (response.status >= 300 && response.status < 400)
+        ) {
+          return { ok: false, retryable: false, reason: 'rejected' };
+        }
         if (response.ok) return { ok: true };
         if (response.status === 429 || response.status >= 500) {
           return { ok: false, retryable: true, reason: 'upstream' };

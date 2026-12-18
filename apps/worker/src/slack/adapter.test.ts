@@ -52,11 +52,19 @@ describe('outboxSlackAdapter', () => {
 });
 
 describe('webhookSlackAdapter', () => {
-  it('posts JSON { text } with redirect: error, timeout signal and cancels response body', async () => {
-    const calls: { url: string | URL | Request; init: RequestInit | undefined }[] = [];
+  const validateRequest = (url: string | URL | Request, init: RequestInit | undefined) =>
+    new Request(url instanceof URL ? url.toString() : url, init);
+
+  it('posts JSON { text } with redirect: manual, timeout signal and cancels response body', async () => {
+    const calls: {
+      url: string | URL | Request;
+      init: RequestInit | undefined;
+      request: Request;
+    }[] = [];
     const cancel = vi.fn(() => Promise.resolve());
     const adapter = webhookSlackAdapter((url, init) => {
-      calls.push({ url, init });
+      const request = validateRequest(url, init);
+      calls.push({ url, init, request });
       const response = new Response('ok', { status: 200 });
       if (response.body) vi.spyOn(response.body, 'cancel').mockImplementation(cancel);
       return Promise.resolve(response);
@@ -67,9 +75,57 @@ describe('webhookSlackAdapter', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(validWebhook);
     expect(calls[0]?.init?.method).toBe('POST');
-    expect(calls[0]?.init?.redirect).toBe('error');
+    expect(calls[0]?.init?.redirect).toBe('manual');
+    expect(calls[0]?.request.redirect).toBe('manual');
     expect(calls[0]?.init?.body).toBe(JSON.stringify({ text: 'New task on the board' }));
     expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('immediately rejects 302, 307, and opaque redirect responses without following and cancels response body', async () => {
+    for (const status of [302, 307] as const) {
+      let attempts = 0;
+      const cancel = vi.fn(() => Promise.resolve());
+      const adapter = webhookSlackAdapter((url, init) => {
+        const request = validateRequest(url, init);
+        expect(request.redirect).toBe('manual');
+        attempts += 1;
+        const response = new Response('redirect', {
+          status,
+          headers: { Location: 'https://evil.example/webhook' },
+        });
+        if (response.body) vi.spyOn(response.body, 'cancel').mockImplementation(cancel);
+        return Promise.resolve(response);
+      });
+      expect(await adapter.send({ webhookUrl: validWebhook, text: 'Hi' })).toEqual({
+        ok: false,
+        retryable: false,
+        reason: 'rejected',
+      });
+      expect(attempts).toBe(1);
+      expect(cancel).toHaveBeenCalledTimes(1);
+    }
+
+    let opaqueAttempts = 0;
+    const opaqueCancel = vi.fn(() => Promise.resolve());
+    const opaqueAdapter = webhookSlackAdapter((url, init) => {
+      const request = validateRequest(url, init);
+      expect(request.redirect).toBe('manual');
+      opaqueAttempts += 1;
+      return Promise.resolve({
+        ok: false,
+        status: 0,
+        type: 'opaqueredirect',
+        headers: new Headers(),
+        body: { cancel: opaqueCancel },
+      } as unknown as Response);
+    });
+    expect(await opaqueAdapter.send({ webhookUrl: validWebhook, text: 'Hi' })).toEqual({
+      ok: false,
+      retryable: false,
+      reason: 'rejected',
+    });
+    expect(opaqueAttempts).toBe(1);
+    expect(opaqueCancel).toHaveBeenCalledTimes(1);
   });
 
   it('escapes &, <, and > in Slack mrkdwn payloads so untrusted text cannot inject mentions or links', async () => {
@@ -78,7 +134,8 @@ describe('webhookSlackAdapter', () => {
     );
 
     const bodies: string[] = [];
-    const adapter = webhookSlackAdapter((_url, init) => {
+    const adapter = webhookSlackAdapter((url, init) => {
+      validateRequest(url, init);
       bodies.push(typeof init?.body === 'string' ? init.body : '');
       return Promise.resolve(new Response('ok', { status: 200 }));
     });
@@ -105,34 +162,40 @@ describe('webhookSlackAdapter', () => {
   });
 
   it('classifies 4xx as non-retryable and 429/5xx/network errors as retryable', async () => {
-    const rejected = webhookSlackAdapter(() =>
-      Promise.resolve(new Response('invalid', { status: 404 })),
-    );
+    const rejected = webhookSlackAdapter((url, init) => {
+      validateRequest(url, init);
+      return Promise.resolve(new Response('invalid', { status: 404 }));
+    });
     expect(await rejected.send({ webhookUrl: validWebhook, text: 'Hi' })).toEqual({
       ok: false,
       retryable: false,
       reason: 'rejected',
     });
 
-    const limited = webhookSlackAdapter(() =>
-      Promise.resolve(new Response('slow down', { status: 429 })),
-    );
+    const limited = webhookSlackAdapter((url, init) => {
+      validateRequest(url, init);
+      return Promise.resolve(new Response('slow down', { status: 429 }));
+    });
     expect(await limited.send({ webhookUrl: validWebhook, text: 'Hi' })).toEqual({
       ok: false,
       retryable: true,
       reason: 'upstream',
     });
 
-    const serverErr = webhookSlackAdapter(() =>
-      Promise.resolve(new Response('err', { status: 503 })),
-    );
+    const serverErr = webhookSlackAdapter((url, init) => {
+      validateRequest(url, init);
+      return Promise.resolve(new Response('err', { status: 503 }));
+    });
     expect(await serverErr.send({ webhookUrl: validWebhook, text: 'Hi' })).toEqual({
       ok: false,
       retryable: true,
       reason: 'upstream',
     });
 
-    const networkErr = webhookSlackAdapter(() => Promise.reject(new Error('timeout')));
+    const networkErr = webhookSlackAdapter((url, init) => {
+      validateRequest(url, init);
+      return Promise.reject(new Error('timeout'));
+    });
     expect(await networkErr.send({ webhookUrl: validWebhook, text: 'Hi' })).toEqual({
       ok: false,
       retryable: true,

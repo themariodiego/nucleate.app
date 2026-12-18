@@ -104,7 +104,7 @@ async function postResend(
         method: 'POST',
         headers,
         body: serialized,
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(resendTimeoutMs),
       });
       if (response.ok) {
@@ -119,6 +119,10 @@ async function postResend(
       const retryHeader = response.headers.get('Retry-After');
       // Always discard upstream error bodies without logging them (they may echo recipient info).
       await response.body?.cancel();
+      const responseType: string = response.type;
+      if (responseType === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+        return { ok: false, retryable: false, status: response.status, reason: 'rejected' };
+      }
       if (response.status === 429 || response.status >= 500) {
         lastFailure = { ok: false, retryable: true, status: response.status, reason: 'upstream' };
         if (attempt < attempts) {
