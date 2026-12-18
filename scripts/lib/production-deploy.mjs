@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { refusalToDeployToProduction } from './builds.mjs';
-import { chapterCreationArgs } from './create-chapter.mjs';
+import { chapterCreationArgs, normalizeEmail } from './create-chapter.mjs';
 import { account, previewDirectory } from './published.mjs';
 
 export { provisionChapterIfRequested, verifyProductionLive } from './production-verify.mjs';
@@ -10,7 +12,117 @@ export const productionWorkerName = 'nucleate-app-production';
 export const productionDirectoryName = 'nucleate-directory-production';
 export const placeholderDatabaseId = '00000000-0000-0000-0000-000000000000';
 
+/** Trusted Wrangler deploy redirect pointing `--cwd ../web` at the validated production build config. */
+export const trustedDeployRedirect = {
+  configPath: '../../dist/nucleate_app/wrangler.json',
+  auxiliaryWorkers: [],
+};
+
+const proxyStandInToken = 'signed-by-the-session-proxy';
+const workerDir = fileURLToPath(new URL('../../apps/worker/', import.meta.url));
+const wranglerBin = fileURLToPath(
+  new URL('../../apps/worker/node_modules/wrangler/bin/wrangler.js', import.meta.url),
+);
+const allowedWranglerEnvKeys = [
+  'PATH',
+  'HOME',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'LANG',
+  'LC_ALL',
+  'SSL_CERT_FILE',
+  'NODE_EXTRA_CA_CERTS',
+  'XDG_CONFIG_HOME',
+  'XDG_CACHE_HOME',
+];
+
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** @param {string | undefined} value */
+const nonEmpty = (value) => (value && value.length > 0 ? value : undefined);
+
+/**
+ * Requires a real production Cloudflare API token and refuses missing, short, or cloud-session
+ * proxy stand-in tokens. Never echoes the token in error messages.
+ * @param {Record<string, string | undefined>} env
+ * @returns {string}
+ */
+export function requireProductionToken(env) {
+  const token = env.CLOUDFLARE_API_TOKEN?.trim() ?? '';
+  if (!token) {
+    throw new Error(
+      'CLOUDFLARE_API_TOKEN is missing. Add a scoped production Cloudflare API token to GitHub’s production environment.',
+    );
+  }
+  if (token === proxyStandInToken) {
+    throw new Error(
+      'Refused CLOUDFLARE_API_TOKEN: production deploys cannot use the cloud-session proxy stand-in token.',
+    );
+  }
+  if (token.length < 20) {
+    throw new Error('CLOUDFLARE_API_TOKEN is too short to be a valid Cloudflare API token.');
+  }
+  return token;
+}
+
+/**
+ * Creates a direct Cloudflare API requester authenticated with a validated production API token.
+ * Never falls back to the cloud-session proxy stand-in.
+ * @param {string | undefined} token
+ * @param {typeof fetch} [fetchIt]
+ * @returns {CloudflareRequest}
+ */
+export function createProductionCloudflare(token, fetchIt = fetch) {
+  const verifiedToken = requireProductionToken({ CLOUDFLARE_API_TOKEN: token });
+  return (path, { method = 'GET', headers = {}, body } = {}) =>
+    fetchIt(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${verifiedToken}`, ...headers },
+      ...(body !== undefined && { body }),
+    });
+}
+
+/**
+ * Builds a minimal allowlisted environment for running Wrangler directly during production deploy.
+ * Guarantees non-Cloudflare secrets, personal emails, GitHub tokens, and proxy variables are never
+ * passed to Wrangler.
+ * @param {NodeJS.ProcessEnv} baseEnv
+ * @param {string | undefined} token
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function productionWranglerEnv(baseEnv, token) {
+  const verifiedToken = requireProductionToken({ CLOUDFLARE_API_TOKEN: token });
+  /** @type {NodeJS.ProcessEnv} */
+  const env = {};
+  for (const key of allowedWranglerEnvKeys) {
+    const value = baseEnv[key];
+    if (value !== undefined) env[key] = value;
+  }
+  env.CLOUDFLARE_API_TOKEN = verifiedToken;
+  env.WRANGLER_SEND_METRICS = 'false';
+  env.WRANGLER_SEND_ERROR_REPORTS = 'false';
+  env.FORCE_COLOR = '0';
+  env.CI = 'true';
+  return env;
+}
+
+/**
+ * Runs Wrangler directly via Node (without `pnpm`), using a minimal allowlisted environment.
+ * @param {string[]} args
+ * @param {{ token: string | undefined, quiet?: boolean, baseEnv?: NodeJS.ProcessEnv }} options
+ * @returns {{ ok: boolean, output: string }}
+ */
+export function runProductionWrangler(args, { token, quiet = false, baseEnv = process.env }) {
+  const { status, stdout, stderr, error } = spawnSync(process.execPath, [wranglerBin, ...args], {
+    cwd: workerDir,
+    env: productionWranglerEnv(baseEnv, token),
+    encoding: 'utf8',
+  });
+  const output = error ? error.message : `${stdout}${stderr}`;
+  if (!quiet) process.stdout.write(output);
+  return { ok: status === 0 && !error, output };
+}
 
 /**
  * Whether `id` is a real Cloudflare D1 UUID that is neither the committed placeholder nor the
@@ -33,11 +145,22 @@ export function isValidProductionDatabaseId(id) {
  * @typedef {import('./production-verify.mjs').ChapterRequest} ChapterRequest
  */
 
+/** @param {unknown} record */
+const readJurisdiction = (record) =>
+  typeof record === 'object' &&
+  record !== null &&
+  'jurisdiction' in record &&
+  typeof record.jurisdiction === 'string' &&
+  record.jurisdiction.length > 0
+    ? record.jurisdiction
+    : undefined;
+
 /**
  * Ensures the EU production D1 directory exists in Cloudflare and returns its real UUID.
- * Lists existing databases filtered by name (matching strictly on `db.name === name`) and creates
- * a new EU-jurisdiction database (`jurisdiction: 'eu'`, `primary_location_hint: 'weur'`) if absent.
- * Refuses any placeholder or preview UUID.
+ * Lists existing databases filtered by name (matching strictly on `db.name === name`) and inspects
+ * authoritative metadata (`GET /d1/database/:id`) to verify `jurisdiction === 'eu'`. Creates a new
+ * EU-jurisdiction database (`jurisdiction: 'eu'`) if absent and verifies its EU jurisdiction.
+ * Refuses any non-EU, placeholder, or preview UUID.
  * @param {{ cloudflare: CloudflareRequest, resultOf: CloudflareResultReader, name?: string }} options
  * @returns {Promise<{ id: string, created: boolean }>}
  */
@@ -62,6 +185,16 @@ export async function ensureProductionDirectory({
           `Refused D1 database "${name}": invalid, placeholder, or preview UUID returned by Cloudflare.`,
         );
       }
+      const details = await resultOf(
+        await cloudflare(`/d1/database/${encodeURIComponent(existing.uuid)}`),
+        `Inspecting D1 database ${name}`,
+      );
+      const actual = readJurisdiction(details);
+      if (actual !== 'eu') {
+        throw new Error(
+          `Refused D1 database "${name}" (${existing.uuid}): jurisdiction is "${actual ?? 'none'}", expected "eu".`,
+        );
+      }
       return { id: existing.uuid, created: false };
     }
   }
@@ -69,7 +202,7 @@ export async function ensureProductionDirectory({
     await cloudflare('/d1/database', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, jurisdiction: 'eu', primary_location_hint: 'weur' }),
+      body: JSON.stringify({ name, jurisdiction: 'eu' }),
     }),
     `Creating EU D1 database ${name}`,
   );
@@ -78,6 +211,19 @@ export async function ensureProductionDirectory({
   if (!isValidProductionDatabaseId(uuid)) {
     throw new Error(
       `Creating D1 database "${name}" returned an invalid, placeholder, or preview UUID.`,
+    );
+  }
+  let actual = readJurisdiction(created);
+  if (actual === undefined) {
+    const details = await resultOf(
+      await cloudflare(`/d1/database/${encodeURIComponent(uuid)}`),
+      `Inspecting created D1 database ${name}`,
+    );
+    actual = readJurisdiction(details);
+  }
+  if (actual !== 'eu') {
+    throw new Error(
+      `Refused created D1 database "${name}" (${uuid}): jurisdiction is "${actual ?? 'none'}", expected "eu".`,
     );
   }
   return { id: uuid, created: true };
@@ -132,7 +278,7 @@ export async function readExistingSecretNames({
  * @param {() => string} [options.generateSecret]
  * @param {string | undefined} [options.cloudflareApiToken]
  * @param {string | undefined} [options.maintainerEmail]
- * @param {string | undefined} [options.chapterLeadEmail]
+ * @param {string | undefined} [options.firstLeadEmail]
  */
 export function planProductionSecrets({
   existingSecretNames,
@@ -141,7 +287,7 @@ export function planProductionSecrets({
   generateSecret = () => randomBytes(32).toString('hex'),
   cloudflareApiToken,
   maintainerEmail,
-  chapterLeadEmail,
+  firstLeadEmail,
 }) {
   const resendKey = resendApiKey?.trim() ?? '';
   if (!resendKey) {
@@ -169,22 +315,32 @@ export function planProductionSecrets({
     }
     secretsToUpload.OPERATOR_TOKEN = operatorToken;
   }
+  const trimmedCloudflareToken = nonEmpty(cloudflareApiToken?.trim());
+  const rawFirstLead = nonEmpty(firstLeadEmail?.trim());
+  const rawMaintainer = nonEmpty(maintainerEmail?.trim());
   /** @type {Record<string, string | undefined>} */
   const unread = {
-    CLOUDFLARE_API_TOKEN: cloudflareApiToken?.trim(),
+    CLOUDFLARE_API_TOKEN: trimmedCloudflareToken,
+    CLOUDFLARE_API_TOKEN_RAW:
+      cloudflareApiToken && cloudflareApiToken !== trimmedCloudflareToken
+        ? cloudflareApiToken
+        : undefined,
     RESEND_API_KEY: resendKey,
+    RESEND_API_KEY_RAW: resendApiKey && resendApiKey !== resendKey ? resendApiKey : undefined,
     SESSION_SECRET: sessionSecret,
     OPERATOR_TOKEN: operatorToken,
-    CHAPTER_LEAD_EMAIL: chapterLeadEmail?.trim(),
-    MAINTAINER_EMAIL: maintainerEmail?.trim(),
+    FIRST_LEAD_EMAIL: rawFirstLead?.toLowerCase(),
+    FIRST_LEAD_EMAIL_RAW: rawFirstLead,
+    MAINTAINER_EMAIL: rawMaintainer?.toLowerCase(),
+    MAINTAINER_EMAIL_RAW: rawMaintainer,
   };
   return { secretsToUpload, operatorToken, preservedSessionSecret, unread };
 }
 
 /**
  * Returns a patched copy of the built production `wrangler.json` with the real EU D1 UUID and
- * optional `MAINTAINER_EMAIL`, re-validated against `refusalToDeployToProduction` and the expected
- * Cloudflare account id.
+ * validated, normalized optional `MAINTAINER_EMAIL`, re-validated against
+ * `refusalToDeployToProduction` and the expected Cloudflare account id.
  * @param {import('./builds.mjs').BuiltConfig} config
  * @param {{ databaseId: string, maintainerEmail?: string | undefined }} updates
  * @returns {import('./builds.mjs').BuiltConfig}
@@ -201,8 +357,12 @@ export function patchBuiltProductionConfig(config, { databaseId, maintainerEmail
       'Refused to patch production config: expected exactly one DIRECTORY D1 binding.',
     );
   }
-  const email = maintainerEmail?.trim();
-  const vars = { ...config.vars, ...(email ? { MAINTAINER_EMAIL: email } : {}) };
+  const trimmedEmail = maintainerEmail?.trim();
+  const normalizedEmail = trimmedEmail ? normalizeEmail(trimmedEmail, 'MAINTAINER_EMAIL') : '';
+  const vars = {
+    ...config.vars,
+    ...(normalizedEmail ? { MAINTAINER_EMAIL: normalizedEmail } : {}),
+  };
   /** @type {import('./builds.mjs').BuiltConfig} */
   const patched = {
     ...config,
@@ -279,9 +439,11 @@ export function dnsConflictHint(output) {
 }
 
 /**
- * Parses and validates the four optional workflow inputs for one-tap chapter creation.
- * Returns `undefined` when all four are blank, throws if partially filled, and validates all four
- * using `chapterCreationArgs` when present.
+ * Parses and validates the three optional workflow inputs (`chapter_name`, `chapter_slug`,
+ * `chapter_country`) together with the `FIRST_LEAD_EMAIL` environment secret for one-tap chapter
+ * creation. Returns `undefined` when all three chapter inputs are blank (ignoring
+ * `FIRST_LEAD_EMAIL`), throws if partially filled or if `FIRST_LEAD_EMAIL` is missing when chapter
+ * inputs are set, and validates all four fields using `chapterCreationArgs`.
  * @param {Record<string, string | undefined>} env
  * @returns {ChapterRequest | undefined}
  */
@@ -290,21 +452,26 @@ export function parseOptionalChapterRequest(env) {
     { label: 'chapter_name', value: env.CHAPTER_NAME?.trim() ?? '' },
     { label: 'chapter_slug', value: env.CHAPTER_SLUG?.trim() ?? '' },
     { label: 'chapter_country', value: env.CHAPTER_COUNTRY?.trim() ?? '' },
-    { label: 'lead_email', value: env.CHAPTER_LEAD_EMAIL?.trim() ?? '' },
   ];
   const present = fields.filter(({ value }) => value.length > 0);
   if (present.length === 0) return undefined;
   if (present.length < fields.length) {
     const missing = fields.filter(({ value }) => value.length === 0).map(({ label }) => label);
     throw new Error(
-      `Incomplete chapter details: missing ${missing.join(', ')}. Fill in all four chapter inputs to create a chapter, or leave all four blank to deploy only.`,
+      `Incomplete chapter details: missing ${missing.join(', ')}. Fill in all three chapter inputs to create a chapter, or leave all three blank to deploy only.`,
+    );
+  }
+  const firstLeadEmail = env.FIRST_LEAD_EMAIL?.trim() ?? '';
+  if (!firstLeadEmail) {
+    throw new Error(
+      'Missing FIRST_LEAD_EMAIL secret for chapter creation. Add FIRST_LEAD_EMAIL under Settings -> Environments -> production, or leave all three chapter inputs blank to deploy only.',
     );
   }
   return chapterCreationArgs({
     name: env.CHAPTER_NAME ?? '',
     slug: env.CHAPTER_SLUG ?? '',
     country: env.CHAPTER_COUNTRY ?? '',
-    leadEmail: env.CHAPTER_LEAD_EMAIL ?? '',
+    leadEmail: firstLeadEmail,
   });
 }
 

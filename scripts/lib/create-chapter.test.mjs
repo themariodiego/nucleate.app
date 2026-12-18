@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { chapterCreationArgs, formatChapterCreated, parseRemoteOrigin } from './create-chapter.mjs';
+import {
+  chapterCreationArgs,
+  formatChapterCreated,
+  normalizeEmail,
+  parseRemoteOrigin,
+} from './create-chapter.mjs';
 
 test('parseRemoteOrigin accepts https origins and http localhost only, rejecting paths, http remotes, and credentials', () => {
   expect(parseRemoteOrigin('https://dk.nucleate.app')).toBe('https://dk.nucleate.app');
@@ -53,6 +58,36 @@ test('formatChapterCreated prints accurate live-email confirmation for remote de
     'No email leaves this machine: the invitation is in the local app’s outbox.',
   );
   expect(explicitLocalText).not.toContain('email was sent');
+});
+
+test('normalizeEmail trims and lowercases valid addresses and refuses malformed ones without echoing them', () => {
+  expect(normalizeEmail('  Lead+Tag@Example-Chapter.org  ', 'MAINTAINER_EMAIL')).toBe(
+    'lead+tag@example-chapter.org',
+  );
+
+  for (const invalid of [
+    '',
+    '   ',
+    'missing-at-sign.org',
+    'two@@example.org',
+    'user@nodot',
+    'user@.example.org',
+    'user@example.org.',
+    'user@example..org',
+    'has space@example.org',
+    'line\nbreak@example.org',
+    `${'a'.repeat(65)}@example.org`,
+    `a@${'b'.repeat(250)}.org`,
+  ]) {
+    let message = '';
+    try {
+      normalizeEmail(invalid, 'MAINTAINER_EMAIL');
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toBe('The MAINTAINER_EMAIL is not a valid email address.');
+    if (invalid.trim().length > 0) expect(message).not.toContain(invalid.trim());
+  }
 });
 
 test('chapterCreationArgs validates and normalizes chapter fields while refusing reserved slugs and invalid countries', () => {

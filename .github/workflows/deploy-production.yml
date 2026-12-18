@@ -5,12 +5,15 @@
 # What keeps the production secrets close:
 # - Started by hand only (`workflow_dispatch`): never on push or pull_request, so untrusted code
 #   never meets the secrets.
-# - The job that reads the secrets starts for `main` only (`refs/heads/main`), inside GitHub's
-#   `production` environment. Starting the workflow on any other branch runs only `not-main`, which
-#   holds no rights and reads no secret, and fails plainly.
-# - The secrets reach one step, the last (`node scripts/deploy-production.mjs`), with no package
-#   manager around it and no dependency cache. Installing and building happen before it without any
-#   secret.
+# - Split across two fresh runners: `build` installs dependencies and runs `pnpm build:production`
+#   with zero secrets and no GitHub environment, then uploads only `apps/web/dist/` as a 1-day
+#   artifact. `deploy` runs on a fresh runner inside GitHub's `production` environment (on `main`
+#   only), installs only `@nucleate/worker` with `--ignore-scripts` and no cache, downloads the
+#   built bundle, and passes secrets only to the final `node scripts/deploy-production.mjs` step.
+# - Personal data hygiene: the first lead's email lives only in the encrypted `FIRST_LEAD_EMAIL`
+#   environment secret, never in plaintext workflow_dispatch inputs.
+# - Starting the workflow on any branch other than `main` runs only `not-main`, which holds no
+#   rights and reads no secret, and fails plainly.
 name: Deploy production
 
 on:
@@ -31,11 +34,6 @@ on:
         required: false
         default: ''
         type: string
-      lead_email:
-        description: 'Optional: email address for the chapter first lead invitation'
-        required: false
-        default: ''
-        type: string
 
 # GitHub's own token may read the code and nothing else.
 permissions:
@@ -47,8 +45,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Secret-free build job: runs build tooling and all app packages on its own runner without any
+  # GitHub environment or secrets, then hands only the compiled bundle to the deploy job.
+  build:
+    name: Build production bundle
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # GitHub's token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          # No cache is read when building a production release: what it installs comes from the
+          # registry, checked against the lockfile.
+          package-manager-cache: false
+      - name: Install what the lockfile names
+        run: pnpm install --frozen-lockfile
+      - name: Build the app for production
+        run: pnpm build:production
+      - name: Upload production bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-bundle
+          path: |
+            apps/web/dist/
+            !apps/web/dist/**/.dev.vars
+          if-no-files-found: error
+          retention-days: 1
+
+  # Isolated deploy job: runs on a fresh runner after `build`, installs only `@nucleate/worker`
+  # with `--ignore-scripts`, downloads the prebuilt bundle, and passes secrets only to the final
+  # `node scripts/deploy-production.mjs` step.
   deploy:
     name: Deploy production
+    needs: [build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -86,29 +122,32 @@ jobs:
           # No cache is read in a job that holds secrets: what it installs comes from the
           # registry, checked against the lockfile.
           package-manager-cache: false
-      - name: Install what the lockfile names
-        run: pnpm install --frozen-lockfile
-
-      # No secret here: this step runs the build tools and every package the app is made with.
-      - name: Build the app for production
-        run: pnpm build:production
+      - name: Install Wrangler from lockfile without scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @nucleate/worker
+      - name: Download production bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: production-bundle
+          path: apps/web/dist
 
       # The one step with the production secrets. It refuses a build that is not production's own
-      # or that carries a secret, ensures the EU directory exists and is migrated, preserves any
-      # existing session secret while uploading secrets, deploys, checks live health and demo 404,
-      # and optionally creates the requested chapter.
+      # or that carries a secret, verifies EU jurisdiction on the directory database, applies
+      # remote migrations, preserves any existing session secret while uploading secrets, deploys
+      # directly via Node + Wrangler in an allowlisted environment, checks live health and demo
+      # 404, and optionally creates the requested chapter using `secrets.FIRST_LEAD_EMAIL`.
       - name: Deploy production
         run: node scripts/deploy-production.mjs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          FIRST_LEAD_EMAIL: ${{ secrets.FIRST_LEAD_EMAIL }}
+          # Non-personal role inbox (for example, maintainers@nucleate.app), never a personal email.
           MAINTAINER_EMAIL: ${{ vars.MAINTAINER_EMAIL }}
           CHAPTER_NAME: ${{ inputs.chapter_name }}
           CHAPTER_SLUG: ${{ inputs.chapter_slug }}
           CHAPTER_COUNTRY: ${{ inputs.chapter_country }}
-          CHAPTER_LEAD_EMAIL: ${{ inputs.lead_email }}
 
-  # Started by hand on a branch other than main. The job above did not start, so no secret was read.
+  # Started by hand on a branch other than main. The jobs above did not start, so no secret was read.
   not-main:
     name: Not the main branch
     if: ${{ github.ref != 'refs/heads/main' }}

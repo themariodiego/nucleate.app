@@ -2,12 +2,12 @@
 // (`https://dk.nucleate.app`). Builds nothing.
 //
 // It is the one door to Cloudflare for production: it checks the built Worker configuration,
-// removes any local `.dev.vars`, refuses a build that carries a secret, ensures the EU D1
-// `DIRECTORY` database exists and applies its migrations, preserves any existing `SESSION_SECRET`
-// while uploading secrets via a short-lived temp file, deploys, verifies live health and demo 404,
-// and optionally creates a chapter via `/api/operator/chapters`.
-import './lib/through-proxy.mjs';
-import { appendFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+// removes any local `.dev.vars`, refuses a build that carries a secret, enforces EU jurisdiction
+// on the `DIRECTORY` D1 database and applies its migrations, preserves any existing
+// `SESSION_SECRET` while uploading secrets via a short-lived temp file, writes the trusted deploy
+// redirect, deploys directly via Node + Wrangler in an allowlisted environment, verifies live
+// health and demo 404, and optionally creates a chapter via `/api/operator/chapters`.
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,10 +17,12 @@ import {
   builtFiles,
   refusalToDeployToProduction,
 } from './lib/builds.mjs';
-import { cloudflare, resultOf } from './lib/cloudflare.mjs';
+import { resultOf } from './lib/cloudflare.mjs';
+import { normalizeEmail } from './lib/create-chapter.mjs';
 import { withoutValues } from './lib/demo-code.mjs';
 import { readSettings } from './lib/local-settings.mjs';
 import {
+  createProductionCloudflare,
   d1MigrateConfig,
   deployOfProduction,
   dnsConflictHint,
@@ -31,10 +33,12 @@ import {
   planProductionSecrets,
   provisionChapterIfRequested,
   readExistingSecretNames,
+  requireProductionToken,
+  runProductionWrangler,
+  trustedDeployRedirect,
   verifyProductionLive,
 } from './lib/production-deploy.mjs';
 import { account, production } from './lib/published.mjs';
-import { wrangler } from './lib/wrangler.mjs';
 
 /** @param {string} words */
 const say = (words) => process.stdout.write(`${words}\n`);
@@ -50,12 +54,26 @@ function secretValues([name, value]) {
   return /_(SECRET|TOKEN|KEY)$/.test(name) && value ? [value] : [];
 }
 
+const rawCloudflareToken = process.env.CLOUDFLARE_API_TOKEN;
+const trimmedCloudflareToken = rawCloudflareToken?.trim();
+const rawResendKey = process.env.RESEND_API_KEY;
+const trimmedResendKey = rawResendKey?.trim();
+const rawFirstLeadEmail = process.env.FIRST_LEAD_EMAIL?.trim();
+const rawMaintainerEmail = process.env.MAINTAINER_EMAIL?.trim();
+
 /** @type {Record<string, string | undefined>} */
 let unread = {
-  CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN?.trim(),
-  RESEND_API_KEY: process.env.RESEND_API_KEY?.trim(),
-  CHAPTER_LEAD_EMAIL: process.env.CHAPTER_LEAD_EMAIL?.trim(),
-  MAINTAINER_EMAIL: process.env.MAINTAINER_EMAIL?.trim(),
+  CLOUDFLARE_API_TOKEN: trimmedCloudflareToken,
+  CLOUDFLARE_API_TOKEN_RAW:
+    rawCloudflareToken && rawCloudflareToken !== trimmedCloudflareToken
+      ? rawCloudflareToken
+      : undefined,
+  RESEND_API_KEY: trimmedResendKey,
+  RESEND_API_KEY_RAW: rawResendKey && rawResendKey !== trimmedResendKey ? rawResendKey : undefined,
+  FIRST_LEAD_EMAIL: rawFirstLeadEmail?.toLowerCase(),
+  FIRST_LEAD_EMAIL_RAW: rawFirstLeadEmail,
+  MAINTAINER_EMAIL: rawMaintainerEmail?.toLowerCase(),
+  MAINTAINER_EMAIL_RAW: rawMaintainerEmail,
 };
 
 const scratch = mkdtempSync(join(tmpdir(), 'nucleate-prod-deploy-'));
@@ -68,6 +86,7 @@ try {
   let chapter;
   try {
     chapter = parseOptionalChapterRequest(process.env);
+    if (rawMaintainerEmail) normalizeEmail(rawMaintainerEmail, 'MAINTAINER_EMAIL');
   } catch (error) {
     throw new Stopped(error instanceof Error ? error.message : String(error));
   }
@@ -85,7 +104,10 @@ try {
   // Remove any local `.dev.vars` copied beside the Worker during a local build.
   rmSync(new URL('nucleate_app/.dev.vars', buildFolder), { force: true });
 
-  if (!process.env.RESEND_API_KEY?.trim()) {
+  const cloudflareToken = requireProductionToken(process.env);
+  const cloudflare = createProductionCloudflare(cloudflareToken);
+
+  if (!trimmedResendKey) {
     throw new Stopped('RESEND_API_KEY is missing. Add it to GitHub’s production environment.');
   }
 
@@ -97,7 +119,7 @@ try {
     creatingChapter: chapter !== undefined,
     cloudflareApiToken: process.env.CLOUDFLARE_API_TOKEN,
     maintainerEmail: process.env.MAINTAINER_EMAIL,
-    chapterLeadEmail: chapter?.leadEmail ?? process.env.CHAPTER_LEAD_EMAIL,
+    firstLeadEmail: process.env.FIRST_LEAD_EMAIL,
   });
   unread = { ...unread, ...planned.unread };
   say(
@@ -111,7 +133,8 @@ try {
   const forbidden = [
     ...Object.values(planned.secretsToUpload),
     ...localSecrets,
-    ...(process.env.CLOUDFLARE_API_TOKEN ? [process.env.CLOUDFLARE_API_TOKEN] : []),
+    cloudflareToken,
+    ...(rawCloudflareToken && rawCloudflareToken !== cloudflareToken ? [rawCloudflareToken] : []),
   ].filter((value) => value.length > 0);
   const carrier = builtFiles().find(({ contents }) => forbidden.some((s) => contents.includes(s)));
   if (carrier) throw new Stopped(`The build carries a secret, in ${carrier.name}.`);
@@ -133,9 +156,9 @@ try {
     migrateConfigPath,
     JSON.stringify(d1MigrateConfig({ databaseId: directory.id, migrationsDir }), null, 2),
   );
-  const migrated = wrangler(
+  const migrated = runProductionWrangler(
     ['d1', 'migrations', 'apply', 'DIRECTORY', '--config', migrateConfigPath, '--remote'],
-    { quiet: true },
+    { token: cloudflareToken, quiet: true },
   );
   const migrationOutput = withoutValues(migrated.output, unread).trim();
   if (migrationOutput) say(migrationOutput);
@@ -147,10 +170,19 @@ try {
   });
   writeFileSync(wranglerConfigUrl, JSON.stringify(patched));
 
+  // Always write the trusted deploy redirect ourselves so split-job CI resolves the validated
+  // `dist/nucleate_app/wrangler.json` and never trusts an untrusted redirect file.
+  const deployRedirectDir = new URL('../apps/web/.wrangler/deploy/', import.meta.url);
+  mkdirSync(deployRedirectDir, { recursive: true });
+  writeFileSync(new URL('config.json', deployRedirectDir), JSON.stringify(trustedDeployRedirect));
+
   say('Deploying production Worker');
   const secretsFile = join(scratch, 'secrets.json');
   writeFileSync(secretsFile, JSON.stringify(planned.secretsToUpload), { mode: 0o600 });
-  const deployed = wrangler(deployOfProduction(secretsFile), { quiet: true });
+  const deployed = runProductionWrangler(deployOfProduction(secretsFile), {
+    token: cloudflareToken,
+    quiet: true,
+  });
   const deployOutput = withoutValues(deployed.output, unread).trim();
   if (deployOutput) say(deployOutput);
   if (!deployed.ok) {
@@ -167,6 +199,7 @@ try {
     origin: production,
     operatorToken: planned.operatorToken,
     chapter,
+    rawLeadEmail: rawFirstLeadEmail,
     say,
   });
 

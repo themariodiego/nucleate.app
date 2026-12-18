@@ -4,6 +4,7 @@ import { homeCurrencyOf } from '../../packages/shared/src/home-currency.ts';
 import { resultOf } from './cloudflare.mjs';
 import { withoutValues } from './demo-code.mjs';
 import {
+  createProductionCloudflare,
   d1MigrateConfig,
   deployOfProduction,
   dnsConflictHint,
@@ -14,15 +15,20 @@ import {
   placeholderDatabaseId,
   planProductionSecrets,
   productionDirectoryName,
+  productionWranglerEnv,
   provisionChapterIfRequested,
   readExistingSecretNames,
+  requireProductionToken,
+  trustedDeployRedirect,
   verifyProductionLive,
 } from './production-deploy.mjs';
 import { account, previewDirectory, production } from './published.mjs';
 
 const realUuid = '11111111-2222-4333-8444-555555555555';
 const demoLead = 'lead@example-chapter.org';
+const demoLeadMixed = 'Lead@Example-Chapter.org';
 const demoMaintainer = 'maintainer@example-chapter.org';
+const demoMaintainerMixed = 'Maintainer@Example-Chapter.org';
 const fakeCloudflareToken = 'cf-token-example-secret-value-123456';
 const fakeResendKey = 'resend-api-key-example-value-123456';
 
@@ -59,12 +65,157 @@ const validBuiltProductionConfig = () => ({
   exports: { ChapterStore: { type: 'durable-object', storage: 'sqlite' } },
 });
 
+describe('requireProductionToken, createProductionCloudflare, productionWranglerEnv & trustedDeployRedirect', () => {
+  it('rejects missing, blank, proxy stand-in, and short tokens without echoing them, and trims valid tokens', () => {
+    expect(() => requireProductionToken({})).toThrow(/CLOUDFLARE_API_TOKEN is missing/);
+    expect(() => requireProductionToken({ CLOUDFLARE_API_TOKEN: '   ' })).toThrow(
+      /CLOUDFLARE_API_TOKEN is missing/,
+    );
+    expect(() =>
+      requireProductionToken({ CLOUDFLARE_API_TOKEN: 'signed-by-the-session-proxy' }),
+    ).toThrow(/proxy stand-in/);
+
+    const tooShort = 'short-token-1234567';
+    let shortError = '';
+    try {
+      requireProductionToken({ CLOUDFLARE_API_TOKEN: tooShort });
+    } catch (error) {
+      shortError = error instanceof Error ? error.message : String(error);
+    }
+    expect(shortError).toMatch(/too short/);
+    expect(shortError).not.toContain(tooShort);
+
+    expect(requireProductionToken({ CLOUDFLARE_API_TOKEN: `  ${fakeCloudflareToken}  ` })).toBe(
+      fakeCloudflareToken,
+    );
+  });
+
+  it('calls Cloudflare directly with Bearer auth and rejects proxy/short tokens', async () => {
+    expect(() => createProductionCloudflare('signed-by-the-session-proxy')).toThrow(
+      /proxy stand-in/,
+    );
+    expect(() => createProductionCloudflare('too-short')).toThrow(/too short/);
+
+    /** @type {{ url: string, init: RequestInit | undefined }[]} */
+    const captured = [];
+    /** @type {typeof fetch} */
+    const fakeFetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      captured.push({ url, init });
+      return Promise.resolve(jsonResponse({ success: true, result: [] }));
+    };
+
+    const request = createProductionCloudflare(` ${fakeCloudflareToken} `, fakeFetch);
+    await request('/d1/database', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"name":"test"}',
+    });
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0]?.url).toBe(
+      `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`,
+    );
+    expect(captured[0]?.init).toEqual({
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${fakeCloudflareToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{"name":"test"}',
+    });
+  });
+
+  it('builds a minimal allowlisted Wrangler env excluding secrets, emails, GitHub tokens, and proxy vars', () => {
+    const baseEnv = {
+      PATH: '/usr/bin:/bin',
+      HOME: '/home/runner',
+      TMPDIR: '/tmp',
+      TEMP: '/tmp',
+      TMP: '/tmp',
+      LANG: 'en_US.UTF-8',
+      LC_ALL: 'en_US.UTF-8',
+      SSL_CERT_FILE: '/etc/ssl/certs/ca-certificates.crt',
+      NODE_EXTRA_CA_CERTS: '/etc/ssl/extra.pem',
+      XDG_CONFIG_HOME: '/home/runner/.config',
+      XDG_CACHE_HOME: '/home/runner/.cache',
+      RESEND_API_KEY: fakeResendKey,
+      FIRST_LEAD_EMAIL: demoLead,
+      MAINTAINER_EMAIL: demoMaintainer,
+      OPERATOR_TOKEN: 'o'.repeat(64),
+      SESSION_SECRET: 's'.repeat(64),
+      GITHUB_TOKEN: 'ghs_example_token',
+      HTTPS_PROXY: 'http://127.0.0.1:8080',
+      HTTP_PROXY: 'http://127.0.0.1:8080',
+      ALL_PROXY: 'http://127.0.0.1:8080',
+      NO_PROXY: 'localhost',
+      NODE_USE_ENV_PROXY: '1',
+      UNRELATED_VAR: 'should-not-leak',
+    };
+
+    const env = productionWranglerEnv(baseEnv, `  ${fakeCloudflareToken}  `);
+
+    expect(env).toEqual({
+      PATH: '/usr/bin:/bin',
+      HOME: '/home/runner',
+      TMPDIR: '/tmp',
+      TEMP: '/tmp',
+      TMP: '/tmp',
+      LANG: 'en_US.UTF-8',
+      LC_ALL: 'en_US.UTF-8',
+      SSL_CERT_FILE: '/etc/ssl/certs/ca-certificates.crt',
+      NODE_EXTRA_CA_CERTS: '/etc/ssl/extra.pem',
+      XDG_CONFIG_HOME: '/home/runner/.config',
+      XDG_CACHE_HOME: '/home/runner/.cache',
+      CLOUDFLARE_API_TOKEN: fakeCloudflareToken,
+      WRANGLER_SEND_METRICS: 'false',
+      WRANGLER_SEND_ERROR_REPORTS: 'false',
+      FORCE_COLOR: '0',
+      CI: 'true',
+    });
+    for (const forbidden of [
+      'RESEND_API_KEY',
+      'FIRST_LEAD_EMAIL',
+      'MAINTAINER_EMAIL',
+      'OPERATOR_TOKEN',
+      'SESSION_SECRET',
+      'GITHUB_TOKEN',
+      'HTTPS_PROXY',
+      'HTTP_PROXY',
+      'ALL_PROXY',
+      'NO_PROXY',
+      'NODE_USE_ENV_PROXY',
+      'UNRELATED_VAR',
+    ]) {
+      expect(forbidden in env).toBe(false);
+    }
+    expect(() => productionWranglerEnv({}, 'signed-by-the-session-proxy')).toThrow(
+      /proxy stand-in/,
+    );
+  });
+
+  it('exports the exact trusted Wrangler deploy redirect pointing at dist/nucleate_app/wrangler.json', () => {
+    expect(trustedDeployRedirect).toEqual({
+      configPath: '../../dist/nucleate_app/wrangler.json',
+      auxiliaryWorkers: [],
+    });
+  });
+});
+
 describe('ensureProductionDirectory', () => {
-  it('reuses an existing EU D1 database matched strictly by exact name', async () => {
+  it('reuses an existing D1 database only after inspecting GET /d1/database/:id for EU jurisdiction', async () => {
     /** @type {string[]} */
     const calls = [];
     const cloudflare = (/** @type {string} */ path) => {
       calls.push(path);
+      if (path === `/d1/database/${realUuid}`) {
+        return Promise.resolve(
+          jsonResponse({
+            success: true,
+            result: { name: productionDirectoryName, uuid: realUuid, jurisdiction: 'eu' },
+          }),
+        );
+      }
       return Promise.resolve(
         jsonResponse({
           success: true,
@@ -82,10 +233,39 @@ describe('ensureProductionDirectory', () => {
     const directory = await ensureProductionDirectory({ cloudflare, resultOf });
 
     expect(directory).toEqual({ id: realUuid, created: false });
-    expect(calls).toEqual([`/d1/database?name=${encodeURIComponent(productionDirectoryName)}`]);
+    expect(calls).toEqual([
+      `/d1/database?name=${encodeURIComponent(productionDirectoryName)}`,
+      `/d1/database/${realUuid}`,
+    ]);
   });
 
-  it('creates an EU D1 database with weur hint when no exact match exists', async () => {
+  it.each([
+    [
+      'non-EU jurisdiction ("us")',
+      { name: productionDirectoryName, uuid: realUuid, jurisdiction: 'us' },
+    ],
+    [
+      'fedramp jurisdiction',
+      { name: productionDirectoryName, uuid: realUuid, jurisdiction: 'fedramp' },
+    ],
+    ['missing jurisdiction', { name: productionDirectoryName, uuid: realUuid }],
+  ])('refuses an existing D1 database with %s', async (_, detailRecord) => {
+    const cloudflare = (/** @type {string} */ path) =>
+      Promise.resolve(
+        path === `/d1/database/${realUuid}`
+          ? jsonResponse({ success: true, result: detailRecord })
+          : jsonResponse({
+              success: true,
+              result: [{ name: productionDirectoryName, uuid: realUuid, jurisdiction: 'eu' }],
+            }),
+      );
+
+    await expect(ensureProductionDirectory({ cloudflare, resultOf })).rejects.toThrow(
+      /expected "eu"/,
+    );
+  });
+
+  it('creates an EU D1 database without primary_location_hint when no exact match exists', async () => {
     /** @type {{ path: string, method: string | undefined, body: string | undefined }[]} */
     const requests = [];
     const cloudflare = (
@@ -98,7 +278,7 @@ describe('ensureProductionDirectory', () => {
         return Promise.resolve(
           jsonResponse({
             success: true,
-            result: { name: productionDirectoryName, uuid: realUuid },
+            result: { name: productionDirectoryName, uuid: realUuid, jurisdiction: 'eu' },
           }),
         );
       }
@@ -130,10 +310,90 @@ describe('ensureProductionDirectory', () => {
         body: JSON.stringify({
           name: productionDirectoryName,
           jurisdiction: 'eu',
-          primary_location_hint: 'weur',
         }),
       },
     ]);
+  });
+
+  it('verifies created D1 database via GET when POST omits jurisdiction and refuses non-EU created databases', async () => {
+    /** @type {string[]} */
+    const calls = [];
+    const cloudflareDeferredEu = (
+      /** @type {string} */ path,
+      /** @type {{ method?: string } | undefined} */ request,
+    ) => {
+      calls.push(`${request?.method ?? 'GET'} ${path}`);
+      if (request?.method === 'POST') {
+        return Promise.resolve(
+          jsonResponse({
+            success: true,
+            result: { name: productionDirectoryName, uuid: realUuid },
+          }),
+        );
+      }
+      if (path === `/d1/database/${realUuid}`) {
+        return Promise.resolve(
+          jsonResponse({
+            success: true,
+            result: { name: productionDirectoryName, uuid: realUuid, jurisdiction: 'eu' },
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({ success: true, result: [] }));
+    };
+
+    const directory = await ensureProductionDirectory({
+      cloudflare: cloudflareDeferredEu,
+      resultOf,
+    });
+    expect(directory).toEqual({ id: realUuid, created: true });
+    expect(calls).toEqual([
+      `GET /d1/database?name=${encodeURIComponent(productionDirectoryName)}`,
+      'POST /d1/database',
+      `GET /d1/database/${realUuid}`,
+    ]);
+
+    const cloudflareBadPost = (
+      /** @type {string} */ _path,
+      /** @type {{ method?: string } | undefined} */ request,
+    ) =>
+      Promise.resolve(
+        request?.method === 'POST'
+          ? jsonResponse({
+              success: true,
+              result: { name: productionDirectoryName, uuid: realUuid, jurisdiction: 'us' },
+            })
+          : jsonResponse({ success: true, result: [] }),
+      );
+    await expect(
+      ensureProductionDirectory({ cloudflare: cloudflareBadPost, resultOf }),
+    ).rejects.toThrow(/expected "eu"/);
+
+    const cloudflareMissingAfterGet = (
+      /** @type {string} */ path,
+      /** @type {{ method?: string } | undefined} */ request,
+    ) => {
+      if (request?.method === 'POST') {
+        return Promise.resolve(
+          jsonResponse({
+            success: true,
+            result: { name: productionDirectoryName, uuid: realUuid },
+          }),
+        );
+      }
+      if (path === `/d1/database/${realUuid}`) {
+        return Promise.resolve(
+          jsonResponse({
+            success: true,
+            result: { name: productionDirectoryName, uuid: realUuid },
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({ success: true, result: [] }));
+    };
+    await expect(
+      ensureProductionDirectory({ cloudflare: cloudflareMissingAfterGet, resultOf }),
+    ).rejects.toThrow(/expected "eu"/);
   });
 
   it.each([
@@ -208,18 +468,18 @@ describe('readExistingSecretNames & planProductionSecrets', () => {
     ).rejects.toThrow(/status 403/);
   });
 
-  it('generates SESSION_SECRET and OPERATOR_TOKEN on first deploy', () => {
+  it('generates SESSION_SECRET and OPERATOR_TOKEN on first deploy and keeps both raw and normalized emails in unread', () => {
     let counter = 0;
     const generateSecret = () => `${String(++counter).padStart(2, '0')}${'a'.repeat(62)}`;
 
     const plan = planProductionSecrets({
       existingSecretNames: [],
-      resendApiKey: fakeResendKey,
+      resendApiKey: ` ${fakeResendKey} `,
       creatingChapter: false,
       generateSecret,
-      cloudflareApiToken: fakeCloudflareToken,
-      maintainerEmail: demoMaintainer,
-      chapterLeadEmail: demoLead,
+      cloudflareApiToken: ` ${fakeCloudflareToken} `,
+      maintainerEmail: ` ${demoMaintainerMixed} `,
+      firstLeadEmail: ` ${demoLeadMixed} `,
     });
 
     expect(plan.preservedSessionSecret).toBe(false);
@@ -229,14 +489,20 @@ describe('readExistingSecretNames & planProductionSecrets', () => {
       OPERATOR_TOKEN: `02${'a'.repeat(62)}`,
     });
     expect(plan.operatorToken).toBe(`02${'a'.repeat(62)}`);
-    // Every secret and email is covered by the redaction map.
+    expect(plan.unread.FIRST_LEAD_EMAIL).toBe(demoLead);
+    expect(plan.unread.FIRST_LEAD_EMAIL_RAW).toBe(demoLeadMixed);
+    expect(plan.unread.MAINTAINER_EMAIL).toBe(demoMaintainer);
+    expect(plan.unread.MAINTAINER_EMAIL_RAW).toBe(demoMaintainerMixed);
+    // Every secret and both raw and normalized email forms are covered by the redaction map.
     const rawLog = [
       fakeCloudflareToken,
       fakeResendKey,
       plan.secretsToUpload.SESSION_SECRET,
       plan.secretsToUpload.OPERATOR_TOKEN,
       demoLead,
+      demoLeadMixed,
       demoMaintainer,
+      demoMaintainerMixed,
     ].join(' | ');
     const redacted = withoutValues(rawLog, plan.unread);
     for (const sensitive of [
@@ -245,7 +511,9 @@ describe('readExistingSecretNames & planProductionSecrets', () => {
       `01${'a'.repeat(62)}`,
       `02${'a'.repeat(62)}`,
       demoLead,
+      demoLeadMixed,
       demoMaintainer,
+      demoMaintainerMixed,
     ]) {
       expect(redacted).not.toContain(sensitive);
     }
@@ -296,11 +564,11 @@ describe('readExistingSecretNames & planProductionSecrets', () => {
 });
 
 describe('patchBuiltProductionConfig, d1MigrateConfig, deployOfProduction & dnsConflictHint', () => {
-  it('patches database_id and optional MAINTAINER_EMAIL without mutating input config', () => {
+  it('patches database_id and validates/normalizes optional MAINTAINER_EMAIL without mutating input config', () => {
     const input = validBuiltProductionConfig();
     const patched = patchBuiltProductionConfig(input, {
       databaseId: realUuid,
-      maintainerEmail: `  ${demoMaintainer}  `,
+      maintainerEmail: `  ${demoMaintainerMixed}  `,
     });
 
     expect(input.d1_databases?.[0]?.database_id).toBe(placeholderDatabaseId);
@@ -312,6 +580,20 @@ describe('patchBuiltProductionConfig, d1MigrateConfig, deployOfProduction & dnsC
       maintainerEmail: '   ',
     });
     expect('MAINTAINER_EMAIL' in (withoutMaintainer.vars ?? {})).toBe(false);
+
+    const badMaintainer = 'not-a-valid-maintainer-address';
+    let caught = '';
+    try {
+      patchBuiltProductionConfig(input, {
+        databaseId: realUuid,
+        maintainerEmail: badMaintainer,
+      });
+    } catch (error) {
+      caught = error instanceof Error ? error.message : String(error);
+    }
+    expect(caught).toContain('MAINTAINER_EMAIL');
+    expect(caught).toContain('valid email address');
+    expect(caught).not.toContain(badMaintainer);
   });
 
   it.each([
@@ -384,14 +666,14 @@ describe('patchBuiltProductionConfig, d1MigrateConfig, deployOfProduction & dnsC
 });
 
 describe('parseOptionalChapterRequest', () => {
-  it('returns undefined when all four inputs are blank', () => {
+  it('returns undefined when all three chapter inputs are blank, ignoring FIRST_LEAD_EMAIL', () => {
     expect(parseOptionalChapterRequest({})).toBeUndefined();
     expect(
       parseOptionalChapterRequest({
         CHAPTER_NAME: '  ',
         CHAPTER_SLUG: '',
         CHAPTER_COUNTRY: '\t',
-        CHAPTER_LEAD_EMAIL: '',
+        FIRST_LEAD_EMAIL: demoLead,
       }),
     ).toBeUndefined();
   });
@@ -401,17 +683,35 @@ describe('parseOptionalChapterRequest', () => {
       parseOptionalChapterRequest({
         CHAPTER_NAME: 'Nucleate Nordic',
         CHAPTER_SLUG: 'nordic',
+        FIRST_LEAD_EMAIL: demoLead,
       }),
-    ).toThrow(/missing chapter_country, lead_email/);
+    ).toThrow(/missing chapter_country/);
+
+    expect(() =>
+      parseOptionalChapterRequest({
+        CHAPTER_NAME: 'Nucleate Nordic',
+      }),
+    ).toThrow(/missing chapter_slug, chapter_country/);
   });
 
-  it('validates and normalizes a complete chapter request', () => {
+  it('requires FIRST_LEAD_EMAIL secret when all three chapter inputs are set', () => {
+    expect(() =>
+      parseOptionalChapterRequest({
+        CHAPTER_NAME: 'Nucleate Nordic',
+        CHAPTER_SLUG: 'nordic',
+        CHAPTER_COUNTRY: 'DK',
+        FIRST_LEAD_EMAIL: '   ',
+      }),
+    ).toThrow(/FIRST_LEAD_EMAIL.*Settings -> Environments -> production/);
+  });
+
+  it('validates and normalizes a complete chapter request using FIRST_LEAD_EMAIL', () => {
     expect(
       parseOptionalChapterRequest({
         CHAPTER_NAME: ' Nucleate Nordic ',
         CHAPTER_SLUG: ' nordic ',
         CHAPTER_COUNTRY: ' dk ',
-        CHAPTER_LEAD_EMAIL: ` ${demoLead.toUpperCase()} `,
+        FIRST_LEAD_EMAIL: ` ${demoLeadMixed} `,
       }),
     ).toEqual({
       name: 'Nucleate Nordic',
@@ -421,13 +721,13 @@ describe('parseOptionalChapterRequest', () => {
     });
   });
 
-  it('rejects invalid chapter fields without echoing the lead email', () => {
+  it('rejects invalid chapter fields without echoing FIRST_LEAD_EMAIL', () => {
     expect(() =>
       parseOptionalChapterRequest({
         CHAPTER_NAME: 'Nordic',
         CHAPTER_SLUG: 'Bad_Slug',
         CHAPTER_COUNTRY: 'DK',
-        CHAPTER_LEAD_EMAIL: demoLead,
+        FIRST_LEAD_EMAIL: demoLead,
       }),
     ).toThrow(/Chapter slug/);
 
@@ -436,7 +736,7 @@ describe('parseOptionalChapterRequest', () => {
         CHAPTER_NAME: 'Nordic',
         CHAPTER_SLUG: 'api',
         CHAPTER_COUNTRY: 'DK',
-        CHAPTER_LEAD_EMAIL: demoLead,
+        FIRST_LEAD_EMAIL: demoLead,
       }),
     ).toThrow(/reserved/);
 
@@ -445,7 +745,7 @@ describe('parseOptionalChapterRequest', () => {
         CHAPTER_NAME: 'Nordic',
         CHAPTER_SLUG: 'nordic',
         CHAPTER_COUNTRY: 'ZZ',
-        CHAPTER_LEAD_EMAIL: demoLead,
+        FIRST_LEAD_EMAIL: demoLead,
       }),
     ).toThrow(/ISO 3166-1/);
 
@@ -456,7 +756,7 @@ describe('parseOptionalChapterRequest', () => {
         CHAPTER_NAME: 'Nordic',
         CHAPTER_SLUG: 'nordic',
         CHAPTER_COUNTRY: 'DK',
-        CHAPTER_LEAD_EMAIL: badEmail,
+        FIRST_LEAD_EMAIL: badEmail,
       });
     } catch (error) {
       caught = error instanceof Error ? error.message : String(error);
@@ -656,14 +956,20 @@ describe('provisionChapterIfRequested & formatStepSummary', () => {
     ]);
   });
 
-  it('throws a redacted error on non-retryable failures and never prints secrets or email', async () => {
+  it('throws a redacted error on non-retryable failures and never prints secrets or any casing of lead email', async () => {
     let caught = '';
     try {
       await provisionChapterIfRequested({
-        fetch: () => Promise.reject(new Error(`Rejected token ${operatorToken} for ${demoLead}`)),
+        fetch: () =>
+          Promise.reject(
+            new Error(
+              `Rejected token ${operatorToken} for ${demoLead}, ${demoLeadMixed}, and ${demoLead.toUpperCase()}`,
+            ),
+          ),
         origin: production,
         operatorToken,
         chapter,
+        rawLeadEmail: demoLeadMixed,
         say: () => undefined,
         retryMs: 0,
       });
@@ -671,9 +977,11 @@ describe('provisionChapterIfRequested & formatStepSummary', () => {
       caught = error instanceof Error ? error.message : String(error);
     }
     expect(caught).toContain('[OPERATOR_TOKEN]');
-    expect(caught).toContain('[CHAPTER_LEAD_EMAIL]');
+    expect(caught).toContain('[FIRST_LEAD_EMAIL]');
     expect(caught).not.toContain(operatorToken);
     expect(caught).not.toContain(demoLead);
+    expect(caught).not.toContain(demoLeadMixed);
+    expect(caught).not.toContain(demoLead.toUpperCase());
   });
 
   it('formats a non-secret GitHub step summary for deploy-only and chapter runs', () => {

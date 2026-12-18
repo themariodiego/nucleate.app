@@ -109,6 +109,9 @@ async function postChapter(fetchIt, origin, operatorToken, chapter) {
   }
 }
 
+/** @param {string} literal */
+const escapeRegex = (literal) => literal.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+
 /**
  * Calls `POST /api/operator/chapters` if a chapter was requested, retrying briefly on transient
  * edge/secret propagation statuses (401/502/503/504). Never prints emails, tokens, or links.
@@ -117,6 +120,7 @@ async function postChapter(fetchIt, origin, operatorToken, chapter) {
  * @param {string} [options.origin]
  * @param {string | undefined} options.operatorToken
  * @param {ChapterRequest | undefined} options.chapter
+ * @param {string | undefined} [options.rawLeadEmail]
  * @param {(words: string) => void} options.say
  * @param {number} [options.retryMs]
  * @param {number} [options.intervalMs]
@@ -129,6 +133,7 @@ export async function provisionChapterIfRequested({
   origin = production,
   operatorToken,
   chapter,
+  rawLeadEmail,
   say,
   retryMs = 30_000,
   intervalMs = 3000,
@@ -139,8 +144,15 @@ export async function provisionChapterIfRequested({
   if (!operatorToken) {
     throw new Error('Cannot create chapter: no operator token was planned for this deploy.');
   }
-  const redact = (/** @type {string} */ text) =>
-    withoutValues(text, { OPERATOR_TOKEN: operatorToken, CHAPTER_LEAD_EMAIL: chapter.leadEmail });
+  const emailPattern = chapter.leadEmail ? new RegExp(escapeRegex(chapter.leadEmail), 'gi') : null;
+  const trimmedRawEmail = rawLeadEmail?.trim();
+  const redact = (/** @type {string} */ text) => {
+    const withoutEmail = emailPattern ? text.replace(emailPattern, '[FIRST_LEAD_EMAIL]') : text;
+    return withoutValues(withoutEmail, {
+      OPERATOR_TOKEN: operatorToken,
+      FIRST_LEAD_EMAIL_RAW: trimmedRawEmail,
+    });
+  };
   const until = now() + retryMs;
   for (;;) {
     const { answer, networkError } = await postChapter(fetchIt, origin, operatorToken, chapter);

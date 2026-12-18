@@ -62,6 +62,39 @@ const reservedSlugs = new Set([
 ]);
 
 /**
+ * Validates and normalizes an email address (trimmed, lowercased, single `@`, valid local/domain
+ * parts, length <= 254, no whitespace or control characters).
+ * Never echoes the address in error messages so personal data stays out of CI logs.
+ * @param {string} value
+ * @param {string} [label]
+ * @returns {string}
+ */
+export function normalizeEmail(value, label = 'email address') {
+  const normalized = value.trim().toLowerCase();
+  const atIndex = normalized.indexOf('@');
+  const local = atIndex > 0 ? normalized.slice(0, atIndex) : '';
+  const domain = atIndex > 0 ? normalized.slice(atIndex + 1) : '';
+  const hasValidDomain =
+    domain.length > 0 &&
+    !domain.includes('@') &&
+    !domain.startsWith('.') &&
+    !domain.endsWith('.') &&
+    !domain.includes('..') &&
+    domain.includes('.');
+  if (
+    normalized.length === 0 ||
+    normalized.length > 254 ||
+    local.length > 64 ||
+    !oneLinePlainText.test(normalized) ||
+    !emailForm.test(normalized) ||
+    !hasValidDomain
+  ) {
+    throw new Error(`The ${label} is not a valid email address.`);
+  }
+  return normalized;
+}
+
+/**
  * Validates and normalizes the four fields required to start a chapter.
  * Never echoes the lead email in error messages so personal data stays out of CI logs.
  * @param {{ name: string, slug: string, country: string, leadEmail: string }} raw
@@ -70,7 +103,6 @@ export function chapterCreationArgs(raw) {
   const name = raw.name.trim();
   const slug = raw.slug.trim();
   const country = raw.country.trim().toUpperCase();
-  const leadEmail = raw.leadEmail.trim().toLowerCase();
 
   if (name.length < 1 || name.length > 60 || !oneLinePlainText.test(name)) {
     throw new Error('Chapter name must be 1 to 60 characters on one line.');
@@ -88,8 +120,6 @@ export function chapterCreationArgs(raw) {
       `Chapter country "${country}" must be a valid two-letter ISO 3166-1 code with a currency (for example, DK).`,
     );
   }
-  if (leadEmail.length > 254 || !oneLinePlainText.test(leadEmail) || !emailForm.test(leadEmail)) {
-    throw new Error('The chapter lead email is not a valid email address.');
-  }
+  const leadEmail = normalizeEmail(raw.leadEmail, 'chapter lead email');
   return { name, slug, country, leadEmail };
 }
