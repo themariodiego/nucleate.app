@@ -7,6 +7,38 @@ import { clearSavedDrafts } from './boot';
 import { clearOfflineData } from './offline-shell';
 
 export const LAST_PLACE_KEY = 'nucleate:last-place';
+export const WHATS_NEW_DISMISSED_PREFIX = 'nucleate:whats-new-dismissed:';
+
+export const whatsNewDismissedKey = (chapter: string, memberId: string) =>
+  `${WHATS_NEW_DISMISSED_PREFIX}${chapter}:${memberId}`;
+
+function readStorage(kind: 'localStorage' | 'sessionStorage'): Storage | undefined {
+  try {
+    return globalThis[kind];
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reads the release version this member last dismissed on Home in this chapter, if any. */
+export function readDismissedRelease(chapter: string, memberId: string): string | null {
+  if (!chapter || !memberId) return null;
+  try {
+    return readStorage('localStorage')?.getItem(whatsNewDismissedKey(chapter, memberId)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers that this member dismissed a release version's What's new line on Home. */
+export function dismissRelease(chapter: string, memberId: string, version: string): void {
+  if (!chapter || !memberId || !version) return;
+  try {
+    readStorage('localStorage')?.setItem(whatsNewDismissedKey(chapter, memberId), version);
+  } catch {
+    // Storage may be refused.
+  }
+}
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const blockedRe =
@@ -50,14 +82,6 @@ export function shouldResumeLastPlace(search: string, standalone: boolean): bool
   return standalone || new URLSearchParams(search).get('source') === 'pwa';
 }
 
-function readStorage(kind: 'localStorage' | 'sessionStorage'): Storage | undefined {
-  try {
-    return globalThis[kind];
-  } catch {
-    return undefined;
-  }
-}
-
 function isRecoverySessionDraftKey(key: string): boolean {
   return key.startsWith('proposal:') || key.startsWith('["planning",');
 }
@@ -77,6 +101,7 @@ export function rememberLastPlace(chapter: string, memberId: string, pathname: s
 }
 
 const LOCAL_DRAFT_PREFIXES = [
+  WHATS_NEW_DISMISSED_PREFIX,
   'feedback:',
   'comment:',
   'feed-comment:',
@@ -126,26 +151,30 @@ export function clearPendingProposalDrafts(): void {
 function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: string) => boolean) {
   if (!storage) return;
   try {
-    for (let i = storage.length - 1; i >= 0; i -= 1) {
+    if (typeof storage.length !== 'number' || typeof storage.key !== 'function') return;
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
       const key = storage.key(i);
-      if (key && shouldRemove(key)) storage.removeItem(key);
+      if (key && shouldRemove(key)) keys.push(key);
     }
+    for (const key of keys) storage.removeItem(key);
   } catch {
     // Storage may be refused.
   }
 }
 
 /**
- * Clears stored last place, pending update drafts, offline data, and (by default) all unsent member
- * drafts across `localStorage` and `sessionStorage` (on sign-out, account deletion, switch, or
- * invalidation).
+ * Clears stored last place, pending update drafts, offline data, and (by default) all member-keyed
+ * markers and unsent drafts across `localStorage` (including dismissed What's new markers) and
+ * `sessionStorage` (on sign-out, account deletion, switch, or invalidation).
  * - Pass `{ keepSessionProposal: true }` only while a tab's passive session-expiry recovery UI or
  *   a withheld chapter refusal (`403`/`404`) is retaining the owner's unsent proposal, review, or
- *   event draft for reload recovery (still wiping `localStorage` drafts, `last-place`, `offline:*`,
- *   and `update-drafts`).
+ *   event draft for reload recovery (still wiping `localStorage` drafts and dismissed What's new
+ *   markers, `last-place`, `offline:*`, and `update-drafts`).
  * - Pass `{ keepMemberDrafts: true }` only when a mounted tab is passively withheld (`401`/`412`/
  *   transient `503`) so shell resume/offline state is cleared immediately without letting a stale
- *   tab wipe another member's or same-member's member-keyed drafts before explicit sign-out/switch.
+ *   tab wipe another member's or same-member's member-keyed drafts or markers before explicit
+ *   sign-out/switch.
  */
 export function clearLastPlace(options?: {
   keepSessionProposal?: boolean;

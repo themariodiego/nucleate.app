@@ -1,4 +1,7 @@
+import { writeFile } from 'node:fs/promises';
+import { crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { jobsPath } from './checks-runs.mjs';
 import {
   failedRunOnGitHub,
   readerUntil,
@@ -135,7 +138,7 @@ const artifact = (of, as = {}) => ({
 
 /**
  * A run as recorded: GitHub's answers about it, and what fetching its artifact comes to.
- * @typedef {{ run: Run, failed?: string, log?: string, artifacts?: Artifact[], opening?: Opening }} Recorded
+ * @typedef {{ run: Run, failed?: string, log?: string, jobs?: { job: Job, log?: string }[], artifacts?: Artifact[], opening?: Opening, openings?: Record<number, Opening> }} Recorded
  */
 
 /** A run in which a browser test failed. @param {number} number @param {Partial<Recorded>} [as] @returns {Recorded} */
@@ -184,12 +187,21 @@ function gitHubWith({ failed = [], passed = [] }) {
   const openings = new Map();
   for (const recorded of [...failed, ...passed]) {
     const { id } = recorded.run;
-    const itsJob = job(recorded.run, recorded.failed);
-    answers.set(`/actions/runs/${id}/jobs`, { status: 200, body: { jobs: [itsJob] } });
-    answers.set(`/actions/jobs/${itsJob.id}/logs`, { status: 200, body: recorded.log ?? '' });
+    const jobEntries = recorded.jobs ?? [
+      { job: job(recorded.run, recorded.failed), log: recorded.log ?? '' },
+    ];
+    answers.set(jobsPath(id), {
+      status: 200,
+      body: { jobs: jobEntries.map((entry) => entry.job) },
+    });
+    for (const entry of jobEntries) {
+      answers.set(`/actions/jobs/${entry.job.id}/logs`, { status: 200, body: entry.log ?? '' });
+    }
     const artifacts = recorded.artifacts ?? [];
     answers.set(`/actions/runs/${id}/artifacts`, { status: 200, body: { artifacts } });
-    for (const kept of artifacts) openings.set(kept.id, recorded.opening ?? { files: [] });
+    for (const kept of artifacts) {
+      openings.set(kept.id, recorded.openings?.[kept.id] ?? recorded.opening ?? { files: [] });
+    }
   }
   return {
     read: (path) =>
@@ -221,8 +233,15 @@ describe('the trace of a failed test and the screenshot beside it', () => {
 });
 
 it('selects only one complete root log matching the job name exactly', () => {
-  const entries = ['0_Checks.txt', '1_Other Checks.txt', 'Checks/2_Checks.txt'];
+  const entries = [
+    '0_Checks.txt',
+    '1_Other Checks.txt',
+    '4_Browser tests (3 of 10).txt',
+    'Checks/2_Checks.txt',
+  ];
   expect(jobLogEntry(entries, 'Checks')).toBe('0_Checks.txt');
+  expect(jobLogEntry(entries, 'Browser tests (3 of 10)')).toBe('4_Browser tests (3 of 10).txt');
+  expect(jobLogEntry(entries, 'Browser tests (3/10)')).toBeUndefined();
   expect(jobLogEntry([...entries, '3_Checks.txt'], 'Checks')).toBeUndefined();
   expect(jobLogEntry(entries, 'Check*')).toBeUndefined();
   expect(jobLogEntry(['Checks/2_Checks.txt'], 'Checks')).toBeUndefined();
@@ -415,5 +434,203 @@ describe('a reader with a time limit', () => {
     expect(found.unread).toBe('Reading GitHub took longer than the test gives it.');
     expect(verdictOn(found, true).fails).toBeUndefined();
     expect(verdictOn(found, false).fails).toBeDefined();
+  });
+});
+
+describe('sharded runs and artifacts', () => {
+  /** @param {Run} of @param {number} shard @param {string} conclusion @returns {Job} */
+  const shardJob = (of, shard, conclusion = 'success') => ({
+    id: of.id + 10 + shard,
+    name: `Browser tests (${shard} of 10)`,
+    html_url: `https://github.com/demo/nucleate.app/actions/runs/${of.id}/job/${of.id + 10 + shard}`,
+    steps: [{ name: 'Browser tests', status: 'completed', conclusion }],
+  });
+
+  it('prefers the failed shard’s artifact (`browser-test-results-shard-<n>`) over another shard’s', async () => {
+    const sharded = run(42);
+    const shard1Artifact = artifact(sharded, {
+      id: sharded.id + 101,
+      name: 'browser-test-results-shard-1',
+    });
+    const shard3Artifact = artifact(sharded, {
+      id: sharded.id + 103,
+      name: 'browser-test-results-shard-3',
+    });
+    const recorded = {
+      run: sharded,
+      jobs: [
+        {
+          job: {
+            id: sharded.id + 1,
+            name: 'Lint and types',
+            html_url: `https://github.com/demo/nucleate.app/actions/runs/${sharded.id}/job/${sharded.id + 1}`,
+            steps: [{ name: 'Lint', status: 'completed', conclusion: 'success' }],
+          },
+          log: '',
+        },
+        // Shard 1 stopped before running tests; shard 3 failed with a screenshot and trace.
+        { job: shardJob(sharded, 1, 'failure'), log: stoppedBeforeAnyTest },
+        { job: shardJob(sharded, 2, 'success'), log: '' },
+        { job: shardJob(sharded, 3, 'failure'), log: aTestFailed },
+      ],
+      artifacts: [shard1Artifact, shard3Artifact],
+      openings: {
+        [shard1Artifact.id]: { files: onlyTheReport },
+        [shard3Artifact.id]: { files: bothFiles },
+      },
+    };
+    const found = await failedRunOnGitHub(gitHubWith({ failed: [recorded] }));
+    expect(found.toOpen).toMatchObject({
+      run: sharded,
+      job: { name: 'Browser tests (3 of 10)' },
+      artifact: { name: 'browser-test-results-shard-3' },
+      holds: left,
+    });
+  });
+
+  it('falls back to any non-expired sharded artifact when the failed shard’s own name is absent', async () => {
+    const sharded = run(43);
+    const otherShardArtifact = artifact(sharded, {
+      id: sharded.id + 107,
+      name: 'browser-test-results-shard-7',
+    });
+    const recorded = {
+      run: sharded,
+      jobs: [{ job: shardJob(sharded, 3, 'failure'), log: aTestFailed }],
+      artifacts: [
+        artifact(sharded, {
+          id: sharded.id + 103,
+          name: 'browser-test-results-shard-3',
+          expired: true,
+        }),
+        otherShardArtifact,
+      ],
+      openings: { [otherShardArtifact.id]: { files: bothFiles } },
+    };
+    const found = await failedRunOnGitHub(gitHubWith({ failed: [recorded] }));
+    expect(found.toOpen?.artifact?.name).toBe('browser-test-results-shard-7');
+    expect(found.toOpen?.holds).toEqual(left);
+  });
+
+  /** Minimal stored ZIP archive (method 0) so tests need no external zip tool. @param {Record<string, string>} entries */
+  function zipOf(entries) {
+    /** @type {Buffer[]} */
+    const localParts = [];
+    /** @type {Buffer[]} */
+    const centralParts = [];
+    let offset = 0;
+    for (const [name, content] of Object.entries(entries)) {
+      const nameBuf = Buffer.from(name, 'utf8');
+      const dataBuf = Buffer.from(content, 'utf8');
+      const sum = crc32(dataBuf) >>> 0;
+      const local = Buffer.alloc(30);
+      local.writeUInt32LE(0x04034b50, 0);
+      local.writeUInt16LE(20, 4);
+      local.writeUInt32LE(sum, 14);
+      local.writeUInt32LE(dataBuf.length, 18);
+      local.writeUInt32LE(dataBuf.length, 22);
+      local.writeUInt16LE(nameBuf.length, 26);
+      localParts.push(local, nameBuf, dataBuf);
+
+      const central = Buffer.alloc(46);
+      central.writeUInt32LE(0x02014b50, 0);
+      central.writeUInt16LE(20, 4);
+      central.writeUInt16LE(20, 6);
+      central.writeUInt32LE(sum, 16);
+      central.writeUInt32LE(dataBuf.length, 20);
+      central.writeUInt32LE(dataBuf.length, 24);
+      central.writeUInt16LE(nameBuf.length, 28);
+      central.writeUInt32LE(offset, 42);
+      centralParts.push(central, nameBuf);
+
+      offset += local.length + nameBuf.length + dataBuf.length;
+    }
+    const centralSize = centralParts.reduce((total, part) => total + part.length, 0);
+    const count = Object.keys(entries).length;
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(count, 8);
+    end.writeUInt16LE(count, 10);
+    end.writeUInt32LE(centralSize, 12);
+    end.writeUInt32LE(offset, 16);
+    return Buffer.concat([...localParts, ...centralParts, end]);
+  }
+
+  it('finds an opening report in a later sharded passed run and downloads the fallback log archive only once per run', async () => {
+    const shardedFailed = run(44);
+    const failedArtifact = artifact(shardedFailed, {
+      id: shardedFailed.id + 103,
+      name: 'browser-test-results-shard-3',
+    });
+    const passedRun = { ...run(45, 'success'), run_attempt: 1 };
+    const report = reportOfOpening({ run: shardedFailed, artifact: failedArtifact, holds: left });
+
+    const lintJob = {
+      id: passedRun.id + 1,
+      name: 'Lint and types',
+      html_url: `https://github.com/demo/nucleate.app/actions/runs/${passedRun.id}/job/${passedRun.id + 1}`,
+      steps: [{ name: 'Lint', status: 'completed', conclusion: 'success' }],
+    };
+    const shards = Array.from({ length: 10 }, (_, index) =>
+      shardJob(passedRun, index + 1, 'success'),
+    );
+    const allJobs = [lintJob, ...shards];
+
+    /** @type {Record<string, string>} */
+    const archiveEntries = { '0_Lint and types.txt': log('lint ok') };
+    for (let i = 1; i <= 10; i++) {
+      archiveEntries[`${i}_Browser tests (${i} of 10).txt`] =
+        i === 7
+          ? log(`  ✓  1 [verify] › e2e/na-16.spec.ts › AC2\n${report}\n  150 passed`)
+          : log('  150 passed');
+    }
+    const archiveBytes = zipOf(archiveEntries);
+
+    let archiveDownloads = 0;
+    /** @type {string[]} */
+    const requestedJobLogs = [];
+    const base = gitHubWith({
+      failed: [
+        {
+          run: shardedFailed,
+          jobs: [{ job: shardJob(shardedFailed, 3, 'failure'), log: aTestFailed }],
+          artifacts: [failedArtifact],
+          opening: { storeNotReached: store },
+        },
+      ],
+      passed: [
+        {
+          run: passedRun,
+          jobs: allJobs.map((j) => ({ job: j, log: '' })),
+        },
+      ],
+    });
+
+    /** @type {Read} */
+    const read = async (path, options) => {
+      if (path === `/actions/runs/${passedRun.id}/attempts/1/logs` && options?.saveTo) {
+        archiveDownloads += 1;
+        await writeFile(options.saveTo, archiveBytes);
+        return { status: 200, body: undefined };
+      }
+      if (/^\/actions\/jobs\/\d+\/logs$/.test(path)) {
+        const id = Number(path.split('/')[3]);
+        if (allJobs.some((j) => j.id === id)) {
+          requestedJobLogs.push(path);
+          throw new GitHubNotReached('Direct job log store blocked');
+        }
+      }
+      return base.read(path, options);
+    };
+
+    const found = await failedRunOnGitHub({ read, open: base.open });
+    expect(found.toOpen?.reported).toMatchObject({
+      run: passedRun,
+      job: { name: 'Browser tests (7 of 10)' },
+      holds: left,
+    });
+    // Non-browser job (`Lint and types`) was skipped; archive downloaded once and reused for shards 1..7.
+    expect(requestedJobLogs).toEqual([`/actions/jobs/${shards[0]?.id}/logs`]);
+    expect(archiveDownloads).toBe(1);
   });
 });

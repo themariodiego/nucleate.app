@@ -6,6 +6,7 @@ import {
   taskSchema,
   weekdayOf,
 } from '@nucleate/shared';
+import { homeSnapshotSchema } from '@nucleate/shared/home';
 import { focusXpOf, xpHistorySchema } from '@nucleate/shared/xp-history';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
@@ -370,16 +371,25 @@ test('AC3: only I can see my focus time, unless I share a session @phone', async
   await test.step('In all the server sent Greta there is nothing of the session Nora kept, her goal or her week', async () => {
     await page.goto(`/${gamma.slug}/focus`);
     await expect(page.getByRole('heading', { level: 2, name: 'Working now' })).toBeVisible();
-    const isWeek = ({ path }: { path: string }) => path.endsWith('/sessions/week');
+    const isWeek = ({ path }: { path: string }) => path === `${gamma.at}/sessions/week`;
+    const isHome = ({ path }: { path: string }) => path === `${gamma.at}/home`;
     expect(sent.filter(isWeek).length).toBeGreaterThan(0);
+    expect(sent.filter(isHome).length).toBeGreaterThan(0);
     for (const answer of sent) {
       expect(answer.body, answer.path).not.toContain(kept.on);
       expect(answer.body, answer.path).not.toContain(kept.done);
-      // A week is told at one address, the asker's own. Here it is Greta's: her goal of two
-      // hours, and no focus time on any day.
-      if (isWeek(answer)) {
-        expect(answer.body).toContain('"goalHours":2');
-        expect(answer.body).not.toMatch(/"focusMinutes":[1-9]/);
+      // A week is told only at the asker's own week and Home summary. Here both are Greta's: her
+      // goal of two hours, and no focus time on any day.
+      if (isWeek(answer) || isHome(answer)) {
+        expect(answer.body, answer.path).toContain('"goalHours":2');
+        expect(answer.body, answer.path).not.toMatch(/"goalHours":(?!2\b)/);
+        expect(answer.body, answer.path).not.toMatch(/"focusMinutes":[1-9]/);
+        if (isHome(answer)) {
+          const home = homeSnapshotSchema.parse(JSON.parse(answer.body));
+          expect(home.week.goalHours).toBe(2);
+          expect(home.week.focusMinutes).toBe(0);
+          expect(home.session).toBeNull();
+        }
       } else expect(answer.body, answer.path).not.toMatch(/goalHours|focusMinutes/);
     }
     await caption(

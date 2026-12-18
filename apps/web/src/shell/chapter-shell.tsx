@@ -1,6 +1,6 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { Link, Outlet, useLocation } from '@tanstack/react-router';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Search } from 'lucide-react';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import {
   lazy,
@@ -349,6 +349,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           route === '/$chapter/health' ||
           route === '/$chapter/partners' ||
           route === '/$chapter/partners/$id' ||
+          route === '/$chapter/search' ||
           route === '/$chapter/whats-new' ||
           place === 'playbooks'
         ? 'max-w-reading'
@@ -669,17 +670,32 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
         {!alone && (
           <div className="relative isolate w-full max-w-form">
+            {/* Kept in its own nav landmark beside <header> so role="banner" stays single-link (NotificationBell) and homePlacement stays fixed. */}
             {navigation && (
-              <Link
-                to="/$chapter/feedback"
-                params={{ chapter }}
-                search={route === '/$chapter/feedback' ? { from: undefined } : { from: pathname }}
-                state={{ pressed: true }}
-                className="absolute bottom-0 left-0 z-10 inline-flex min-h-control-dense items-center gap-8 rounded-control px-12 text-body-sm text-ink-soft ease-brand hover:bg-line hover:text-ink motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
+              <nav
+                aria-label={text.shell.tools}
+                className="absolute bottom-0 left-0 z-10 flex items-center gap-4 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
               >
-                <MessageSquare aria-hidden className="size-16 shrink-0" strokeWidth={1.5} />
-                {text.shell.feedback}
-              </Link>
+                <Link
+                  to="/$chapter/search"
+                  params={{ chapter }}
+                  state={{ pressed: true }}
+                  className="inline-flex min-h-control-dense items-center gap-8 rounded-control px-12 text-body-sm text-ink-soft ease-brand hover:bg-line hover:text-ink motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink aria-[current]:underline aria-[current]:underline-offset-4"
+                >
+                  <Search aria-hidden className="size-16 shrink-0" strokeWidth={1.5} />
+                  {text.shell.search}
+                </Link>
+                <Link
+                  to="/$chapter/feedback"
+                  params={{ chapter }}
+                  search={route === '/$chapter/feedback' ? { from: undefined } : { from: pathname }}
+                  state={{ pressed: true }}
+                  className="inline-flex min-h-control-dense items-center gap-8 rounded-control px-12 text-body-sm text-ink-soft ease-brand hover:bg-line hover:text-ink motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink aria-[current]:underline aria-[current]:underline-offset-4"
+                >
+                  <MessageSquare aria-hidden className="size-16 shrink-0" strokeWidth={1.5} />
+                  {text.shell.feedback}
+                </Link>
+              </nav>
             )}
             <header className="relative flex w-full flex-col items-center sm:h-control sm:flex-row sm:justify-end">
               <div className="sm:hidden">
@@ -735,7 +751,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           retain={
             place === 'home' ||
             place === 'board' ||
-            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$|feedback$|whats-new$)/.test(
+            /^\/\$chapter\/(events\/|task\/|playbooks\/\$id$|notifications(?:\/|$)|profile$|invitations$|settings$|feedback$|search$|whats-new$)/.test(
               route ?? '',
             )
           }

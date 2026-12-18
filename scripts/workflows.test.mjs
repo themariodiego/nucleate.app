@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json' with { type: 'json' };
 import {
-  artifactName,
+  browserShards,
   browserTests,
   checks,
   keptOf,
   runOfTheChecks,
+  shardArtifactName,
   stepsIn,
   workflowFile,
 } from './lib/checks-workflow.mjs';
@@ -124,8 +125,8 @@ describe('every workflow', () => {
   });
 
   it('ends every job after minutes, not hours, on the system a builder’s session has', () => {
-    // Checks also runs the full browser suite one case at a time.
-    const mostMinutes = (/** @type {string} */ named) => (named === 'checks.yml checks' ? 110 : 20);
+    // A browser shard runs a tenth of the browser suite one case at a time.
+    const mostMinutes = (/** @type {string} */ named) => (named === 'checks.yml browser' ? 25 : 20);
     for (const { named, head } of jobs) {
       expect(head, named).toMatch(/^runs-on: ubuntu-24\.04$/m);
       const [, minutes] = /^timeout-minutes: (\d+)$/m.exec(head) ?? [];
@@ -171,11 +172,53 @@ describe('the checks (checks.yml)', () => {
     expect(said).toMatch(/^ {4}timeout-minutes: \d+$/m);
   });
 
-  it('is one job, which reports under the name the ruleset for main requires', () => {
-    const [job] = fileNamed('checks.yml').jobs;
-    expect(fileNamed('checks.yml').jobs.map(({ id }) => id)).toEqual(['checks']);
+  const checkJobs = fileNamed('checks.yml').jobs;
+  const stage1 = ['lint-and-types', 'unit-and-worker', 'database-and-budgets'];
+  const browserJob = jobNamed('checks.yml', 'browser');
+  const checksJob = jobNamed('checks.yml', 'checks');
+
+  it('runs three fast jobs in parallel, ten browser shards after them, and reports under the name the ruleset for main requires', () => {
+    expect(checkJobs.map(({ id }) => id)).toEqual([...stage1, 'browser', 'checks']);
+    for (const id of stage1) {
+      const job = jobNamed('checks.yml', id);
+      expect(job.head, job.named).not.toMatch(/^needs:/m);
+      expect(job.head, job.named).not.toMatch(/^if:/m);
+    }
+    const checkouts = steps.filter((step) => step.startsWith('uses: actions/checkout@'));
+    expect(checkouts).toHaveLength(4);
+    for (const checkout of checkouts) {
+      expect(checkout).toMatch(/\nwith:\n {2}persist-credentials: false$/);
+    }
+    // Stage 2 waits for all Stage 1 jobs so NA-16 AC1 sees every fast check passed, and shards 10 ways.
+    const shards = Array.from({ length: browserShards }, (_, index) => index + 1).join(', ');
+    expect(browserJob.head).toMatch(
+      new RegExp(
+        String.raw`^name: Browser tests \(\$\{\{ matrix\.shard \}\} of ${browserShards}\)$`,
+        'm',
+      ),
+    );
+    expect(browserJob.head).toMatch(
+      /^needs: \[lint-and-types, unit-and-worker, database-and-budgets\]$/m,
+    );
+    expect(browserJob.head).toMatch(
+      new RegExp(
+        String.raw`^strategy:\n {2}fail-fast: false\n {2}matrix:\n {4}shard: \[${shards}\]$`,
+        'm',
+      ),
+    );
+    expect(browserJob.head).not.toMatch(/^if:/m);
     // A pull request into main waits for a check of this name. Under another, it waits for ever.
-    expect(/^name: (.*)$/m.exec(job?.head ?? '')?.[1]).toBe(requiredCheck);
+    expect(/^name: (.*)$/m.exec(checksJob.head)?.[1]).toBe(requiredCheck);
+    expect(checksJob.head).toMatch(
+      /^needs: \[lint-and-types, unit-and-worker, database-and-budgets, browser\]$/m,
+    );
+    expect(checksJob.head).toMatch(/^if: always\(\)$/m);
+    const [gateStep = ''] = checksJob.steps;
+    expect(checksJob.steps).toHaveLength(1);
+    for (const upstream of [...stage1, 'browser']) {
+      expect(gateStep).toContain(`\${{ needs.${upstream}.result }}`);
+    }
+    expect(commandOf(gateStep)).toContain('!= "success"');
   });
 
   // The command each check's step runs. A step is read whole, so that one that carries anything
@@ -189,7 +232,10 @@ describe('the checks (checks.yml)', () => {
       'Backlog check and budgets',
       'pnpm check:backlog && pnpm check:isolation && pnpm check:budgets',
     ],
-    [browserTests, 'pnpm e2e\nenv:\n  GITHUB_TOKEN: ${{ github.token }}'],
+    [
+      browserTests,
+      `pnpm e2e --shard="$SHARD/${browserShards}"\nenv:\n  GITHUB_TOKEN: \${{ github.token }}\n  SHARD: \${{ matrix.shard }}`,
+    ],
   ]);
 
   describe('the six checks', () => {
@@ -207,7 +253,8 @@ describe('the checks (checks.yml)', () => {
       expect(conditional.map((step) => step.split('\n', 1)[0])).toEqual([
         'name: Keep what the failed browser tests left',
       ]);
-      expect(said.match(/^\s*if:/gm), 'The job has no condition either').toHaveLength(1);
+      // Only the failure-artifact upload step and the `checks` aggregator (`if: always()`).
+      expect(said.match(/^\s*if:/gm)).toHaveLength(2);
       for (const command of commands.values()) expect(command).not.toMatch(/\|\||;|set \+e/);
     });
 
@@ -223,13 +270,13 @@ describe('the checks (checks.yml)', () => {
     // The name is the one story 1.4's test looks for on GitHub, and a person on the run's page.
     expect(keptOf(workflow)).toEqual({
       when: '${{ failure() }}',
-      name: artifactName,
+      name: shardArtifactName,
       paths: ['test-results/', '!test-results/**/*.webm', '!test-results/**/*.mp4'],
       days: 7,
     });
-    // It is the step after the browser tests, the last, and GitHub's own action for artifacts.
-    expect(steps.at(-2)).toMatch(new RegExp(`^name: ${browserTests}\n`));
-    expect(steps.at(-1)).toMatch(
+    // It is the step after the browser tests, the last of the browser job, and GitHub's own action.
+    expect(browserJob.steps.at(-2)).toMatch(new RegExp(`^name: ${browserTests}\n`));
+    expect(browserJob.steps.at(-1)).toMatch(
       /^name: Keep what the failed browser tests left\nif: \$\{\{ failure\(\) \}\}\nuses: actions\/upload-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+\nwith:\n/,
     );
   });

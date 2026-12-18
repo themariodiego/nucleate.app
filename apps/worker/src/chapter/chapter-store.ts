@@ -191,6 +191,7 @@ import type {
   ReleasesList,
 } from '@nucleate/shared/releases';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
+import { searchChapter } from './search';
 import {
   enqueueSlackTest,
   enqueueSlackUpdate,
@@ -313,6 +314,7 @@ import {
 import { chooseRank, keepMemberOffRank, rankFor } from './rank';
 import { ownRecordFor, setRecordShare, sharedRecordFor, updateRecordEntry } from './record';
 import { endSeason, startSeason } from './seasons';
+import { homeFor } from './home';
 import { setGoal, weekFor } from './week';
 import { nextRunsOut, relisting, workingNow } from './working';
 import { feedFor, publicationFor } from './feed';
@@ -2205,6 +2207,11 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#focus(userId, expected, weekFor);
   }
 
+  /** A member's Home at-a-glance snapshot (story 4.3, `home.ts`). */
+  homeFor(userId: string, expected?: string) {
+    return this.#focus(userId, expected, homeFor);
+  }
+
   /** Sets a member's own weekly goal, and answers their week. Nobody else is told, and no tab. */
   setFocusGoal(userId: string, hours: number, expected?: string) {
     return this.#focus(userId, expected, (tx, memberId, now) => setGoal(tx, memberId, hours, now));
@@ -3689,6 +3696,20 @@ export class ChapterStore extends DurableObject<Env> {
       if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
       const exported = exportChapterContent(tx, actor, chapter, now);
       return exported ?? ('forbidden' as const);
+    });
+  }
+
+  /**
+   * Searches tasks, playbooks, events and people within this chapter for an active member
+   * (story 4.5; N9). Returns `member-changed` on `X-Expected-Member` mismatch and `undefined`
+   * for strangers or paused/removed members.
+   */
+  searchFor(userId: string, query: string, now: Date, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return searchChapter(tx, actor, query, now);
     });
   }
 

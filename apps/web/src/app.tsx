@@ -267,6 +267,9 @@ const PublicationScreen = lazy(async () => ({
 const WhatsNewScreen = lazy(async () => ({
   default: (await import('./whats-new/whats-new-screen')).WhatsNewScreen,
 }));
+const loadSearchScreen = () =>
+  import('./search/search-screen').then((mod) => ({ default: mod.SearchScreen }));
+const SearchScreen = lazy(loadSearchScreen);
 function LoadingCard() {
   return (
     <Card aria-busy="true">
@@ -854,6 +857,24 @@ const feedback = createRoute({
     );
   },
 });
+// Chapter-wide search (story 4.5; N9), lazy-loaded so the shell bundle stays under budget.
+const searchRoute = createRoute({
+  getParentRoute: () => chapter,
+  path: 'search',
+  beforeLoad: () => {
+    void loadSearchScreen().catch(() => undefined);
+  },
+  validateSearch: (search): { q?: string } =>
+    typeof search.q === 'string' && search.q ? { q: search.q } : {},
+  component: () => {
+    const { q } = getRouteApi('/$chapter/search').useSearch();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <SearchScreen initialQuery={q ?? ''} />
+      </Suspense>
+    );
+  },
+});
 // A lead's correction of one member's XP, which the People page's Change leads to.
 const xpCorrection = createRoute({
   getParentRoute: () => chapter,
@@ -1090,6 +1111,7 @@ const routes = root.addChildren([
     oneOnOneDetailRoute,
     opportunities,
     feedback,
+    searchRoute,
     partnersRoute,
     partnerDetailRoute,
     teams,

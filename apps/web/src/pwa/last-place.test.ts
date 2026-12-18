@@ -2,13 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearLastPlace,
   clearPendingProposalDrafts,
+  dismissRelease,
   hasPendingProposalReturn,
   LAST_PLACE_KEY,
+  readDismissedRelease,
   readLastPlaceFor,
   rememberLastPlace,
   safeChapterPath,
   shouldResumeLastPlace,
   verifyLastPlace,
+  whatsNewDismissedKey,
 } from './last-place';
 import { DRAFT_STORAGE_KEY } from './boot';
 import { OFFLINE_PREFIX } from './offline-shell';
@@ -127,11 +130,17 @@ describe('last-place storage lifecycle', () => {
     expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
   });
 
-  it('clears the stored route on sign-out', () => {
+  it('clears the stored route and dismissed What’s new keys on sign-out', () => {
     rememberLastPlace('alpha', 'member-1', '/alpha/task/t-1');
+    dismissRelease('alpha', 'member-1', '1.3.0');
+    dismissRelease('alpha', 'member-2', '1.2.0');
+    expect(readDismissedRelease('alpha', 'member-1')).toBe('1.3.0');
+    expect(readDismissedRelease('alpha', 'member-2')).toBe('1.2.0');
     clearLastPlace();
     expect(readLastPlaceFor(['alpha'])).toBeNull();
     expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
+    expect(localStorage.getItem(whatsNewDismissedKey('alpha', 'member-1'))).toBeNull();
+    expect(localStorage.getItem(whatsNewDismissedKey('alpha', 'member-2'))).toBeNull();
   });
 
   it('clears and refuses a stored route if the member no longer belongs to that chapter', () => {
@@ -469,8 +478,9 @@ describe('last-place storage lifecycle', () => {
     const crewBudgetKey = '["alpha","m1","evt1"]:budget:DKK';
     const crewRoleKey = '["alpha","m1","evt1"]:role';
 
-    // Passive proposal/planning return (and 403/404 withheld recovery) preserves only proposal:* and ["planning", while wiping last-place, offline:*, update-drafts, localStorage drafts, and other sessionStorage drafts.
+    // Passive proposal/planning return (and 403/404 withheld recovery) preserves only proposal:* and ["planning", while wiping last-place, offline:*, update-drafts, localStorage drafts, dismissed What's new markers, and other sessionStorage drafts.
     rememberLastPlace('alpha', 'm1', '/alpha/events/proposals/new');
+    dismissRelease('alpha', 'm1', '1.3.0');
     localStorage.setItem(`${OFFLINE_PREFIX}tasks:alpha:m1`, '[]');
     sessionStorage.setItem(DRAFT_STORAGE_KEY, '{"draft":true}');
     keepProposalReturn('alpha', 'm1', 'alpha-lab', 'review');
@@ -488,6 +498,7 @@ describe('last-place storage lifecycle', () => {
     expect(sessionStorage.getItem(crewBudgetKey)).toBeNull();
     expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
     expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
+    expect(localStorage.getItem(whatsNewDismissedKey('alpha', 'm1'))).toBeNull();
     expect(localStorage.getItem(`${OFFLINE_PREFIX}tasks:alpha:m1`)).toBeNull();
     expect(localStorage.getItem('feedback:alpha:m1')).toBeNull();
 
@@ -497,8 +508,9 @@ describe('last-place storage lifecycle', () => {
     expect(sessionStorage.getItem('proposal:alpha:m1')).toBeNull();
     expect(sessionStorage.getItem('return-to-event-proposals')).toBeNull();
 
-    // Passive withheld clear wipes last-place, offline cache, and update-drafts without wiping member-keyed drafts.
+    // Passive withheld clear wipes last-place, offline cache, and update-drafts without wiping member-keyed drafts or dismissed markers.
     rememberLastPlace('alpha', 'm1', '/alpha/events/evt1/crew');
+    dismissRelease('alpha', 'm1', '1.3.0');
     localStorage.setItem(`${OFFLINE_PREFIX}tasks:alpha:m1`, '[]');
     sessionStorage.setItem(DRAFT_STORAGE_KEY, '{"draft":true}');
     localStorage.setItem(crewRoleKey, '{"name":"Evening host"}');
@@ -509,6 +521,7 @@ describe('last-place storage lifecycle', () => {
     expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
     expect(localStorage.getItem(`${OFFLINE_PREFIX}tasks:alpha:m1`)).toBeNull();
     expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    expect(readDismissedRelease('alpha', 'm1')).toBe('1.3.0');
     expect(localStorage.getItem(crewRoleKey)).toBe('{"name":"Evening host"}');
     expect(localStorage.getItem(crewBudgetKey)).toBe('{"name":"Room supplies"}');
     expect(sessionStorage.getItem(crewBudgetKey)).toBe('{"name":"Room supplies"}');
@@ -532,11 +545,13 @@ describe('last-place storage lifecycle', () => {
       });
       expect(() => {
         rememberLastPlace('alpha', 'm1', '/alpha/board');
+        dismissRelease('alpha', 'm1', '1.3.0');
         clearLastPlace();
         clearLastPlace({ keepMemberDrafts: true });
         clearLastPlace({ keepSessionProposal: true });
         clearPendingProposalDrafts();
       }).not.toThrow();
+      expect(readDismissedRelease('alpha', 'm1')).toBeNull();
       expect(hasPendingProposalReturn()).toBe(false);
       expect(readLastPlaceFor(['alpha'])).toBeNull();
     } finally {
