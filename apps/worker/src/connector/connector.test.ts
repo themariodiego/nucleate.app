@@ -1106,10 +1106,10 @@ it('refuses a page of another site at the connector, with or without a token', a
   }
 });
 
-it('answers at none of its addresses where the app has no way to sign in', async () => {
+it('answers in production and answers 404 where the environment is unconfigured or unknown', async () => {
   const { tokens, request, session } = await approvedBy('alpha.lead');
 
-  for (const environment of [undefined, 'production']) {
+  for (const environment of [undefined, '', 'staging']) {
     const elsewhere = { ...env, ENVIRONMENT: environment } as typeof env;
     const answers = [
       await askAt(connector, { method: 'POST' }, elsewhere),
@@ -1133,6 +1133,24 @@ it('answers at none of its addresses where the app has no way to sign in', async
       String(environment),
     ).toEqual(answers.map(() => 404));
   }
+
+  const production = {
+    ...env,
+    ENVIRONMENT: 'production',
+    CHAPTER: { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'],
+  };
+  expect(
+    (await askAt(`${origin}/.well-known/oauth-authorization-server`, {}, production)).status,
+  ).toBe(200);
+  expect(
+    (
+      await askAt(
+        `${origin}/api/c/alpha/connector/consent?${request.toString()}`,
+        { headers: { Cookie: session } },
+        production,
+      )
+    ).status,
+  ).toBe(200);
 });
 
 it('sends every answer of the connector, a refusal too, with the headers of the API', async () => {
@@ -2014,7 +2032,7 @@ it('previews claim_task, comment_on_task, and submit_task without mutating, and 
       ).json(),
     ).activity;
 
-  // 1. claim_task preview does NOT mutate
+  // 1. claim_task preview does NOT mutate and returns a single-use confirmToken
   const claimPreview = await callTool(alma.tokens.access_token, 'claim_task', { taskId });
   expect(claimPreview?.isError).toBeFalsy();
   const claimPreviewData = claimTaskOutputSchema.parse(claimPreview?.structuredContent);
@@ -2024,20 +2042,24 @@ it('previews claim_task, comment_on_task, and submit_task without mutating, and 
     taskId,
     member: 'Alma Example',
   });
+  expect(claimPreviewData.confirmToken).toBeTruthy();
   expect((await readTask())?.state).toBe('open');
   expect((await readTask())?.holder).toBeNull();
 
-  // 2. claim_task with confirmed: true claims the task and records viaClaude: true
+  // 2. claim_task with confirmed: true + confirmToken claims the task and records viaClaude: true
   const claimDone = await callTool(alma.tokens.access_token, 'claim_task', {
     taskId,
     confirmed: true,
+    confirmToken: claimPreviewData.confirmToken ?? undefined,
   });
   expect(claimDone?.isError).toBeFalsy();
-  expect(claimTaskOutputSchema.parse(claimDone?.structuredContent).status).toBe('done');
+  const claimDoneData = claimTaskOutputSchema.parse(claimDone?.structuredContent);
+  expect(claimDoneData.status).toBe('done');
+  expect(claimDoneData.confirmToken).toBeNull();
   expect((await readTask())?.state).toBe('in progress');
   expect((await readTask())?.holder?.name).toBe('Alma Example');
 
-  // 3. comment_on_task preview does NOT post a comment
+  // 3. comment_on_task preview does NOT post a comment and returns a single-use confirmToken
   const commentPreview = await callTool(alma.tokens.access_token, 'comment_on_task', {
     taskId,
     body: 'Booked room 204 for Tuesday.',
@@ -2051,18 +2073,21 @@ it('previews claim_task, comment_on_task, and submit_task without mutating, and 
     body: 'Booked room 204 for Tuesday.',
     commentId: null,
   });
+  expect(commentPreviewData.confirmToken).toBeTruthy();
   expect((await readActivity()).filter((entry) => entry.kind === 'comment')).toHaveLength(0);
 
-  // 4. comment_on_task with confirmed: true posts with viaClaude: true
+  // 4. comment_on_task with confirmed: true + confirmToken posts with viaClaude: true
   const commentDone = await callTool(alma.tokens.access_token, 'comment_on_task', {
     taskId,
     body: 'Booked room 204 for Tuesday.',
     confirmed: true,
+    confirmToken: commentPreviewData.confirmToken ?? undefined,
   });
   expect(commentDone?.isError).toBeFalsy();
   const commentDoneData = commentOnTaskOutputSchema.parse(commentDone?.structuredContent);
   expect(commentDoneData.status).toBe('done');
   expect(commentDoneData.commentId).toBeTruthy();
+  expect(commentDoneData.confirmToken).toBeNull();
 
   // Also post one direct app comment and verify it does NOT get viaClaude: true
   expect(
@@ -2075,31 +2100,36 @@ it('previews claim_task, comment_on_task, and submit_task without mutating, and 
     ).status,
   ).toBe(201);
 
-  // 5. submit_task preview does NOT submit
+  // 5. submit_task preview does NOT submit and returns a single-use confirmToken
   const submitPreview = await callTool(alma.tokens.access_token, 'submit_task', {
     taskId,
     note: 'Room booked and agenda posted.',
     links: ['https://example.com/room-204'],
   });
   expect(submitPreview?.isError).toBeFalsy();
-  expect(submitTaskOutputSchema.parse(submitPreview?.structuredContent)).toMatchObject({
+  const submitPreviewData = submitTaskOutputSchema.parse(submitPreview?.structuredContent);
+  expect(submitPreviewData).toMatchObject({
     status: 'preview',
     taskId,
     note: 'Room booked and agenda posted.',
     links: ['https://example.com/room-204'],
   });
+  expect(submitPreviewData.confirmToken).toBeTruthy();
   expect((await readTask())?.state).toBe('in progress');
   expect((await readTask())?.submission).toBeNull();
 
-  // 6. submit_task with confirmed: true submits with viaClaude: true
+  // 6. submit_task with confirmed: true + confirmToken submits with viaClaude: true
   const submitDone = await callTool(alma.tokens.access_token, 'submit_task', {
     taskId,
     note: 'Room booked and agenda posted.',
     links: ['https://example.com/room-204'],
     confirmed: true,
+    confirmToken: submitPreviewData.confirmToken ?? undefined,
   });
   expect(submitDone?.isError).toBeFalsy();
-  expect(submitTaskOutputSchema.parse(submitDone?.structuredContent).status).toBe('done');
+  const submitDoneData = submitTaskOutputSchema.parse(submitDone?.structuredContent);
+  expect(submitDoneData.status).toBe('done');
+  expect(submitDoneData.confirmToken).toBeNull();
 
   const finalTask = await readTask();
   expect(finalTask?.state).toBe('in review');
@@ -2208,12 +2238,18 @@ it('enforces existing task permissions and state rules on write tools in both pr
     ).toMatchObject({ isError: true });
   }
 
-  // Alma claims demo-alpha-task-1; Anton cannot claim it or submit it
+  // Alma claims demo-alpha-task-1 (via preview + confirmToken); Anton cannot claim it or submit it
+  const claimPreview = await callTool(alma.tokens.access_token, 'claim_task', {
+    taskId: 'demo-alpha-task-1',
+  });
+  const claimToken = claimTaskOutputSchema.parse(claimPreview?.structuredContent).confirmToken;
+  expect(claimToken).toBeTruthy();
   expect(
     (
       await callTool(alma.tokens.access_token, 'claim_task', {
         taskId: 'demo-alpha-task-1',
         confirmed: true,
+        confirmToken: claimToken ?? undefined,
       })
     )?.isError,
   ).toBeFalsy();
@@ -2252,11 +2288,16 @@ it('enforces existing task permissions and state rules on write tools in both pr
   ).tasks;
   expect(openTasks.length).toBeGreaterThanOrEqual(3);
   for (const extra of openTasks.slice(0, 2)) {
+    const extraPreview = await callTool(alma.tokens.access_token, 'claim_task', {
+      taskId: extra.id,
+    });
+    const extraToken = claimTaskOutputSchema.parse(extraPreview?.structuredContent).confirmToken;
     expect(
       (
         await callTool(alma.tokens.access_token, 'claim_task', {
           taskId: extra.id,
           confirmed: true,
+          confirmToken: extraToken ?? undefined,
         })
       )?.isError,
     ).toBeFalsy();
@@ -2271,6 +2312,176 @@ it('enforces existing task permissions and state rules on write tools in both pr
     expect(refused).toMatchObject({ isError: true });
     expect(JSON.stringify(refused)).toContain('already hold 3 tasks');
   }
+});
+
+it('refuses confirmed write tools without a matching, unexpired, single-use server confirmToken (Epic 11 M1)', async () => {
+  const base = new Date('2026-12-13T15:00:00.000Z');
+  vi.spyOn(clock, 'now').mockReturnValue(base);
+  const alma = await approvedBy('alpha.member1');
+  const anton = await approvedBy('alpha.member2');
+  const taskId = 'demo-alpha-task-1';
+
+  const readTask = async () =>
+    tasksSchema
+      .parse(await (await ask('/api/c/alpha/tasks', { headers: { Cookie: alma.session } })).json())
+      .tasks.find((entry) => entry.id === taskId);
+  const readComments = async () =>
+    activitySchema
+      .parse(
+        await (
+          await ask(`/api/c/alpha/tasks/${taskId}/activity`, {
+            headers: { Cookie: alma.session },
+          })
+        ).json(),
+      )
+      .activity.filter((entry) => entry.kind === 'comment');
+
+  // 1. confirmed: true without confirmToken or with a forged token is refused without mutating.
+  for (const confirmToken of [undefined, 'forged-token-0000']) {
+    expect(
+      await callTool(alma.tokens.access_token, 'claim_task', {
+        taskId,
+        confirmed: true,
+        ...(confirmToken && { confirmToken }),
+      }),
+    ).toMatchObject({ isError: true });
+    expect(
+      await callTool(alma.tokens.access_token, 'comment_on_task', {
+        taskId,
+        body: 'No preview yet',
+        confirmed: true,
+        ...(confirmToken && { confirmToken }),
+      }),
+    ).toMatchObject({ isError: true });
+  }
+  expect((await readTask())?.state).toBe('open');
+  expect(await readComments()).toHaveLength(0);
+
+  // 2. Preview issued for Alma cannot be used by Anton, cannot be used with another action or taskId,
+  //    and failed foreign/mismatched attempts do NOT burn Alma's valid token.
+  const almaClaimPreview = claimTaskOutputSchema.parse(
+    (await callTool(alma.tokens.access_token, 'claim_task', { taskId }))?.structuredContent,
+  );
+  const almaToken = almaClaimPreview.confirmToken;
+  expect(almaToken).toBeTruthy();
+
+  // Raw token is never stored in connector_records (only its SHA-256 hash).
+  const storedRaw = await env.DIRECTORY.prepare('SELECT key, value FROM connector_records').all();
+  expect(JSON.stringify(storedRaw.results)).not.toContain(almaToken ?? '');
+
+  // Another member (Anton) cannot redeem Alma's token.
+  expect(
+    await callTool(anton.tokens.access_token, 'claim_task', {
+      taskId,
+      confirmed: true,
+      confirmToken: almaToken ?? undefined,
+    }),
+  ).toMatchObject({ isError: true });
+
+  // Alma cannot use a claim_task token for comment_on_task.
+  expect(
+    await callTool(alma.tokens.access_token, 'comment_on_task', {
+      taskId,
+      body: 'Cross-action hijack',
+      confirmed: true,
+      confirmToken: almaToken ?? undefined,
+    }),
+  ).toMatchObject({ isError: true });
+  expect((await readTask())?.state).toBe('open');
+
+  // Alma redeems her own valid claim_task token once -> succeeds.
+  expect(
+    (
+      await callTool(alma.tokens.access_token, 'claim_task', {
+        taskId,
+        confirmed: true,
+        confirmToken: almaToken ?? undefined,
+      })
+    )?.isError,
+  ).toBeFalsy();
+  expect((await readTask())?.state).toBe('in progress');
+
+  // 3. Comment preview bound to exact body: altered body is refused, original body succeeds once, replay is refused!
+  const commentPreview = commentOnTaskOutputSchema.parse(
+    (
+      await callTool(alma.tokens.access_token, 'comment_on_task', {
+        taskId,
+        body: 'Original approved comment.',
+      })
+    )?.structuredContent,
+  );
+  const commentToken = commentPreview.confirmToken;
+  expect(commentToken).toBeTruthy();
+
+  expect(
+    await callTool(alma.tokens.access_token, 'comment_on_task', {
+      taskId,
+      body: 'Altered malicious comment!',
+      confirmed: true,
+      confirmToken: commentToken ?? undefined,
+    }),
+  ).toMatchObject({ isError: true });
+  expect(await readComments()).toHaveLength(0);
+
+  expect(
+    (
+      await callTool(alma.tokens.access_token, 'comment_on_task', {
+        taskId,
+        body: 'Original approved comment.',
+        confirmed: true,
+        confirmToken: commentToken ?? undefined,
+      })
+    )?.isError,
+  ).toBeFalsy();
+  expect(await readComments()).toHaveLength(1);
+
+  // Reusing the exact same confirmToken a second time is refused without posting a duplicate comment!
+  expect(
+    await callTool(alma.tokens.access_token, 'comment_on_task', {
+      taskId,
+      body: 'Original approved comment.',
+      confirmed: true,
+      confirmToken: commentToken ?? undefined,
+    }),
+  ).toMatchObject({ isError: true });
+  expect(await readComments()).toHaveLength(1);
+
+  // 4. Submit preview: altered note/links refused, expired token (> 10 minutes) refused without submitting.
+  const submitPreview = submitTaskOutputSchema.parse(
+    (
+      await callTool(alma.tokens.access_token, 'submit_task', {
+        taskId,
+        note: 'Finished slides.',
+        links: ['https://example.com/slides'],
+      })
+    )?.structuredContent,
+  );
+  const submitToken = submitPreview.confirmToken;
+  expect(submitToken).toBeTruthy();
+
+  expect(
+    await callTool(alma.tokens.access_token, 'submit_task', {
+      taskId,
+      note: 'Finished slides.',
+      links: ['https://example.com/evil-link'],
+      confirmed: true,
+      confirmToken: submitToken ?? undefined,
+    }),
+  ).toMatchObject({ isError: true });
+
+  // Advance clock past the 10-minute preview TTL -> confirmToken is expired and refused.
+  vi.spyOn(clock, 'now').mockReturnValue(new Date(base.getTime() + 10 * 60_000 + 1_000));
+  expect(
+    await callTool(alma.tokens.access_token, 'submit_task', {
+      taskId,
+      note: 'Finished slides.',
+      links: ['https://example.com/slides'],
+      confirmed: true,
+      confirmToken: submitToken ?? undefined,
+    }),
+  ).toMatchObject({ isError: true });
+  expect((await readTask())?.state).toBe('in progress');
+  expect((await readTask())?.submission).toBeNull();
 });
 
 it('tracks connector status & lastUsedAt, enforces X-Expected-Member 412, and durably revokes tokens and refreshes on disconnect', async () => {
@@ -2605,6 +2816,30 @@ it('keeps pre-Epic-11 legacy identity-only grants (missing approval.scopes) rest
   const renewedTokens = await refreshed.json<{ access_token: string; scope?: string }>();
   expect(renewedTokens.scope).toBe('identity');
   expect(await listedToolNames(renewedTokens.access_token)).toEqual(['who_am_i']);
+
+  // Epic 11 L2: even if a grant carries broader OAuth scope strings while props omit `scopes`,
+  // `tokenExchangeCallback` returns `accessTokenScope` so `/oauth/token` reports `identity` only.
+  const broadClient = await clientAsking(
+    onThisDevice,
+    register(onThisDevice),
+    connectorScopes.join(' '),
+  );
+  const broadParsed = await oauth.parseAuthRequest(
+    new Request(`${origin}/authorize?${broadClient.request.toString()}`),
+  );
+  const { redirectTo: broadRedirect } = await oauth.completeAuthorization({
+    request: broadParsed,
+    userId: 'demo-alpha.member1',
+    metadata: { chapterId: 'demo-alpha', approvedAt: Date.now() },
+    scope: [...connectorScopes],
+    props: { userId: 'demo-alpha.member1', chapterId: 'demo-alpha', approvedAt: Date.now() },
+  });
+  const broadCode = new URL(broadRedirect).searchParams.get('code') ?? '';
+  const broadTraded = await broadClient.trade(broadCode);
+  expect(broadTraded.status).toBe(200);
+  const narrowed = await broadTraded.json<{ access_token: string; scope?: string }>();
+  expect(narrowed.scope).toBe('identity');
+  expect(await listedToolNames(narrowed.access_token)).toEqual(['who_am_i']);
 });
 
 it('grants read tools only for identity + chapter:read and refuses write tools', async () => {

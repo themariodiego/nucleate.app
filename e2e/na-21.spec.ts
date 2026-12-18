@@ -36,6 +36,7 @@ async function chapterWithItsLead(page: Page, name = 'Gamma') {
   });
   expect(started.status()).toBe(201);
   await page.goto((await invitationsTo(page, lead))[0] ?? '');
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
   await expect(page).toHaveURL(`/${slug}/home`);
   // Until her first screen is drawn: a test that then opens a link in a browser where nobody is
   // signed in would otherwise take the cookie from a request of this screen, which sends the page
@@ -85,6 +86,7 @@ const noLongerWorks = (page: Page) =>
 async function openAsItsOwner(page: Page, link = '') {
   await page.context().clearCookies();
   await page.goto(link);
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
 }
 
 test('AC1: I invite one person or paste a list of emails, and choose a role for each', async ({
@@ -332,10 +334,43 @@ test('An invitation to somebody who has an account already makes her a member, a
     const signInLink = async () => (await invitationsTo(page, gamma.lead))[0];
     await expect.poll(signInLink).toMatch(/\/sign-in#/);
     await page.goto((await signInLink()) ?? '');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     // Gamma comes before Sigma by name: she lands in the chapter that invited her.
     await expect(page).toHaveURL(`/${sigma.slug}/home`);
     await expect(closeUp(signedInAs(page, gamma.lead, 'a coordinator', sigma))).toBeVisible();
   });
+});
+
+test('Visiting an invitation link without pressing Accept invitation never consumes the token (link-scanner safe)', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const nora = gamma.person('nora');
+  await invited(page, gamma, [nora, 'member']);
+  const [link = ''] = await invitationsTo(page, nora);
+  await page.context().clearCookies();
+
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/invitation') {
+      posts.push(request.url());
+    }
+  });
+
+  // Simulating an email security scanner opening the link and executing JavaScript without clicking.
+  await page.goto(link, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: 'Accept your invitation' })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+  expect(posts).toEqual([]);
+  expect((await page.request.get('/api/session')).status()).toBe(401);
+
+  // Reloading / opening the same invitation a second time and pressing Accept invitation still succeeds.
+  await page.reload({ waitUntil: 'networkidle' });
+  expect(posts).toEqual([]);
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
+  await expect(page).toHaveURL(`/${gamma.slug}/home`);
+  await expect(closeUp(signedInAs(page, nora, 'a member', gamma))).toBeVisible();
+  expect(posts).toHaveLength(1);
 });
 
 test('What cannot be invited is said where it stands, and nothing is sent until the list can be', async ({

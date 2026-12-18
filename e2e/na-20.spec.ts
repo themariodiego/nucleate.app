@@ -43,6 +43,11 @@ const withoutItsToken = (link: string) => link.replace(/#.+/, '#… (64 digits)'
 const signedInAsLeadOf = (page: Page, { name, lead }: Chapter) =>
   page.getByText(`You are signed in as ${lead}, a lead of ${name}.`);
 
+async function acceptInvitation(page: Page, link: string) {
+  await page.goto(link);
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
+}
+
 test('AC1: one command creates the workspace and sends the lead an invitation', async ({
   page,
 }) => {
@@ -59,7 +64,7 @@ test('AC1: one command creates the workspace and sends the lead an invitation', 
     await show(page, `To ${gamma.lead}`, withoutItsToken(link));
   });
   await test.step('The lead opens it: signed in, a lead of Gamma', async () => {
-    await page.goto(link);
+    await acceptInvitation(page, link);
     await expect(page).toHaveURL(`/${gamma.slug}/home`);
     await expect(closeUp(signedInAsLeadOf(page, gamma))).toBeVisible();
   });
@@ -71,7 +76,7 @@ test('AC2: the new chapter starts with a welcome playbook, an onboarding checkli
   const gamma = newChapter();
   await openEvidencePage(page, 'A new chapter');
   const found = await test.step('Gamma is created, and its lead opens the invitation', async () => {
-    await page.goto((await created(page, gamma)).link);
+    await acceptInvitation(page, (await created(page, gamma)).link);
     await expect(closeUp(signedInAsLeadOf(page, gamma))).toBeVisible();
     // No screen shows playbooks or tasks yet (Epics 3 and 5): the lead's browser asks for them.
     const contents = await page.request.get(`/api/c/${gamma.slug}/contents`);
@@ -164,7 +169,7 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
     );
   });
   await test.step('The lead opens the invitation: the chapter is there', async () => {
-    await page.goto(link);
+    await acceptInvitation(page, link);
     await expect(closeUp(signedInAsLeadOf(page, gamma))).toBeVisible();
     expect((await asked()).slice(0, 2)).toEqual([200, 200]);
   });
@@ -195,7 +200,7 @@ test('AC4: a short name that is already taken is refused with a clear message', 
     await refused({ ...delta, slug: 'Delta!' }, 'A short name is 2 to 32 small letters');
   });
   await test.step('The short name is still Gamma’s', async () => {
-    await page.goto(link);
+    await acceptInvitation(page, link);
     await expect(page).toHaveURL(`/${gamma.slug}/home`);
     await expect(closeUp(signedInAsLeadOf(page, gamma))).toBeVisible();
   });

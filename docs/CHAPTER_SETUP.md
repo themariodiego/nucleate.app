@@ -34,28 +34,30 @@ Use this path when a host operator already runs an instance of `nucleate.app`.
 From the repository root, the operator runs:
 
 ```sh
-pnpm chapter:create \
+# Against a live production deployment (reads OPERATOR_TOKEN from the shell):
+OPERATOR_TOKEN="<your-operator-token>" pnpm chapter:create \
+  --origin https://dk.nucleate.app \
   --name "Nordic Chapter" \
   --slug nordic \
   --country DK \
   --lead lead@example-chapter.org
 ```
 
-All four flags (`--name`, `--slug`, `--country`, `--lead`) are required.
+All four chapter flags (`--name`, `--slug`, `--country`, `--lead`) are required. Pass `--origin <https://domain>` to create the chapter against a live deployment (reading `OPERATOR_TOKEN` from `process.env.OPERATOR_TOKEN` without starting the local dev server). Omit `--origin` to rehearse against your local dev server (`pnpm dev`), where `OPERATOR_TOKEN` is read from `apps/worker/.dev.vars` and no email leaves your machine.
 
 What this single command does:
 
 - Creates an empty, isolated `ChapterStore` Durable Object with its own SQLite database (in the EU jurisdiction outside local dev).
 - Sets the chapter’s starting currency from `--country` (for example, `DKK` for `DK`).
 - Loads the chapter’s starter content so the workspace is ready to edit immediately (see [Starter content ready to edit](#starter-content-ready-to-edit)).
-- Records the chapter in the `DIRECTORY` database and issues a single-use, 14-day invitation to `--lead`.
+- Records the chapter in the `DIRECTORY` database and issues a single-use, 14-day invitation to `--lead` via Resend in production (or the local outbox locally).
 - Prints **no link and no token**. The operator is not a member of the chapter and `OPERATOR_TOKEN` cannot open any `/api/c/<slug>/*` route.
 
-> **Local vs. production note:** `pnpm chapter:create` reads `OPERATOR_TOKEN` from `apps/worker/.dev.vars` and defaults `APP_ORIGIN` to `http://localhost:5173`, while `apps/worker/src/operator/operator.ts:104` currently restricts `POST /api/operator/chapters` to `servedIn('local')`. When trying this locally (`pnpm dev`), no email leaves your machine—the invitation is written to the local outbox instead of sent by email (see `docs/ARCHITECTURE.md`, section 4, and open item `Q50`). Once production is enabled, create a chapter against a live deployment with a direct `POST https://<your-domain>/api/operator/chapters` request (see [Path 2, Step 7](#step-7--create-your-chapter-and-sign-in-as-the-first-lead-minutes-2024)).
+> **Local vs. production note:** Without `--origin`, `pnpm chapter:create` reads `OPERATOR_TOKEN` from `apps/worker/.dev.vars` and talks to the local dev server (`APP_ORIGIN`, defaulting to `http://localhost:5173`), where no email leaves your machine and the invitation is written to the local outbox (see `docs/ARCHITECTURE.md`, section 4, and `Q50`). With `--origin https://dk.nucleate.app` (or your own production domain), `POST /api/operator/chapters` runs against the live Worker (`servedIn('local', 'production')`) and delivers the single-use invitation link directly to the first lead’s email via Resend.
 
 ### Step 2 — First lead signs in and sets their profile (~2 minutes)
 
-1. The first lead opens the single-use invitation link from their email (valid for 14 days).
+1. The first lead opens the single-use invitation link from their email (valid for 14 days) and presses **Accept invitation** (the confirmation step stops email link scanners from burning one-time links).
 2. On first sign-in, the app welcomes them to the chapter and asks for their **Name** (plus optional short line, study/work area, skills, photo and time zone).
 3. Press **Save and continue**. They land on `/<slug>/home` as a **lead** of the new chapter.
 
@@ -123,9 +125,10 @@ Every setting in the codebase (`apps/worker/wrangler.jsonc`, `apps/worker/worker
 | Name | Where set | Purpose | Production value |
 | --- | --- | --- | --- |
 | `ENVIRONMENT` | `wrangler.jsonc` (`env.production.vars`) | Controls runtime environment guards (`local`, `preview`, or `production`). Demo routes and `/components` are compiled out when `CLOUDFLARE_ENV` is neither `local` nor `preview` | `"production"` |
-| `APP_ORIGIN` | `.dev.vars` (local CLI & Vite dev server only) | Origin used by the local dev server and `pnpm chapter:create` (defaults to `http://localhost:5173`; `pnpm chapter:create` also reads `OPERATOR_TOKEN` from `apps/worker/.dev.vars`, and `apps/worker/src/operator/operator.ts:104` restricts the route to `servedIn('local')`). In production, Cloudflare serves your `routes` custom domain (`workers_dev: false`, `preview_urls: false`) and the Worker reads origin from each request | Not needed in Worker `vars`; once production is enabled, create chapters by sending `POST https://<your-domain>/api/operator/chapters` directly (see Path 2, Step 7) |
-| `EMAIL_PROVIDER` | `.dev.vars` / `env.production.vars` | Selects email delivery mode (`outbox` for local/tests/preview; `resend` for live production email) | `"resend"` (see pre-pilot note below) |
-| `RESEND_FROM` | `env.production.vars` | Verified sender address on your Resend domain (for example, `Nucleate <noreply@your-chapter.org>`) | Your verified Resend sender address |
+| `APP_ORIGIN` | `env.production.vars` & `.dev.vars` | Trusted public `https://` origin used for all outbound email links in production (never trusting untrusted request `Host` headers, per Q48); locally defaults to `http://localhost:5173` | `"https://dk.nucleate.app"` (or your chapter’s `https://` domain) |
+| `EMAIL_PROVIDER` | `.dev.vars` / `env.production.vars` | Selects email delivery mode (`outbox` in local/tests/preview; `resend` for live production email via `apps/worker/src/mail/`). Local and preview always use `outbox` even if set to `resend` | `"resend"` |
+| `RESEND_FROM` | `env.production.vars` | Verified sender address on your Resend domain (for example, `Nucleate <noreply@nucleate.app>`) | Your verified Resend sender address |
+| `MAINTAINER_EMAIL` | `env.production.vars` *(optional)* | Destination address for lead-escalated maintainer feedback handoffs in production (omitted to keep handoffs recorded in-chapter without sending external email) | Optional maintainer inbox address |
 | `SLACK_PROVIDER` | `env.production.vars` *(optional)* | Controls outbound Slack webhook delivery (`apps/worker/src/slack/adapter.ts`). Defaults to safe `outbox` (zero outbound network calls) | Omit or `"outbox"` to keep Slack offline; set `"webhook"` to enable live Slack incoming webhooks |
 | `DEMO_CODE` | Preview Worker only | Plain variable managed by `pnpm deploy:preview` to gate the preview demo door | **Never set in production** |
 
@@ -141,7 +144,7 @@ Every setting in the codebase (`apps/worker/wrangler.jsonc`, `apps/worker/worker
 
 > **No KV namespace or `CONNECTOR_SIGNING_KEY` needed:** The Claude MCP connector (`@cloudflare/workers-oauth-provider`) stores hashed OAuth codes, tokens and client registrations directly in the EU D1 `connector_records` table (`apps/worker/src/connector/records.ts`).
 
-> **Current codebase status before real members sign in:** Out of the box, sign-in links, invitations, chapter creation and the Claude connector are restricted to `local` (and `preview` for demo addresses per `A20`) while email delivery uses the `outbox` table. Four environment guards must be widened when enabling production: `apps/worker/src/auth/outbox.ts` (`servedIn('local', 'preview')`), `apps/web/vite.config.ts:101` (`__SIGN_IN_LINKS__`, which changes together with `outbox.ts`), `apps/worker/src/operator/operator.ts:104` (`servedIn('local')` on `POST /api/operator/chapters`), and `apps/worker/src/connector/connector.ts:248` (`servedIn('local', 'preview')` on `/mcp`, `/oauth/*`, `/.well-known/*`). Before onboarding real members on a public production domain (`A25`: preview at `demo.nucleate.app`, real-member pilot reserved at `dk.nucleate.app`, `nucleate.app` later), complete the production mail & rate-limit checklist tracked in `docs/handoff/questions.md` (`Q19` HQ data controller notice, `Q48` rate limiting and live sign-in links in Story 12.8, `Q50` wiring Resend live delivery, and `Q60` production domain routing under `A24`/`A25`).
+> **Production readiness status:** Live Resend delivery (`apps/worker/src/mail/`), HTTPS `APP_ORIGIN` link construction, link-scanner-safe sign-in/invitation confirmation buttons (`Q48`), per-IP/email/chapter rate limiting (Story 12.8), `env.production` for `dk.nucleate.app`, and all four production environment guards (`outbox.ts`, `build-switches.mjs` / `vite.config.ts`, `operator.ts`, `connector.ts` + `consent.ts`) are wired and ready. Before inviting real members on a public domain (`A25`: preview at `demo.nucleate.app`, real-member pilot at `dk.nucleate.app`, `nucleate.app` later), confirm your Resend domain DNS verification, swap in your real EU D1 `database_id` in `apps/worker/wrangler.jsonc`, upload the three production secrets, and review `Q19` (HQ data controller notice) and `Q60` (subdomain/account routing under `A24`/`A25`).
 
 ---
 
@@ -171,22 +174,23 @@ pnpm --filter @nucleate/worker exec wrangler d1 create nucleate-directory-produc
 
 Copy the `database_id` printed by Wrangler.
 
-#### Step 3 — Add `env.production` to `apps/worker/wrangler.jsonc` (minutes 13–15)
+#### Step 3 — Configure `env.production` in `apps/worker/wrangler.jsonc` (minutes 13–15)
 
-Under `"env"` in `apps/worker/wrangler.jsonc`, add a `"production"` environment using your production `account_id`, custom domain, and new `database_id`:
+`apps/worker/wrangler.jsonc` already includes `"production"` under `"env"` configured for the `dk.nucleate.app` pilot. Replace the placeholder `database_id` UUID with the real EU D1 UUID printed in Step 2 (and update `account_id`, `routes`, `APP_ORIGIN`, and `RESEND_FROM` if deploying to your chapter’s own domain and Cloudflare account):
 
 ```jsonc
 "production": {
   "name": "nucleate-app-production",
   "account_id": "<your-production-cloudflare-account-id>",
-  "routes": [{ "pattern": "app.your-chapter.org", "custom_domain": true }],
+  "routes": [{ "pattern": "dk.nucleate.app", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
   "vars": {
     "ENVIRONMENT": "production",
+    "APP_ORIGIN": "https://dk.nucleate.app",
     "EMAIL_PROVIDER": "resend",
-    "RESEND_FROM": "Nucleate <noreply@your-chapter.org>"
-    // Optional: add "SLACK_PROVIDER": "webhook" to enable live Slack webhooks
+    "RESEND_FROM": "Nucleate <noreply@nucleate.app>"
+    // Optional: add "MAINTAINER_EMAIL" or "SLACK_PROVIDER": "webhook"
   },
   "secrets": { "required": ["OPERATOR_TOKEN", "SESSION_SECRET", "RESEND_API_KEY"] },
   "d1_databases": [
@@ -241,37 +245,38 @@ pnpm check
 Build for production and deploy:
 
 ```sh
-CLOUDFLARE_ENV=production pnpm build
+pnpm build:production
 pnpm --filter @nucleate/worker exec wrangler deploy --env production --cwd ../web
 ```
 
 Verify the live deployment:
 
 ```sh
-curl -s https://app.your-chapter.org/api/health
+curl -s https://dk.nucleate.app/api/health
 # Expected: {"app":"nucleate.app"}
 
-curl -s -o /dev/null -w '%{http_code}\n' https://app.your-chapter.org/api/demo/people
+curl -s -o /dev/null -w '%{http_code}\n' https://dk.nucleate.app/api/demo/people
 # Expected: 404 (demo routes are not present in production)
 ```
 
 #### Step 7 — Create your chapter and sign in as the first lead (minutes 20–24)
 
-Note that `pnpm chapter:create` is a local helper: it reads `OPERATOR_TOKEN` from `apps/worker/.dev.vars` and defaults `APP_ORIGIN` to `http://localhost:5173`. In the current codebase, `apps/worker/src/operator/operator.ts:104` also restricts `POST /api/operator/chapters` to `servedIn('local')` until live production mail is wired (`Q50`).
-
-Once `production` is enabled in `apps/worker/src/operator/operator.ts:104`, create your chapter against the live deployment with `curl`—sending `Authorization: Bearer <OPERATOR_TOKEN>` and **no `Origin` header** (the route’s `fromNoPage` middleware returns `403` if any `Origin` header is present):
+Create your chapter against the live production deployment using `pnpm chapter:create --origin`:
 
 ```sh
-curl -i -X POST https://<your-domain>/api/operator/chapters \
-  -H "Authorization: Bearer <OPERATOR_TOKEN>" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Nordic Chapter","slug":"nordic","country":"DK","lead":"lead@example-chapter.org"}'
-# Expected: HTTP/2 201 (empty body; no link or token is returned)
+OPERATOR_TOKEN="<your-operator-token>" pnpm chapter:create \
+  --origin https://dk.nucleate.app \
+  --name "Nordic Chapter" \
+  --slug nordic \
+  --country DK \
+  --lead lead@example-chapter.org
 ```
 
-To rehearse the same chapter-creation flow locally first, run `pnpm chapter:create` against your local dev server (see Path 1, Step 1).
+*(You can also call `POST https://<your-domain>/api/operator/chapters` directly with `Authorization: Bearer <OPERATOR_TOKEN>` and no `Origin` header.)*
 
-Open the single-use invitation link sent to the first lead, enter their name, and press **Save and continue**.
+To rehearse the same chapter-creation flow locally first, omit `--origin` and run `pnpm chapter:create` against your local dev server (see Path 1, Step 1).
+
+Open the single-use invitation email sent to the first lead, press **Accept invitation**, enter their name, and press **Save and continue**.
 
 #### Step 8 — Review starter content and invite your founding team (minutes 24–28)
 
@@ -306,7 +311,7 @@ Every new chapter starts with its own editable copy of these items (`apps/worker
 
 | Problem | Cause | Fix |
 | --- | --- | --- |
-| `This machine has no operator’s token yet.` | `pnpm chapter:create` reads `OPERATOR_TOKEN` only from `apps/worker/.dev.vars` (and defaults `APP_ORIGIN` to `http://localhost:5173`) | Run `pnpm app:setup` for local development. Against a live production deployment (once `apps/worker/src/operator/operator.ts:104` enables `production`), call `POST https://<your-domain>/api/operator/chapters` directly with `curl`, `Authorization: Bearer <OPERATOR_TOKEN>`, and no `Origin` header |
+| `This machine has no operator’s token yet.` | Local `pnpm chapter:create` (without `--origin`) reads `OPERATOR_TOKEN` from `apps/worker/.dev.vars` | Run `pnpm app:setup` for local development. Against a live deployment, pass `--origin https://<your-domain>` and set `OPERATOR_TOKEN` in your shell environment |
 | `The short name <slug> is already taken.` | Another chapter already uses that slug | Pick a unique slug (`2–32` lowercase letters, digits and single hyphens) and re-run `pnpm chapter:create` |
 | `The short name <slug> is kept for the app itself.` | Reserved route slug (`api`, `demo`, `mcp`, `oauth`, etc.) | Choose a chapter-specific short name such as `nordic` or `denmark` |
 | `A home country is said as its two-letter code` | Missing or invalid ISO 3166-1 country code | Pass a valid 2-letter code such as `--country DK`, `--country SE`, or `--country GB` |

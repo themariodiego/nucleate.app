@@ -2,7 +2,7 @@ import type { Me, OwnProfile } from '@nucleate/shared';
 import { createContext, useLayoutEffect, useMemo } from 'react';
 import { api } from '../api';
 import { clearOfflineData } from '../pwa/offline-shell';
-import { sessionChannel } from '../session-change';
+import { isDeletingAccount, sessionChannel } from '../session-change';
 import { clearSavedDrafts } from '../pwa/boot';
 import type { ReadMember } from '../tab-member';
 
@@ -98,6 +98,7 @@ export function useProfileVisit(
       else visit.recover();
     };
     const changed = () => {
+      if (isDeletingAccount()) return;
       clearOfflineData();
       clearSavedDrafts();
       visit.forget();

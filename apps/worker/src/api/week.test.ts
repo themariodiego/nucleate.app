@@ -16,7 +16,7 @@ const origin = 'https://nucleate.test';
 const minute = 60_000;
 /** A Thursday. Alpha is on UTC with weeks from Monday, so its week began on 23 March. */
 const thursday = '2037-03-26T09:00:00Z';
-const seed = { Authorization: 'Bearer ' + env.SEED_TOKEN };
+const seed = { Authorization: `Bearer ${env.SEED_TOKEN ?? ''}` };
 const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
 const idOf = (person: string) => `member-demo-alpha.${person}`;

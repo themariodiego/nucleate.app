@@ -1,12 +1,16 @@
-import { lte, sql } from 'drizzle-orm';
 import { clock } from '../clock';
-import { openDirectory } from '../directory/directory';
-import { rateLimits } from '../directory/schema';
 import { hashOf } from './session';
 
 export interface RateLimitRule {
   readonly limit: number;
   readonly windowSeconds: number;
+}
+
+export interface RateLimitEntry {
+  readonly bucket: string;
+  readonly limit: number;
+  readonly windowSeconds: number;
+  readonly weight?: number;
 }
 
 /**
@@ -19,6 +23,8 @@ export const rateLimitRules = {
   signInOpenIp: { limit: 60, windowSeconds: 15 * 60 },
   inviteMember: { limit: 20, windowSeconds: 60 * 60 },
   inviteChapter: { limit: 30, windowSeconds: 60 * 60 },
+  inviteRecipientsLead: { limit: 200, windowSeconds: 60 * 60 },
+  inviteRecipientsChapter: { limit: 300, windowSeconds: 60 * 60 },
   connectorRegisterIp: { limit: 40, windowSeconds: 15 * 60 },
   connectorTokenIp: { limit: 60, windowSeconds: 60 },
   connectorConsentMember: { limit: 30, windowSeconds: 15 * 60 },
@@ -53,11 +59,13 @@ export async function rateLimitBucket(
   scope: string,
   identifier: string,
   rule: RateLimitRule,
-): Promise<{ bucket: string; limit: number; windowSeconds: number }> {
+  weight = 1,
+): Promise<{ bucket: string; limit: number; windowSeconds: number; weight: number }> {
   return {
     bucket: `${scope}:${await hashOf(identifier)}`,
     limit: rule.limit,
     windowSeconds: rule.windowSeconds,
+    weight,
   };
 }
 
@@ -83,70 +91,122 @@ export async function takeIpRateLimit(
 }
 
 /**
- * Atomically increments one or more fixed-window rate-limit buckets in the directory database.
- * Expired buckets are cleared in the same batch so stale counters never accumulate.
+ * Atomically checks and increments one or more fixed-window rate-limit buckets in the directory
+ * database in a single all-or-nothing batch. Supports weighted increments (`weight = 1` by
+ * default): if ANY entry would exceed its limit (`count + weight > limit`) on an active window,
+ * NONE of the entries are modified and the verdict returns `429`-ready `retryAfterSeconds`.
+ * Non-finite weights fail closed. Expired buckets are purged in the same batch.
  */
 export async function takeRateLimit(
   env: Env,
-  entries: readonly { bucket: string; limit: number; windowSeconds: number }[],
+  entries: readonly RateLimitEntry[],
   now: Date = clock.now(),
 ): Promise<RateLimitVerdict> {
   if (entries.length === 0) return { allowed: true };
-  const directory = openDirectory(env);
-  const nowMs = now.getTime();
-  const upserts = entries.map(({ bucket, windowSeconds }) => {
-    const nextResetMs = nowMs + windowSeconds * 1000;
-    const nextReset = new Date(nextResetMs);
-    return directory
-      .insert(rateLimits)
-      .values({ bucket, count: 1, resetAt: nextReset })
-      .onConflictDoUpdate({
-        target: rateLimits.bucket,
-        set: {
-          count: sql`CASE WHEN ${rateLimits.resetAt} <= ${nowMs} THEN 1 ELSE ${rateLimits.count} + 1 END`,
-          resetAt: sql`CASE WHEN ${rateLimits.resetAt} <= ${nowMs} THEN ${nextResetMs} ELSE ${rateLimits.resetAt} END`,
-        },
-      })
-      .returning({ count: rateLimits.count, resetAt: rateLimits.resetAt });
+  const normalized = entries.map((entry) => {
+    const rawWeight = entry.weight ?? 1;
+    const weight = Number.isFinite(rawWeight)
+      ? Math.max(1, Math.trunc(rawWeight))
+      : entry.limit + 1;
+    return { ...entry, weight };
   });
-  const [, ...rows] = await directory.batch([
-    directory.delete(rateLimits).where(lte(rateLimits.resetAt, now)),
-    ...upserts,
-  ]);
-  let retryAfterSeconds = 0;
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index];
-    const row = (rows[index] as { count: number; resetAt: Date }[] | undefined)?.[0];
-    if (!entry || !row) continue;
-    if (row.count > entry.limit) {
-      const wait = Math.max(1, Math.ceil((row.resetAt.getTime() - nowMs) / 1000));
-      if (wait > retryAfterSeconds) retryAfterSeconds = wait;
+  // A single request heavier than the entire bucket limit (or with non-finite weight) can never fit.
+  let impossibleWait = 0;
+  for (const entry of normalized) {
+    if (entry.weight > entry.limit && entry.windowSeconds > impossibleWait) {
+      impossibleWait = entry.windowSeconds;
     }
   }
-  return retryAfterSeconds > 0 ? { allowed: false, retryAfterSeconds } : { allowed: true };
+  if (impossibleWait > 0) return { allowed: false, retryAfterSeconds: impossibleWait };
+
+  const nowMs = now.getTime();
+  const valueTuples = normalized.map(() => '(?, ?, ?, ?)').join(', ');
+  const upsertParams: (string | number)[] = [];
+  for (const { bucket, weight, limit, windowSeconds } of normalized) {
+    upsertParams.push(bucket, weight, limit, nowMs + windowSeconds * 1000);
+  }
+  upsertParams.push(nowMs, nowMs, nowMs);
+
+  const buckets = normalized.map(({ bucket }) => bucket);
+  const bucketPlaceholders = buckets.map(() => '?').join(', ');
+
+  // D1 executes batch() inside one SQLite transaction. Because the INSERT's SELECT references
+  // `rate_limits`, SQLite materializes the SELECT before applying any writes: if ANY bucket in
+  // `asked` would overflow, `NOT EXISTS` yields 0 rows and NO bucket is incremented.
+  const [, upsertResult, currentResult] = await env.DIRECTORY.batch([
+    env.DIRECTORY.prepare('DELETE FROM rate_limits WHERE reset_at <= ?').bind(nowMs),
+    env.DIRECTORY.prepare(
+      `WITH asked(bucket, weight, lim, next_reset) AS (VALUES ${valueTuples})
+       INSERT INTO rate_limits (bucket, count, reset_at)
+       SELECT a.bucket, a.weight, a.next_reset
+       FROM asked a
+       WHERE NOT EXISTS (
+         SELECT 1
+         FROM asked chk
+         JOIN rate_limits cur ON cur.bucket = chk.bucket
+         WHERE cur.reset_at > ? AND cur.count + chk.weight > chk.lim
+       )
+       ON CONFLICT (bucket) DO UPDATE SET
+         count = CASE WHEN rate_limits.reset_at <= ? THEN excluded.count ELSE rate_limits.count + excluded.count END,
+         reset_at = CASE WHEN rate_limits.reset_at <= ? THEN excluded.reset_at ELSE rate_limits.reset_at END
+       RETURNING bucket, count, reset_at`,
+    ).bind(...upsertParams),
+    env.DIRECTORY.prepare(
+      `SELECT bucket, count, reset_at FROM rate_limits WHERE bucket IN (${bucketPlaceholders})`,
+    ).bind(...buckets),
+  ]);
+
+  const written = (upsertResult?.results ?? []) as { bucket: string }[];
+  if (written.length === normalized.length) return { allowed: true };
+
+  const existing = (currentResult?.results ?? []) as {
+    bucket: string;
+    count: number;
+    reset_at: number;
+  }[];
+  const byBucket = new Map(existing.map((row) => [row.bucket, row]));
+  let retryAfterSeconds = 0;
+  for (const entry of normalized) {
+    const row = byBucket.get(entry.bucket);
+    if (!row || row.count + entry.weight <= entry.limit) continue;
+    const wait = Math.max(1, Math.ceil((row.reset_at - nowMs) / 1000));
+    if (wait > retryAfterSeconds) retryAfterSeconds = wait;
+  }
+  if (retryAfterSeconds === 0) {
+    retryAfterSeconds = Math.max(...normalized.map((entry) => entry.windowSeconds));
+  }
+  return { allowed: false, retryAfterSeconds };
 }
 
 /**
- * Checks invitation rate limits: per acting member first, then per chapter, so one lead exceeding
- * their personal hourly cap cannot drain the chapter's shared hourly quota for other leads.
+ * Checks all four invitation rate-limit buckets atomically in one transaction: acting lead
+ * recipient & request quotas plus chapter recipient & request quotas. Because `takeRateLimit` is
+ * all-or-nothing across all four buckets, hitting any cap (personal or chapter) never burns
+ * quota in any other bucket.
  */
 export async function checkInviteRateLimit(
   env: Env,
   chapterId: string,
   userId: string,
   now: Date = clock.now(),
+  recipientCount = 1,
 ): Promise<RateLimitVerdict> {
-  const memberVerdict = await takeRateLimit(
-    env,
-    [await rateLimitBucket('invite:member', `${chapterId}:${userId}`, rateLimitRules.inviteMember)],
-    now,
-  );
-  if (!memberVerdict.allowed) return memberVerdict;
-  return takeRateLimit(
-    env,
-    [await rateLimitBucket('invite:chapter', chapterId, rateLimitRules.inviteChapter)],
-    now,
-  );
+  const weight = Number.isFinite(recipientCount)
+    ? Math.max(1, Math.trunc(recipientCount))
+    : rateLimitRules.inviteRecipientsLead.limit + 1;
+  const leadKey = `${chapterId}:${userId}`;
+  const buckets = await Promise.all([
+    rateLimitBucket('invite:recipients:lead', leadKey, rateLimitRules.inviteRecipientsLead, weight),
+    rateLimitBucket('invite:member', leadKey, rateLimitRules.inviteMember),
+    rateLimitBucket(
+      'invite:recipients:chapter',
+      chapterId,
+      rateLimitRules.inviteRecipientsChapter,
+      weight,
+    ),
+    rateLimitBucket('invite:chapter', chapterId, rateLimitRules.inviteChapter),
+  ]);
+  return takeRateLimit(env, buckets, now);
 }
 
 /** Builds a 429 JSON refusal with `Retry-After` for standard app API routes. */

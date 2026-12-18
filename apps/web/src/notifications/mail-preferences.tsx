@@ -1,15 +1,18 @@
 import { mailKinds, type MailKind, type MailPreferences } from '@nucleate/shared';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useRecipient } from './use-recipient';
 import { denyRecipient, recipientDenied } from './recipient-check';
 import { Link } from '@tanstack/react-router';
 import { Bar } from '../ui/skeleton';
-import { api, useAnswer } from '../api';
+import { api, refusalOf } from '../api';
+import { Notice } from '../home-screen';
 import { useMe } from '../shell/chapter';
 import { emailPreferenceWords as words, text } from '../text';
+import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { Centred } from '../ui/centred';
+import { oncePerGesture } from '../ui/keyboard';
 
 // Returning to this route can mount a new form before its predecessor's write finishes.
 const preferenceReceipts = new EventTarget();
@@ -126,39 +129,143 @@ export function MailPreferencesCard({
     </Card>
   );
 }
+type StopState =
+  | { kind: 'confirm' }
+  | { kind: 'stopping' }
+  | { kind: 'done'; chapter: string | null }
+  | { kind: 'invalid'; tried: boolean }
+  | { kind: 'failed' };
+
+/**
+ * Unsubscribe screen at `/settings/unsubscribe#<token>`. Opening the page never calls the API
+ * automatically so email security link scanners cannot silently turn off a member's emails.
+ * Pressing the confirmation button submits the token, strips `#<token>` once answered, and moves
+ * keyboard focus onto the resulting status heading.
+ */
 export function Unsubscribe({ token }: { token: string }) {
-  const answer = useAnswer(() => api.stopMail(token));
-  return (
-    <Centred>
-      {answer.state === 'refused' &&
-        (answer.refusal === 'not-found' ? (
-          <div className="grid justify-items-start gap-12">
-            <h1 className="text-title-sm">{words.stopInvalid}</h1>
-            <p className="text-body-sm text-ink-soft">{words.stopAdvice}</p>
+  const [tokenEntry, setTokenEntry] = useState(() => ({
+    prev: token,
+    active: token,
+    generation: 0,
+  }));
+  const [state, setState] = useState<StopState>(() =>
+    token ? { kind: 'confirm' } : { kind: 'invalid', tried: false },
+  );
+  const inFlight = useRef<{ id: number; generation: number } | null>(null);
+  const nextRequestId = useRef(0);
+
+  if (token !== tokenEntry.prev) {
+    if (token) {
+      setTokenEntry({ prev: token, active: token, generation: tokenEntry.generation + 1 });
+      setState({ kind: 'confirm' });
+    } else {
+      setTokenEntry({ ...tokenEntry, prev: token });
+    }
+  }
+
+  useLayoutEffect(() => {
+    // Discard any earlier stopMail request if a new non-empty token arrived or the screen unmounts.
+    inFlight.current = null;
+    return () => {
+      inFlight.current = null;
+    };
+  }, [tokenEntry.generation]);
+
+  const submit = () => {
+    const current = tokenEntry.active;
+    const { generation } = tokenEntry;
+    if (!current || inFlight.current?.generation === generation) return;
+    const id = ++nextRequestId.current;
+    inFlight.current = { id, generation };
+    setState({ kind: 'stopping' });
+    void api.stopMail(current).then(
+      (chapter) => {
+        if (inFlight.current?.id !== id) return;
+        inFlight.current = null;
+        history.replaceState(null, '', location.pathname);
+        setState({ kind: 'done', chapter });
+      },
+      (error: unknown) => {
+        if (inFlight.current?.id !== id) return;
+        inFlight.current = null;
+        if (refusalOf(error) === 'not-found') {
+          history.replaceState(null, '', location.pathname);
+          setState({ kind: 'invalid', tried: true });
+          return;
+        }
+        setState({ kind: 'failed' });
+      },
+    );
+  };
+
+  if (state.kind === 'failed') {
+    return (
+      <Centred>
+        <Notice
+          takesKeyboard
+          title={text.load.failed}
+          action={<Button {...oncePerGesture(submit)}>{text.load.retry}</Button>}
+        >
+          <p className="text-body-sm text-ink-soft">{words.stopFailed}</p>
+        </Notice>
+      </Centred>
+    );
+  }
+  if (state.kind === 'invalid') {
+    return (
+      <Centred>
+        <Notice
+          takesKeyboard={state.tried}
+          title={words.stopInvalid}
+          action={
             <Link
               to="/"
               className="inline-flex min-h-control-dense items-center underline underline-offset-4"
             >
               {text.home.toYourChapter}
             </Link>
-          </div>
-        ) : (
-          <NotLoaded says={words.stopFailed} retry={answer.retry} />
-        ))}
-      {answer.state !== 'refused' && (
-        <h1 aria-live="polite" className="text-title-sm">
-          {answer.state === 'ready' ? words.stopped : words.stopping}
-        </h1>
-      )}
-      {answer.state === 'ready' && answer.data && (
-        <Link
-          to="/$chapter/notifications"
-          params={{ chapter: answer.data }}
-          className="inline-flex min-h-control-dense items-center underline underline-offset-4"
+          }
         >
-          {words.preferences}
-        </Link>
-      )}
+          <p className="text-body-sm text-ink-soft">{words.stopAdvice}</p>
+        </Notice>
+      </Centred>
+    );
+  }
+  if (state.kind === 'done') {
+    return (
+      <Centred>
+        <Notice
+          takesKeyboard
+          title={words.stopped}
+          action={
+            state.chapter ? (
+              <Link
+                to="/$chapter/notifications"
+                params={{ chapter: state.chapter }}
+                className="inline-flex min-h-control-dense items-center underline underline-offset-4"
+              >
+                {words.preferences}
+              </Link>
+            ) : undefined
+          }
+        >
+          <p className="text-body-sm text-ink-soft">{words.stopAdvice}</p>
+        </Notice>
+      </Centred>
+    );
+  }
+  return (
+    <Centred>
+      <Notice
+        title={words.stopConfirmTitle}
+        action={
+          <Button loading={state.kind === 'stopping'} {...oncePerGesture(submit)}>
+            {words.stopConfirmAction}
+          </Button>
+        }
+      >
+        <p className="text-body-sm text-ink-soft">{words.stopConfirmSays}</p>
+      </Notice>
     </Centred>
   );
 }

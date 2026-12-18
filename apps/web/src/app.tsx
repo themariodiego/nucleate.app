@@ -24,10 +24,13 @@ import { requestKept } from './connector/pending';
 import { isStandalone } from './pwa/boot';
 import {
   clearLastPlace,
+  clearPendingProposalDrafts,
+  hasPendingProposalReturn,
   readLastPlaceFor,
   shouldResumeLastPlace,
   verifyLastPlace,
 } from './pwa/last-place';
+import { listenForSessionWipe } from './session-change';
 import { CouldNotLoad, CouldNotLoadNotice, invitedTo, Notice, SignOut } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
@@ -312,7 +315,7 @@ function Start() {
   const chapters = session.state === 'ready' ? session.data.chapters : undefined;
   useEffect(() => {
     if (signedOut) {
-      clearLastPlace();
+      clearLastPlace(hasPendingProposalReturn() ? { keepSessionProposal: true } : undefined);
       return;
     }
     const list = chapters ?? [];
@@ -321,6 +324,8 @@ function Start() {
       if (chapters?.length === 0) clearLastPlace();
       return;
     }
+    // Signed in at `/` without returning to a proposal: wipe any leftover proposal draft from this tab.
+    clearPendingProposalDrafts();
     // The chapter that last invited this person in this browser, once, or their first by name.
     let invitedSlug: string | null = null;
     try {
@@ -493,7 +498,7 @@ function Task(): ReactNode {
 function StopEmail(): ReactNode {
   const { Unsubscribe } = getRouteApi('/settings/unsubscribe').useLoaderData();
   const token = useLocation({ select: ({ hash }) => hash });
-  return <Unsubscribe key={token} token={token} />;
+  return <Unsubscribe token={token} />;
 }
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
@@ -1163,5 +1168,6 @@ export function startRouter(): void {
 
 /** The app: the screen of the address, and every way from one screen to the next in the page. */
 export function App() {
+  useEffect(() => listenForSessionWipe(), []);
   return <RouterProvider router={router} />;
 }

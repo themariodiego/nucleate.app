@@ -136,6 +136,7 @@ test('An invalid stop link has its own explanation and a temporary failure can r
 }) => {
   const gate = await holdAnswers(page, '**/api/unsubscribe');
   await page.goto('/settings/unsubscribe#invalid');
+  await page.getByRole('button', { name: 'Turn off emails', exact: true }).click();
   await gate.requested;
   gate.answer(false);
   const retry = page.getByRole('button', { name: 'Try again' });
@@ -165,7 +166,7 @@ test('A chapter named unsubscribe still has its own home', async ({ page }) => {
           })
         ).json(),
       )
-      .map(({ link }) => new URL(link));
+      .map(({ link }) => new URL(link, 'http://localhost'));
   const joining = started.status() === 201;
   const before = joining ? [] : (await mailbox()).map((u) => u.hash);
   if (!joining) {
@@ -218,10 +219,26 @@ test('An already issued stop link still updates only the intended member', async
   const href = await stop.getAttribute('href');
   expect(href).toMatch(/^\/settings\/unsubscribe#[0-9a-f]{64}$/);
   await page.context().clearCookies();
-  await page.goto('/unsubscribe' + new URL(href ?? '', page.url()).hash);
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/unsubscribe') {
+      posts.push(request.url());
+    }
+  });
+  await page.goto('/unsubscribe' + new URL(href ?? '', page.url()).hash, {
+    waitUntil: 'networkidle',
+  });
+  await expect(page.getByRole('heading', { name: 'Turn off these emails' })).toBeVisible();
+  // Visiting an unsubscribe link without clicking never unsubscribes (email scanner safe).
+  expect(posts).toEqual([]);
+  await page.reload({ waitUntil: 'networkidle' });
+  expect(posts).toEqual([]);
+  await page.getByRole('button', { name: 'Turn off emails', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'These emails are turned off' })).toBeVisible();
+  await expect(page).toHaveURL('/settings/unsubscribe');
   // Pasting the next link in the same tab only changes the fragment. It has its own answer.
   await page.goto('/settings/unsubscribe#invalid');
+  await page.getByRole('button', { name: 'Turn off emails', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'This email link is invalid' })).toBeVisible();
   await gamma.signInAs('nora');
   await expect(

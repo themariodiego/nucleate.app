@@ -9,4 +9,8 @@ export const emailPreferenceWords = {
   stopInvalid: 'This email link is invalid',
   stopAdvice: 'Open Notifications in your chapter to change your email preferences.',
   stopping: 'Updating email preferences…',
+  // Confirmation step so email link scanners cannot auto-unsubscribe members on page load (Q48).
+  stopConfirmTitle: 'Turn off these emails',
+  stopConfirmSays: 'Press Turn off emails to stop receiving this kind of email.',
+  stopConfirmAction: 'Turn off emails',
 } as const;

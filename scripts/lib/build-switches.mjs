@@ -10,3 +10,14 @@ export function isForLocalOrPreview({ command, cloudflareEnv }) {
   if (cloudflareEnv === 'preview') return true;
   return command === 'serve' && cloudflareEnv === undefined;
 }
+
+/**
+ * Whether a build enables sign-in links and chapter invitations: the local app, the preview (via
+ * the demo inbox), and production (via live Resend email). A build for no named environment or an
+ * unlisted environment leaves both switched off so an unconfigured build never promises email.
+ * @param {{ command: 'serve' | 'build', cloudflareEnv: string | undefined }} build
+ */
+export function hasSignInLinks({ command, cloudflareEnv }) {
+  if (cloudflareEnv === 'production') return true;
+  return isForLocalOrPreview({ command, cloudflareEnv });
+}

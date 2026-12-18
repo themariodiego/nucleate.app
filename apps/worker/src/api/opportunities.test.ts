@@ -6,7 +6,7 @@ import worker from '../index';
 
 const origin = 'https://nucleate.test';
 const thursday = '2037-03-26T12:00:00Z';
-const seed = { Authorization: 'Bearer ' + env.SEED_TOKEN };
+const seed = { Authorization: `Bearer ${env.SEED_TOKEN ?? ''}` };
 const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
 const idOf = (person: string) => `member-demo-alpha.${person}`;

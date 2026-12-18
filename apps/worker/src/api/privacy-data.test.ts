@@ -16,7 +16,7 @@ import worker from '../index';
 
 const origin = 'https://nucleate.test';
 const baseTime = Date.parse('2037-05-01T10:00:00Z');
-const seed = { Authorization: 'Bearer ' + env.SEED_TOKEN };
+const seed = { Authorization: `Bearer ${env.SEED_TOKEN ?? ''}` };
 const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
 const at = (ms: number) => {

@@ -27,6 +27,7 @@ for (const screen of ['welcome', 'profile', 'invitations'] as const) {
       if (!href) throw new Error('Missing demo invitation');
       await page.context().clearCookies();
       await page.goto(href);
+      await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
     } else await page.goto('/' + chapter.slug + '/' + screen);
     const field =
       screen === 'invitations'

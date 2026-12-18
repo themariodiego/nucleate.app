@@ -20,7 +20,7 @@ beforeEach(async () => {
     (
       await ask('/api/demo/reset', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + env.SEED_TOKEN },
+        headers: { Authorization: `Bearer ${env.SEED_TOKEN ?? ''}` },
       })
     ).status,
   ).toBe(204);

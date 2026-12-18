@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { appAnswers } from './dev-server.mjs';
-import { account, preview, previewDirectory } from './published.mjs';
+import { account, preview, previewDirectory, production } from './published.mjs';
 
 const web = new URL('../../apps/web/', import.meta.url);
 /** Where a build of the app is written: the web app's files in `client`, the Worker in `nucleate_app`. */
@@ -126,6 +126,7 @@ export function builtFiles(checkout) {
  * @property {{ binding?: string, database_name?: string, database_id?: string }[]} [d1_databases]
  * @property {{ bindings?: Record<string, unknown>[] }} [durable_objects]
  * @property {Record<string, Record<string, unknown>>} [exports] the classes the Worker exports, and what becomes of each one's storage
+ * @property {{ required?: string[] }} [secrets]
  */
 
 /**
@@ -202,5 +203,60 @@ export function refusalToDeployToPreview(config) {
     .map(([key]) => key);
   if (unknown)
     return `it has "${unknown}", which a build for the preview is not known to have. A binding of a kind this command does not know could reach what is not the preview’s. If the preview needs it, name it in scripts/lib/builds.mjs`;
+  return undefined;
+}
+
+/**
+ * Why a build must not be deployed to production, or `undefined` if it matches production's
+ * required shape (`dk.nucleate.app`, Resend config, required production secrets without
+ * `SEED_TOKEN`, separate directory DB from preview, single `ChapterStore` DO, no unknown bindings).
+ * @param {BuiltConfig} config
+ */
+export function refusalToDeployToProduction(config) {
+  const { name, targetEnvironment, vars = {}, routes = [], d1_databases: databases = [] } = config;
+  const addresses = routes.map(({ pattern }) => pattern);
+  const host = new URL(production).host;
+  if (targetEnvironment !== 'production')
+    return `it was built for ${targetEnvironment ? `the environment "${targetEnvironment}"` : 'no named environment'}, not for production`;
+  if (vars.ENVIRONMENT !== 'production')
+    return `it says its environment is ${JSON.stringify(vars.ENVIRONMENT)}, not "production"`;
+  if ('DEMO_CODE' in vars) return 'it names DEMO_CODE, which belongs to the preview alone';
+  if (vars.APP_ORIGIN !== production)
+    return `its APP_ORIGIN is ${JSON.stringify(vars.APP_ORIGIN)}, not ${JSON.stringify(production)}`;
+  if (vars.EMAIL_PROVIDER !== 'resend')
+    return `its EMAIL_PROVIDER is ${JSON.stringify(vars.EMAIL_PROVIDER)}, not "resend"`;
+  if (typeof vars.RESEND_FROM !== 'string' || vars.RESEND_FROM.trim().length === 0)
+    return 'it does not set a non-empty RESEND_FROM sender address';
+  if (name !== 'nucleate-app-production') return `its Worker is named "${name}"`;
+  if (addresses.length !== 1 || addresses[0] !== host || config.workers_dev !== false)
+    return `it would answer at ${addresses.join(', ') || 'no address of its own'}${config.workers_dev === false ? '' : ' and at a workers.dev address'}, not at ${host} alone`;
+  if (config.preview_urls !== false)
+    return `it does not switch off preview_urls (got ${JSON.stringify(config.preview_urls)})`;
+  const requiredSecrets = config.secrets?.required ?? [];
+  for (const needed of ['OPERATOR_TOKEN', 'SESSION_SECRET', 'RESEND_API_KEY']) {
+    if (!requiredSecrets.includes(needed)) return `its required secrets omit ${needed}`;
+  }
+  if (requiredSecrets.includes('SEED_TOKEN'))
+    return 'its required secrets include SEED_TOKEN, which must never be in production';
+  const [directory] = databases;
+  if (databases.length !== 1 || !directory)
+    return `it binds ${databases.length} databases, not production’s one directory`;
+  if (
+    directory.binding !== 'DIRECTORY' ||
+    directory.database_name !== 'nucleate-directory-production'
+  )
+    return `its database "${directory.database_name}" is not production’s own`;
+  if (!directory.database_id || directory.database_id === previewDirectory.id)
+    return 'its database_id is missing or matches the preview directory’s id';
+  const stores = JSON.stringify(config.durable_objects?.bindings ?? []);
+  if (stores !== JSON.stringify([{ name: 'CHAPTER', class_name: 'ChapterStore' }]))
+    return `its chapter stores are not production’s own: ${stores}`;
+  const exported = JSON.stringify(config.exports ?? {});
+  if (exported !== JSON.stringify(chapterStoreAlone))
+    return `its exports are not production’s one chapter store: ${exported}`;
+  const [unknown] = Object.entries(config)
+    .filter(([key, value]) => !known.has(key) && !holdsNothing(value))
+    .map(([key]) => key);
+  if (unknown) return `it has "${unknown}", which a build for production is not known to have`;
   return undefined;
 }

@@ -91,3 +91,26 @@ export function chooseRank(tx: Transaction, memberId: string, takingPart: boolea
     .run();
   return rankFor(tx, memberId, now);
 }
+
+/**
+ * Persists `takingPart = false` for every chapter member who has not yet recorded an explicit Rank
+ * choice (`null`), so switching `leaderboard` from `opt-in` or `off` to `opt-out` never silently
+ * exposes members who previously saw "Leave me off" on current or past season boards (Epic 8 M1).
+ */
+export function keepUnchosenOffRank(tx: Transaction): void {
+  const everyone = tx.select({ id: members.id }).from(members).all();
+  for (const { id } of everyone) {
+    tx.insert(rankChoices).values({ memberId: id, takingPart: false }).onConflictDoNothing().run();
+  }
+}
+
+/**
+ * Records `takingPart = false` for a removed member so re-inviting them later under the same
+ * chapter member row never silently re-lists them on current or past Rank boards (Epic 8 M1).
+ */
+export function keepMemberOffRank(tx: Transaction, memberId: string): void {
+  tx.insert(rankChoices)
+    .values({ memberId, takingPart: false })
+    .onConflictDoUpdate({ target: rankChoices.memberId, set: { takingPart: false } })
+    .run();
+}

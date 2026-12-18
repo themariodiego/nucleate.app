@@ -64,6 +64,10 @@ export const text = {
     oldLink: 'This link no longer works',
     worksOnce: 'A sign-in link works once, for 15 minutes.',
     newLink: 'Ask for a new link',
+    // Confirmation step so email link scanners cannot burn a one-time token on page load (Q48).
+    confirmTitle: 'Finish signing in',
+    confirmSays: 'Press Sign in to open your chapter workspace.',
+    confirmAction: 'Sign in',
     privacy: 'Privacy',
     accountDeleted: 'Your account has been deleted.',
   },

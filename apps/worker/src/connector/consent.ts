@@ -143,7 +143,7 @@ export async function connectorStatusOf(
  * handle that works once, for ten minutes, in the browser the screen was opened in.
  */
 export const consent = new Hono<InChapter>()
-  .use(servedIn('local', 'preview'))
+  .use(servedIn('local', 'preview', 'production'))
   .get('/consent', async (c) => {
     const { origin, search } = new URL(c.req.url);
     const oauth = connectorHelpers(c.env, origin);
@@ -165,6 +165,14 @@ export const consent = new Hono<InChapter>()
     if (!mayBeSentAccess(client.redirectUri)) return c.body(null, 400);
     const member = await chapterStore(c.env, c.var.chapter).memberOf(c.var.userId);
     if (!member) return c.notFound();
+    const verdict = await takeRateLimit(c.env, [
+      await rateLimitBucket(
+        'conn:consent:open',
+        `${c.var.chapter.id}:${c.var.userId}`,
+        rateLimitRules.connectorConsentMember,
+      ),
+    ]);
+    if (!verdict.allowed) return tooManyRequestsResponse(verdict.retryAfterSeconds);
     const { handle, headers } = await oauth.beginConsent(request);
     await shownTo(c, handle).keep();
     keepCookies(c, headers);

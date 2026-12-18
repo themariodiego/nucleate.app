@@ -234,9 +234,20 @@ test('AC4: I can switch each email kind off and stop one kind from its email', a
   ).toBeVisible();
   const stop = message('Mentions').getByRole('link', { name: /Stop mention emails/ });
   await test.step('One press on the email stops mentions, even signed out', async () => {
+    const posts: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/unsubscribe') {
+        posts.push(request.url());
+      }
+    });
     await page.context().clearCookies();
     await stop.click();
+    await expect(page.getByRole('heading', { name: 'Turn off these emails' })).toBeVisible();
+    expect(posts).toEqual([]);
+    await page.getByRole('button', { name: 'Turn off emails', exact: true }).click();
     await expect(await seen(page.getByText('These emails are turned off'))).toBeVisible();
+    await expect(page).toHaveURL('/settings/unsubscribe');
+    expect(posts).toHaveLength(1);
     await expect(page.getByRole('link', { name: 'Email preferences' })).toHaveAttribute(
       'href',
       '/' + gamma.slug + '/notifications',

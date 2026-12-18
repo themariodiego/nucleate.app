@@ -31,8 +31,17 @@ export const outboxSlackAdapter: SlackAdapter = {
 export const slackWebhookTimeoutMs = 5_000;
 
 /**
+ * Escapes Slack `mrkdwn` control characters (`&`, `<`, `>`) so member display names or titles
+ * cannot inject `<!channel>` mentions or disguised `<url|label>` links into webhook payloads.
+ */
+export function escapeSlackMrkdwn(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/**
  * Production Slack incoming webhook adapter. Re-validates the URL against SSRF rules before
- * posting JSON `{ text }` with `redirect: 'error'` and an explicit timeout.
+ * posting JSON `{ text }` (with Slack `mrkdwn` control characters escaped) using
+ * `redirect: 'error'` and an explicit timeout.
  */
 export function webhookSlackAdapter(fetchFn: typeof fetch = fetch): SlackAdapter {
   return {
@@ -44,7 +53,7 @@ export function webhookSlackAdapter(fetchFn: typeof fetch = fetch): SlackAdapter
         const response = await fetchFn(canonical, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text: escapeSlackMrkdwn(text) }),
           redirect: 'error',
           signal: AbortSignal.timeout(slackWebhookTimeoutMs),
         });

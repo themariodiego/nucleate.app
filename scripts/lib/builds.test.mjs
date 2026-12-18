@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { refusalToDeployToPreview, surroundingsOfABuild } from './builds.mjs';
+import {
+  refusalToDeployToPreview,
+  refusalToDeployToProduction,
+  surroundingsOfABuild,
+} from './builds.mjs';
 
 /**
  * What a build for the preview writes down about itself, cut to what says where it would go and
@@ -206,4 +210,75 @@ test('a build is told the environment it is for, whatever the shell names, and n
   expect(surroundingsOfABuild(shell)).toEqual({ PATH: '/usr/bin' });
   // The shell itself is left as it was: the deploy that follows a build still needs its token.
   expect(shell.CLOUDFLARE_API_TOKEN).toBe('a-token');
+});
+
+const forProduction = {
+  name: 'nucleate-app-production',
+  account_id: 'e38e3f368f8ecc7f86e754703d5d1c44',
+  targetEnvironment: 'production',
+  vars: {
+    ENVIRONMENT: 'production',
+    APP_ORIGIN: 'https://dk.nucleate.app',
+    EMAIL_PROVIDER: 'resend',
+    RESEND_FROM: 'Nucleate <noreply@nucleate.app>',
+  },
+  routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }],
+  workers_dev: false,
+  preview_urls: false,
+  secrets: { required: ['OPERATOR_TOKEN', 'SESSION_SECRET', 'RESEND_API_KEY'] },
+  d1_databases: [
+    {
+      binding: 'DIRECTORY',
+      database_name: 'nucleate-directory-production',
+      database_id: '00000000-0000-0000-0000-000000000000',
+    },
+  ],
+  durable_objects: { bindings: [{ name: 'CHAPTER', class_name: 'ChapterStore' }] },
+  exports: { ChapterStore: { type: 'durable-object', storage: 'sqlite' } },
+};
+
+test('a production build with valid Resend vars, required secrets, and isolated DB is accepted', () => {
+  expect(refusalToDeployToProduction(forProduction)).toBeUndefined();
+});
+
+test.each([
+  [
+    'missing RESEND_FROM',
+    { ...forProduction, vars: { ...forProduction.vars, RESEND_FROM: '' } },
+    'RESEND_FROM',
+  ],
+  [
+    'missing SESSION_SECRET in required secrets',
+    { ...forProduction, secrets: { required: ['OPERATOR_TOKEN', 'RESEND_API_KEY'] } },
+    'omit SESSION_SECRET',
+  ],
+  [
+    'including SEED_TOKEN in required secrets',
+    {
+      ...forProduction,
+      secrets: { required: ['OPERATOR_TOKEN', 'SESSION_SECRET', 'RESEND_API_KEY', 'SEED_TOKEN'] },
+    },
+    'SEED_TOKEN',
+  ],
+  [
+    'reusing preview directory database_id',
+    {
+      ...forProduction,
+      d1_databases: [
+        {
+          binding: 'DIRECTORY',
+          database_name: 'nucleate-directory-production',
+          database_id: '463e3982-7113-42c7-93f9-f8ea9338654f',
+        },
+      ],
+    },
+    'matches the preview directory’s id',
+  ],
+  [
+    'carrying DEMO_CODE',
+    { ...forProduction, vars: { ...forProduction.vars, DEMO_CODE: 'abc' } },
+    'DEMO_CODE',
+  ],
+])('a production build %s is refused', (_, config, why) => {
+  expect(refusalToDeployToProduction(config)).toContain(why);
 });

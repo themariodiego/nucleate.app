@@ -1,9 +1,14 @@
+import { outboxSchema } from '@nucleate/shared';
 import { changeInOtherTab, holdMemberResponse } from './support/member-tab';
 import { expect, type Page } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
 import { holdAnswers } from './support/keyboard';
 
 import { form, title, fillProposal } from './support/proposals';
+
+const { SEED_TOKEN } = readSettings();
 
 async function expireDuringSubmit(page: Page) {
   await fillProposal(page);
@@ -26,6 +31,7 @@ async function signInByMail(page: Page, person: string) {
     .getByRole('link', { name: 'Open sign-in link to ' + email, exact: true })
     .first()
     .click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 test('An expired proposer signs back in to the same draft and submitting clears it @phone', async ({
@@ -74,9 +80,10 @@ test('A different member signing in on the same tab cannot recover the proposerâ
   await as('beta.member2');
   await page.goto('/beta/events/proposals/new');
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
+  // Signing in as a different member on the shared tab wiped the prior proposer's sessionStorage draft.
   await as('alpha.member2');
   await page.goto(form);
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
 });
 
 test('A full 60-character lead name wraps inside the proposal comment at each width @phone', async ({
@@ -234,4 +241,51 @@ test('A real account-change refusal explains itself at the keyboard and respects
     await expect(moveOn ? elsewhere : reload).toBeFocused();
     await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
   }
+});
+
+test('Accepting an invitation as a newly signed-in user on the same tab wipes the prior proposerâ€™s draft @phone', async ({
+  page,
+  as,
+}) => {
+  const email = `invitee.${freshMark()}@nucleate.test`;
+  await as('alpha.lead');
+  const origin = test.info().project.use.baseURL ?? '';
+  const invited = await page.request.post('/api/c/alpha/invitations', {
+    headers: { Origin: origin },
+    data: { people: [{ email, role: 'member' }] },
+  });
+  expect(invited.status()).toBe(201);
+  const outbox = await page.request.get(`/api/demo/outbox?to=${encodeURIComponent(email)}`, {
+    headers: { Authorization: `Bearer ${SEED_TOKEN}` },
+  });
+  const [link = ''] = outboxSchema.parse(await outbox.json()).map((entry) => entry.link);
+  expect(link).toMatch(/\/invitation#[0-9a-f]{64}$/);
+
+  // Prior member expires mid-proposal on this shared tab, leaving proposal:* and return-to-event-proposals in sessionStorage.
+  await as('alpha.member2');
+  await expireDuringSubmit(page);
+  const before = await page.evaluate(() => ({
+    returnKey: sessionStorage.getItem('return-to-event-proposals'),
+    proposalKeys: Object.keys(sessionStorage).filter((key) => key.startsWith('proposal:')),
+  }));
+  expect(before.returnKey).not.toBeNull();
+  expect(before.proposalKeys.length).toBeGreaterThan(0);
+
+  // Brand-new invitee accepts the invitation on the same tab (signedIn: true) and lands on /alpha/home.
+  await page.goto(link);
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
+  await expect(page).toHaveURL('/alpha/home');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+
+  const after = await page.evaluate(() => ({
+    returnKey: sessionStorage.getItem('return-to-event-proposals'),
+    proposalKeys: Object.keys(sessionStorage).filter((key) => key.startsWith('proposal:')),
+  }));
+  expect(after).toEqual({ returnKey: null, proposalKeys: [] });
+
+  // Returning later as the prior proposer confirms their lingering proposal draft was wiped.
+  await as('alpha.member2');
+  await page.goto(form);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Budget estimate (DKK)')).toHaveValue('');
 });

@@ -17,7 +17,7 @@ test('docs/CHAPTER_SETUP.md covers both setup paths, time budget and exact chapt
     ownDeployment: true,
     timeBudgetUnder30Min: true,
   });
-  expect(chapterCreateFlags()).toEqual(['--name', '--slug', '--country', '--lead']);
+  expect(chapterCreateFlags()).toEqual(['--name', '--slug', '--country', '--lead', '--origin']);
   expect(
     chapterCreateFlags(
       "parseArgs({ options: { name: { type: 'string', short: 'n' }, slug: { type: 'string' } } })",

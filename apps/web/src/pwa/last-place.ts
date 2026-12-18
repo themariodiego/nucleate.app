@@ -12,11 +12,19 @@ export const WHATS_NEW_DISMISSED_PREFIX = 'nucleate:whats-new-dismissed:';
 export const whatsNewDismissedKey = (chapter: string, memberId: string) =>
   `${WHATS_NEW_DISMISSED_PREFIX}${chapter}:${memberId}`;
 
+function readStorage(kind: 'localStorage' | 'sessionStorage'): Storage | undefined {
+  try {
+    return globalThis[kind];
+  } catch {
+    return undefined;
+  }
+}
+
 /** Reads the release version this member last dismissed on Home in this chapter, if any. */
 export function readDismissedRelease(chapter: string, memberId: string): string | null {
   if (!chapter || !memberId) return null;
   try {
-    return localStorage.getItem(whatsNewDismissedKey(chapter, memberId));
+    return readStorage('localStorage')?.getItem(whatsNewDismissedKey(chapter, memberId)) ?? null;
   } catch {
     return null;
   }
@@ -26,21 +34,7 @@ export function readDismissedRelease(chapter: string, memberId: string): string 
 export function dismissRelease(chapter: string, memberId: string, version: string): void {
   if (!chapter || !memberId || !version) return;
   try {
-    localStorage.setItem(whatsNewDismissedKey(chapter, memberId), version);
-  } catch {
-    // Storage may be refused.
-  }
-}
-
-function clearDismissedReleases(): void {
-  try {
-    if (typeof localStorage.length !== 'number' || typeof localStorage.key !== 'function') return;
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i += 1) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(WHATS_NEW_DISMISSED_PREFIX)) keys.push(key);
-    }
-    for (const key of keys) localStorage.removeItem(key);
+    readStorage('localStorage')?.setItem(whatsNewDismissedKey(chapter, memberId), version);
   } catch {
     // Storage may be refused.
   }
@@ -88,25 +82,134 @@ export function shouldResumeLastPlace(search: string, standalone: boolean): bool
   return standalone || new URLSearchParams(search).get('source') === 'pwa';
 }
 
+function isRecoverySessionDraftKey(key: string): boolean {
+  return key.startsWith('proposal:') || key.startsWith('["planning",');
+}
+
 /** Saves the member's current chapter pathname when it belongs to their verified chapter. */
 export function rememberLastPlace(chapter: string, memberId: string, pathname: string): void {
   const safe = memberId ? safeChapterPath(pathname) : null;
   if (safe?.chapter !== chapter) return;
   try {
-    localStorage.setItem(LAST_PLACE_KEY, JSON.stringify({ chapter, memberId, path: safe.path }));
+    readStorage('localStorage')?.setItem(
+      LAST_PLACE_KEY,
+      JSON.stringify({ chapter, memberId, path: safe.path }),
+    );
   } catch {
     // Storage may be refused.
   }
 }
 
-/** Clears any stored last place, dismissed What's new markers, pending update drafts, and offline data. */
-export function clearLastPlace(): void {
-  clearSavedDrafts();
-  clearDismissedReleases();
+const LOCAL_DRAFT_PREFIXES = [
+  WHATS_NEW_DISMISSED_PREFIX,
+  'feedback:',
+  'comment:',
+  'feed-comment:',
+  'guide:',
+  'guide-suggestion:',
+  'opportunity:',
+  'xp-correction:',
+  'correction:',
+  'onboarding:',
+  'perk:',
+  'season:',
+  'board-filter:',
+] as const;
+
+const SESSION_DRAFT_PREFIXES = [
+  'proposal:',
+  'focus-record:',
+  '["planning",',
+  'notification-read:',
+] as const;
+
+/** Matches event-crew draft keys (`JSON.stringify([chapter, memberId, eventId]) + ':role' | ':wrap' | ':budget:...'`). */
+const CREW_DRAFT_KEY_RE = /^\["[^"]+","[^"]+","[^"]+"\]:(?:role|wrap|budget:)/;
+const PROPOSAL_RETURN_KEY = 'return-to-event-proposals';
+
+/** Whether this tab has an active passive-expiry proposal or planning sign-in recovery in progress. */
+export function hasPendingProposalReturn(): boolean {
   try {
-    localStorage.removeItem(LAST_PLACE_KEY);
+    return Boolean(readStorage('sessionStorage')?.getItem(PROPOSAL_RETURN_KEY));
+  } catch {
+    return false;
+  }
+}
+
+/** Clears any leftover `return-to-event-proposals` marker and proposal/planning drafts from `sessionStorage`. */
+export function clearPendingProposalDrafts(): void {
+  const session = readStorage('sessionStorage');
+  if (!session) return;
+  try {
+    session.removeItem(PROPOSAL_RETURN_KEY);
   } catch {
     // Storage may be refused.
+  }
+  wipeMatchingKeys(session, isRecoverySessionDraftKey);
+}
+
+function wipeMatchingKeys(storage: Storage | undefined, shouldRemove: (key: string) => boolean) {
+  if (!storage) return;
+  try {
+    if (typeof storage.length !== 'number' || typeof storage.key !== 'function') return;
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key && shouldRemove(key)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    // Storage may be refused.
+  }
+}
+
+/**
+ * Clears stored last place, pending update drafts, offline data, and (by default) all member-keyed
+ * markers and unsent drafts across `localStorage` (including dismissed What's new markers) and
+ * `sessionStorage` (on sign-out, account deletion, switch, or invalidation).
+ * - Pass `{ keepSessionProposal: true }` only while a tab's passive session-expiry recovery UI or
+ *   a withheld chapter refusal (`403`/`404`) is retaining the owner's unsent proposal, review, or
+ *   event draft for reload recovery (still wiping `localStorage` drafts and dismissed What's new
+ *   markers, `last-place`, `offline:*`, and `update-drafts`).
+ * - Pass `{ keepMemberDrafts: true }` only when a mounted tab is passively withheld (`401`/`412`/
+ *   transient `503`) so shell resume/offline state is cleared immediately without letting a stale
+ *   tab wipe another member's or same-member's member-keyed drafts or markers before explicit
+ *   sign-out/switch.
+ */
+export function clearLastPlace(options?: {
+  keepSessionProposal?: boolean;
+  keepMemberDrafts?: boolean;
+}): void {
+  clearSavedDrafts();
+  const local = readStorage('localStorage');
+  try {
+    local?.removeItem(LAST_PLACE_KEY);
+  } catch {
+    // Storage may be refused.
+  }
+  if (!options?.keepMemberDrafts) {
+    wipeMatchingKeys(
+      local,
+      (key) =>
+        LOCAL_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
+        CREW_DRAFT_KEY_RE.test(key),
+    );
+    const session = readStorage('sessionStorage');
+    const keepProposal = Boolean(options?.keepSessionProposal);
+    if (!keepProposal) {
+      try {
+        session?.removeItem(PROPOSAL_RETURN_KEY);
+      } catch {
+        // Storage may be refused.
+      }
+    }
+    wipeMatchingKeys(session, (key) => {
+      if (keepProposal && isRecoverySessionDraftKey(key)) return false;
+      return (
+        SESSION_DRAFT_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
+        CREW_DRAFT_KEY_RE.test(key)
+      );
+    });
   }
   clearOfflineData();
 }
@@ -125,7 +228,7 @@ export function readLastPlaceFor(allowedChapters: readonly string[]): LastPlace 
   }
   let raw: string | null;
   try {
-    raw = localStorage.getItem(LAST_PLACE_KEY);
+    raw = readStorage('localStorage')?.getItem(LAST_PLACE_KEY) ?? null;
   } catch {
     return null;
   }

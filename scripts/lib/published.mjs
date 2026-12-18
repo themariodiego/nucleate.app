@@ -1,16 +1,13 @@
-/** Where this project is published. Both hold demo data and recordings of it, and nothing real. */
+/** Where this project is published. The preview and gallery hold demo data only; production holds real members. */
 
 /** The preview of the app: the newest epic branch, with demo data that each deploy resets. */
 export const preview = 'https://demo.nucleate.app';
 /**
- * Where the preview was until 24 November 2026 (answer A25). That address is kept for the pilot's
- * real members, so nothing of the preview may answer there: each deploy looks
- * (scripts/lib/address-before.mjs). Nothing here makes or holds that address for anybody.
- *
- * This and the deploy's look have an end: both are removed in the change of Epic 12 that puts
- * production at that address. What stands there then is production's, not the preview's to ask.
+ * The real-member pilot deployment (answer A25). It runs as `env.production` with live Resend
+ * delivery and zero demo routes. Preview builds are still refused if they ever name this host
+ * (`scripts/lib/builds.mjs`).
  */
-export const previewBefore = 'https://dk.nucleate.app';
+export const production = 'https://dk.nucleate.app';
 /** The evidence gallery: a page per story with the video of each acceptance criterion. */
 export const gallery = 'https://nucleate-app-evidence.pages.dev';
 /**

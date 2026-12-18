@@ -128,6 +128,7 @@ test('Where the door has a code, a demo person asks for a sign-in link, finds it
     await emailTo(page, email)
       .getByRole('link', { name: `Open sign-in link to ${email}` })
       .click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await session;
     await expect(page).toHaveURL('/alpha/home');
     await expect(
@@ -156,6 +157,7 @@ async function chapterWithItsLead(page: Page) {
   const headers = bearer(SEED_TOKEN);
   const outbox = await page.request.get(`/api/demo/outbox?to=${lead}`, { headers });
   await page.goto(outboxSchema.parse(await outbox.json())[0]?.link ?? '');
+  await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
   await expect(page).toHaveURL(`/${slug}/home`);
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   const said = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
@@ -209,6 +211,7 @@ test('Where the door has a code, a lead invites a demo address, finds the invita
     await emailTo(page, carl)
       .getByRole('link', { name: `Open invitation to ${carl}` })
       .click();
+    await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
     await expect(page).toHaveURL(`/${gamma.slug}/home`);
     await expect(
       closeUp(page.getByText(`You are signed in as ${carl}, a member of Gamma.`)),

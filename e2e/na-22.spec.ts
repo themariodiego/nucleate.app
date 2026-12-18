@@ -33,7 +33,10 @@ async function signOutHere(page: Page) {
 /** Opens the newest link in somebody's email, in a browser where nobody is signed in. */
 async function openTheirLink(page: Page, email: string) {
   await signOutHere(page);
-  await page.goto(await newestLinkTo(page, email));
+  const link = await newestLinkTo(page, email);
+  await page.goto(link);
+  const label = link.includes('/invitation#') ? 'Accept invitation' : 'Sign in';
+  await page.getByRole('button', { name: label, exact: true }).click();
 }
 
 /** Signs somebody who has joined in again, by a sign-in link, as they would. */
@@ -45,6 +48,7 @@ async function signInAgain(page: Page, email: string) {
   });
   expect(asked.status()).toBe(204);
   await page.goto(await newestLinkTo(page, email));
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/home$/);
 }
 

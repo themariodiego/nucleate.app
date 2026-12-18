@@ -4,8 +4,15 @@ import { Hono } from 'hono';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { loginTokens, outbox, users } from '../directory/schema';
+import {
+  deliverEmail,
+  mailModeOf,
+  outboxInsertFor,
+  publicOriginOf,
+  reportMailFailure,
+} from '../mail/deliver';
 import { reportOf } from '../report';
-import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from './outbox';
+import { mailTakes, mayHaveEmailWritten, whereEmailIsKept } from './outbox';
 import {
   rateLimitBucket,
   rateLimitRules,
@@ -22,51 +29,57 @@ import { hashOf, newId, startSession } from './session';
 export const linkLifetime = 15 * 60_000;
 
 /**
- * Makes a sign-in link for the person with this email and puts it in the outbox. For an email the
- * directory does not know, or one the outbox does not take here, nothing is made and nothing is
- * written.
- *
- * Whose email has an invitation: the email of somebody the directory already knows (question
- * Q47). Somebody whose invitation is still unopened comes in by the invitation's own link
- * (invitation.ts), which a lead can send again. The token is in the link's fragment, the part of an
- * address a browser sends to no server, so it is in no request line and no log on its way here.
- * What opens the link is kept as a hash. The link itself, token and all, is in the outbox, which
- * is why this runs only where the outbox is: outbox.ts says where, and for whom.
+ * Makes a sign-in link for the person with this email and delivers it through the environment's
+ * email channel (outbox in local/preview; Resend in production). For an email the directory does
+ * not know, or one the channel does not take here, nothing is made and nothing is written.
  */
 async function sendLink(env: Env, email: string, origin: string): Promise<void> {
-  if (!outboxTakes(env, email)) return;
+  if (!mailTakes(env, email)) return;
+  const mode = mailModeOf(env);
+  if (mode === 'disabled') return;
   const directory = openDirectory(env);
   const invited = await directory.select().from(users).where(eq(users.email, email)).get();
   if (!invited) return;
   const token = newId();
   const now = clock.now().getTime();
+  const createdAt = new Date(now);
+  const outbound = {
+    kind: 'sign-in' as const,
+    id: newId(),
+    to: email,
+    link: `${origin}/sign-in#${token}`,
+    createdAt,
+  };
+  const tokenRow = {
+    tokenHash: await hashOf(token),
+    userId: invited.id,
+    expiresAt: new Date(now + linkLifetime),
+    createdAt,
+  };
+  if (mode === 'outbox') {
+    await directory.batch([
+      // Links that have run out, and the emails that carried them, go as the next one is written.
+      directory.delete(loginTokens).where(lte(loginTokens.expiresAt, createdAt)),
+      directory.delete(outbox).where(lte(outbox.createdAt, new Date(now - linkLifetime))),
+      directory.insert(loginTokens).values(tokenRow),
+      outboxInsertFor(env, outbound),
+    ]);
+    return;
+  }
   await directory.batch([
-    // Links that have run out, and the emails that carried them, go as the next one is written.
-    directory.delete(loginTokens).where(lte(loginTokens.expiresAt, new Date(now))),
-    directory.delete(outbox).where(lte(outbox.createdAt, new Date(now - linkLifetime))),
-    directory.insert(loginTokens).values({
-      tokenHash: await hashOf(token),
-      userId: invited.id,
-      expiresAt: new Date(now + linkLifetime),
-      createdAt: new Date(now),
-    }),
-    directory.insert(outbox).values({
-      id: newId(),
-      to: email,
-      link: `${origin}/sign-in#${token}`,
-      createdAt: new Date(now),
-    }),
+    directory.delete(loginTokens).where(lte(loginTokens.expiresAt, createdAt)),
+    directory.insert(loginTokens).values(tokenRow),
   ]);
+  const outcome = await deliverEmail(env, outbound);
+  if (!outcome.ok) console.error(reportMailFailure('sign-in', outcome));
 }
 
 /**
  * Signing in with a link sent by email. Mounted at `/api/sign-in`.
  *
- * It answers where an email is a row of the outbox: in the local app, where a test reads it, and
- * on the preview, where the demo inbox shows it to a browser that has typed the demo door's code
- * (answer A20). Anywhere else it answers 404 and writes nothing: there is no provider that sends
- * yet and no limit on asking, and a link that nobody can be sent is not kept (questions Q48 and
- * Q49). The web app's sign-in screen says so where it is built for such a place.
+ * It answers in the local app and on the preview (via the D1 outbox / demo inbox), and in
+ * production when Resend and an HTTPS `APP_ORIGIN` are configured. Anywhere else it answers 404
+ * and writes nothing.
  */
 export const signIn = new Hono<{ Bindings: Env }>()
   .use(whereEmailIsKept)
@@ -93,8 +106,9 @@ export const signIn = new Hono<{ Bindings: Env }>()
       now,
     );
     if (!emailVerdict.allowed) return tooManyRequestsResponse(emailVerdict.retryAfterSeconds);
+    const origin = publicOriginOf(c.env, c.req.url);
     c.executionCtx.waitUntil(
-      sendLink(c.env, asked.data.email, new URL(c.req.url).origin).catch((error: unknown) => {
+      sendLink(c.env, asked.data.email, origin).catch((error: unknown) => {
         console.error(reportOf(error, 'sending a sign-in link'));
       }),
     );

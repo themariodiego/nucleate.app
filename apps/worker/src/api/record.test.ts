@@ -8,7 +8,7 @@ import worker from '../index';
 // strict per-lead sharing with zero disclosure to anyone else.
 
 const origin = 'https://nucleate.test';
-const seed = { Authorization: 'Bearer ' + env.SEED_TOKEN };
+const seed = { Authorization: `Bearer ${env.SEED_TOKEN ?? ''}` };
 const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
 const idOf = (person: string) => `member-demo-alpha.${person}`;

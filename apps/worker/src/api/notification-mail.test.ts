@@ -235,3 +235,32 @@ it('each emitted stop link grants only its recipient’s category even after the
     });
   }
 });
+
+it('backs off mail_queue retries exponentially (1m, 2m, 4m, 8m, 16m) and drops the job after 5 retries', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await mention();
+  // Remove recipient's D1 membership temporarily so deliver() returns 'retry' every time.
+  await env.DIRECTORY.exec(`DELETE FROM memberships WHERE user_id = '${recipient}'`);
+  const readRetryAt = () =>
+    runInDurableObject(alpha(), (_, state) =>
+      state.storage.sql
+        .exec<{ retry_at: number | null }>('SELECT retry_at FROM mail_queue')
+        .toArray(),
+    );
+
+  const expectedDelaysMs = [60_000, 120_000, 240_000, 480_000, 960_000];
+  let nowMs = sunday.getTime();
+  for (const expectedDelay of expectedDelaysMs) {
+    vi.mocked(clock.now).mockReturnValue(new Date(nowMs));
+    await runDurableObjectAlarm(alpha());
+    const rows = await readRetryAt();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.retry_at).toBe(nowMs + expectedDelay);
+    nowMs += expectedDelay;
+  }
+
+  // Sixth attempt exhausts the 5-retry budget and drops the job cleanly from mail_queue.
+  vi.mocked(clock.now).mockReturnValue(new Date(nowMs));
+  await runDurableObjectAlarm(alpha());
+  expect(await readRetryAt()).toEqual([]);
+});

@@ -901,6 +901,7 @@ export const goals = sqliteTable(
     memberId: text()
       .notNull()
       .references(() => members.id, { onDelete: 'cascade' }),
+    clientId: text(),
     seasonId: text().references(() => seasons.id, { onDelete: 'set null' }),
     title: text().notNull(),
     note: text().notNull().default(''),
@@ -908,7 +909,10 @@ export const goals = sqliteTable(
     createdAt,
     updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
   },
-  (row) => [index('goals_by_member_season').on(row.memberId, row.seasonId, row.createdAt)],
+  (row) => [
+    index('goals_by_member_season').on(row.memberId, row.seasonId, row.createdAt),
+    uniqueIndex('goals_by_member_client').on(row.memberId, row.clientId),
+  ],
 );
 
 /** On-board chapter tasks that a member linked to one of their goals (story 9.2). */
@@ -1041,6 +1045,7 @@ export const feedback = sqliteTable(
     repliedBy: text().references(() => members.id, { onDelete: 'set null' }),
     shareNameWithMaintainers: integer({ mode: 'boolean' }).notNull().default(false),
     passedToMaintainersAt: integer({ mode: 'timestamp_ms' }),
+    maintainerDeliveredAt: integer({ mode: 'timestamp_ms' }),
     createdAt,
   },
   (row) => [

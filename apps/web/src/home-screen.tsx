@@ -55,7 +55,13 @@ export function Notice({
  * again. Try again leaves the keyboard on the main content of the screen that asks once more, and
  * not on nothing.
  */
-export function CouldNotLoadNotice({ retry }: { retry: () => void }) {
+export function CouldNotLoadNotice({
+  retry,
+  takesKeyboard = false,
+}: {
+  retry: () => void;
+  takesKeyboard?: boolean;
+}) {
   const again = () => {
     retry();
     // Once the screen that asks again is drawn: on the way in that is a screen of its own.
@@ -64,17 +70,27 @@ export function CouldNotLoadNotice({ retry }: { retry: () => void }) {
     });
   };
   return (
-    <Notice title={text.load.failed} action={<Button onClick={again}>{text.load.retry}</Button>}>
+    <Notice
+      takesKeyboard={takesKeyboard}
+      title={text.load.failed}
+      action={<Button onClick={again}>{text.load.retry}</Button>}
+    >
       <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
     </Notice>
   );
 }
 
 /** A screen of one card that could not be loaded. */
-export function CouldNotLoad({ retry }: { retry: () => void }) {
+export function CouldNotLoad({
+  retry,
+  takesKeyboard = false,
+}: {
+  retry: () => void;
+  takesKeyboard?: boolean;
+}) {
   return (
     <Centred>
-      <CouldNotLoadNotice retry={retry} />
+      <CouldNotLoadNotice retry={retry} takesKeyboard={takesKeyboard} />
     </Centred>
   );
 }
