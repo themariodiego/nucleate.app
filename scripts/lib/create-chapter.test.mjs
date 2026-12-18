@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { formatChapterCreated, parseRemoteOrigin } from './create-chapter.mjs';
+import { chapterCreationArgs, formatChapterCreated, parseRemoteOrigin } from './create-chapter.mjs';
 
 test('parseRemoteOrigin accepts https origins and http localhost only, rejecting paths, http remotes, and credentials', () => {
   expect(parseRemoteOrigin('https://dk.nucleate.app')).toBe('https://dk.nucleate.app');
@@ -53,4 +53,45 @@ test('formatChapterCreated prints accurate live-email confirmation for remote de
     'No email leaves this machine: the invitation is in the local app’s outbox.',
   );
   expect(explicitLocalText).not.toContain('email was sent');
+});
+
+test('chapterCreationArgs validates and normalizes chapter fields while refusing reserved slugs and invalid countries', () => {
+  expect(
+    chapterCreationArgs({
+      name: '  Nordic Chapter  ',
+      slug: ' nordic-1 ',
+      country: ' dk ',
+      leadEmail: ' Lead@Example-Chapter.org ',
+    }),
+  ).toEqual({
+    name: 'Nordic Chapter',
+    slug: 'nordic-1',
+    country: 'DK',
+    leadEmail: 'lead@example-chapter.org',
+  });
+
+  expect(() =>
+    chapterCreationArgs({
+      name: 'Line\nBreak',
+      slug: 'nordic',
+      country: 'DK',
+      leadEmail: 'lead@example-chapter.org',
+    }),
+  ).toThrow(/one line/);
+  expect(() =>
+    chapterCreationArgs({
+      name: 'Nordic',
+      slug: 'demo',
+      country: 'DK',
+      leadEmail: 'lead@example-chapter.org',
+    }),
+  ).toThrow(/reserved/);
+  expect(() =>
+    chapterCreationArgs({
+      name: 'Nordic',
+      slug: 'nordic',
+      country: 'AQ',
+      leadEmail: 'lead@example-chapter.org',
+    }),
+  ).toThrow(/ISO 3166-1/);
 });

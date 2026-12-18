@@ -32,6 +32,7 @@
     "build:preview": "node scripts/build-preview.mjs",
     "build:production": "node scripts/build-production.mjs",
     "deploy:preview": "node scripts/deploy-preview.mjs",
+    "deploy:production": "node scripts/deploy-production.mjs",
     "evidence:publish": "node scripts/publish-evidence.mjs"
   },
   "devDependencies": {

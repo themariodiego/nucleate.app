@@ -1,0 +1,124 @@
+# Production deploy (dk.nucleate.app): 1-click deploy from GitHub Actions on main, with optional
+# first-chapter creation so the product owner can launch a chapter from a phone with no local
+# terminal, no Wrangler CLI, and no manual wrangler.jsonc edits.
+#
+# What keeps the production secrets close:
+# - Started by hand only (`workflow_dispatch`): never on push or pull_request, so untrusted code
+#   never meets the secrets.
+# - The job that reads the secrets starts for `main` only (`refs/heads/main`), inside GitHub's
+#   `production` environment. Starting the workflow on any other branch runs only `not-main`, which
+#   holds no rights and reads no secret, and fails plainly.
+# - The secrets reach one step, the last (`node scripts/deploy-production.mjs`), with no package
+#   manager around it and no dependency cache. Installing and building happen before it without any
+#   secret.
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      chapter_name:
+        description: 'Optional: create a chapter after deploy (e.g. Nucleate Denmark)'
+        required: false
+        default: ''
+        type: string
+      chapter_slug:
+        description: 'Optional: short URL slug for the new chapter (e.g. dk)'
+        required: false
+        default: ''
+        type: string
+      chapter_country:
+        description: 'Optional: two-letter ISO country code for currency (e.g. DK)'
+        required: false
+        default: ''
+        type: string
+      lead_email:
+        description: 'Optional: email address for the chapter first lead invitation'
+        required: false
+        default: ''
+        type: string
+
+# GitHub's own token may read the code and nothing else.
+permissions:
+  contents: read
+
+# One production deploy at a time, never cutting a live deploy mid-flight.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://dk.nucleate.app
+    steps:
+      # Only whether the secrets are set reaches this step, never their values.
+      - name: Are the production secrets there?
+        env:
+          CLOUDFLARE_TOKEN_IS_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          RESEND_KEY_IS_SET: ${{ secrets.RESEND_API_KEY != '' }}
+        run: |
+          missing=""
+          if [ "$CLOUDFLARE_TOKEN_IS_SET" != "true" ]; then
+            missing="CLOUDFLARE_API_TOKEN"
+          fi
+          if [ "$RESEND_KEY_IS_SET" != "true" ]; then
+            missing="${missing:+$missing and }RESEND_API_KEY"
+          fi
+          if [ -n "$missing" ]; then
+            echo "::error::Nothing was deployed. GitHub's production environment is missing $missing. Add it under Settings -> Environments -> production."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # GitHub's token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          # No cache is read in a job that holds secrets: what it installs comes from the
+          # registry, checked against the lockfile.
+          package-manager-cache: false
+      - name: Install what the lockfile names
+        run: pnpm install --frozen-lockfile
+
+      # No secret here: this step runs the build tools and every package the app is made with.
+      - name: Build the app for production
+        run: pnpm build:production
+
+      # The one step with the production secrets. It refuses a build that is not production's own
+      # or that carries a secret, ensures the EU directory exists and is migrated, preserves any
+      # existing session secret while uploading secrets, deploys, checks live health and demo 404,
+      # and optionally creates the requested chapter.
+      - name: Deploy production
+        run: node scripts/deploy-production.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAINTAINER_EMAIL: ${{ vars.MAINTAINER_EMAIL }}
+          CHAPTER_NAME: ${{ inputs.chapter_name }}
+          CHAPTER_SLUG: ${{ inputs.chapter_slug }}
+          CHAPTER_COUNTRY: ${{ inputs.chapter_country }}
+          CHAPTER_LEAD_EMAIL: ${{ inputs.lead_email }}
+
+  # Started by hand on a branch other than main. The job above did not start, so no secret was read.
+  not-main:
+    name: Not the main branch
+    if: ${{ github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Nothing is deployed from this branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          echo "::error::Nothing was deployed. Production deploys only from main, not $BRANCH."
+          exit 1

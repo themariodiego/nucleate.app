@@ -9,6 +9,12 @@ const folder = new URL('../../.github/workflows/', import.meta.url);
 /** The workflow that deploys the preview, and its step that runs the deploy command with the token. */
 export const previewWorkflow = { file: 'preview.yml', deployStep: 'Deploy the preview' };
 
+/** The workflow that deploys production, and its step that runs the deploy command with the secrets. */
+export const productionWorkflow = {
+  file: 'deploy-production.yml',
+  deployStep: 'Deploy production',
+};
+
 /**
  * The workflow that accepts and returns stories. Each of the two acts is one step, which changes
  * the board and writes the change to a branch. The step has the same name in the job that a

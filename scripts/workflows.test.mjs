@@ -12,12 +12,13 @@ import {
   workflowFile,
 } from './lib/checks-workflow.mjs';
 import { requiredCheck } from './lib/protection.mjs';
-import { preview as previewAddress } from './lib/published.mjs';
+import { preview as previewAddress, production as productionAddress } from './lib/published.mjs';
 import {
   acceptanceWorkflow,
   commandOf,
   jobsIn,
   previewWorkflow,
+  productionWorkflow,
   saidIn,
   workflowFiles,
 } from './lib/workflow-files.mjs';
@@ -54,8 +55,13 @@ const jobNamed = (file, id) => {
 const under = (text, key) => new RegExp(`^${key}:\\n((?: .*\\n)+)`, 'm').exec(text)?.[1];
 
 describe('every workflow', () => {
-  it('is one of the three that these tests hold: a new one is added here with it', () => {
-    expect(files.map(({ name }) => name)).toEqual(['acceptance.yml', 'checks.yml', 'preview.yml']);
+  it('is one of the four that these tests hold: a new one is added here with it', () => {
+    expect(files.map(({ name }) => name)).toEqual([
+      'acceptance.yml',
+      'checks.yml',
+      'deploy-production.yml',
+      'preview.yml',
+    ]);
     for (const { name, jobs: ofFile } of files) {
       expect(ofFile.length, `The jobs of ${name}`).toBeGreaterThan(0);
       for (const { steps, id } of ofFile) {
@@ -109,15 +115,21 @@ describe('every workflow', () => {
       // request where it is. The rehearsal writes nowhere.
       'acceptance.yml accept: contents: write, pull-requests: write',
       'acceptance.yml send-back: contents: write, pull-requests: write',
+      // The job that refuses production deploys from branches other than main has no rights at all.
+      'deploy-production.yml not-main: {}',
       // The job that only says a branch is no epic branch has no rights at all.
       'preview.yml not-an-epic-branch: {}',
     ]);
   });
 
-  it('reads a secret of the repository in one job only, which GitHub opens for the environment `preview`', () => {
+  it('reads repository secrets in the deploy jobs only, each inside its own GitHub environment', () => {
     const reading = jobs.filter(({ head, steps }) => /\bsecrets\b/.test([head, ...steps].join()));
-    expect(reading.map(({ named }) => named)).toEqual(['preview.yml deploy']);
-    expect(reading[0]?.head).toMatch(/^environment:\n {2}name: preview$/m);
+    expect(reading.map(({ named }) => named)).toEqual([
+      'deploy-production.yml deploy',
+      'preview.yml deploy',
+    ]);
+    expect(reading[0]?.head).toMatch(/^environment:\n {2}name: production$/m);
+    expect(reading[1]?.head).toMatch(/^environment:\n {2}name: preview$/m);
     // Nothing above the jobs reads one either.
     for (const { name, said } of files) {
       expect(said.split(/^jobs:$/m)[0], name).not.toMatch(/\bsecrets\b/);
@@ -401,6 +413,118 @@ describe('the deploy of the preview (preview.yml)', () => {
   });
 
   it('reads no cache in the job that holds the secret, and leaves no token of GitHub’s in its checkout', () => {
+    const steps = deploy.steps.join('\n');
+    expect(steps).not.toMatch(/actions\/cache/);
+    expect(steps).toMatch(/^ {2}package-manager-cache: false$/m);
+    expect(steps).toMatch(/^ {2}persist-credentials: false$/m);
+  });
+});
+
+describe('the deploy of production (deploy-production.yml)', () => {
+  const { said } = fileNamed(productionWorkflow.file);
+  const deploy = jobNamed(productionWorkflow.file, 'deploy');
+  const refusal = jobNamed(productionWorkflow.file, 'not-main');
+
+  it('is started by hand only (workflow_dispatch), never on push or pull request, with optional chapter inputs', () => {
+    const trigger = under(said, 'on') ?? '';
+    expect(trigger).toMatch(/^ {2}workflow_dispatch:\n {4}inputs:\n/);
+    expect(trigger).not.toMatch(/^ {2}(push|pull_request|pull_request_target|workflow_run):/m);
+    for (const input of ['chapter_name', 'chapter_slug', 'chapter_country', 'lead_email']) {
+      expect(trigger).toMatch(
+        new RegExp(
+          `^ {6}${input}:\\n {8}description: .+?\\n {8}required: false\\n {8}default: ''\\n {8}type: string$`,
+          'm',
+        ),
+      );
+    }
+  });
+
+  it('gives GitHub’s own token read-only rights and runs one deploy at a time without interrupting a live deploy', () => {
+    expect(under(said, 'permissions')).toBe('  contents: read\n');
+    expect(under(said, 'concurrency')).toBe('  group: production\n  cancel-in-progress: false\n');
+    expect(said).not.toMatch(/: write\b/);
+  });
+
+  it('is two jobs: one deploys from main only, the other fails plainly on any other branch', () => {
+    expect(fileNamed(productionWorkflow.file).jobs.map(({ id }) => id)).toEqual([
+      'deploy',
+      'not-main',
+    ]);
+    expect(deploy.head).toMatch(/^name: Deploy production$/m);
+    expect(deploy.head).toMatch(/^if: github\.ref == 'refs\/heads\/main'$/m);
+    expect(refusal.head).toMatch(/^name: Not the main branch$/m);
+    expect(refusal.head).toMatch(/^if: \$\{\{ github\.ref != 'refs\/heads\/main' \}\}$/m);
+    expect(refusal.head).toMatch(/^permissions: \{\}$/m);
+    expect(refusal.steps).toHaveLength(1);
+    expect(commandOf(refusal.steps[0] ?? '')).toContain('exit 1');
+  });
+
+  it('deploys inside GitHub’s production environment at dk.nucleate.app', () => {
+    expect(deploy.head).toMatch(
+      new RegExp(`^environment:\\n {2}name: production\\n {2}url: ${productionAddress}$`, 'm'),
+    );
+  });
+
+  it('runs, in order, these steps and no other: secret check, checkout, pnpm, node, lockfile install, production build, and production deploy', () => {
+    const named = deploy.steps.map((step) => step.split('\n', 1)[0]?.replace(/@.*/, ''));
+    expect(named).toEqual([
+      'name: Are the production secrets there?',
+      'uses: actions/checkout',
+      'uses: pnpm/action-setup',
+      'uses: actions/setup-node',
+      'name: Install what the lockfile names',
+      'name: Build the app for production',
+      `name: ${productionWorkflow.deployStep}`,
+    ]);
+    expect(deploy.steps.slice(-3)).toEqual([
+      'name: Install what the lockfile names\nrun: pnpm install --frozen-lockfile',
+      'name: Build the app for production\nrun: pnpm build:production',
+      [
+        `name: ${productionWorkflow.deployStep}`,
+        'run: node scripts/deploy-production.mjs',
+        'env:',
+        '  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}',
+        '  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}',
+        '  MAINTAINER_EMAIL: ${{ vars.MAINTAINER_EMAIL }}',
+        '  CHAPTER_NAME: ${{ inputs.chapter_name }}',
+        '  CHAPTER_SLUG: ${{ inputs.chapter_slug }}',
+        '  CHAPTER_COUNTRY: ${{ inputs.chapter_country }}',
+        '  CHAPTER_LEAD_EMAIL: ${{ inputs.lead_email }}',
+      ].join('\n'),
+    ]);
+    expect(deploy.steps.filter((step) => /^\s*if:/m.test(step))).toEqual([]);
+  });
+
+  it('gives secrets to nothing that installs or builds: step 1 checks presence only, and only the last step runs node scripts/deploy-production.mjs', () => {
+    const withSecrets = deploy.steps.filter((step) => step.includes('secrets.'));
+    expect(withSecrets).toHaveLength(2);
+    expect(withSecrets[0]).toContain(
+      "CLOUDFLARE_TOKEN_IS_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}",
+    );
+    expect(withSecrets[0]).toContain("RESEND_KEY_IS_SET: ${{ secrets.RESEND_API_KEY != '' }}");
+    expect(withSecrets[0]).not.toMatch(/^\s*(CLOUDFLARE_API_TOKEN|RESEND_API_KEY):/m);
+    expect(withSecrets[1]).toBe(deploy.steps.at(-1));
+    expect(deploy.head).not.toMatch(/^env:/m);
+    expect(said.split(/^jobs:$/m)[0]).not.toMatch(/^env:/m);
+    expect(commandOf(deploy.steps.at(-1) ?? '')).toBe('node scripts/deploy-production.mjs');
+    expect(manifest.scripts['deploy:production']).toBe('node scripts/deploy-production.mjs');
+    expect(manifest.scripts['build:production']).toBe('node scripts/build-production.mjs');
+    const deployCommand = readFileSync(new URL('deploy-production.mjs', import.meta.url), 'utf8');
+    expect(deployCommand).not.toMatch(/\bbuild\(|\bvite\b|pnpm install/);
+    expect(deployCommand).not.toContain('demo.nucleate.app');
+    const inOrder = [
+      'refusalToDeployToProduction(config)',
+      'await ensureProductionDirectory(',
+      'patchBuiltProductionConfig(config,',
+      'await verifyProductionLive(',
+      'await provisionChapterIfRequested(',
+    ].map((words) => deployCommand.indexOf(words));
+    expect(inOrder).not.toContain(-1);
+    expect(inOrder).toEqual(inOrder.toSorted((one, other) => one - other));
+    expect(said).not.toMatch(/wrangler|curl|api\.cloudflare/);
+  });
+
+  it('reads no cache in the job that holds secrets, and leaves no GitHub token in its checkout', () => {
     const steps = deploy.steps.join('\n');
     expect(steps).not.toMatch(/actions\/cache/);
     expect(steps).toMatch(/^ {2}package-manager-cache: false$/m);

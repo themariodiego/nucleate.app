@@ -259,6 +259,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://dk.nucleate.app/api/demo/people
 # Expected: 404 (demo routes are not present in production)
 ```
 
+> **One-click GitHub Actions deploy (`dk.nucleate.app`):** For the `dk.nucleate.app` pilot hosted from this repository, you can skip Steps 2–7 above and deploy directly from a phone or browser via **Actions → Deploy production → Run workflow** on `main` (`.github/workflows/deploy-production.yml`, backed by `pnpm deploy:production`). Add `CLOUDFLARE_API_TOKEN` and `RESEND_API_KEY` (and optional `MAINTAINER_EMAIL` variable) to GitHub’s `production` environment once; the workflow creates or reuses the EU `DIRECTORY` D1 database, applies remote migrations, preserves any existing `SESSION_SECRET`, verifies `/api/health`, `/api/demo/people` (`404`) and `/` (indexable), and—when all four optional chapter inputs (`chapter_name`, `chapter_slug`, `chapter_country`, `lead_email`) are filled in—creates the chapter and sends the first lead’s invitation automatically.
+
 #### Step 7 — Create your chapter and sign in as the first lead (minutes 20–24)
 
 Create your chapter against the live production deployment using `pnpm chapter:create --origin`:
