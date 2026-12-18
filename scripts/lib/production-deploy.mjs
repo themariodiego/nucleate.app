@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { lstatSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refusalToDeployToProduction } from './builds.mjs';
 import { chapterCreationArgs, normalizeEmail } from './create-chapter.mjs';
-import { account, previewDirectory } from './published.mjs';
+import { previewDirectory, production, productionAccount } from './published.mjs';
 
 export { provisionChapterIfRequested, verifyProductionLive } from './production-verify.mjs';
 
@@ -38,6 +40,16 @@ const allowedWranglerEnvKeys = [
 ];
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const productionHost = new URL(production).host;
+const expectedRuleGlobs = ['**/*.js', '**/*.mjs'];
+const expectedRunWorkerFirst = ['/api/*', '/mcp', '/oauth/*', '/.well-known/*'];
+const expectedAssetKeys = ['directory', 'not_found_handling', 'run_worker_first'];
+const allowedProductionArtifactVars = [
+  'ENVIRONMENT',
+  'APP_ORIGIN',
+  'EMAIL_PROVIDER',
+  'RESEND_FROM',
+];
 
 /** @param {string | undefined} value */
 const nonEmpty = (value) => (value && value.length > 0 ? value : undefined);
@@ -76,7 +88,7 @@ export function requireProductionToken(env) {
 export function createProductionCloudflare(token, fetchIt = fetch) {
   const verifiedToken = requireProductionToken({ CLOUDFLARE_API_TOKEN: token });
   return (path, { method = 'GET', headers = {}, body } = {}) =>
-    fetchIt(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
+    fetchIt(`https://api.cloudflare.com/client/v4/accounts/${productionAccount}${path}`, {
       method,
       headers: { Authorization: `Bearer ${verifiedToken}`, ...headers },
       ...(body !== undefined && { body }),
@@ -338,9 +350,197 @@ export function planProductionSecrets({
 }
 
 /**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is readonly unknown[]}
+ */
+function isUnknownArray(value) {
+  return Array.isArray(value);
+}
+
+/**
+ * @param {Record<string, unknown>} record
+ * @param {readonly string[]} expectedKeys
+ */
+function hasExactKeys(record, expectedKeys) {
+  const keys = Object.keys(record);
+  return (
+    keys.length === expectedKeys.length && expectedKeys.every((key) => Object.hasOwn(record, key))
+  );
+}
+
+/**
+ * @param {unknown} value
+ * @param {readonly string[]} expected
+ */
+function isStringArrayEqual(value, expected) {
+  return (
+    isUnknownArray(value) &&
+    value.length === expected.length &&
+    value.every((entry, index) => entry === expected[index])
+  );
+}
+
+/** @param {unknown} rules */
+function hasExpectedProductionRules(rules) {
+  if (!isUnknownArray(rules) || rules.length !== 1) return false;
+  const [first] = rules;
+  return (
+    isPlainObject(first) &&
+    hasExactKeys(first, ['type', 'globs']) &&
+    first.type === 'ESModule' &&
+    isStringArrayEqual(first.globs, expectedRuleGlobs)
+  );
+}
+
+/** @param {unknown} routes */
+function hasExpectedProductionRoutes(routes) {
+  if (!isUnknownArray(routes) || routes.length !== 1) return false;
+  const [first] = routes;
+  return (
+    isPlainObject(first) &&
+    hasExactKeys(first, ['pattern', 'custom_domain']) &&
+    first.pattern === productionHost &&
+    first.custom_domain === true
+  );
+}
+
+/** @param {unknown} assets */
+function refusalForProductionAssets(assets) {
+  if (!isPlainObject(assets)) {
+    return 'its assets configuration is missing or not an object';
+  }
+  const extraKeys = Object.keys(assets).filter((key) => !expectedAssetKeys.includes(key));
+  if (extraKeys.length > 0) {
+    return `its assets configuration has unexpected keys: ${extraKeys.join(', ')}`;
+  }
+  const missingKeys = expectedAssetKeys.filter((key) => !Object.hasOwn(assets, key));
+  if (missingKeys.length > 0) {
+    return `its assets configuration is missing required keys: ${missingKeys.join(', ')}`;
+  }
+  if (assets.directory !== '../client') {
+    return `its assets.directory is ${JSON.stringify(assets.directory)}, expected "../client"`;
+  }
+  if (assets.not_found_handling !== 'single-page-application') {
+    return `its assets.not_found_handling is ${JSON.stringify(assets.not_found_handling)}, expected "single-page-application"`;
+  }
+  if (!isStringArrayEqual(assets.run_worker_first, expectedRunWorkerFirst)) {
+    return `its assets.run_worker_first must be exactly ${JSON.stringify(expectedRunWorkerFirst)}`;
+  }
+  return undefined;
+}
+
+/**
+ * @param {unknown} vars
+ * @param {boolean} allowMaintainerEmail
+ */
+function refusalForProductionVars(vars, allowMaintainerEmail) {
+  if (!isPlainObject(vars)) {
+    return 'its vars configuration is missing or not an object';
+  }
+  const allowed = new Set(
+    allowMaintainerEmail
+      ? [...allowedProductionArtifactVars, 'MAINTAINER_EMAIL']
+      : allowedProductionArtifactVars,
+  );
+  const unexpected = Object.keys(vars).filter((key) => !allowed.has(key));
+  if (unexpected.length > 0) {
+    return `its vars contain unexpected keys: ${unexpected.join(', ')}`;
+  }
+  return undefined;
+}
+
+/**
+ * @param {unknown} vars
+ * @returns {Record<string, unknown>}
+ */
+function pickAllowedProductionVars(vars) {
+  /** @type {Record<string, unknown>} */
+  const picked = {};
+  if (!isPlainObject(vars)) return picked;
+  for (const key of allowedProductionArtifactVars) {
+    if (Object.hasOwn(vars, key)) picked[key] = vars[key];
+  }
+  return picked;
+}
+
+/**
+ * Strictly pins the untrusted `build` artifact's `wrangler.json` fields across the `build` ->
+ * `deploy` trust boundary: entrypoint (`main`), bundling (`no_bundle`), module `rules`, exact
+ * custom-domain `routes` entry, `assets` shape (no `binding` or extra keys), and `vars` allowlist.
+ * Returns a plain-English refusal reason, or `undefined` when every pinned field matches.
+ * @param {import('./builds.mjs').BuiltConfig} config
+ * @param {{ allowMaintainerEmail?: boolean }} [options]
+ * @returns {string | undefined}
+ */
+export function refusalForProductionArtifact(config, { allowMaintainerEmail = false } = {}) {
+  if (!isPlainObject(config)) return 'its configuration is not a JSON object';
+  if (config.main !== 'index.js') {
+    return `its main entrypoint is ${JSON.stringify(config.main)}, expected "index.js"`;
+  }
+  if (config.no_bundle !== true) {
+    return `its no_bundle setting is ${JSON.stringify(config.no_bundle)}, expected true`;
+  }
+  if (!hasExpectedProductionRules(config.rules)) {
+    return 'its rules must be exactly [{"type":"ESModule","globs":["**/*.js","**/*.mjs"]}]';
+  }
+  if (!hasExpectedProductionRoutes(config.routes)) {
+    return `its routes must be exactly [{"pattern":${JSON.stringify(productionHost)},"custom_domain":true}]`;
+  }
+  const assetsRefusal = refusalForProductionAssets(config.assets);
+  if (assetsRefusal) return assetsRefusal;
+  const varsRefusal = refusalForProductionVars(config.vars, allowMaintainerEmail);
+  if (varsRefusal) return varsRefusal;
+  return undefined;
+}
+
+/**
+ * Recursively verifies that `rootDir` and every entry inside it is a regular file or directory,
+ * refusing any symbolic link or special file (FIFO, socket, device) across the `build` -> `deploy`
+ * artifact trust boundary.
+ * @param {string} rootDir
+ */
+export function assertNoSymlinksInDirectory(rootDir) {
+  const rootStats = lstatSync(rootDir);
+  if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) {
+    throw new Error(
+      `Refused build artifact: "${rootDir}" is not a regular directory (symbolic links and special files are forbidden).`,
+    );
+  }
+  /** @param {string} dir */
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = join(dir, entry.name);
+      const relPath = relative(rootDir, entryPath).replaceAll('\\', '/');
+      const stats = lstatSync(entryPath);
+      if (entry.isSymbolicLink() || stats.isSymbolicLink()) {
+        throw new Error(
+          `Refused build artifact: "${relPath}" is a symbolic link, which is forbidden in a production build.`,
+        );
+      }
+      if (!stats.isFile() && !stats.isDirectory()) {
+        throw new Error(`Refused build artifact: "${relPath}" is not a regular file or directory.`);
+      }
+      if (stats.isDirectory()) {
+        walk(entryPath);
+      }
+    }
+  };
+  walk(rootDir);
+}
+
+/**
  * Returns a patched copy of the built production `wrangler.json` with the real EU D1 UUID and
  * validated, normalized optional `MAINTAINER_EMAIL`, re-validated against
- * `refusalToDeployToProduction` and the expected Cloudflare account id.
+ * `refusalForProductionArtifact`, `refusalToDeployToProduction`, and the expected production
+ * Cloudflare account id.
  * @param {import('./builds.mjs').BuiltConfig} config
  * @param {{ databaseId: string, maintainerEmail?: string | undefined }} updates
  * @returns {import('./builds.mjs').BuiltConfig}
@@ -351,6 +551,10 @@ export function patchBuiltProductionConfig(config, { databaseId, maintainerEmail
       'Refused to patch production config: databaseId is invalid, placeholder, or preview.',
     );
   }
+  const artifactRefusal = refusalForProductionArtifact(config);
+  if (artifactRefusal) {
+    throw new Error(`Refused to patch production config: ${artifactRefusal}.`);
+  }
   const [directory] = config.d1_databases ?? [];
   if ((config.d1_databases?.length ?? 0) !== 1 || !directory) {
     throw new Error(
@@ -359,23 +563,27 @@ export function patchBuiltProductionConfig(config, { databaseId, maintainerEmail
   }
   const trimmedEmail = maintainerEmail?.trim();
   const normalizedEmail = trimmedEmail ? normalizeEmail(trimmedEmail, 'MAINTAINER_EMAIL') : '';
-  const vars = {
-    ...config.vars,
-    ...(normalizedEmail ? { MAINTAINER_EMAIL: normalizedEmail } : {}),
-  };
+  const vars = pickAllowedProductionVars(config.vars);
+  if (normalizedEmail) vars.MAINTAINER_EMAIL = normalizedEmail;
   /** @type {import('./builds.mjs').BuiltConfig} */
   const patched = {
     ...config,
     vars,
     d1_databases: [{ ...directory, database_id: databaseId }],
   };
-  if (patched.account_id !== account) {
+  if (patched.account_id !== productionAccount) {
     throw new Error(
       `Refused to patch production config: account_id "${patched.account_id ?? ''}" does not match expected production account.`,
     );
   }
   const refusal = refusalToDeployToProduction(patched);
   if (refusal) throw new Error(`Patched production config was refused: ${refusal}.`);
+  const patchedArtifactRefusal = refusalForProductionArtifact(patched, {
+    allowMaintainerEmail: Boolean(normalizedEmail),
+  });
+  if (patchedArtifactRefusal) {
+    throw new Error(`Patched production config was refused: ${patchedArtifactRefusal}.`);
+  }
   return patched;
 }
 
@@ -385,15 +593,15 @@ export function patchBuiltProductionConfig(config, { databaseId, maintainerEmail
  * regardless of the scratch directory location.
  * @param {{ databaseId: string, migrationsDir: string, accountId?: string }} options
  */
-export function d1MigrateConfig({ databaseId, migrationsDir, accountId = account }) {
+export function d1MigrateConfig({ databaseId, migrationsDir, accountId = productionAccount }) {
   if (!isValidProductionDatabaseId(databaseId)) {
     throw new Error(
       'Refused to build migration config: databaseId is invalid, placeholder, or preview.',
     );
   }
-  if (accountId !== account) {
+  if (accountId !== productionAccount) {
     throw new Error(
-      'Refused to build migration config: accountId does not match expected account.',
+      'Refused to build migration config: accountId does not match expected production account.',
     );
   }
   return {

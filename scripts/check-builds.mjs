@@ -33,6 +33,7 @@ import {
 } from './lib/builds.mjs';
 import { demoCodeName, deployOfThePreview } from './lib/demo-code.mjs';
 import { measureClientBundle } from './lib/perf-budget.mjs';
+import { refusalForProductionArtifact } from './lib/production-deploy.mjs';
 import { wrangler } from './lib/wrangler.mjs';
 
 /** What a build that carries them has in it, for each part of a build. */
@@ -452,6 +453,10 @@ for (const { mark, in: files } of marksInBuild()) {
 const prodRefusal = refusalToDeployToProduction(prod);
 if (prodRefusal) {
   say('wrong', `a build for production was refused: ${prodRefusal}`);
+}
+const prodArtifactRefusal = refusalForProductionArtifact(prod);
+if (prodArtifactRefusal) {
+  say('wrong', `a build for production failed artifact pinning: ${prodArtifactRefusal}`);
 }
 if (!refusalToDeployToPreview(prod)) {
   say('wrong', 'pnpm deploy:preview would send a production build to the preview');

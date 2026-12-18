@@ -557,14 +557,21 @@ describe('the deploy of production (deploy-production.yml)', () => {
     expect(deployCommand).not.toMatch(/\bbuild\(|\bvite\b|pnpm install/);
     expect(deployCommand).not.toContain('demo.nucleate.app');
     const inOrder = [
+      "process.on('SIGINT'",
+      "process.on('SIGTERM'",
+      'assertNoSymlinksInDirectory(',
       'refusalToDeployToProduction(config)',
+      'refusalForProductionArtifact(config)',
       'requireProductionToken(',
       'await ensureProductionDirectory(',
       'patchBuiltProductionConfig(config,',
       'JSON.stringify(trustedDeployRedirect)',
       'runProductionWrangler(deployOfProduction(',
+      'rmSync(secretsFile, { force: true })',
       'await verifyProductionLive(',
       'await provisionChapterIfRequested(',
+      "process.off('SIGINT'",
+      "process.off('SIGTERM'",
     ].map((words) => deployCommand.indexOf(words));
     expect(inOrder).not.toContain(-1);
     expect(inOrder).toEqual(inOrder.toSorted((one, other) => one - other));

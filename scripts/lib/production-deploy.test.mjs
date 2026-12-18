@@ -1,9 +1,14 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { chapterStartSchema } from '../../packages/shared/src/chapter.ts';
 import { homeCurrencyOf } from '../../packages/shared/src/home-currency.ts';
+import { refusalToDeployToProduction } from './builds.mjs';
 import { resultOf } from './cloudflare.mjs';
 import { withoutValues } from './demo-code.mjs';
 import {
+  assertNoSymlinksInDirectory,
   createProductionCloudflare,
   d1MigrateConfig,
   deployOfProduction,
@@ -18,11 +23,12 @@ import {
   productionWranglerEnv,
   provisionChapterIfRequested,
   readExistingSecretNames,
+  refusalForProductionArtifact,
   requireProductionToken,
   trustedDeployRedirect,
   verifyProductionLive,
 } from './production-deploy.mjs';
-import { account, previewDirectory, production } from './published.mjs';
+import { previewDirectory, production, productionAccount } from './published.mjs';
 
 const realUuid = '11111111-2222-4333-8444-555555555555';
 const demoLead = 'lead@example-chapter.org';
@@ -42,15 +48,23 @@ const jsonResponse = (payload, status = 200, headers = {}) =>
 /** @returns {import('./builds.mjs').BuiltConfig} */
 const validBuiltProductionConfig = () => ({
   name: 'nucleate-app-production',
-  account_id: account,
+  account_id: productionAccount,
   targetEnvironment: 'production',
+  main: 'index.js',
+  no_bundle: true,
+  rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs'] }],
+  assets: {
+    not_found_handling: 'single-page-application',
+    run_worker_first: ['/api/*', '/mcp', '/oauth/*', '/.well-known/*'],
+    directory: '../client',
+  },
   vars: {
     ENVIRONMENT: 'production',
     APP_ORIGIN: production,
     EMAIL_PROVIDER: 'resend',
     RESEND_FROM: 'Nucleate <noreply@nucleate.app>',
   },
-  routes: [{ pattern: 'dk.nucleate.app' }],
+  routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }],
   workers_dev: false,
   preview_urls: false,
   secrets: { required: ['OPERATOR_TOKEN', 'SESSION_SECRET', 'RESEND_API_KEY'] },
@@ -114,7 +128,7 @@ describe('requireProductionToken, createProductionCloudflare, productionWrangler
 
     expect(captured).toHaveLength(1);
     expect(captured[0]?.url).toBe(
-      `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`,
+      `https://api.cloudflare.com/client/v4/accounts/${productionAccount}/d1/database`,
     );
     expect(captured[0]?.init).toEqual({
       method: 'POST',
@@ -623,18 +637,58 @@ describe('patchBuiltProductionConfig, d1MigrateConfig, deployOfProduction & dnsC
       realUuid,
       /DEMO_CODE/,
     ],
+    [
+      'artifact carrying MAINTAINER_EMAIL even when maintainerEmail option is unset',
+      {
+        ...validBuiltProductionConfig(),
+        vars: { ...validBuiltProductionConfig().vars, MAINTAINER_EMAIL: demoMaintainer },
+      },
+      realUuid,
+      /MAINTAINER_EMAIL/,
+    ],
+    [
+      'artifact with tampered assets.directory',
+      {
+        ...validBuiltProductionConfig(),
+        assets: { ...validBuiltProductionConfig().assets, directory: '../../tmp' },
+      },
+      realUuid,
+      /assets\.directory/,
+    ],
+    [
+      'artifact with extra assets.binding',
+      {
+        ...validBuiltProductionConfig(),
+        assets: { ...validBuiltProductionConfig().assets, binding: 'ASSETS' },
+      },
+      realUuid,
+      /binding/,
+    ],
   ])('refuses to patch %s', (_, config, databaseId, pattern) => {
     expect(() => patchBuiltProductionConfig(config, { databaseId })).toThrow(pattern);
   });
 
-  it('builds a D1 migration config with normalized path and refuses placeholder or preview IDs', () => {
+  it('refuses an artifact carrying vars.MAINTAINER_EMAIL even when a trusted maintainerEmail is supplied', () => {
+    const poisoned = {
+      ...validBuiltProductionConfig(),
+      vars: { ...validBuiltProductionConfig().vars, MAINTAINER_EMAIL: demoLead },
+    };
+    expect(() =>
+      patchBuiltProductionConfig(poisoned, {
+        databaseId: realUuid,
+        maintainerEmail: demoMaintainer,
+      }),
+    ).toThrow(/MAINTAINER_EMAIL/);
+  });
+
+  it('builds a D1 migration config with normalized path and refuses placeholder, preview, or wrong account IDs', () => {
     const migrate = d1MigrateConfig({
       databaseId: realUuid,
       migrationsDir: '/repo/apps/worker/migrations/directory',
     });
     expect(migrate).toEqual({
       name: 'nucleate-app-production',
-      account_id: account,
+      account_id: productionAccount,
       compatibility_date: '2026-11-19',
       send_metrics: false,
       d1_databases: [
@@ -649,6 +703,13 @@ describe('patchBuiltProductionConfig, d1MigrateConfig, deployOfProduction & dnsC
     expect(() =>
       d1MigrateConfig({ databaseId: placeholderDatabaseId, migrationsDir: '/tmp/m' }),
     ).toThrow(/placeholder/);
+    expect(() =>
+      d1MigrateConfig({
+        databaseId: realUuid,
+        migrationsDir: '/tmp/m',
+        accountId: '00000000000000000000000000000000',
+      }),
+    ).toThrow(/production account/);
     expect(deployOfProduction('/tmp/secrets.json')).toEqual([
       'deploy',
       '--env',
@@ -662,6 +723,257 @@ describe('patchBuiltProductionConfig, d1MigrateConfig, deployOfProduction & dnsC
       dnsConflictHint('Error: Custom domain dk.nucleate.app already has an existing DNS record'),
     ).toContain('remove the stale A/AAAA/CNAME record for "dk"');
     expect(dnsConflictHint('Authentication failed')).toBe('');
+  });
+});
+
+describe('refusalForProductionArtifact & assertNoSymlinksInDirectory', () => {
+  it('accepts the exact wrangler.json shape produced by pnpm build:production and honors allowMaintainerEmail', () => {
+    // Matches the exact keys and values emitted by `pnpm build:production` (`apps/web/dist/nucleate_app/wrangler.json`).
+    const realBuildShape = {
+      configPath: '/repo/apps/worker/wrangler.jsonc',
+      userConfigPath: '/repo/apps/worker/wrangler.jsonc',
+      topLevelName: 'nucleate-app',
+      definedEnvironments: ['preview', 'production'],
+      targetEnvironment: 'production',
+      send_metrics: false,
+      account_id: productionAccount,
+      compatibility_date: '2026-11-19',
+      compatibility_flags: [],
+      jsx_factory: 'React.createElement',
+      jsx_fragment: 'React.Fragment',
+      rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs'] }],
+      name: 'nucleate-app-production',
+      main: 'index.js',
+      routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }],
+      triggers: {},
+      assets: {
+        not_found_handling: 'single-page-application',
+        run_worker_first: ['/api/*', '/mcp', '/oauth/*', '/.well-known/*'],
+        directory: '../client',
+      },
+      workers_dev: false,
+      preview_urls: false,
+      vars: {
+        ENVIRONMENT: 'production',
+        APP_ORIGIN: production,
+        EMAIL_PROVIDER: 'resend',
+        RESEND_FROM: 'Nucleate <noreply@nucleate.app>',
+      },
+      secrets: { required: ['OPERATOR_TOKEN', 'SESSION_SECRET', 'RESEND_API_KEY'] },
+      durable_objects: { bindings: [{ name: 'CHAPTER', class_name: 'ChapterStore' }] },
+      exports: { ChapterStore: { type: 'durable-object', storage: 'sqlite' } },
+      kv_namespaces: [],
+      r2_buckets: [],
+      queues: { producers: [], consumers: [] },
+      d1_databases: [
+        {
+          binding: 'DIRECTORY',
+          database_name: productionDirectoryName,
+          database_id: placeholderDatabaseId,
+          migrations_dir: '../../../worker/migrations/directory',
+        },
+      ],
+      upload_source_maps: true,
+      python_modules: { exclude: ['**/*.pyc'] },
+      dev: {
+        ip: 'localhost',
+        local_protocol: 'http',
+        upstream_protocol: 'http',
+        enable_containers: true,
+        generate_types: false,
+      },
+      no_bundle: true,
+    };
+    expect(refusalToDeployToProduction(realBuildShape)).toBeUndefined();
+    expect(refusalForProductionArtifact(realBuildShape)).toBeUndefined();
+
+    const withMaintainer = {
+      ...realBuildShape,
+      vars: { ...realBuildShape.vars, MAINTAINER_EMAIL: demoMaintainer },
+    };
+    expect(refusalForProductionArtifact(withMaintainer)).toMatch(/MAINTAINER_EMAIL/);
+    expect(
+      refusalForProductionArtifact(withMaintainer, { allowMaintainerEmail: true }),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'tampered assets.directory ("../../tmp")',
+      {
+        ...validBuiltProductionConfig(),
+        assets: { ...validBuiltProductionConfig().assets, directory: '../../tmp' },
+      },
+      /assets\.directory/,
+    ],
+    [
+      'extra assets.binding',
+      {
+        ...validBuiltProductionConfig(),
+        assets: { ...validBuiltProductionConfig().assets, binding: 'ASSETS' },
+      },
+      /unexpected keys: binding/,
+    ],
+    [
+      'missing required assets key',
+      {
+        ...validBuiltProductionConfig(),
+        assets: {
+          not_found_handling: 'single-page-application',
+          run_worker_first: ['/api/*', '/mcp', '/oauth/*', '/.well-known/*'],
+        },
+      },
+      /missing required keys: directory/,
+    ],
+    [
+      'mutated assets.not_found_handling',
+      {
+        ...validBuiltProductionConfig(),
+        assets: { ...validBuiltProductionConfig().assets, not_found_handling: 'none' },
+      },
+      /not_found_handling/,
+    ],
+    [
+      'mutated assets.run_worker_first',
+      {
+        ...validBuiltProductionConfig(),
+        assets: {
+          ...validBuiltProductionConfig().assets,
+          run_worker_first: ['/api/*', '/mcp', '/oauth/*'],
+        },
+      },
+      /run_worker_first/,
+    ],
+    [
+      'non-"index.js" main',
+      { ...validBuiltProductionConfig(), main: '../evil.js' },
+      /main entrypoint/,
+    ],
+    ['no_bundle: false', { ...validBuiltProductionConfig(), no_bundle: false }, /no_bundle/],
+    [
+      'tampered rules type',
+      {
+        ...validBuiltProductionConfig(),
+        rules: [{ type: 'CommonJS', globs: ['**/*.js', '**/*.mjs'] }],
+      },
+      /rules/,
+    ],
+    [
+      'tampered rules globs',
+      {
+        ...validBuiltProductionConfig(),
+        rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs', '**/*.wasm'] }],
+      },
+      /rules/,
+    ],
+    [
+      'rules entry with extra key',
+      {
+        ...validBuiltProductionConfig(),
+        rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs'], fallthrough: true }],
+      },
+      /rules/,
+    ],
+    [
+      'extra rules entry',
+      {
+        ...validBuiltProductionConfig(),
+        rules: [
+          { type: 'ESModule', globs: ['**/*.js', '**/*.mjs'] },
+          { type: 'Text', globs: ['**/*.txt'] },
+        ],
+      },
+      /rules/,
+    ],
+    [
+      'missing routes[0].custom_domain',
+      { ...validBuiltProductionConfig(), routes: [{ pattern: 'dk.nucleate.app' }] },
+      /routes/,
+    ],
+    [
+      'routes[0].custom_domain: false',
+      {
+        ...validBuiltProductionConfig(),
+        routes: [{ pattern: 'dk.nucleate.app', custom_domain: false }],
+      },
+      /routes/,
+    ],
+    [
+      'routes[0] with extra key',
+      {
+        ...validBuiltProductionConfig(),
+        routes: [{ pattern: 'dk.nucleate.app', custom_domain: true, zone_name: 'example.com' }],
+      },
+      /routes/,
+    ],
+    [
+      'artifact-injected vars.MAINTAINER_EMAIL',
+      {
+        ...validBuiltProductionConfig(),
+        vars: { ...validBuiltProductionConfig().vars, MAINTAINER_EMAIL: demoMaintainer },
+      },
+      /MAINTAINER_EMAIL/,
+    ],
+    [
+      'extra unknown vars key',
+      {
+        ...validBuiltProductionConfig(),
+        vars: { ...validBuiltProductionConfig().vars, UNEXPECTED_VAR: 'injected' },
+      },
+      /UNEXPECTED_VAR/,
+    ],
+  ])('refuses %s', (_, config, pattern) => {
+    expect(refusalForProductionArtifact(config)).toMatch(pattern);
+  });
+
+  it('allows a clean directory tree and refuses file, directory, dangling, and root symlinks', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'nucleate-symlink-test-'));
+    try {
+      const distDir = join(tempRoot, 'dist');
+      const clientDir = join(distDir, 'client', 'assets');
+      const workerDir = join(distDir, 'nucleate_app');
+      mkdirSync(clientDir, { recursive: true });
+      mkdirSync(workerDir, { recursive: true });
+      const outsideFile = join(tempRoot, 'outside.txt');
+      writeFileSync(outsideFile, 'outside', 'utf8');
+      writeFileSync(join(clientDir, 'app.js'), 'export {};\n', 'utf8');
+      writeFileSync(join(workerDir, 'index.js'), 'export default {};\n', 'utf8');
+
+      expect(() => {
+        assertNoSymlinksInDirectory(distDir);
+      }).not.toThrow();
+
+      const fileLink = join(clientDir, 'leaked.txt');
+      symlinkSync(outsideFile, fileLink);
+      expect(() => {
+        assertNoSymlinksInDirectory(distDir);
+      }).toThrow(/client\/assets\/leaked\.txt.*symbolic link/);
+      rmSync(fileLink);
+
+      const outsideDir = join(tempRoot, 'outside-dir');
+      mkdirSync(outsideDir);
+      const dirLink = join(workerDir, 'escape');
+      symlinkSync(outsideDir, dirLink);
+      expect(() => {
+        assertNoSymlinksInDirectory(distDir);
+      }).toThrow(/nucleate_app\/escape.*symbolic link/);
+      rmSync(dirLink);
+
+      const brokenLink = join(distDir, 'dangling');
+      symlinkSync(join(tempRoot, 'does-not-exist'), brokenLink);
+      expect(() => {
+        assertNoSymlinksInDirectory(distDir);
+      }).toThrow(/dangling.*symbolic link/);
+      rmSync(brokenLink);
+
+      const rootLink = join(tempRoot, 'dist-link');
+      symlinkSync(distDir, rootLink);
+      expect(() => {
+        assertNoSymlinksInDirectory(rootLink);
+      }).toThrow(/not a regular directory/);
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 });
 

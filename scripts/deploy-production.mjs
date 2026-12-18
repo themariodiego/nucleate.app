@@ -1,12 +1,13 @@
 // pnpm deploy:production: puts the build that `pnpm build:production` made onto production
 // (`https://dk.nucleate.app`). Builds nothing.
 //
-// It is the one door to Cloudflare for production: it checks the built Worker configuration,
-// removes any local `.dev.vars`, refuses a build that carries a secret, enforces EU jurisdiction
-// on the `DIRECTORY` D1 database and applies its migrations, preserves any existing
-// `SESSION_SECRET` while uploading secrets via a short-lived temp file, writes the trusted deploy
-// redirect, deploys directly via Node + Wrangler in an allowlisted environment, verifies live
-// health and demo 404, and optionally creates a chapter via `/api/operator/chapters`.
+// It is the one door to Cloudflare for production: it rejects symlinks in the build tree, pins
+// and checks the built Worker configuration, removes any local `.dev.vars`, refuses a build that
+// carries a secret, enforces EU jurisdiction on the `DIRECTORY` D1 database and applies its
+// migrations, preserves any existing `SESSION_SECRET` while uploading secrets via a short-lived
+// temp file unlinked immediately after Wrangler exits, writes the trusted deploy redirect,
+// deploys directly via Node + Wrangler in an allowlisted environment, verifies live health and
+// demo 404, and optionally creates a chapter via `/api/operator/chapters`.
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +23,7 @@ import { normalizeEmail } from './lib/create-chapter.mjs';
 import { withoutValues } from './lib/demo-code.mjs';
 import { readSettings } from './lib/local-settings.mjs';
 import {
+  assertNoSymlinksInDirectory,
   createProductionCloudflare,
   d1MigrateConfig,
   deployOfProduction,
@@ -33,12 +35,13 @@ import {
   planProductionSecrets,
   provisionChapterIfRequested,
   readExistingSecretNames,
+  refusalForProductionArtifact,
   requireProductionToken,
   runProductionWrangler,
   trustedDeployRedirect,
   verifyProductionLive,
 } from './lib/production-deploy.mjs';
-import { account, production } from './lib/published.mjs';
+import { production, productionAccount } from './lib/published.mjs';
 
 /** @param {string} words */
 const say = (words) => process.stdout.write(`${words}\n`);
@@ -77,6 +80,15 @@ let unread = {
 };
 
 const scratch = mkdtempSync(join(tmpdir(), 'nucleate-prod-deploy-'));
+/** @param {number} code */
+const cleanupOnSignal = (code) => () => {
+  rmSync(scratch, { recursive: true, force: true });
+  process.exit(code);
+};
+const onSigint = cleanupOnSignal(130);
+const onSigterm = cleanupOnSignal(143);
+process.on('SIGINT', onSigint);
+process.on('SIGTERM', onSigterm);
 try {
   const wranglerConfigUrl = new URL('nucleate_app/wrangler.json', buildFolder);
   if (!existsSync(wranglerConfigUrl)) {
@@ -91,11 +103,18 @@ try {
     throw new Stopped(error instanceof Error ? error.message : String(error));
   }
 
+  say('Checking the production build for symbolic links');
+  assertNoSymlinksInDirectory(fileURLToPath(buildFolder));
+
   say('Reading what the production build says of itself');
   const config = builtConfig();
   const refusal = refusalToDeployToProduction(config);
   if (refusal) throw new Stopped(`This build does not go to production: ${refusal}.`);
-  if (config.account_id !== account) {
+  const artifactRefusal = refusalForProductionArtifact(config);
+  if (artifactRefusal) {
+    throw new Stopped(`This build artifact was refused: ${artifactRefusal}.`);
+  }
+  if (config.account_id !== productionAccount) {
     throw new Stopped(
       `This build names account "${config.account_id ?? ''}", not the expected production account.`,
     );
@@ -178,11 +197,16 @@ try {
 
   say('Deploying production Worker');
   const secretsFile = join(scratch, 'secrets.json');
-  writeFileSync(secretsFile, JSON.stringify(planned.secretsToUpload), { mode: 0o600 });
-  const deployed = runProductionWrangler(deployOfProduction(secretsFile), {
-    token: cloudflareToken,
-    quiet: true,
-  });
+  let deployed;
+  try {
+    writeFileSync(secretsFile, JSON.stringify(planned.secretsToUpload), { mode: 0o600 });
+    deployed = runProductionWrangler(deployOfProduction(secretsFile), {
+      token: cloudflareToken,
+      quiet: true,
+    });
+  } finally {
+    rmSync(secretsFile, { force: true });
+  }
   const deployOutput = withoutValues(deployed.output, unread).trim();
   if (deployOutput) say(deployOutput);
   if (!deployed.ok) {
@@ -220,5 +244,7 @@ try {
   process.stderr.write(`\nStopped. ${withoutValues(message, unread)}\n`);
   process.exitCode = 1;
 } finally {
+  process.off('SIGINT', onSigint);
+  process.off('SIGTERM', onSigterm);
   rmSync(scratch, { recursive: true, force: true });
 }

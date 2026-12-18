@@ -119,11 +119,15 @@ export function builtFiles(checkout) {
  * @property {string} [name]
  * @property {string} [account_id]
  * @property {string} [targetEnvironment] the Cloudflare environment the build was made for
+ * @property {string} [main]
+ * @property {boolean} [no_bundle]
+ * @property {({ type?: string, globs?: string[] } & Record<string, unknown>)[]} [rules]
+ * @property {{ directory?: string, not_found_handling?: string, run_worker_first?: string[] } & Record<string, unknown>} [assets]
  * @property {Record<string, unknown>} [vars]
- * @property {{ pattern: string }[]} [routes]
+ * @property {({ pattern: string, custom_domain?: boolean } & Record<string, unknown>)[]} [routes]
  * @property {boolean} [workers_dev]
  * @property {boolean} [preview_urls] whether each version is served at an address of its own
- * @property {{ binding?: string, database_name?: string, database_id?: string }[]} [d1_databases]
+ * @property {{ binding?: string, database_name?: string, database_id?: string, migrations_dir?: string }[]} [d1_databases]
  * @property {{ bindings?: Record<string, unknown>[] }} [durable_objects]
  * @property {Record<string, Record<string, unknown>>} [exports] the classes the Worker exports, and what becomes of each one's storage
  * @property {{ required?: string[] }} [secrets]
