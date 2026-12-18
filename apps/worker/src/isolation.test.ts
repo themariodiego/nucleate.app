@@ -843,6 +843,7 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/templates',
       'DELETE /api/c/:chapter/templates/:id',
       'POST /api/demo/c/:chapter/days-pass',
+      'GET /api/c/:chapter/home',
       'GET /api/c/:chapter/sessions',
       'GET /api/c/:chapter/sessions/working',
       'GET /api/c/:chapter/sessions/week',
@@ -914,6 +915,7 @@ it('asks the routes of every story so far, and a tool', () => {
       'PUT /api/c/:chapter/releases/preference',
       'GET /api/c/:chapter/releases/:version/preview',
       'POST /api/c/:chapter/releases/:version/send',
+      'GET /api/c/:chapter/search',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',
@@ -1293,5 +1295,103 @@ it('refuses non-lead release preview and send with 403 and keeps Beta isolated',
     previewed: true,
   });
   expect([crossPreview.status, crossSend.status]).toEqual([404, 404]);
+  expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+});
+
+it('keeps chapter search isolated from Beta and excludes private 1:1s, goals, focus sessions, partners, feedback and emails', async () => {
+  const cross = await asked(lead, 'GET', '/api/c/beta/search?q=Beta');
+  expect(cross.status).toBe(404);
+  expect(await cross.text()).not.toMatch(wordsOfBeta());
+  expect(reached()).toEqual([]);
+
+  // Seed standalone private records in Alpha so this test does not depend on earlier tests.
+  const alphaMember3 = await signedInAs('alpha.member3');
+  const focusId = crypto.randomUUID();
+  expect(
+    (
+      await asked(alphaMember3, 'POST', '/api/c/alpha/sessions', {
+        id: focusId,
+        label: 'SEARCH_ISO_PRIVATE_FOCUS',
+        taskId: null,
+        minutes: 25,
+      })
+    ).status,
+  ).toBe(201);
+  expect(
+    (await asked(alphaMember3, 'POST', `/api/c/alpha/sessions/${focusId}/end`, {})).status,
+  ).toBe(200);
+  expect(
+    (
+      await asked(alphaMember3, 'POST', '/api/c/alpha/goals', {
+        id: crypto.randomUUID(),
+        title: 'SEARCH_ISO_PRIVATE_GOAL',
+        note: 'Private',
+        sharedWithLeads: false,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await asked(alphaMember3, 'POST', '/api/c/alpha/one-on-ones', {
+        id: crypto.randomUUID(),
+        partnerId: 'member-demo-alpha.lead',
+        date: '2037-06-05',
+        agenda: 'SEARCH_ISO_PRIVATE_1ON1',
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await asked(lead, 'POST', '/api/c/alpha/partners', {
+        requestId: crypto.randomUUID(),
+        name: 'SEARCH_ISO_PRIVATE_PARTNER',
+        ask: 'Sponsor',
+        ownerId: 'member-demo-alpha.lead',
+        stage: 'lead',
+        contacts: [],
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await asked(alphaMember3, 'POST', '/api/c/alpha/feedback', {
+        clientId: crypto.randomUUID(),
+        kind: 'idea',
+        body: 'SEARCH_ISO_PRIVATE_FEEDBACK',
+        page: '/alpha/home',
+        appVersion: '0.1.0',
+        shareNameWithMaintainers: false,
+      })
+    ).status,
+  ).toBe(200);
+
+  for (const probe of [
+    'Beta',
+    'Birk',
+    'Spring open house',
+    'SEARCH_ISO_PRIVATE_FOCUS',
+    'SEARCH_ISO_PRIVATE_GOAL',
+    'SEARCH_ISO_PRIVATE_1ON1',
+    'SEARCH_ISO_PRIVATE_PARTNER',
+    'SEARCH_ISO_PRIVATE_FEEDBACK',
+    'alpha.member2@nucleate.test',
+  ]) {
+    const res = await asked(lead, 'GET', `/api/c/alpha/search?q=${encodeURIComponent(probe)}`);
+    expect(res.status, probe).toBe(200);
+    const body = await res.text();
+    expect(body, probe).not.toMatch(wordsOfBeta());
+    expect(body, probe).not.toContain('SEARCH_ISO_PRIVATE_');
+    expect(body, probe).not.toContain('alpha.member2@nucleate.test');
+    const parsed = JSON.parse(body) as {
+      tasks: unknown[];
+      playbooks: unknown[];
+      events: unknown[];
+      people: unknown[];
+    };
+    expect(
+      [parsed.tasks, parsed.playbooks, parsed.events, parsed.people].flat(),
+      `No matches for ${probe}`,
+    ).toEqual([]);
+  }
   expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
 });

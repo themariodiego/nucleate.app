@@ -418,3 +418,4 @@ export type * from './slack';
 export type * from './file-links';
 export type * from './imports';
 export type * from './releases';
+export type * from './search';

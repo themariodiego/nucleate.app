@@ -14,6 +14,7 @@ export type PaletteRoute =
   | '/$chapter/teams'
   | '/$chapter/profile'
   | '/$chapter/profile/claude'
+  | '/$chapter/search'
   | '/$chapter/feedback'
   | '/$chapter/partners'
   | '/$chapter/invitations'
@@ -121,6 +122,13 @@ export function buildPalettePlaces(
       'mcp',
       'ai',
       'claude',
+    ]),
+    routeItem('/$chapter/search', paletteWords.places.search, [
+      'find',
+      'tasks',
+      'playbooks',
+      'events',
+      'people',
     ]),
     routeItem('/$chapter/feedback', paletteWords.places.feedback, [
       'problem',

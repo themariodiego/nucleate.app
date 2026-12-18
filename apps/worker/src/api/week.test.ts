@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { publicationSchema } from '@nucleate/shared';
 import { focusSchema, weekSchema, type WeekDay } from '@nucleate/shared/focus';
+import { homeSnapshotSchema } from '@nucleate/shared/home';
 import type { ChapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import worker from '../index';
@@ -250,6 +251,7 @@ it('tells nobody else a member’s focus time, goal or week: no member, no lead,
     .map(({ path }) => path.replace('/api/c/:chapter', ''))
     .filter((path) => !path.includes(':'));
   expect(reads).toContain('/sessions/week');
+  expect(reads).toContain('/home');
   const hers = [`/people/${idOf('member1')}`, `/feed/publications/session-${shared}`];
   const toldTo = async (person: typeof lead) => {
     const told: Record<string, string> = {};
@@ -262,14 +264,22 @@ it('tells nobody else a member’s focus time, goal or week: no member, no lead,
     for (const [path, body] of Object.entries(told)) {
       // The session she kept to herself: neither what it was on nor what she got done.
       expect(body, path).not.toMatch(/Zebra/);
-      // Nothing of anybody's goal, week or focus time but in the asker's own week.
-      if (path !== '/sessions/week') expect(body, path).not.toMatch(/goalHours|focusMinutes/);
+      // Nothing of anybody's goal, week or focus time outside the asker's own week and Home summary.
+      if (path !== '/sessions/week' && path !== '/home') {
+        expect(body, path).not.toMatch(/goalHours|focusMinutes/);
+      }
     }
-    // Their own week is their own: their goal, and what they did themselves.
+    // Their own week and Home summary are strictly their own: their goal, and what they did themselves.
     const week = weekSchema.parse(JSON.parse(told['/sessions/week'] ?? ''));
     expect(week.goalHours).toBe(2);
     expect(week.thisWeek.map(({ focusMinutes }) => focusMinutes)).toEqual(
       own.map(({ focusMinutes }) => focusMinutes ?? 0),
+    );
+    const home = homeSnapshotSchema.parse(JSON.parse(told['/home'] ?? ''));
+    expect(home.memberId).not.toBe(idOf('member1'));
+    expect(home.week.goalHours).toBe(2);
+    expect(home.week.focusMinutes).toBe(
+      own.reduce((sum, { focusMinutes }) => sum + (focusMinutes ?? 0), 0),
     );
     // Of her page: who she is, and no number of minutes or hours.
     expect(told[hers[0] ?? '']).toContain('Alma Example');

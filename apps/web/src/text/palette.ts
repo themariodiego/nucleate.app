@@ -25,6 +25,7 @@ export const paletteWords = {
     teams: 'Teams',
     profile: 'Your profile',
     connectClaude: 'Connect Claude',
+    search: 'Search',
     feedback: 'Feedback',
     partners: 'Partners',
     invitations: 'Invitations',

@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearLastPlace,
+  dismissRelease,
   LAST_PLACE_KEY,
+  readDismissedRelease,
   readLastPlaceFor,
   rememberLastPlace,
   safeChapterPath,
   shouldResumeLastPlace,
   verifyLastPlace,
+  whatsNewDismissedKey,
 } from './last-place';
 
 function createMemoryStorage(): Storage {
@@ -114,11 +117,17 @@ describe('last-place storage lifecycle', () => {
     expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
   });
 
-  it('clears the stored route on sign-out', () => {
+  it('clears the stored route and dismissed What’s new keys on sign-out', () => {
     rememberLastPlace('alpha', 'member-1', '/alpha/task/t-1');
+    dismissRelease('alpha', 'member-1', '1.3.0');
+    dismissRelease('alpha', 'member-2', '1.2.0');
+    expect(readDismissedRelease('alpha', 'member-1')).toBe('1.3.0');
+    expect(readDismissedRelease('alpha', 'member-2')).toBe('1.2.0');
     clearLastPlace();
     expect(readLastPlaceFor(['alpha'])).toBeNull();
     expect(localStorage.getItem(LAST_PLACE_KEY)).toBeNull();
+    expect(localStorage.getItem(whatsNewDismissedKey('alpha', 'member-1'))).toBeNull();
+    expect(localStorage.getItem(whatsNewDismissedKey('alpha', 'member-2'))).toBeNull();
   });
 
   it('clears and refuses a stored route if the member no longer belongs to that chapter', () => {

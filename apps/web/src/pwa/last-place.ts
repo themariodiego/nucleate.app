@@ -7,6 +7,44 @@ import { clearSavedDrafts } from './boot';
 import { clearOfflineData } from './offline-shell';
 
 export const LAST_PLACE_KEY = 'nucleate:last-place';
+export const WHATS_NEW_DISMISSED_PREFIX = 'nucleate:whats-new-dismissed:';
+
+export const whatsNewDismissedKey = (chapter: string, memberId: string) =>
+  `${WHATS_NEW_DISMISSED_PREFIX}${chapter}:${memberId}`;
+
+/** Reads the release version this member last dismissed on Home in this chapter, if any. */
+export function readDismissedRelease(chapter: string, memberId: string): string | null {
+  if (!chapter || !memberId) return null;
+  try {
+    return localStorage.getItem(whatsNewDismissedKey(chapter, memberId));
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers that this member dismissed a release version's What's new line on Home. */
+export function dismissRelease(chapter: string, memberId: string, version: string): void {
+  if (!chapter || !memberId || !version) return;
+  try {
+    localStorage.setItem(whatsNewDismissedKey(chapter, memberId), version);
+  } catch {
+    // Storage may be refused.
+  }
+}
+
+function clearDismissedReleases(): void {
+  try {
+    if (typeof localStorage.length !== 'number' || typeof localStorage.key !== 'function') return;
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(WHATS_NEW_DISMISSED_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // Storage may be refused.
+  }
+}
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const blockedRe =
@@ -61,9 +99,10 @@ export function rememberLastPlace(chapter: string, memberId: string, pathname: s
   }
 }
 
-/** Clears any stored last place, pending update drafts, and offline data (on sign-out, account switch, or invalidation). */
+/** Clears any stored last place, dismissed What's new markers, pending update drafts, and offline data. */
 export function clearLastPlace(): void {
   clearSavedDrafts();
+  clearDismissedReleases();
   try {
     localStorage.removeItem(LAST_PLACE_KEY);
   } catch {

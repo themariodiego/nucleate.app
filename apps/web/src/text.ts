@@ -12,6 +12,7 @@ export { focusWords } from './text/focus';
 export { goalWords } from './text/goals';
 export { growthWords } from './text/growth';
 export { healthWords } from './text/health';
+export { homeWords } from './text/home';
 export { importWords } from './text/imports';
 export { invitationLinkWords, invitationWords } from './text/invitations';
 export { oneOnOneWords } from './text/one-on-ones';
@@ -20,6 +21,7 @@ export { perkWords } from './text/perks';
 export { opportunityWords } from './text/opportunities';
 export { partnerWords } from './text/partners';
 export { rankWords } from './text/rank';
+export { searchWords } from './text/search';
 export { slackWords } from './text/slack';
 export { taskWords } from './text/tasks';
 
@@ -107,15 +109,10 @@ export const text = {
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
   },
-  // The places of a chapter, in the order of the rail. Until a place has content of its own it
-  // says what will appear there, and offers a first step that can be taken today, which for now is
-  // always a part of the member's profile (question Q57): to add it, or to change what was added.
+  // The places of a chapter, in the order of the rail. Every place now has content of its own.
   places: {
-    home: {
-      name: 'Home',
-      toCome: 'Your tasks and your week will be here.',
-      firstStep: ['Fill in your profile', 'Change your profile'],
-    },
+    // Home has content of its own since story 4.3: its words are in `text/home.ts`.
+    home: { name: 'Home' },
     // Board has content of its own since story 3.1: its words are under `tasks`.
     board: { name: 'Board' },
     // Focus has content of its own since story 7.1: its words are in `text/focus.ts`.
@@ -329,6 +326,8 @@ export const text = {
     places: 'Places',
     more: 'More',
     close: 'Close',
+    tools: 'Chapter tools',
+    search: 'Search',
     feedback: 'Feedback',
     // Under the member's name in the sheet: "Lead of Gamma".
     roleIn: (role: string, chapter: string) => `${role} of ${chapter}`,

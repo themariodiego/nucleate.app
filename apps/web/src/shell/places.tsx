@@ -1,86 +1,8 @@
-import {
-  whoMay,
-  type Me,
-  type MemberAction,
-  type ReviewAction,
-  type RoleAction,
-} from '@nucleate/shared';
-import { useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { whoMay, type MemberAction, type ReviewAction, type RoleAction } from '@nucleate/shared';
 import { Notice } from '../home-screen';
 import { text } from '../text';
-import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { EmptyState } from '../ui/empty-state';
-import { useMe, useTitleTakesKeyboard } from './chapter';
-import type { Place } from './navigation';
-
-/** A place that has nothing of its own yet. Board, Focus, Rank, Events, Playbooks and Growth have content of their own. */
-type EmptyPlace = Exclude<Place, 'board' | 'focus' | 'rank' | 'playbooks' | 'events' | 'growth'>;
-
-/**
- * A place's card while the place has nothing of its own yet: its name, what `children` add, what
- * will appear there and one first step. It is drawn the same while the chapter is asked who the
- * member is, unseen, so that nothing moves when the answer comes (`chapter-shell.tsx`).
- */
-export function PlaceCard({
-  place,
-  done = false,
-  children,
-  onFirstStep,
-}: {
-  place: EmptyPlace;
-  /** The member has taken the first step before: it is offered as a change. */
-  done?: boolean;
-  children?: ReactNode;
-  onFirstStep: () => void;
-}) {
-  const words = text.places[place];
-  const [add, change] = words.firstStep;
-  return (
-    <Card className="grid grid-cols-1 gap-24">
-      <div className="grid grid-cols-1 gap-8">
-        <h1 {...useTitleTakesKeyboard()} className="text-title sm:text-title-lg">
-          {words.name}
-        </h1>
-        {children}
-      </div>
-      <EmptyState
-        action={
-          <Button variant="secondary" onClick={onFirstStep}>
-            {done ? change : add}
-          </Button>
-        }
-      >
-        {words.toCome}
-      </EmptyState>
-    </Card>
-  );
-}
-
-type Member = Me['member'];
-/** The part of the profile each place's first step leads to, and whether the member has filled it. */
-const firstSteps: Record<EmptyPlace, [part: string, done: (member: Member) => boolean]> = {
-  home: ['line', ({ line }) => line !== ''],
-};
-
-/**
- * A place of a chapter, for one of its members. Each first step today is a part of their profile,
- * which it opens with the keyboard on that part.
- */
-export function PlaceScreen({ place, children }: { place: EmptyPlace; children?: ReactNode }) {
-  const { chapter, member } = useMe();
-  const navigate = useNavigate();
-  const [part, done] = firstSteps[place];
-  const toProfile = () => {
-    void navigate({ to: '/$chapter/profile', params: { chapter: chapter.slug }, hash: part });
-  };
-  return (
-    <PlaceCard place={place} done={done(member)} onFirstStep={toProfile}>
-      {children}
-    </PlaceCard>
-  );
-}
+import { useMe } from './chapter';
 
 /** An address inside a chapter that is none of its pages. The rail beside it is the way on. */
 export function NoPageHere() {
