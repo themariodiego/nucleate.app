@@ -5668,12 +5668,12 @@
       "story": "4.3",
       "title": "See my Home at a glance",
       "parent": "NA-4",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-43-see-my-home-at-a-glance",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T15:20",
-      "updates": 22,
+      "updated": "2026-12-18T05:29",
+      "updates": 23,
       "comments": [
         {
           "at": "2026-12-17T11:07",
@@ -5894,6 +5894,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-18T05:29",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 4."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-38/"
@@ -6188,12 +6194,12 @@
       "story": "4.5",
       "title": "Find anything",
       "parent": "NA-4",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-45-find-anything",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-17T15:18",
-      "updates": 12,
+      "updated": "2026-12-18T05:29",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-12-17T11:05",
@@ -6286,6 +6292,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-18T05:29",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 4."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-40/"
